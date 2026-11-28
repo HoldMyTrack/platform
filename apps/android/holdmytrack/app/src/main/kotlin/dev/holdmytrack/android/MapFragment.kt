@@ -670,6 +670,10 @@ class MapFragment : Fragment(R.layout.fragment_map) {
         views?.camera?.framed = true
     }
 
+    /** The stored credential checked again now, as a resume would: a web page of the You tab
+     *  found the session over ([dev.holdmytrack.android.web.WebPageFragment]). */
+    fun checkSession() = syncSession()
+
     /** Brings the map in line with the stored credential ([SessionGate]), on style load and on every resume. */
     private fun syncSession() {
         val v = views ?: return

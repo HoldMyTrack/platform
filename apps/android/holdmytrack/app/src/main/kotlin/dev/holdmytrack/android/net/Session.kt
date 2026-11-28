@@ -180,7 +180,7 @@ object Session {
 
     fun clear() {
         check(Looper.myLooper() == Looper.getMainLooper()) { "Session.clear off the main thread" }
-        // The session cookie WebPageActivity gave its WebView goes with the session. Off the main
+        // The session cookie WebPageFragment gave its WebView goes with the session. Off the main
         // thread, since the first CookieManager call loads WebView.
         Thread { runCatching { CookieManager.getInstance().removeAllCookies(null) } }.start()
         generation++

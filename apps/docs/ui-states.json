@@ -56,7 +56,7 @@
     {"id": "sync-collapsed", "setup": "default", "title": "Sync, sheet closed",
      "expect": "Opened from Library's +. The closed sheet shows only its grip."},
     {"id": "sync-half", "setup": "default", "title": "Sync, sheet half open",
-     "expect": "Upload at the head (none for the demo), the demo's read-only notice, and \"Nothing waiting\" with no recordings on the phone.",
+     "expect": "Upload at the head (none for the demo), the demo's read-only notice in a box of the accent at 10%, a beige-grey, and \"Nothing waiting\" with no recordings on the phone.",
      "differences": [
        {"what": "iOS has \"‹ Library\" at the top; Android goes back with the system Back.", "why": "Each platform's back navigation."},
        {"what": "Android's empty note names Health Connect sessions; iOS's names only recordings.", "why": "iOS has no health source yet (HealthKit is planned)."}]},
@@ -64,14 +64,14 @@
      "expect": "As half open, up to the status bar."},
 
     {"id": "you", "setup": "default", "title": "You",
-     "expect": "The account card (initials, name, country, timezone, units, the four stats and the recent weeks' grid, Track graph & trends), Privacy, App (Theme, Language, Take a tour), HoldMyTrack (About, Help, Contacts), the version, Sign out.",
+     "expect": "The account card (initials in sans, the name in serif, country, timezone, units, the four stats in sans and the recent weeks' grid, Track graph & trends with a ›), Privacy, App (Theme, Language, Take a tour with the ?), HoldMyTrack (About, Help, Contacts), the version, Sign out. The rows' icons bare, no tinted squares.",
      "differences": [
        {"what": "Theme is a segmented control on iOS and a toggle button group on Android.", "why": "Each platform's standard three-way choice."},
        {"what": "Language opens the app's page in iOS Settings; Android picks it in the app.", "why": "iOS keeps an app's language in its Settings page."}]},
     {"id": "privacy", "setup": "default", "title": "Privacy",
-     "expect": "The Private locations, read-only for the demo, and the Privacy policy link; no Download your data for the demo."},
+     "expect": "The Private locations, read-only for the demo, What HoldMyTrack keeps with green checks, and the Privacy policy link; no Download your data for the demo. Section heads in small capitals, as You's. The bottom bar stays under it."},
     {"id": "settings", "setup": "default", "title": "Settings",
-     "expect": "The web's Settings page in the app, read-only for the demo.",
+     "expect": "The web's Settings page in the app, read-only for the demo, the bottom bar under it.",
      "differences": [{"what": "The avatar's picker is iOS's photo picker, camera or Files on iOS, and Android's photo picker on Android.", "why": "Each platform's file input."}]},
 
     {"id": "tracks-half-landscape", "setup": "landscape", "title": "Tracks, landscape",

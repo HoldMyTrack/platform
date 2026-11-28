@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One Private location on the Privacy screen (PrivacyActivity): its circle as a picture, its
+<!-- One Private location on the Privacy page (PrivacyFragment): its circle as a picture, its
      name over its radius, and a chevron to the editor on the map — none for the demo account,
      which can't change it. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"

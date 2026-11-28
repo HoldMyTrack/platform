@@ -32,7 +32,7 @@ import kotlin.math.roundToInt
 
 /**
  * The Private location editor on the map — the web's `apps/web/src/ui/PrivateLocationsPanel.tsx`
- * window (`docs/SPEC.md` FR-7.1), opened from the Privacy screen (`PrivacyActivity`): the
+ * window (`docs/SPEC.md` FR-7.1), opened from the Privacy page (`privacy/PrivacyFragment`): the
  * account's Private locations, circles whose contents are clipped off the ends of every track,
  * drawn on the map (`map/PrivateLocationsOverlay`), and one of them — or a new one — in a sheet
  * along the bottom, the map live above it: Cancel and Save over Name, Radius and a saved one's Delete. A new one is a 200 m

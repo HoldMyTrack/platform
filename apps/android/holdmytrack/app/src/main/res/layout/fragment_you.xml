@@ -54,7 +54,7 @@
                         android:background="@drawable/bg_status_dot"
                         android:backgroundTint="@color/hmt_accent_container"
                         android:gravity="center"
-                        android:textAppearance="@style/TextAppearance.HoldMyTrack.TitleLarge"
+                        android:textAppearance="@style/TextAppearance.HoldMyTrack.TitleMedium"
                         android:textColor="@color/hmt_accent_strong" />
 
                     <com.google.android.material.imageview.ShapeableImageView
@@ -78,7 +78,7 @@
                         android:layout_height="wrap_content"
                         android:ellipsize="end"
                         android:maxLines="1"
-                        android:textAppearance="@style/TextAppearance.HoldMyTrack.TitleMedium" />
+                        android:textAppearance="@style/TextAppearance.HoldMyTrack.TitleLarge" />
 
                     <TextView
                         android:id="@+id/you_email"
@@ -191,7 +191,7 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Privacy: its own screen (privacy/PrivacyActivity). -->
+        <!-- Privacy: a page of the tab (privacy/PrivacyFragment). -->
         <LinearLayout
             android:id="@+id/you_privacy"
             style="@style/Widget.HoldMyTrack.CardRow"
@@ -202,7 +202,7 @@
             android:minHeight="68dp">
 
             <ImageView
-                style="@style/Widget.HoldMyTrack.IconTile"
+                style="@style/Widget.HoldMyTrack.RowLeadIcon"
                 android:contentDescription="@null"
                 android:src="@drawable/ic_shield" />
 
@@ -258,7 +258,7 @@
                     android:minHeight="64dp">
 
                     <ImageView
-                        style="@style/Widget.HoldMyTrack.IconTile"
+                        style="@style/Widget.HoldMyTrack.RowLeadIcon"
                         android:contentDescription="@null"
                         android:src="@drawable/ic_contrast" />
 
@@ -317,7 +317,7 @@
                     android:layout_height="wrap_content">
 
                     <ImageView
-                        style="@style/Widget.HoldMyTrack.IconTile"
+                        style="@style/Widget.HoldMyTrack.RowLeadIcon"
                         android:contentDescription="@null"
                         android:src="@drawable/ic_globe" />
 
@@ -357,7 +357,7 @@
                     android:layout_height="wrap_content">
 
                     <ImageView
-                        style="@style/Widget.HoldMyTrack.IconTile"
+                        style="@style/Widget.HoldMyTrack.RowLeadIcon"
                         android:contentDescription="@null"
                         android:src="@drawable/ic_circle_help" />
 

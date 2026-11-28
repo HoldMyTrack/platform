@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Download your data (DataExportFragment): what the copy holds, where the latest stands, its
+     archives when ready, and the request. A page of the You tab, its title over it
+     (include_page_bar). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fitsSystemWindows="true"
+    android:orientation="vertical">
+
+    <include layout="@layout/include_page_bar" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:divider="@drawable/gap_12"
+            android:orientation="vertical"
+            android:padding="@dimen/hmt_space_16"
+            android:showDividers="middle">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:lineHeight="20sp"
+                android:text="@string/settings_export_hint"
+                android:textAppearance="@style/TextAppearance.HoldMyTrack.BodyMedium"
+                android:textColor="@color/hmt_ink_secondary" />
+
+            <TextView
+                android:id="@+id/export_notice"
+                style="@style/Widget.HoldMyTrack.Notice"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:accessibilityLiveRegion="polite"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/export_error"
+                style="@style/Widget.HoldMyTrack.Notice.Error"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/export_status"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:accessibilityLiveRegion="polite"
+                android:textAppearance="@style/TextAppearance.HoldMyTrack.BodyMedium"
+                android:visibility="gone" />
+
+            <!-- One Download button per archive, filled by DataExportFragment.show. -->
+            <LinearLayout
+                android:id="@+id/export_parts"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+
+            <Button
+                android:id="@+id/export_request"
+                style="@style/Widget.HoldMyTrack.Button.Outlined"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/settings_export_request" />
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

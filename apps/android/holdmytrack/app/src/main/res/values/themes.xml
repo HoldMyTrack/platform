@@ -783,7 +783,7 @@
         <item name="android:textAppearance">@style/TextAppearance.HoldMyTrack.BodyMedium</item>
     </style>
 
-    <!-- The You and Privacy screens (fragment_you, activity_privacy): a
+    <!-- The You and Privacy screens (fragment_you, fragment_privacy): a
          serif title over cream, uppercase section headings, and white cards of rows. -->
     <style name="TextAppearance.HoldMyTrack.ScreenTitle" parent="TextAppearance.HoldMyTrack.TitleLarge">
         <item name="android:textSize">30sp</item>
@@ -831,13 +831,12 @@
         <item name="android:textColor">@color/hmt_ink_secondary</item>
     </style>
 
-    <!-- A row's icon: 36dp, the tinted tile, the icon in the secondary ink. -->
-    <style name="Widget.HoldMyTrack.IconTile" parent="">
+    <!-- A You or Privacy row's icon: 24dp and bare in a 36dp slot, the secondary ink, as iOS's. -->
+    <style name="Widget.HoldMyTrack.RowLeadIcon" parent="">
         <item name="android:layout_width">36dp</item>
         <item name="android:layout_height">36dp</item>
         <item name="android:layout_marginEnd">@dimen/hmt_space_16</item>
-        <item name="android:background">@drawable/bg_type_tile</item>
-        <item name="android:padding">@dimen/hmt_space_8</item>
+        <item name="android:padding">6dp</item>
         <item name="android:importantForAccessibility">no</item>
         <item name="tint">@color/hmt_ink_secondary</item>
     </style>

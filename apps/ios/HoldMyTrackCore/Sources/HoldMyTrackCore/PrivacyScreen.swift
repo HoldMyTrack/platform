@@ -22,7 +22,7 @@ public enum PrivacyScreen {
 }
 
 /// What Download your data says for each state of the export (root docs/SPEC.md FR-1.13), as
-/// Android's DataExportActivity.
+/// Android's DataExportFragment.
 public enum DataExportText {
     public enum Status: Equatable, Sendable {
         /// Nothing requested: no line.

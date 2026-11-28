@@ -60,7 +60,7 @@ Where the Android app differs from what both apps do (`apps/docs/SPEC.md`), and 
 
 ### FR-2.9 The bottom bar
 
-- Back from another tab goes to Tracks, from Sync to Library, and from Tracks leaves the app.
+- Back from another tab goes to Tracks, from Sync to Library, and from Tracks leaves the app. On a page opened from You, Back first returns to the page under it, then to You.
 - Delete account also deletes the account's Health Connect switch and last read.
 
 ### FR-2.10 Photos

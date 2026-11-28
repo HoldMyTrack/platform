@@ -303,7 +303,14 @@ final class YouViewController: UITableViewController {
         numbers.accessibilityIdentifier = "youNumbers"
         let link = Controls.label(String(localized: "you.graphLink", defaultValue: "Track graph & trends", comment: "The You tab: the link to the track graph."),
                                   font: Typeface.sans(DesignTokens.Text.md, weight: DesignTokens.Weight.semibold, relativeTo: .body), color: UIColor(resource: .accent))
-        let bottom = UIStackView(arrangedSubviews: [RecentWeeksView(levels: weeks), UIView(), link])
+        // With a ›, as Android's.
+        let chevron = UIImageView(image: Controls.icon(UIImage(resource: .chevronRight), size: 16))
+        chevron.tintColor = UIColor(resource: .accent)
+        chevron.setContentHuggingPriority(.required, for: .horizontal)
+        let linkRow = UIStackView(arrangedSubviews: [link, chevron])
+        linkRow.alignment = .center
+        linkRow.spacing = DesignTokens.Space.s4
+        let bottom = UIStackView(arrangedSubviews: [RecentWeeksView(levels: weeks), UIView(), linkRow])
         bottom.alignment = .center
         bottom.spacing = DesignTokens.Space.s12
         return Controls.column([numbers, bottom], spacing: DesignTokens.Space.s12)
@@ -370,15 +377,7 @@ final class YouViewController: UITableViewController {
     /// Small bold capitals, spaced, as Android's section labels.
     override func tableView(_ tableView: UITableView, willDisplayHeaderView view: UIView, forSection section: Int) {
         guard let header = view as? UITableViewHeaderFooterView, let title = self.tableView(tableView, titleForHeaderInSection: section) else { return }
-        var config = UIListContentConfiguration.groupedHeader()
-        config.attributedText = NSAttributedString(string: title.localizedUppercase, attributes: [
-            .font: Typeface.sans(DesignTokens.Text.xs, weight: DesignTokens.Weight.bold, relativeTo: .caption2),
-            .foregroundColor: UIColor(resource: .inkSecondary),
-            .kern: 0.7,
-        ])
-        header.contentConfiguration = config
-        // Read as the word, not spelled out as capitals.
-        header.accessibilityLabel = title
+        Controls.styleSectionHeader(header, title: title)
     }
 
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
@@ -442,7 +441,7 @@ final class YouViewController: UITableViewController {
         case .language:
             (config.text, config.image, cell.accessibilityIdentifier) = (String(localized: "Language"), UIImage(resource: .globe), "youLanguage")
             config.secondaryText = Locale.current.localizedString(forLanguageCode: AppLanguage.current)?.localizedCapitalized
-        case .tour: (config.text, config.image, cell.accessibilityIdentifier) = (String(localized: "you.tour", defaultValue: "Take a tour", comment: "The You tab: start the tour again."), UIImage(resource: .navigation), "youTour")
+        case .tour: (config.text, config.image, cell.accessibilityIdentifier) = (String(localized: "you.tour", defaultValue: "Take a tour", comment: "The You tab: start the tour again."), UIImage(resource: .circleHelp), "youTour")
         case .web:
             host(webTiles(width: rowWidth(cell)), in: cell)
             cell.accessoryType = .none

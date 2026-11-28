@@ -606,7 +606,7 @@
     <string name="photos_zoom_fit">Fit to screen</string>
     <string name="photos_unavailable">Couldn\'t load this photo.</string>
 
-    <!-- Private locations: the Privacy screen and the editor on the map (privacy/PrivacyActivity.kt, panel/PrivateLocationEditor.kt), after the web's private.* messages. -->
+    <!-- Private locations: the Privacy screen and the editor on the map (privacy/PrivacyFragment.kt, panel/PrivateLocationEditor.kt), after the web's private.* messages. -->
     <string name="private_subtitle">Tracks never start or end inside these circles — the part inside is clipped off every track, so nobody can trace a track back to your door.</string>
     <string name="panel_private_title">Private locations</string>
     <string name="private_none">None yet.</string>

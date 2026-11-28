@@ -17,7 +17,7 @@ final class PrivacyViewController: UITableViewController {
     private var hidden: Int?
 
     private enum Section: Int, CaseIterable { case locations, keeps, data }
-    private enum Row { case location(PrivateLocation), note(String, failed: Bool), add, keep(String, ImageResource), download, policy }
+    private enum Row { case location(PrivateLocation), note(String, failed: Bool), add, keep(String), download, policy }
 
     init(flow: AppFlow, account: Account) {
         self.flow = flow
@@ -89,9 +89,9 @@ final class PrivacyViewController: UITableViewController {
             return locations.map(Row.location) + (note.map { [Row.note($0.text, failed: $0.failed)] } ?? []) + (PrivacyScreen.offersAdd(demo: account.isDemo) ? [.add] : [])
         case .keeps:
             return [
-                .keep(String(localized: "privacy.keepsMap", defaultValue: "Nobody else sees your map.", comment: "What HoldMyTrack keeps: the map is yours."), .eyeOff),
-                .keep(String(localized: "privacy.keepsHealth", defaultValue: "No heart rate or other health data is ever read or stored.", comment: "What HoldMyTrack keeps: no health data."), .shield),
-                .keep(String(localized: "privacy.keepsPhotos", defaultValue: "Photos are kept as a resized copy, never the original.", comment: "What HoldMyTrack keeps: photos."), .camera),
+                .keep(String(localized: "privacy.keepsMap", defaultValue: "Nobody else sees your map.", comment: "What HoldMyTrack keeps: the map is yours.")),
+                .keep(String(localized: "privacy.keepsHealth", defaultValue: "No heart rate or other health data is ever read or stored.", comment: "What HoldMyTrack keeps: no health data.")),
+                .keep(String(localized: "privacy.keepsPhotos", defaultValue: "Photos are kept as a resized copy, never the original.", comment: "What HoldMyTrack keeps: photos.")),
             ]
         case .data:
             return (PrivacyScreen.offersDownload(demo: account.isDemo) ? [.download] : []) + [.policy]
@@ -106,6 +106,12 @@ final class PrivacyViewController: UITableViewController {
         case .keeps: String(localized: "privacy.keepsTitle", defaultValue: "What HoldMyTrack keeps", comment: "Privacy: the section of what's kept and what isn't.")
         case .data: String(localized: "privacy.yourData", defaultValue: "Your data", comment: "Privacy: the section with the download and the policy.")
         }
+    }
+
+    /// Small bold capitals, as You's.
+    override func tableView(_ tableView: UITableView, willDisplayHeaderView view: UIView, forSection section: Int) {
+        guard let header = view as? UITableViewHeaderFooterView, let title = self.tableView(tableView, titleForHeaderInSection: section) else { return }
+        Controls.styleSectionHeader(header, title: title)
     }
 
     /// Under the locations: how many tracks they hide entirely, and that a change reprocesses.
@@ -159,12 +165,13 @@ final class PrivacyViewController: UITableViewController {
             config.image = UIImage(resource: .plus)
             config.imageProperties.tintColor = UIColor(resource: .accent)
             cell.accessibilityIdentifier = "addLocation"
-        case .keep(let text, let icon):
+        case .keep(let text):
             config = UIListContentConfiguration.cell()
             config.text = text
             config.textProperties.font = Typeface.sans(DesignTokens.Text.md)
-            config.image = UIImage(resource: icon)
-            config.imageProperties.tintColor = UIColor(resource: .inkSecondary)
+            // A green check, as Android's.
+            config.image = UIImage(resource: .check)
+            config.imageProperties.tintColor = UIColor(resource: .success)
             cell.selectionStyle = .none
         case .download:
             config.text = String(localized: "Download your data")

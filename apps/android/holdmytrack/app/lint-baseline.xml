@@ -84,8 +84,8 @@
         errorLine1="                &lt;LinearLayout"
         errorLine2="                 ~~~~~~~~~~~~">
         <location
-            file="src/main/res/layout/activity_privacy.xml"
-            line="65"
+            file="src/main/res/layout/fragment_privacy.xml"
+            line="74"
             column="18"/>
     </issue>
 
@@ -311,17 +311,6 @@
 
     <issue
         id="UseKtx"
-        message="Use the KTX extension function `ViewGroup.isEmpty` instead?"
-        errorLine1="        if (rows.childCount == 0) showNote(getString(R.string.panel_loading))"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/dev/holdmytrack/android/privacy/PrivacyActivity.kt"
-            line="64"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
         message="Use the KTX extension property `View.isVisible` instead?"
         errorLine1="        get() = editor.visibility == View.VISIBLE"
         errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
@@ -439,28 +428,6 @@
             file="src/main/kotlin/dev/holdmytrack/android/sync/WaitingStore.kt"
             line="172"
             column="9"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `String.toUri` instead?"
-        errorLine1="        val base = Uri.parse(BuildConfig.API_BASE_URL)"
-        errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/dev/holdmytrack/android/web/WebPageActivity.kt"
-            line="177"
-            column="20"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `String.toUri` instead?"
-        errorLine1="            if (route(Uri.parse(url), post)) {"
-        errorLine2="                      ~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/dev/holdmytrack/android/web/WebPageActivity.kt"
-            line="239"
-            column="23"/>
     </issue>
 
     <issue
