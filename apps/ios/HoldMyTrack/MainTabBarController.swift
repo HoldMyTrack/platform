@@ -19,6 +19,9 @@ final class MainTabBarController: UITabBarController, UITabBarControllerDelegate
     /// Imports that failed on the server's side, shown as they're found (ImportFailureAlert).
     private let importFailures: ImportFailureAlert
     private let recordButton = RecordButton()
+    /// The bar's surface down to the screen's edge: in landscape UIKit lifts the bar above the
+    /// home indicator, and the map would show in the gap.
+    private let barFloor = UIView()
     /// Whether the leftover check has run for this screen, once on its first appearance.
     private var leftoverChecked = false
     /// The Live Activity's Stop question while it's up, taken down when the recording ends otherwise.
@@ -223,6 +226,7 @@ final class MainTabBarController: UITabBarController, UITabBarControllerDelegate
         // An editor or the export over the map has the screen: no tab or recording starts under it.
         map.onBottomBar = { [weak self] shown in
             self?.tabBar.isHidden = !shown
+            self?.view.setNeedsLayout()
             self?.recordButton.isHidden = !shown
         }
         recorder.format = PanelFormat(account: account)
@@ -253,6 +257,17 @@ final class MainTabBarController: UITabBarController, UITabBarControllerDelegate
         super.viewDidLayoutSubviews()
         let bar = tabBar.convert(tabBar.bounds, to: view)
         let items = bar.height - tabBar.safeAreaInsets.bottom
+        if let holder = tabBar.superview {
+            if barFloor.superview !== holder {
+                barFloor.backgroundColor = UIColor(resource: .surface)
+                barFloor.isUserInteractionEnabled = false
+                holder.insertSubview(barFloor, belowSubview: tabBar)
+            }
+            let edge = tabBar.frame
+            barFloor.frame = CGRect(x: edge.minX, y: edge.maxY, width: edge.width, height: max(0, holder.bounds.maxY - edge.maxY))
+            // Only under a bar in view: hidden, or slid off the screen, it leaves no strip.
+            barFloor.isHidden = tabBar.isHidden || edge.minY >= holder.bounds.maxY
+        }
         let side = RecordButton.side
         recordButton.frame = CGRect(x: bar.midX - side / 2, y: bar.minY + items / 2 - side / 2, width: side, height: side)
     }

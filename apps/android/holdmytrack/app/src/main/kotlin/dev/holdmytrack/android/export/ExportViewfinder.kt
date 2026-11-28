@@ -5,8 +5,10 @@ import android.content.ClipData
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.PointF
 import android.net.Uri
 import android.os.Handler
@@ -26,21 +28,22 @@ import androidx.core.content.edit
 import androidx.core.graphics.scale
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.doOnNextLayout
 import com.google.android.material.button.MaterialButton
 import dev.holdmytrack.android.R
 import dev.holdmytrack.android.map.PhotoMarkers
 import dev.holdmytrack.android.net.HoldMyTrackApi
 import dev.holdmytrack.android.photos.PhotoClusters
 import dev.holdmytrack.android.photos.ScreenPoint
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.util.concurrent.Executors
+import org.json.JSONObject
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
-import org.json.JSONObject
-import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
-import java.util.concurrent.Executors
 
 /**
  * The map image export (`apps/docs/SPEC.md` FR-2.11, `IMPLEMENTATION.md` §3.5): the
@@ -117,9 +120,15 @@ class ExportViewfinder(
         val offered = ExportStatsRules.offered(checked(), tripId())
         statsCheck.isChecked = offered && prefs.getBoolean(KEY_SHOW_STATS, false)
         setStatsEnabled(offered)
+        statsInWords = true
+        barInWords = 0
+        renderStatsButton()
         statsCheck.addOnCheckedChangeListener { _, on ->
             prefs.edit { putBoolean(KEY_SHOW_STATS, on) }
+            renderStatsButton()
             askStats()
+            // The ✓ changes the bar's width: centred again, and words or icon decided again.
+            replaceAfterLayout()
         }
         view.findViewById<View>(R.id.export_stats_box).setOnClickListener {
             if (!statsCheck.isEnabled && !busy) Toast.makeText(context, R.string.export_show_stats_hint, Toast.LENGTH_SHORT).show()
@@ -196,12 +205,66 @@ class ExportViewfinder(
         toolbar.post { if (isOpen) placeAround() }
     }
 
+    /** Whether Show stats shows its words ([fitStats]). */
+    private var statsInWords = true
+
+    /** The toolbar's width last measured with Show stats in words. */
+    private var barInWords = 0
+
+    /** Show stats in words, a ✓ before them while on, as iOS's; or its chart icon alone, filled
+     *  while on. */
+    private fun renderStatsButton() {
+        val on = statsCheck.isChecked
+        if (statsInWords) {
+            statsCheck.text = context.getString(R.string.export_show_stats)
+            statsCheck.setIconResource(if (on) R.drawable.ic_check else 0)
+            statsCheck.iconPadding = (4 * density).toInt()
+            statsCheck.backgroundTintList = ColorStateList.valueOf(Color.TRANSPARENT)
+            statsCheck.iconTint = ColorStateList.valueOf(context.getColor(R.color.hmt_ink))
+            statsCheck.contentDescription = null
+            statsCheck.tooltipText = null
+        } else {
+            statsCheck.text = null
+            statsCheck.setIconResource(R.drawable.ic_chart)
+            statsCheck.iconPadding = 0
+            statsCheck.backgroundTintList = context.getColorStateList(R.color.map_mode_bg)
+            statsCheck.iconTint = context.getColorStateList(R.color.map_mode_text)
+            statsCheck.contentDescription = context.getString(R.string.export_show_stats)
+            statsCheck.tooltipText = context.getString(R.string.export_show_stats)
+        }
+        fadeStats()
+    }
+
+    /** The toolbar placed again once it's laid out at the width its buttons now give it. */
+    private fun replaceAfterLayout() {
+        toolbar.requestLayout()
+        toolbar.doOnNextLayout { if (isOpen) placeAround() }
+    }
+
+    /** Show stats in words where the toolbar with them fits beside the window
+     *  ([Viewfinder.statsInWords]), its icon alone where it doesn't. */
+    private fun fitStats(room: Int) {
+        if (statsInWords && toolbar.width > 0) barInWords = toolbar.width
+        val words = Viewfinder.statsInWords(barInWords, room)
+        if (words == statsInWords) return
+        statsInWords = words
+        renderStatsButton()
+        replaceAfterLayout()
+    }
+
     /** A disabled view that is still clickable keeps its taps, so the toggle stops being clickable
      *  too and a tap reaches its frame, which says why it's disabled. */
     private fun setStatsEnabled(enabled: Boolean) {
         statsCheck.isEnabled = enabled
         statsCheck.isClickable = enabled
         statsCheck.isLongClickable = enabled
+        fadeStats()
+    }
+
+    /** In words, a disabled Show stats is faded to half, as iOS's, during a capture too: the
+     *  outlined style's ink doesn't dim on its own. The icon's tints dim it already. */
+    private fun fadeStats() {
+        statsCheck.alpha = if (statsInWords && !statsCheck.isEnabled) 0.5f else 1f
     }
 
     /** The stats card for the image as it is now framed, or none (`ExportStatsRules.request`). */
@@ -234,6 +297,7 @@ class ExportViewfinder(
         val box = frame.window
         val gap = 8 * density
         val side = 8 * density
+        fitStats((host.width - 2 * side).toInt())
         toolbar.x = (box.centerX - toolbar.width / 2f).coerceIn(side, (host.width - toolbar.width - side).coerceAtLeast(side))
         toolbar.y = box.y - toolbar.height - gap
         sizeLine.x = box.centerX - sizeLine.width / 2f

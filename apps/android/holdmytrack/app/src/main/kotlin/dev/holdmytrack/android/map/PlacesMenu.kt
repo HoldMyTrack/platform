@@ -28,7 +28,8 @@ class PlacesMenu(
 ) {
     private val res = button.resources
     private var master: MaterialSwitch? = null
-    private val popup = MenuPopup(button.parent as View, Gravity.END, capHeld = true, build = ::build, onClosed = { master = null })
+    private var masterHint: TextView? = null
+    private val popup = MenuPopup(button.parent as View, Gravity.END, capHeld = true, build = ::build, onClosed = { master = null; masterHint = null })
 
     init {
         button.setOnClickListener {
@@ -45,8 +46,8 @@ class PlacesMenu(
         master?.let {
             it.isChecked = shown()
             it.isEnabled = look.switchEnabled
-            it.tooltipText = if (look.switchEnabled) null else res.getString(R.string.places_master_empty)
         }
+        masterHint?.isVisible = !look.switchEnabled
         button.isChecked = look.filled
         count.isVisible = look.badge
         count.alpha = look.badgeAlpha
@@ -66,6 +67,7 @@ class PlacesMenu(
     @SuppressLint("InflateParams") // A popup's content has no parent to inflate against.
     private fun build(): View {
         val content = LayoutInflater.from(button.context).inflate(R.layout.popup_places, null)
+        masterHint = content.findViewById(R.id.places_master_hint)
         master = content.findViewById<MaterialSwitch>(R.id.places_master).apply {
             setOnClickListener {
                 onShown(isChecked)

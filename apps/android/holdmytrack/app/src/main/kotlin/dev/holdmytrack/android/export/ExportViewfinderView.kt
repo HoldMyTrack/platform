@@ -11,6 +11,7 @@ import android.graphics.RectF
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
+import dev.holdmytrack.android.R
 import kotlin.math.hypot
 
 /**
@@ -72,7 +73,8 @@ class ExportViewfinderView @JvmOverloads constructor(context: Context, attrs: At
         style = Paint.Style.STROKE
         strokeWidth = 4 * density
         strokeCap = Paint.Cap.SQUARE
-        color = Color.WHITE
+        // The accent, as iOS draws them.
+        color = context.getColor(R.color.hmt_accent)
         setShadowLayer(1.5f * density, 0f, 0f, Color.argb(128, 0, 0, 0))
     }
     private val cardPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)

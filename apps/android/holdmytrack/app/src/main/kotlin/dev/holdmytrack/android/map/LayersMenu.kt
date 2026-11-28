@@ -42,7 +42,8 @@ class LayersMenu(
 ) {
     private val res = button.resources
     private var master: MaterialSwitch? = null
-    private val popup = MenuPopup(button.parent as View, Gravity.END, capHeld = true, build = ::build, onClosed = { master = null })
+    private var masterHint: TextView? = null
+    private val popup = MenuPopup(button.parent as View, Gravity.END, capHeld = true, build = ::build, onClosed = { master = null; masterHint = null })
 
     init {
         button.setOnClickListener {
@@ -61,8 +62,8 @@ class LayersMenu(
         master?.let {
             it.isChecked = shown()
             it.isEnabled = look.switchEnabled
-            it.tooltipText = if (look.switchEnabled) null else res.getString(R.string.layers_master_empty)
         }
+        masterHint?.isVisible = !look.switchEnabled
         button.isChecked = look.filled
         count.isVisible = look.badge
         count.alpha = look.badgeAlpha
@@ -89,6 +90,7 @@ class LayersMenu(
         val content = LayoutInflater.from(button.context).inflate(R.layout.popup_layers, null)
 
         // A click, not a checked-change listener: render() sets the switch from the saved choice.
+        masterHint = content.findViewById(R.id.layers_master_hint)
         master = content.findViewById<MaterialSwitch>(R.id.layers_master).apply {
             setOnClickListener {
                 onShown(isChecked)
