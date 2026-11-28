@@ -173,7 +173,7 @@ Recording is separate from Health Connect sync, so Health Connect's foreground r
 | **Safe interruption** | A cancelled read leaves what was kept; a cancelled run is known to the server at the next read (FR-3.2, FR-3.4). |
 | **Idempotency** | Syncing a Health Connect record twice makes one track, keyed on its own id (`docs/SPEC.md` FR-3.4). |
 | **Language** | English or Russian by the per-app language, else the phone's, else English; sent as `Accept-Language` (`docs/SPEC.md` FR-12.1). |
-| **Accessibility** | Every control is labelled for TalkBack and at least 48 dp; at 1.3× font size and up, rows that no longer fit stack. |
+| **Accessibility** | Every control is labelled for TalkBack and at least 48 dp. |
 | **Orientation** | Works in landscape with no control under the navigation bar or a cutout; the camera survives rotation (FR-2.3). |
 
 ## 9. Known Limitations & Out-of-Scope Items

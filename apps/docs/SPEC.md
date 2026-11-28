@@ -328,6 +328,7 @@ Nothing the app keeps on the phone goes into a backup or moves to a new phone: u
 | **Nothing sent unasked** | Only what the user chose reaches the server; nothing is ticked when a list shows (FR-3). |
 | **Idempotency** | Sending a recording twice makes one track, keyed on its own id (`docs/SPEC.md` FR-3.4). |
 | **Version gate** | Every request names the build in its User-Agent, so the server can turn away an old one (`docs/SPEC.md` §1.4). |
+| **Large text and long words** | A row whose parts don't fit side by side at the phone's text size and language stacks rather than break a word, and from 1.3× the default size these rows always stack. |
 
 ## 9. Known Limitations & Out-of-Scope Items
 

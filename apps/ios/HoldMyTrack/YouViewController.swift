@@ -174,8 +174,21 @@ final class YouViewController: UITableViewController {
         }
     }
 
+    /// The table's width the rows were last laid out for: the numbers, Theme and the tiles stack by it.
+    private var rowsWidth: CGFloat = 0
+
+    /// A laid-out row's content width and side margin, which a cell only has once the table has
+    /// placed it: the numbers, Theme and the tiles stack by them (RowStacks). Nil until a row
+    /// shows, and again when the table's width changes.
+    private var rowMetrics: (width: CGFloat, margin: CGFloat)?
+
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        if tableView.bounds.width != rowsWidth {
+            rowsWidth = tableView.bounds.width
+            rowMetrics = nil
+            tableView.reloadData()
+        }
         for view in [tableView.tableHeaderView, tableView.tableFooterView].compactMap({ $0 }) {
             let size = view.systemLayoutSizeFitting(CGSize(width: tableView.bounds.width, height: 0), withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel)
             if abs(view.frame.height - size.height) > 0.5 {
@@ -246,15 +259,22 @@ final class YouViewController: UITableViewController {
 
     /// The numbers' half: Tracks, Distance, Active days and Longest streak, the recent weeks
     /// and the link to Track graph & trends.
-    private func statsView() -> UIView {
+    private func statsView(width: CGFloat) -> UIView {
         let format = PanelFormat(account: account)
+        let captionFont = Typeface.sans(DesignTokens.Text.xs, relativeTo: .caption2)
+        // Each number's narrowest unbroken width: its caption's widest word, the caption wrapping
+        // between words; the number shrinks to fit (minimumScaleFactor).
+        var widths: [Double] = []
         func stat(_ label: String, _ value: String?) -> UIView {
+            widths.append(Double(Self.widestWord(label, captionFont)))
             let number = Controls.label(value ?? "—", font: Typeface.sans(DesignTokens.Text.xl, weight: DesignTokens.Weight.semibold, relativeTo: .title3), color: UIColor(resource: .ink))
             number.adjustsFontSizeToFitWidth = true
             number.minimumScaleFactor = 0.6
             number.numberOfLines = 1
-            let caption = Controls.label(label, font: Typeface.sans(DesignTokens.Text.xs, relativeTo: .caption2), color: UIColor(resource: .inkSecondary))
-            caption.numberOfLines = 2
+            let caption = Controls.label(label, font: captionFont, color: UIColor(resource: .inkSecondary))
+            // As many lines as its words need, as Android's: a cap would cut a caption whose every
+            // word fits its quarter.
+            caption.numberOfLines = 0
             let column = Controls.column([number, caption], spacing: 2)
             column.isAccessibilityElement = true
             column.accessibilityLabel = "\(label), \(value ?? "—")"
@@ -268,14 +288,15 @@ final class YouViewController: UITableViewController {
             row.spacing = DesignTokens.Space.s8
             return row
         }
-        // Four across, or two rows of two when the text is large, as Android's.
+        // Four across, or two rows of two when the text is large or a caption's word doesn't fit
+        // its quarter, as Android's.
         let numbers = UIStackView(arrangedSubviews: [
             pair(stat(String(localized: "you.tracks", defaultValue: "Tracks", comment: "The You tab's numbers: how many tracks."), t.map { format.count($0.count) }),
                  stat(String(localized: "you.distance", defaultValue: "Distance", comment: "The You tab's numbers: the distance of them all."), t.map { format.totalDistance($0.distanceMeters) })),
             pair(stat(String(localized: "you.activeDays", defaultValue: "Active days", comment: "The You tab's numbers: days with a track."), t.map { format.count($0.activeDays) }),
                  stat(String(localized: "you.longestStreak", defaultValue: "Longest streak", comment: "The You tab's numbers: the most days in a row with a track."), t.map { format.count($0.longestStreakDays) })),
         ])
-        numbers.axis = largeText ? .vertical : .horizontal
+        numbers.axis = largeText || RowStacks.stacks(widths: widths, gap: DesignTokens.Space.s8, available: width, shares: .equal) ? .vertical : .horizontal
         let stacked = numbers.axis == .vertical
         numbers.distribution = stacked ? .fill : .fillEqually
         numbers.spacing = stacked ? DesignTokens.Space.s12 : DesignTokens.Space.s8
@@ -379,7 +400,7 @@ final class YouViewController: UITableViewController {
             cell.accessibilityIdentifier = "youSettings"
             return cell
         case .profile:
-            host(statsView(), in: cell)
+            host(statsView(width: rowWidth(cell)), in: cell)
             cell.accessoryType = .none
             cell.accessibilityIdentifier = "youProfile"
             return cell
@@ -395,14 +416,25 @@ final class YouViewController: UITableViewController {
             (config.text, config.image, cell.accessibilityIdentifier) = (String(localized: "Theme"), UIImage(resource: .contrast), "youTheme")
             cell.accessoryType = .none
             cell.selectionStyle = .none
-            guard largeText else {
-                cell.accessoryView = themeControl()
+            let control = themeControl()
+            // The label's narrowest unbroken width: laid out as the cell lays it, icon and padding
+            // included, holding only its widest word.
+            var widest = config
+            widest.text = Self.widestWordText(config.text ?? "", config.textProperties.font)
+            widest.directionalLayoutMargins = .zero
+            let labelWidth = UIListContentView(configuration: widest).systemLayoutSizeFitting(
+                CGSize(width: UIView.layoutFittingExpandedSize.width, height: 0),
+                withHorizontalFittingPriority: .fittingSizeLevel, verticalFittingPriority: .fittingSizeLevel).width
+            let fits = !RowStacks.stacks(widths: [labelWidth, control.intrinsicContentSize.width], gap: rowMargin,
+                                         available: rowWidth(cell), shares: .natural)
+            guard largeText || !fits else {
+                cell.accessoryView = control
                 break
             }
-            // Large text: the label over the control, as Android stacks it, so neither squeezes the other.
+            // Large text, or a language whose labels don't fit beside it: the label over the control,
+            // as Android stacks it, so neither squeezes the other.
             config.directionalLayoutMargins = .zero
             let label = UIListContentView(configuration: config)
-            let control = themeControl()
             host(Controls.column([label, control], spacing: DesignTokens.Space.s8), in: cell)
             // The label and each segment reachable on their own, as beside the label the control is.
             cell.accessibilityElements = [label, control]
@@ -412,7 +444,7 @@ final class YouViewController: UITableViewController {
             config.secondaryText = Locale.current.localizedString(forLanguageCode: AppLanguage.current)?.localizedCapitalized
         case .tour: (config.text, config.image, cell.accessibilityIdentifier) = (String(localized: "you.tour", defaultValue: "Take a tour", comment: "The You tab: start the tour again."), UIImage(resource: .navigation), "youTour")
         case .web:
-            host(webTiles(), in: cell)
+            host(webTiles(width: rowWidth(cell)), in: cell)
             cell.accessoryType = .none
             cell.selectionStyle = .none
             cell.accessibilityIdentifier = "youWeb"
@@ -434,9 +466,44 @@ final class YouViewController: UITableViewController {
 
     /// Whether the text is large enough that rows laid out for the default size stack (the shared
     /// largeText rule): You's numbers two by two, Theme's control under its label, the tiles one
-    /// above another.
+    /// above another. Theme and the tiles also stack when they don't fit (RowStacks).
     private var largeText: Bool {
         LargeText.isOn(scale: Double(UIFontMetrics(forTextStyle: .body).scaledValue(for: 100, compatibleWith: traitCollection) / 100))
+    }
+
+    /// text's widest word in font: the narrowest text that wraps between words can be.
+    private static func widestWord(_ text: String, _ font: UIFont) -> CGFloat {
+        (widestWordText(text, font) as NSString).size(withAttributes: [.font: font]).width
+    }
+
+    private static func widestWordText(_ text: String, _ font: UIFont) -> String {
+        text.split(whereSeparator: \.isWhitespace).map(String.init)
+            .max { ($0 as NSString).size(withAttributes: [.font: font]).width < ($1 as NSString).size(withAttributes: [.font: font]).width } ?? text
+    }
+
+    /// The width a row's content has: the table's, less the inset-grouped section's margins and
+    /// the cell's own.
+    private func rowWidth(_ cell: UITableViewCell) -> CGFloat {
+        if let rowMetrics { return rowMetrics.width }
+        // Until a row has shown: the cell, not yet placed, has UIKit's default margins.
+        let margins = cell.contentView.directionalLayoutMargins
+        return tableView.bounds.width - tableView.layoutMargins.left - tableView.layoutMargins.right - margins.leading - margins.trailing
+    }
+
+    /// The gap a row keeps between its content and an accessory: its side margin once laid out.
+    private var rowMargin: CGFloat { rowMetrics?.margin ?? DesignTokens.Space.s16 }
+
+    /// A row with no accessory, placed, gives the real content width and margin; when they differ
+    /// from what the rows were built with, the rows are built again once with them.
+    override func tableView(_ tableView: UITableView, willDisplay cell: UITableViewCell, forRowAt indexPath: IndexPath) {
+        guard cell.accessoryType == .none, cell.accessoryView == nil else { return }
+        cell.layoutIfNeeded()
+        let measured = (width: cell.contentView.layoutMarginsGuide.layoutFrame.width, margin: cell.contentView.directionalLayoutMargins.trailing)
+        guard measured.width > 0 else { return }
+        if let known = rowMetrics, abs(known.width - measured.width) < 0.5, abs(known.margin - measured.margin) < 0.5 { return }
+        rowMetrics = measured
+        // After this pass: a reload inside willDisplay would rebuild the cell being shown.
+        DispatchQueue.main.async { [weak self] in self?.tableView.reloadData() }
     }
 
     /// A custom row's content inside its cell's margins.
@@ -465,8 +532,9 @@ final class YouViewController: UITableViewController {
         return control
     }
 
-    /// About, Help and Contacts side by side, as Android's tiles, stacked when the text is large.
-    private func webTiles() -> UIView {
+    /// About, Help and Contacts side by side, as Android's tiles, stacked when the text is large or
+    /// the widest title doesn't fit its third of [width].
+    private func webTiles(width: CGFloat) -> UIView {
         func tile(_ title: String, _ icon: ImageResource, id: String, _ run: @escaping () -> Void) -> UIButton {
             var config = UIButton.Configuration.tinted()
             config.image = Controls.icon(UIImage(resource: icon), size: 20)
@@ -482,19 +550,22 @@ final class YouViewController: UITableViewController {
             button.accessibilityIdentifier = id
             return button
         }
-        let row = UIStackView(arrangedSubviews: [
+        let tiles = [
             tile(String(localized: "About"), .info, id: "youAbout") { [weak self] in
                 guard let self else { return }
                 self.navigationController?.pushViewController(WebPageViewController(flow: self.flow, page: .about), animated: true)
             },
             tile(String(localized: "Help"), .circleHelp, id: "youHelp") { [weak self] in self?.browse("/help") },
             tile(String(localized: "Contacts"), .mail, id: "youContacts") { [weak self] in self?.browse("/contacts") },
-        ])
-        // Large text: one above another, full width and closer together, as Android stacks them,
-        // so no word breaks.
-        row.axis = largeText ? .vertical : .horizontal
+        ]
+        let row = UIStackView(arrangedSubviews: tiles)
+        // Large text, or a title too wide for its third: one above another, full width and closer
+        // together, as Android stacks them, so no word breaks.
+        let stacked = largeText || RowStacks.stacks(widths: tiles.map { Double($0.intrinsicContentSize.width) },
+                                                    gap: DesignTokens.Space.s8, available: width, shares: .equal)
+        row.axis = stacked ? .vertical : .horizontal
         row.distribution = .fillEqually
-        row.spacing = largeText ? DesignTokens.Space.s4 : DesignTokens.Space.s8
+        row.spacing = stacked ? DesignTokens.Space.s4 : DesignTokens.Space.s8
         return row
     }
 
