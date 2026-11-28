@@ -4,10 +4,12 @@ import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.graphics.Rect
 import android.location.Location
 import android.location.LocationManager
 import android.location.provider.ProviderProperties
 import android.os.SystemClock
+import android.view.View
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
@@ -21,6 +23,9 @@ import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import dev.holdmytrack.android.MainActivity
 import dev.holdmytrack.android.net.Session
+import dev.holdmytrack.android.R
+import dev.holdmytrack.android.tour.TourCard
+import dev.holdmytrack.android.tour.TourSeen
 import dev.holdmytrack.android.tour.TourStore
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
@@ -90,9 +95,9 @@ fun expect(message: String, holds: Boolean) {
     if (!holds) fail(message)
 }
 
-/** Whether [holds] comes true within the timeout, asked every quarter second. */
-fun waitUntil(holds: () -> Boolean): Boolean {
-    val deadline = SystemClock.uptimeMillis() + TIMEOUT_MS
+/** Whether [holds] comes true within [timeoutMs], asked every quarter second. */
+fun waitUntil(timeoutMs: Long = TIMEOUT_MS, holds: () -> Boolean): Boolean {
+    val deadline = SystemClock.uptimeMillis() + timeoutMs
     while (true) {
         if (holds()) return true
         if (SystemClock.uptimeMillis() > deadline) return false
@@ -111,6 +116,29 @@ fun count(selector: BySelector, n: Int): Boolean = waitUntil { device.findObject
 fun checkedTiles(): BySelector = id("track_tile_target").descStartsWith("Uncheck ")
 
 fun checkedRows(): Int = device.findObjects(checkedTiles()).size
+
+/** View [id]'s bounds on screen, read in the app: UI Automator doesn't list a Material slider. */
+fun boundsInApp(id: Int): Rect {
+    val bounds = Rect()
+    instrumentation.runOnMainSync {
+        val main = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
+            .filterIsInstance<MainActivity>().singleOrNull() ?: return@runOnMainSync
+        main.findViewById<View>(id)?.getGlobalVisibleRect(bounds)
+    }
+    expect("on screen: ${context.resources.getResourceEntryName(id)}", !bounds.isEmpty)
+    return bounds
+}
+
+/** Every listed row unchecked, those scrolled off too, through the master checkbox: it clears
+ *  whenever any row is checked (`ToolbarRules.masterTap`). */
+fun uncheckAll() {
+    expandSheet()
+    val clears = context.getString(R.string.panel_uncheck_all)
+    val master = id("panel_check_all")
+    if (need(master).contentDescription == clears) {
+        tapUntil({ still(master) }) { device.findObject(master)?.contentDescription?.let { it != clears } == true }
+    }
+}
 
 /** [selector] once it's on screen and its bounds have held for half a second, two readings in a
  *  row: a dialog sliding back down as the keyboard goes, or a layout that stalls for a dropped
@@ -181,16 +209,39 @@ fun resumedActivity(): Activity? {
 }
 
 /** Starts the app afresh, keeping whatever session it has, and returns once its new screen has
- *  replaced the old one: until then a query finds the old screen's views. */
-fun start() {
-    // The tour's offer would cover the map. The phone keeps whether it was offered, not the
-    // account (TourStore), so the flows mark it seen.
-    TourStore(context).let { it.save(it.load().copy(tour = true)) }
-    val before = resumedActivity()
+ *  replaced the old ones: until then a query finds an old screen's views. [tourSeen] false puts
+ *  the phone back to having shown no tour, offer or card. */
+fun start(tourSeen: Boolean = true) {
+    // The tour's offer and the first-time cards would cover the map. The phone keeps what it has
+    // shown, not the account (TourStore), so the flows mark them all seen.
+    TourStore(context).save(if (tourSeen) TourSeen(tour = true, cards = TourCard.entries.toSet()) else TourSeen())
+    // Every old screen finished first, not only the one on top, which may be Privacy or Sign in
+    // over the map: an old map's onStop, coming after a new one's onStart, would unhook what the
+    // new one has just hooked up, such as the recording service's listener.
+    val before = liveActivities()
+    instrumentation.runOnMainSync { before.forEach(Activity::finish) }
+    expect("the old screens gone", waitUntil { liveActivities().none { it in before } })
     context.startActivity(
         Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
     )
-    expect("the app started afresh", waitUntil { resumedActivity().let { it != null && it !== before } })
+    expect("the app started afresh", waitUntil { resumedActivity().let { it != null && it !in before } })
+}
+
+/** The app's activities not yet destroyed. */
+private fun liveActivities(): List<Activity> {
+    val live = mutableListOf<Activity>()
+    instrumentation.runOnMainSync {
+        val monitor = ActivityLifecycleMonitorRegistry.getInstance()
+        Stage.entries.filter { it != Stage.DESTROYED }.forEach { live += monitor.getActivitiesInStage(it) }
+    }
+    return live
+}
+
+/** Back from the home screen as from the launcher: the task the app left, not a new one. */
+fun comeBack() {
+    val launch = context.packageManager.getLaunchIntentForPackage(PACKAGE)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    context.startActivity(launch)
+    need(id("map_view"))
 }
 
 /** Taps [selector] until its screen goes, waiting out a sign-in each time: a tap that lands before
@@ -225,46 +276,91 @@ fun scrollTo(selector: BySelector) {
 }
 
 /** Opens the app signed in to [account], on the map, whoever it was left signed in as. */
-fun signIn(account: TestAccount) {
+fun signIn(account: TestAccount, tourSeen: Boolean = true) {
     instrumentation.runOnMainSync { Session.clear() }
-    start()
+    start(tourSeen)
     need(id("email").enabled(true)).text = account.email
     need(id("password")).text = account.password
     tapAway(id("submit"))
     need(id("panel_handle"))
 }
 
-/** Runs [block] while the GPS provider walks north from Cleveland's Public Square, a fix a second,
- *  ~11 m apart: an emulator recording needs a moving location, or Stop drops it. */
-fun walking(block: () -> Unit) {
-    val locations = context.getSystemService(LocationManager::class.java)
-    locations.addTestProvider(
-        LocationManager.GPS_PROVIDER, false, false, false, false, true, true, true,
-        ProviderProperties.POWER_USAGE_LOW, ProviderProperties.ACCURACY_FINE,
-    )
-    locations.setTestProviderEnabled(LocationManager.GPS_PROVIDER, true)
-    val walking = AtomicBoolean(true)
-    val walker = thread {
-        var step = 0
-        while (walking.get()) {
+/** Opens the app on the demo account, as [signIn] does for a test account. */
+fun signInDemo(tourSeen: Boolean = true) {
+    instrumentation.runOnMainSync { Session.clear() }
+    start(tourSeen)
+    // On screen first: Sign in can take seconds to open, and tapAway takes a button not yet
+    // there for one already gone.
+    need(id("demo").enabled(true))
+    tapAway(id("demo"))
+    need(id("panel_handle"))
+}
+
+/**
+ * The GPS provider mocked, a fix a second from [at] until closed: held there, a hair apart each
+ * time as GPS gives them, or walking [stepDeg] north each second. [at] can be moved meanwhile. A
+ * provider left registered would starve every later flow of fixes, so a failed start removes it.
+ */
+class MockGps(@Volatile var at: Pair<Double, Double>, private val stepDeg: Double = 0.0) : AutoCloseable {
+    private val locations = context.getSystemService(LocationManager::class.java)
+    private val running = AtomicBoolean(true)
+    private val thread: Thread
+
+    init {
+        locations.addTestProvider(
+            LocationManager.GPS_PROVIDER, false, false, false, false, true, true, true,
+            ProviderProperties.POWER_USAGE_LOW, ProviderProperties.ACCURACY_FINE,
+        )
+        try {
+            locations.setTestProviderEnabled(LocationManager.GPS_PROVIDER, true)
+            thread = thread { send() }
+        } catch (e: Throwable) {
+            runCatching { locations.removeTestProvider(LocationManager.GPS_PROVIDER) }
+            throw e
+        }
+    }
+
+    private fun send() {
+        var tick = 0
+        while (running.get()) {
+            val walking = stepDeg != 0.0
+            if (walking && tick > 0) at = at.first + stepDeg to at.second
             val fix = Location(LocationManager.GPS_PROVIDER).apply {
-                latitude = 41.4993 + step * 0.0001
-                longitude = -81.6944
+                latitude = at.first + if (!walking && tick % 2 == 0) HOLD_JITTER_DEG else 0.0
+                longitude = at.second
                 accuracy = 5f
-                speed = 1.4f
+                if (walking) speed = WALK_SPEED_MS
                 time = System.currentTimeMillis()
                 elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
             }
             runCatching { locations.setTestProviderLocation(LocationManager.GPS_PROVIDER, fix) }
-            step++
+            tick++
             Thread.sleep(1_000)
         }
     }
-    try {
-        block()
-    } finally {
-        walking.set(false)
-        walker.join()
+
+    override fun close() {
+        running.set(false)
+        thread.join()
         runCatching { locations.removeTestProvider(LocationManager.GPS_PROVIDER) }
     }
+
+    private companion object {
+        const val HOLD_JITTER_DEG = 0.000001
+        const val WALK_SPEED_MS = 1.4f
+    }
 }
+
+/** Playgrounds ticked or not in the Places menu, whatever an earlier run left: the pick is the phone's. */
+fun setPlaygrounds(on: Boolean) {
+    tapUntil({ still(id("places_button")) }) { device.hasObject(id("places_playground")) }
+    if (need(id("places_playground")).isChecked != on) retrying { need(id("places_playground")).click() }
+    expect("Playgrounds ${if (on) "on" else "off"}", waitUntil { need(id("places_playground")).isChecked == on })
+    device.pressBack()
+    expect("the menu closed", device.wait(Until.gone(id("places_playground")), SHORT_MS))
+}
+
+/** Runs [block] while the GPS provider walks north from Cleveland's Public Square, a fix a second,
+ *  ~11 m apart: an emulator recording needs a moving location, or Stop drops it. */
+fun walking(block: () -> Unit) = MockGps(41.4993 to -81.6944, stepDeg = 0.0001).use { block() }
+

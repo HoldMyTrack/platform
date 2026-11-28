@@ -31,7 +31,7 @@
     {"id": "privacy", "title": "Privacy", "spec": "FR-1.7",
      "flows": [
        {"id": "private-location-add-delete", "title": "A private location is added on the map and deleted", "states": ["privacy"],
-        "android": null, "ios": ["PrivateLocationTests.testAPrivateLocationIsAddedOnTheMapAndDeleted"]},
+        "android": ["PrivacyFlowsTest.aPrivateLocationIsAddedOnTheMapAndDeleted"], "ios": ["PrivateLocationTests.testAPrivateLocationIsAddedOnTheMapAndDeleted"]},
        {"id": "private-location-keyboard", "title": "The private location editor keeps Save above the keyboard",
         "android": ["MapFlowsTest.f_thePrivateLocationEditorKeepsSaveAboveTheKeyboard"], "ios": ["PrivateLocationTests.testAPrivateLocationIsAddedOnTheMapAndDeleted"]}
      ]},
@@ -45,18 +45,18 @@
     {"id": "modes", "title": "Switch the map's mode", "spec": "FR-2.2",
      "flows": [
        {"id": "switch-modes", "title": "The map opens and switches between Normal and Fog", "states": ["tracks-collapsed", "fog"],
-        "android": null, "ios": ["MapTests.testTheMapOpensAndSwitchesModes"]},
+        "android": ["MapChromeFlowsTest.theMapOpensAndSwitchesModes"], "ios": ["MapTests.testTheMapOpensAndSwitchesModes"]},
        {"id": "fog-levels", "title": "Fog's level menu locks a level, and a tap names the place", "states": ["fog-levels"],
-        "android": null, "ios": ["MapTests.testFogsLevelMenuLocksALevelAndATapNamesAPlace"]},
+        "android": ["MapChromeFlowsTest.fogsLevelMenuLocksALevelAndATapNamesAPlace"], "ios": ["MapTests.testFogsLevelMenuLocksALevelAndATapNamesAPlace"]},
        {"id": "layers", "title": "The Layers menu draws roads and paths", "states": ["layers-menu"],
         "android": ["PanelFlowsTest.theLayersMenuCountsAndKeepsItsPicks"], "ios": ["MapTests.testTheLayersMenuCountsAndKeepsItsPicks"]}
      ]},
     {"id": "map-reads", "title": "The map stays current", "spec": "FR-2.7",
      "flows": [
        {"id": "empty-map", "title": "An empty map points to Sync",
-        "android": null, "ios": ["MapTests.testAnEmptyMapPointsToSync"]},
+        "android": ["MapChromeFlowsTest.anEmptyMapPointsToSync"], "ios": ["MapTests.testAnEmptyMapPointsToSync"]},
        {"id": "return-reads-map", "title": "A track that arrived while the app was away is there on its return",
-        "android": null, "ios": ["MapReturnTests.testTheAppsReturnReadsTheMapAgain", "MapReturnTests.testTheAppsReturnDrawsTheNewTrack"]}
+        "android": ["MapReturnFlowsTest.theAppsReturnReadsTheMapAgain", "MapReturnFlowsTest.theAppsReturnDrawsTheNewTrack"], "ios": ["MapReturnTests.testTheAppsReturnReadsTheMapAgain", "MapReturnTests.testTheAppsReturnDrawsTheNewTrack"]}
      ]},
     {"id": "filter", "title": "Filter the tracks", "spec": "FR-2.6",
      "flows": [
@@ -70,26 +70,26 @@
     {"id": "tracks", "title": "View and edit tracks", "spec": "FR-2.7",
      "flows": [
        {"id": "demo-cant-change", "title": "The demo lists its tracks, focuses one and can't change it", "states": ["tracks-half", "track-focused"],
-        "android": null, "ios": ["PanelTests.testTheDemoListsItsTracksAndCantChangeThem"]},
+        "android": ["TracksFlowsTest.theDemoListsItsTracksAndCantChangeThem"], "ios": ["PanelTests.testTheDemoListsItsTracksAndCantChangeThem"]},
        {"id": "edit-and-delete", "title": "A track is edited and deleted", "states": ["track-focused", "edit-window"],
-        "android": null, "ios": ["PanelTests.testEditAndDeleteOnAFreshAccount"]},
+        "android": ["TracksFlowsTest.editAndDeleteOnAFreshAccount"], "ios": ["PanelTests.testEditAndDeleteOnAFreshAccount"]},
        {"id": "dimmed-edit-tab", "title": "A dimmed Edit tab says why on a tap", "states": ["edit-window"],
         "android": ["MapFlowsTest.a_aDimmedEditTabSaysWhyOnATap"], "ios": ["PanelTests.testEditAndDeleteOnAFreshAccount"]},
        {"id": "type-picker-add", "title": "The Type picker adds a new type from its sheet", "states": ["edit-window"],
         "android": ["MapFlowsTest.g_theTypePickerAddsANewTypeFromItsSheet"], "ios": ["PanelTests.testEditAndDeleteOnAFreshAccount"]},
        {"id": "route-chop-split", "title": "A route is chopped and split", "states": ["route-editor"],
-        "android": null, "ios": ["RouteEditTests.testAChopAndASplitAreSaved"]},
+        "android": ["RouteEditFlowsTest.aChopAndASplitAreSaved"], "ios": ["RouteEditTests.testAChopAndASplitAreSaved"]},
        {"id": "route-point", "title": "A route's point is moved and deleted on the map", "states": ["route-editor"],
-        "android": null, "ios": ["RouteEditTests.testDeleteAndMoveAPointOnTheMap"]}
+        "android": ["RouteEditFlowsTest.deleteAndMoveAPointOnTheMap"], "ios": ["RouteEditTests.testDeleteAndMoveAPointOnTheMap"]}
      ]},
     {"id": "trips", "title": "Trips", "spec": "FR-2.7",
      "flows": [
        {"id": "open-trip-and-back", "title": "The Trips tab opens the newest Trip, and Back (iOS: the Tracks tab) returns to the area", "states": ["trips-half", "trips-collapsed"],
         "android": ["MapFlowsTest.b_theTripsTabOpensTheNewestTripAndBackReturnsToTheArea"], "ios": ["PanelTests.testTheTripsTabOpensTheNewestTripAndTheTracksTabReturnsToTheArea"]},
        {"id": "trips-under-grip", "title": "The Trips list starts under the grip", "states": ["trips-half", "trips-expanded"],
-        "android": null, "ios": ["PanelTests.testTheTripsListStartsUnderTheGrip"]},
+        "android": ["TripsFlowsTest.theTripsListStartsUnderTheGrip"], "ios": ["PanelTests.testTheTripsListStartsUnderTheGrip"]},
        {"id": "trips-mode", "title": "Trips show Normal, and the Tracks tab keeps its mode", "states": ["trips-half", "fog"],
-        "android": null, "ios": ["PanelTests.testTripsShowNormalAndTheTracksTabKeepsItsMode"]},
+        "android": ["TripsFlowsTest.tripsShowNormalAndTheTracksTabKeepsItsMode"], "ios": ["PanelTests.testTripsShowNormalAndTheTracksTabKeepsItsMode"]},
        {"id": "rename-and-send", "title": "A Trip is renamed and sent from its sheets", "states": ["trips-half"],
         "android": ["MapFlowsTest.e_aTripIsRenamedAndSentFromSheets"], "ios": ["PanelTests.testATripIsRenamedAndSentFromSheets"]},
        {"id": "add-to-trip", "title": "Tracks are added to a Trip, or a new one, from Add to trip's sheet",
@@ -100,28 +100,28 @@
     {"id": "spots", "title": "Spots and Places", "spec": "FR-2.8",
      "flows": [
        {"id": "capture", "title": "Walking into a Spot captures it", "states": ["spot-popup"],
-        "android": null, "ios": ["CaptureTests.testWalkingIntoAPlaceCapturesIt"]},
+        "android": ["CaptureFlowsTest.walkingIntoAPlaceCapturesIt"], "ios": ["CaptureTests.testWalkingIntoAPlaceCapturesIt"]},
        {"id": "places-category", "title": "A picked category shows its places in the area", "states": ["places-menu"],
-        "android": null, "ios": ["MapTests.testAPickedCategoryShowsItsPlacesInTheArea"]}
+        "android": ["MapChromeFlowsTest.aPickedCategoryShowsItsPlacesInTheArea"], "ios": ["MapTests.testAPickedCategoryShowsItsPlacesInTheArea"]}
      ]},
     {"id": "photos", "title": "Photos", "spec": "FR-2.10",
      "flows": [
        {"id": "photo-from-marker", "title": "A Trip's photo opens from its marker and full size",
-        "android": null, "ios": ["PhotoTests.testATripsPhotoOpensFromItsMarkerAndFullSize"]},
+        "android": ["PhotoFlowsTest.aTripsPhotoOpensFromItsMarkerAndFullSize"], "ios": ["PhotoTests.testATripsPhotoOpensFromItsMarkerAndFullSize"]},
        {"id": "photo-added", "title": "A photo added through Save survives a reload", "states": ["photos-tab"],
-        "android": null, "ios": ["PhotoTests.testAPhotoAddedThroughSaveSurvivesAReload"]}
+        "android": ["PhotoFlowsTest.aPhotoAddedThroughSaveSurvivesAReload"], "ios": ["PhotoTests.testAPhotoAddedThroughSaveSurvivesAReload"]}
      ]},
     {"id": "export", "title": "Map image export", "spec": "FR-2.11",
      "flows": [
        {"id": "export-image", "title": "The viewfinder sizes the image, and capture saves and shares it", "states": ["export"],
-        "android": null, "ios": ["ExportTests.testTheViewfinderSizesTheImageAndCaptureSavesAndShares"]}
+        "android": ["ExportFlowsTest.theViewfinderSizesTheImageAndCaptureSavesAndShares"], "ios": ["ExportTests.testTheViewfinderSizesTheImageAndCaptureSavesAndShares"]}
      ]},
     {"id": "tour", "title": "Tour", "spec": "FR-2.12",
      "flows": [
        {"id": "whole-tour", "title": "The demo takes the whole tour and can take it again",
-        "android": null, "ios": ["TourTests.testTheDemoTakesTheWholeTourAndCanTakeItAgain"]},
+        "android": ["TourFlowsTest.theDemoTakesTheWholeTourAndCanTakeItAgain"], "ios": ["TourTests.testTheDemoTakesTheWholeTourAndCanTakeItAgain"]},
        {"id": "tour-offer-and-cards", "title": "A new account is offered the tour and earns each card once",
-        "android": null, "ios": ["TourTests.testAnAccountIsOfferedTheTourAndEarnsEachCardOnce"]}
+        "android": ["TourFlowsTest.anAccountIsOfferedTheTourAndEarnsEachCardOnce"], "ios": ["TourTests.testAnAccountIsOfferedTheTourAndEarnsEachCardOnce"]}
      ]},
     {"id": "sync", "title": "Sync and imports", "spec": "FR-3.5",
      "flows": [
@@ -131,21 +131,21 @@
        {"id": "hide-and-undo", "title": "A row swiped away is hidden, with Undo", "states": ["sync-half"],
         "android": ["PanelFlowsTest.aSyncRowSwipedAwayIsHiddenWithUndo"], "ios": ["RecordingTests.testATapRecordsAndAHoldStopsAndSaves"]},
        {"id": "file-opened-in-app", "title": "A file opened in the app is listed on Upload and sent on a tap", "states": ["upload"],
-        "android": null, "ios": ["YouTests.testAFileOpenedInTheAppIsUploaded"]},
+        "android": ["UploadFlowsTest.aFileOpenedInTheAppIsUploaded"], "ios": ["YouTests.testAFileOpenedInTheAppIsUploaded"]},
        {"id": "upload-reaches-library", "title": "An upload that finishes processing reaches Library", "states": ["upload", "library-half"],
-        "android": null, "ios": ["YouTests.testAnUploadThatFinishesProcessingReachesLibrary"]}
+        "android": ["UploadFlowsTest.anUploadThatFinishesProcessingReachesLibrary"], "ios": ["YouTests.testAnUploadThatFinishesProcessingReachesLibrary"]}
      ]},
     {"id": "library", "title": "Library", "spec": "FR-4.1",
      "flows": [
        {"id": "find-and-open", "title": "The demo finds a track, opens it and reaches Sync", "states": ["library-half", "library-expanded"],
-        "android": null, "ios": ["LibraryTests.testTheDemoFindsATrackOpensItAndReachesSync"]}
+        "android": ["LibraryFlowsTest.theDemoFindsATrackOpensItAndReachesSync"], "ios": ["LibraryTests.testTheDemoFindsATrackOpensItAndReachesSync"]}
      ]},
     {"id": "recording", "title": "Record", "spec": "FR-5.1",
      "flows": [
        {"id": "record-and-save", "title": "A recording is stopped, saved and reaches Library", "states": ["recording", "library-half"],
         "android": ["MapFlowsTest.c_aSavedRecordingReachesLibrary"], "ios": ["RecordingTests.testATapRecordsAndAHoldStopsAndSaves"]},
        {"id": "offered-back", "title": "A recording the app died in is offered back",
-        "android": null, "ios": ["RecordingTests.testARecordingTheAppDiesInIsOfferedBack"]},
+        "android": ["RecordingFlowsTest.aRecordingTheAppDiesInIsOfferedBack"], "ios": ["RecordingTests.testARecordingTheAppDiesInIsOfferedBack"]},
        {"id": "stop-outside-app", "title": "Stop from outside the app asks first",
         "android": ["MapFlowsTest.i_theNotificationsStopAsksFirst"], "ios": ["RecordingTests.testTheLiveActivitysStopAsksFirst"]}
      ]}
