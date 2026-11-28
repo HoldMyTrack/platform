@@ -1,0 +1,14 @@
+{
+  "rule": "rowStacks",
+  "clients": ["android", "ios"],
+  "description": "Whether a row laid out side by side stacks instead, because its parts don't fit at the phone's text size and language without breaking a word: widths are each part's narrowest width that breaks no word (its one line, or its widest word for a part that wraps between words), gap the space between two parts, available the row's width, all in the same units. With shares \"natural\" each part takes its own width (a label beside a control): it stacks when the widths and the gaps between them add up to more than available. With shares \"equal\" every part gets the same share (tiles across the row): it stacks when the widest part times the count, and the gaps, add up to more than available.",
+  "cases": [
+    { "name": "a label and a control that fit", "input": { "widths": [60, 240], "gap": 8, "available": 340, "shares": "natural" }, "expected": false },
+    { "name": "exactly full fits", "input": { "widths": [92, 240], "gap": 8, "available": 340, "shares": "natural" }, "expected": false },
+    { "name": "one point over stacks", "input": { "widths": [93, 240], "gap": 8, "available": 340, "shares": "natural" }, "expected": true },
+    { "name": "a wider control in another language stacks", "input": { "widths": [60, 300], "gap": 8, "available": 340, "shares": "natural" }, "expected": true },
+    { "name": "three tiles whose widest fits its third", "input": { "widths": [70, 60, 90], "gap": 8, "available": 300, "shares": "equal" }, "expected": false },
+    { "name": "the widest tile past its third stacks, though the total fits", "input": { "widths": [60, 60, 100], "gap": 8, "available": 300, "shares": "equal" }, "expected": true },
+    { "name": "one part never stacks", "input": { "widths": [500], "gap": 8, "available": 300, "shares": "natural" }, "expected": false }
+  ]
+}

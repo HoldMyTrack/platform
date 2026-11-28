@@ -31,6 +31,7 @@ The geometric and numeric rules (`editRoute*`, `photoClusters`, `photoMarkerLayo
 | `signInFields` (Android and iOS) | `email`, `password` | `{ submit: { email, password } }` or `"missing"` |
 | `tripFormAction` (Android and iOS) | `text` (a field as typed), `busy` | boolean |
 | `largeText` (Android and iOS) | `scale` (the text size over its default) | boolean |
+| `rowStacks` (Android and iOS) | `widths` (each part's narrowest width that breaks no word), `gap`, `available`, `shares` (`natural`, `equal`) | boolean |
 | `mapTracksFilters` (Android and iOS) | `tab` (`tracks`, `trips`, `library`, `sync`) | boolean |
 | `tripFold` | `foldedId`, `openId`, `clicked` (Trip ids, or null) | `{ foldedId, open, folded }` |
 | `verifyAction` | `typed` (the code field's text) | `"check"` or `{ submit }` |

@@ -115,7 +115,8 @@
                 android:paddingEnd="@dimen/hmt_space_12"
                 android:paddingBottom="@dimen/hmt_space_16">
 
-                <!-- Four across, or two rows of two at a large font size (YouFragment.stackWhenLarge). -->
+                <!-- Four across, or two rows of two at a large font size or when a label's word
+                     doesn't fit its quarter (LargeText.stack). -->
                 <LinearLayout
                     android:id="@+id/you_stats_row"
                     android:layout_width="match_parent"
@@ -387,8 +388,8 @@
                 android:layout_marginBottom="@dimen/hmt_space_8"
                 android:text="@string/app_name" />
 
-            <!-- About and Help beside Contacts, or one above the other at a large font size
-                 (YouFragment.stackWhenLarge). -->
+            <!-- About and Help beside Contacts, or one above the other at a large font size or
+                 when a title doesn't fit its share (LargeText.stack). -->
             <LinearLayout
                 android:id="@+id/you_web_row"
                 android:layout_width="match_parent"
