@@ -433,7 +433,8 @@ final class YouViewController: UITableViewController {
     private static let customTag = 4242
 
     /// Whether the text is large enough that rows laid out for the default size stack (the shared
-    /// largeText rule): You's numbers two by two, Theme's control under its label.
+    /// largeText rule): You's numbers two by two, Theme's control under its label, the tiles one
+    /// above another.
     private var largeText: Bool {
         LargeText.isOn(scale: Double(UIFontMetrics(forTextStyle: .body).scaledValue(for: 100, compatibleWith: traitCollection) / 100))
     }
@@ -464,7 +465,7 @@ final class YouViewController: UITableViewController {
         return control
     }
 
-    /// About, Help and Contacts side by side, as Android's tiles.
+    /// About, Help and Contacts side by side, as Android's tiles, stacked when the text is large.
     private func webTiles() -> UIView {
         func tile(_ title: String, _ icon: ImageResource, id: String, _ run: @escaping () -> Void) -> UIButton {
             var config = UIButton.Configuration.tinted()
@@ -475,9 +476,10 @@ final class YouViewController: UITableViewController {
             config.baseForegroundColor = UIColor(resource: .ink)
             config.baseBackgroundColor = UIColor(resource: .surfaceTint)
             config.cornerStyle = .medium
+            // One line, cut short with "…" where it can't fit, as Android's tiles are.
+            config.titleLineBreakMode = .byTruncatingTail
             let button = UIButton(configuration: config, primaryAction: UIAction { _ in run() })
             button.accessibilityIdentifier = id
-            button.titleLabel?.adjustsFontSizeToFitWidth = true
             return button
         }
         let row = UIStackView(arrangedSubviews: [
@@ -488,8 +490,11 @@ final class YouViewController: UITableViewController {
             tile(String(localized: "Help"), .circleHelp, id: "youHelp") { [weak self] in self?.browse("/help") },
             tile(String(localized: "Contacts"), .mail, id: "youContacts") { [weak self] in self?.browse("/contacts") },
         ])
+        // Large text: one above another, full width and closer together, as Android stacks them,
+        // so no word breaks.
+        row.axis = largeText ? .vertical : .horizontal
         row.distribution = .fillEqually
-        row.spacing = DesignTokens.Space.s8
+        row.spacing = largeText ? DesignTokens.Space.s4 : DesignTokens.Space.s8
         return row
     }
 
