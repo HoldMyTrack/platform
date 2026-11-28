@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One of the You tab's four all-time numbers: the value in the serif, its label under it,
+<!-- One of the You tab's four all-time numbers: the value in the sans, as iOS's, its label under it,
      a quarter of the card's width (fragment_you). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="0dp"
@@ -18,7 +18,7 @@
         android:autoSizeTextType="uniform"
         android:fontFeatureSettings="tnum"
         android:maxLines="1"
-        android:textAppearance="@style/TextAppearance.HoldMyTrack.TitleLarge" />
+        android:textAppearance="@style/TextAppearance.HoldMyTrack.TitleMedium" />
 
     <TextView
         android:id="@+id/stat_label"

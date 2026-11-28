@@ -650,7 +650,7 @@
     <string name="photos_zoom_fit">Вписать в экран</string>
     <string name="photos_unavailable">Не удалось загрузить фотографию.</string>
 
-    <!-- Private locations: the Privacy screen and the editor on the map (privacy/PrivacyActivity.kt, panel/PrivateLocationEditor.kt), after the web's private.* messages. -->
+    <!-- Private locations: the Privacy screen and the editor on the map (privacy/PrivacyFragment.kt, panel/PrivateLocationEditor.kt), after the web's private.* messages. -->
     <string name="private_subtitle">Треки никогда не начинаются и не заканчиваются внутри этих кругов — часть внутри отрезается от каждого трека, так что никто не проследит маршрут до вашей двери.</string>
     <string name="panel_private_title">Приватные места</string>
     <string name="private_none">Пока нет.</string>

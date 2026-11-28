@@ -1,9 +1,5 @@
 package dev.holdmytrack.android
 
-import dev.holdmytrack.android.recording.db.RecordedTrackStore
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
-import androidx.lifecycle.lifecycleScope
 import android.content.Context
 import android.content.Intent
 import android.graphics.Rect
@@ -14,15 +10,18 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.doOnLayout
 import androidx.core.view.updatePadding
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
 import com.google.android.material.bottomnavigation.BottomNavigationView
-import dev.holdmytrack.android.map.MapMode
 import dev.holdmytrack.android.imports.ImportFailureAlert
+import dev.holdmytrack.android.map.MapMode
 import dev.holdmytrack.android.net.HoldMyTrackApi
 import dev.holdmytrack.android.net.Session
 import dev.holdmytrack.android.panel.PanelTab
 import dev.holdmytrack.android.recording.RecordingService
+import dev.holdmytrack.android.recording.db.RecordedTrackStore
 import dev.holdmytrack.android.sync.HiddenCandidates
 import dev.holdmytrack.android.sync.RecordingSendRules
 import dev.holdmytrack.android.sync.RecordingSends
@@ -32,12 +31,15 @@ import dev.holdmytrack.android.tour.TourEvent
 import dev.holdmytrack.android.tour.TourHost
 import dev.holdmytrack.android.tour.TourMenu
 import dev.holdmytrack.android.tour.TourTarget
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 /**
  * The app's main window: the bottom bar — Tracks, Trips, Record, Library, You — and the tab above it
  * (`apps/android/docs/IMPLEMENTATION.md` §1.3). Tracks, Trips, Library
  * and Sync are all the map ([MapFragment]): its panel's tabs, Sync opened from Library's head
- * with Library lit in the bar, and its list drawn on the map it covers. You is [YouFragment]. Tabs are shown and hidden
+ * with Library lit in the bar, and its list drawn on the map it covers. You is [YouTabFragment], with its pages
+ * over it. Tabs are shown and hidden
  * rather than replaced, so the map — its camera, its layers, a recording on it — is just as it
  * was on coming back to it. The record button over the bar's middle slot is the map's to drive
  * (`MapFragment.onRecordTap`).
@@ -116,7 +118,11 @@ class MainActivity : AppCompatActivity() {
         }
         // Library lit over Sync: a tap on it is a reselect, and goes back to Library.
         nav.setOnItemReselectedListener { item ->
-            if (!selectingInCode) tabOf(item.itemId)?.takeIf { it != tab }?.let(::showTab)
+            if (selectingInCode) return@setOnItemReselectedListener
+            val picked = tabOf(item.itemId) ?: return@setOnItemReselectedListener
+            // You tapped again over one of its pages goes back to You, as on iOS.
+            if (picked == Tab.YOU) youTab()?.popToRoot()
+            if (picked != tab) showTab(picked)
         }
         tour = TourController(this, tourHost)
         // The bar pads itself clear of the gesture bar, so the tabs above it get no bottom inset
@@ -318,13 +324,24 @@ class MainActivity : AppCompatActivity() {
 
     private fun map() = supportFragmentManager.findFragmentByTag(TAG_MAP) as? MapFragment
 
+    /** The map's session check, now: a page of the You tab found the session over or the
+     *  account not ready for the map, which the map knows what to do about. */
+    fun checkSession() {
+        showTab(Tab.TRACKS)
+        map()?.checkSession()
+    }
+
     /** The You tab's Take a tour. */
     fun startTour() = tour.request()
 
     private val tourHost = object : TourHost {
         override val isDemo get() = Session.isDemo
         override val tab get() = this@MainActivity.tab
-        override fun showTab(tab: Tab) = this@MainActivity.showTab(tab)
+        override fun showTab(tab: Tab) {
+            this@MainActivity.showTab(tab)
+            // Take a tour's step points at You itself: any page of the tab closes, once, here.
+            if (tab == Tab.YOU) youTab()?.popToRoot()
+        }
         override val mode get() = map()?.tourMode
         override fun setMode(mode: MapMode) {
             map()?.setTourMode(mode)
@@ -353,11 +370,13 @@ class MainActivity : AppCompatActivity() {
         }
         override fun reveal(target: TourTarget) {
             if (target != TourTarget.YOU_TOUR) return
-            val row = youTourRow() ?: return
-            row.requestRectangleOnScreen(Rect(0, 0, row.width, row.height), false)
+            // Once laid out: You may have only just come back over a page of the tab.
+            youTourRow()?.doOnLayout { row -> row.requestRectangleOnScreen(Rect(0, 0, row.width, row.height), false) }
         }
-        private fun youTourRow(): View? = supportFragmentManager.findFragmentByTag(TAG_YOU)?.view?.findViewById(R.id.you_tour)
+        private fun youTourRow(): View? = youTab()?.root?.view?.findViewById(R.id.you_tour)
     }
+
+    private fun youTab() = supportFragmentManager.findFragmentByTag(TAG_YOU) as? YouTabFragment
 
     private fun tagOf(tab: Tab) = when (tab) {
         Tab.TRACKS, Tab.TRIPS, Tab.LIBRARY, Tab.SYNC -> TAG_MAP
@@ -365,7 +384,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun newFragment(tag: String): Fragment = when (tag) {
-        TAG_YOU -> YouFragment()
+        TAG_YOU -> YouTabFragment()
         else -> MapFragment()
     }
 

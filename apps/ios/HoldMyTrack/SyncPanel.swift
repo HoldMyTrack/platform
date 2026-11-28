@@ -454,9 +454,9 @@ final class SyncPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
             config.text = text
             config.textProperties.color = UIColor(resource: failed ? .danger : .ink)
             cell.accessibilityIdentifier = id
-            // In a tinted box with no rule under it, as Android's.
+            // In a box of the accent at 10% with no rule under it, as Android's notice.
             var box = UIBackgroundConfiguration.clear()
-            box.backgroundColor = UIColor(resource: .noticeBg)
+            box.backgroundColor = UIColor(resource: .accent).withAlphaComponent(0.1)
             box.cornerRadius = DesignTokens.Radius.sm
             box.backgroundInsets = .init(top: DesignTokens.Space.s4, leading: DesignTokens.Space.s16, bottom: DesignTokens.Space.s4, trailing: DesignTokens.Space.s16)
             cell.backgroundConfiguration = box

@@ -1,6 +1,5 @@
 package dev.holdmytrack.android
 
-import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import android.widget.ImageView
@@ -14,7 +13,7 @@ import dev.holdmytrack.android.net.Profile
 import dev.holdmytrack.android.net.Session
 import dev.holdmytrack.android.net.SettingsOptions
 import dev.holdmytrack.android.panel.PanelFormat
-import dev.holdmytrack.android.privacy.PrivacyActivity
+import dev.holdmytrack.android.privacy.PrivacyFragment
 import dev.holdmytrack.android.profile.ProfileStats
 import dev.holdmytrack.android.profile.RecentWeeksView
 import dev.holdmytrack.android.profile.YouRefresh
@@ -24,7 +23,7 @@ import dev.holdmytrack.android.settings.AppLanguage
 import dev.holdmytrack.android.settings.AppTheme
 import dev.holdmytrack.android.panel.PickerSheet
 import dev.holdmytrack.android.ui.LargeText
-import dev.holdmytrack.android.web.WebPageActivity
+import dev.holdmytrack.android.web.WebPageFragment
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
@@ -32,15 +31,16 @@ import java.util.Locale
 /**
  * The bottom bar's You tab: the account — avatar, name, email, and "country · timezone · units"
  * — over its all-time numbers and the last weeks of its track graph, one card whose halves
- * open Settings and Profile, the web's own pages shown in the app ([WebPageActivity]); then
+ * open Settings and Profile, the web's own pages shown in the app ([WebPageFragment]); then
  * Privacy; this phone's Theme ([AppTheme]) and the account's Language; the web's About, in the
  * app too, and its Help and Contacts, opened in a browser tab; Sign out and Delete account ([AccountDeletion]); and last the app's version, a line to read rather than an action.
  *
- * Read again each time it shows: Settings, a Private location, a sync can each change what it
+ * The root of the tab's own stack ([YouTabFragment]), which its pages open over, the bottom bar
+ * still under them. Read again each time it shows: Settings, a Private location, a sync can each change what it
  * says. The demo account sees no Delete account, and its Language can't be changed — the server
  * keeps a demo account's settings as they are.
  */
-class YouFragment : Fragment(R.layout.fragment_you) {
+class YouFragment : Fragment(R.layout.fragment_you), YouPage {
 
     private lateinit var avatar: ImageView
     private lateinit var initials: TextView
@@ -69,19 +69,17 @@ class YouFragment : Fragment(R.layout.fragment_you) {
         privacySub = findViewById(R.id.you_privacy_sub)
         languageValue = findViewById(R.id.you_language_value)
 
-        findViewById<View>(R.id.you_account).setOnClickListener { WebPageActivity.open(context, WebPageActivity.Page.SETTINGS) }
+        findViewById<View>(R.id.you_account).setOnClickListener { youTab?.push(WebPageFragment.of(WebPageFragment.Page.SETTINGS)) }
         findViewById<View>(R.id.you_stats).setOnClickListener {
-            WebPageActivity.open(context, WebPageActivity.Page.PROFILE)
+            youTab?.push(WebPageFragment.of(WebPageFragment.Page.PROFILE))
         }
-        findViewById<View>(R.id.you_privacy).setOnClickListener {
-            startActivity(Intent(context, PrivacyActivity::class.java))
-        }
+        findViewById<View>(R.id.you_privacy).setOnClickListener { youTab?.push(PrivacyFragment()) }
         findViewById<View>(R.id.you_language).apply {
             isEnabled = !Session.isDemo
             setOnClickListener { pickLanguage() }
         }
         findViewById<View>(R.id.you_tour).setOnClickListener { (activity as? MainActivity)?.startTour() }
-        findViewById<View>(R.id.you_about).setOnClickListener { WebPageActivity.open(context, WebPageActivity.Page.ABOUT) }
+        findViewById<View>(R.id.you_about).setOnClickListener { youTab?.push(WebPageFragment.of(WebPageFragment.Page.ABOUT)) }
         findViewById<View>(R.id.you_help).setOnClickListener { openWebPage("/help") }
         findViewById<View>(R.id.you_contacts).setOnClickListener { openWebPage("/contacts") }
         findViewById<View>(R.id.you_sign_out).setOnClickListener {
@@ -103,12 +101,11 @@ class YouFragment : Fragment(R.layout.fragment_you) {
     override fun onResume() {
         super.onResume()
         // Back from Settings, Profile or Privacy is a resume; a hidden tab reads when it next
-        // shows, as a return.
-        if (isHidden) resumedHidden = true else load(resumed = true)
+        // shows, as a return. The tab, not this fragment, is what MainActivity hides.
+        if (youTab?.isHidden == true) resumedHidden = true else load(resumed = true)
     }
 
-    override fun onHiddenChanged(hidden: Boolean) {
-        super.onHiddenChanged(hidden)
+    override fun onTabHidden(hidden: Boolean) {
         if (hidden) return
         load(resumed = resumedHidden)
         resumedHidden = false

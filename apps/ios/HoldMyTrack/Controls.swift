@@ -139,6 +139,20 @@ enum Controls {
         return button
     }
 
+    /// A table's section head in small bold capitals, spaced, as Android's section labels (You,
+    /// Privacy).
+    static func styleSectionHeader(_ header: UITableViewHeaderFooterView, title: String) {
+        var config = UIListContentConfiguration.groupedHeader()
+        config.attributedText = NSAttributedString(string: title.localizedUppercase, attributes: [
+            .font: Typeface.sans(DesignTokens.Text.xs, weight: DesignTokens.Weight.bold, relativeTo: .caption2),
+            .foregroundColor: UIColor(resource: .inkSecondary),
+            .kern: 0.7,
+        ])
+        header.contentConfiguration = config
+        // Read as the word, not spelled out as capitals.
+        header.accessibilityLabel = title
+    }
+
     /// A filter's capsule with a ▾ after its title, as the Tracks tab's and Library's filters are:
     /// one line, cut short with an ellipsis, as on Android and the web.
     static func styleFilter(_ button: UIButton, id: String) {

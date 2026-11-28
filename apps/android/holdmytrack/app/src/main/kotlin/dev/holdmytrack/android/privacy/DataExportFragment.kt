@@ -8,14 +8,17 @@ import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.appcompat.app.AppCompatActivity
+import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
+import com.google.android.material.appbar.MaterialToolbar
 import dev.holdmytrack.android.R
+import dev.holdmytrack.android.YouPage
 import dev.holdmytrack.android.net.ExportPart
 import dev.holdmytrack.android.net.ExportStatus
 import dev.holdmytrack.android.net.FailureText
 import dev.holdmytrack.android.net.HoldMyTrackApi
 import dev.holdmytrack.android.net.Session
+import dev.holdmytrack.android.youTab
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -23,9 +26,10 @@ import java.time.format.FormatStyle
 /**
  * Download your data (root `docs/SPEC.md` FR-1.13), from the Privacy screen: what the copy
  * holds, the request, where it stands, and each finished archive saved to Downloads by
- * Android's DownloadManager. The Privacy screen offers it to a real account only.
+ * Android's DownloadManager. The Privacy screen offers it to a real account only, as a page of
+ * the You tab.
  */
-class DataExportActivity : AppCompatActivity() {
+class DataExportFragment : Fragment(R.layout.fragment_data_export), YouPage {
 
     private lateinit var status: TextView
     private lateinit var parts: LinearLayout
@@ -36,24 +40,22 @@ class DataExportActivity : AppCompatActivity() {
     /** Re-reads the export's state while one is being prepared and the screen is showing. */
     private val poll = Runnable { load() }
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        if (!Session.isSignedIn || Session.isDemo) {
-            finish()
-            return
-        }
-        setContentView(R.layout.activity_data_export)
-        status = findViewById(R.id.export_status)
-        parts = findViewById(R.id.export_parts)
-        request = findViewById(R.id.export_request)
-        notice = findViewById(R.id.export_notice)
-        error = findViewById(R.id.export_error)
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        // Privacy offers it to a real account only; a page left after the session ended goes.
+        if (!Session.isSignedIn || Session.isDemo) youTab?.leave()
+        view.findViewById<MaterialToolbar>(R.id.page_bar).setTitle(R.string.settings_export_title)
+        status = view.findViewById(R.id.export_status)
+        parts = view.findViewById(R.id.export_parts)
+        request = view.findViewById(R.id.export_request)
+        notice = view.findViewById(R.id.export_notice)
+        error = view.findViewById(R.id.export_error)
         request.setOnClickListener { requestExport() }
     }
 
     override fun onResume() {
         super.onResume()
-        load()
+        if (youTab?.isHidden != true) load()
     }
 
     override fun onPause() {
@@ -61,16 +63,25 @@ class DataExportActivity : AppCompatActivity() {
         super.onPause()
     }
 
+    /** Hidden behind another tab, a page stays resumed: the poll stops there, and starts again
+     *  when the tab shows. */
+    override fun onTabHidden(hidden: Boolean) {
+        if (hidden) status.removeCallbacks(poll) else load()
+    }
+
+    /** In front: resumed, and its tab showing. */
+    private val inFront get() = viewLifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) && youTab?.isHidden != true
+
     private fun load() {
         status.removeCallbacks(poll)
-        HoldMyTrackApi.exportStatus { result -> if (!isDestroyed) result.onSuccess { show(it) } }
+        HoldMyTrackApi.exportStatus { result -> if (view != null) result.onSuccess { show(it) } }
     }
 
     private fun requestExport() {
         request.isEnabled = false
         error.visibility = View.GONE
         HoldMyTrackApi.requestExport { result ->
-            if (isDestroyed) return@requestExport
+            if (view == null) return@requestExport
             request.isEnabled = true
             result.onSuccess { show(it) }.onFailure {
                 error.text = FailureText.of(it, getString(R.string.something_went_wrong), getString(R.string.network_error))
@@ -84,24 +95,24 @@ class DataExportActivity : AppCompatActivity() {
     private fun show(export: ExportStatus) {
         parts.removeAllViews()
         status.visibility = View.VISIBLE
-        status.setTextColor(getColor(if (export.state == "failed") R.color.hmt_danger else R.color.hmt_ink))
+        status.setTextColor(requireContext().getColor(if (export.state == "failed") R.color.hmt_danger else R.color.hmt_ink))
         request.visibility = View.VISIBLE
         request.setText(if (export.state == "ready") R.string.settings_export_again else R.string.settings_export_request)
         when (export.state) {
             "preparing" -> {
                 status.text = getString(R.string.settings_export_preparing, Session.email)
                 request.visibility = View.GONE
-                // Only while the screen is in front: an answer that lands after onPause would
-                // otherwise start the poll again behind it.
-                if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) status.postDelayed(poll, POLL_MS)
+                // Only while the screen is in front: an answer that lands after onPause or behind
+                // another tab would otherwise start the poll again.
+                if (inFront) status.postDelayed(poll, POLL_MS)
             }
             "ready" -> {
                 val until = export.expiresAt?.atZone(ZoneId.systemDefault())
                     ?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)).orEmpty()
-                status.text = getString(R.string.settings_export_ready, Formatter.formatShortFileSize(this, export.totalSize), until)
+                status.text = getString(R.string.settings_export_ready, Formatter.formatShortFileSize(requireContext(), export.totalSize), until)
                 for (part in export.parts) {
                     val button = layoutInflater.inflate(R.layout.item_export_part, parts, false) as Button
-                    button.text = getString(R.string.settings_export_download, part.n, export.parts.size, Formatter.formatShortFileSize(this, part.size))
+                    button.text = getString(R.string.settings_export_download, part.n, export.parts.size, Formatter.formatShortFileSize(requireContext(), part.size))
                     button.setOnClickListener { download(part, button) }
                     parts.addView(button)
                 }
@@ -119,7 +130,7 @@ class DataExportActivity : AppCompatActivity() {
         error.visibility = View.GONE
         notice.visibility = View.GONE
         HoldMyTrackApi.exportPartLink(part) { result ->
-            if (isDestroyed) return@exportPartLink
+            if (view == null) return@exportPartLink
             button.isEnabled = true
             result.onSuccess { link ->
                 val request = DownloadManager.Request(link)
@@ -127,7 +138,7 @@ class DataExportActivity : AppCompatActivity() {
                     .setMimeType("application/zip")
                     .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                     .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, part.name)
-                getSystemService(DownloadManager::class.java).enqueue(request)
+                requireContext().getSystemService(DownloadManager::class.java).enqueue(request)
                 notice.setText(R.string.settings_export_downloading)
                 notice.visibility = View.VISIBLE
             }.onFailure {

@@ -8,7 +8,6 @@ import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.Until
 import dev.holdmytrack.android.MainActivity
 import dev.holdmytrack.android.R
-import dev.holdmytrack.android.web.WebPageActivity
 import org.junit.After
 import org.junit.Before
 import org.junit.BeforeClass
@@ -33,13 +32,14 @@ class YouFlowsTest {
         TestAccount.create(tracks = false, country = country).also { account = it }
 
     /** The account's card opens Settings signed in: the account's own page, not the site's
-     *  sign-in form. Back closes it. */
+     *  sign-in form, in the You tab with the bottom bar under it. Back closes it. */
     @Test
     fun settingsOpensSignedInAndCloses() {
         signIn(account())
         openYou()
-        // The page's screen in front: its web view isn't listed by its id once the page has loaded.
-        tapUntil({ still(id("you_account")) }) { resumedActivity() is WebPageActivity }
+        // The page's title bar: its web view isn't listed by its id once the page has loaded.
+        tapUntil({ still(id("you_account")) }) { device.hasObject(id("page_bar")) }
+        expect("the bottom bar under Settings", device.hasObject(id("bottom_nav")))
         expect("the account's Settings", device.wait(Until.hasObject(By.text(COUNTRY)), TIMEOUT_MS))
         expect("not the sign-in form", !device.hasObject(By.text(context.getString(R.string.sign_in))))
         device.pressBack()
@@ -65,7 +65,7 @@ class YouFlowsTest {
 
     /** You lists the account over its numbers and recent weeks, Privacy, App, the HoldMyTrack
      *  tiles, Sign out and Delete account; Privacy shows what HoldMyTrack keeps and opens
-     *  Download your data, a screen of its own. */
+     *  Download your data, each over the last in the tab, the bottom bar under them. */
     @Test
     fun theYouTabListsItsRowsAndOpensPrivacy() {
         signIn(account())
@@ -76,9 +76,15 @@ class YouFlowsTest {
         // Back to the top, where Privacy sits whole.
         repeat(6) { device.findObject(By.scrollable(true))?.scroll(Direction.UP, 1f) }
         tapUntil({ still(id("you_privacy")) }) { device.hasObject(id("privacy_add")) }
+        expect("the bottom bar under Privacy", device.hasObject(id("bottom_nav")))
         scrollTo(By.text(context.getString(R.string.privacy_keeps_map)))
         scrollTo(id("privacy_download"))
         tapUntil({ still(id("privacy_download")) }) { device.hasObject(id("export_request")) }
+        // Back walks the tab's pages down to You.
+        device.pressBack()
+        expect("back on Privacy", device.wait(Until.hasObject(id("privacy_download")), TIMEOUT_MS))
+        device.pressBack()
+        expect("back on You", device.wait(Until.hasObject(id("you_privacy")), TIMEOUT_MS))
     }
 
     /** Delete account, confirmed by the typed email, signs out, and Sign in says why. */

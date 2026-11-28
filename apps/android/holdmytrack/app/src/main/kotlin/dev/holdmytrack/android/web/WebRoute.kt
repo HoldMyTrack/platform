@@ -1,7 +1,7 @@
 package dev.holdmytrack.android.web
 
 /**
- * Where a navigation in [WebPageActivity] goes, from the link's parts and the screen's state: the
+ * Where a navigation in [WebPageFragment] goes, from the link's parts and the screen's state: the
  * decision half of its `route`, which acts on the answer. Both apps run
  * `testdata/client-rules/web-page-route.json`.
  */

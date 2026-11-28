@@ -73,7 +73,7 @@ Everything is under `app/src/main/kotlin/dev/holdmytrack/android/`:
 - `HoldMyTrackApplication.kt` — process-level setup. The load-bearing line is `HttpRequestUtil.setOkHttpClient`, which replaces MapLibre Native's own HTTP client with the app's. The map SDK fetches the style, the archive and every tile through a stack the app's API client never sees, so without this the session would reach none of the user layers.
 - `MainActivity.kt` — the main window: the session gate, and the bottom bar (Map, Trips, Record, Sync, You) over the tabs' fragments.
 - `MapFragment.kt` — the map, the on-map mode toggle, the record button's behaviour, and MapLibre's lifecycle forwarding.
-- `YouFragment.kt` — the You tab: the account and its numbers, Privacy, Theme and Language, the web's pages, Sign out and Delete account, and the version.
+- `YouTabFragment.kt` — the You tab's own stack, its pages over `YouFragment.kt`: the account and its numbers, Privacy, Theme and Language, the web's pages, Sign out and Delete account, and the version.
 - `ProfileActivity.kt` — Track graph & trends, from the You tab: the web's `/profile` page.
 - `SignInActivity.kt` — sign in, create an account, or start a demo account.
 - `net/Session.kt` — the session token, held process-wide and mirrored to private `SharedPreferences`.
@@ -91,7 +91,7 @@ Everything is under `app/src/main/kotlin/dev/holdmytrack/android/`:
 - `sync/HealthConnectCard.kt` — Health Connect's setup card, on the Sync tab and in `SyncActivity`.
 - `sync/ImportHistory.kt` — the history of every import, the web's `/sync` page, on `SyncHistoryActivity.kt`.
 - `panel/` — the map's Tracks panel, the web's phone sheet: `TracksPanel.kt` (the sheet and its Tracks tab), `TrackFilters.kt` (its TYPE and DISTANCE filters), `PanelState.kt` and `TrackFacets.kt` (its rules, unit-tested), `EditTrackWindow.kt` (Edit), `RouteEditor.kt` and `EditRouteOps.kt` (its Route tab, the rules unit-tested), `TripsTab.kt` (Trips), `SyncTab.kt` (Sync: what's on the phone, ticked and sent) and `SyncRows.kt` (one of its rows), `PrivateLocationEditor.kt` (a Private location, edited on the map).
-- `privacy/` — the Privacy screen, from the You tab: `PrivacyActivity.kt` (the Private locations and what's kept), `CirclePreviewView.kt` (a location drawn small) and `DataExportActivity.kt` (Download your data).
+- `privacy/` — the Privacy page, in the You tab: `PrivacyFragment.kt` (the Private locations and what's kept), `CirclePreviewView.kt` (a location drawn small) and `DataExportFragment.kt` (Download your data).
 - `ui/LargeText.kt` — rows that stack instead of breaking words at a large font size.
 
 Alongside:
