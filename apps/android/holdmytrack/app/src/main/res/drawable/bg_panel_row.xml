@@ -1,20 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- A Tracks row, the web's .tracks-panel__row: a hairline under it at ink 6%, and,
-     selected, the accent at 8% with a 3dp strong-accent bar down its left edge
-     (the web's selected-row modifier). -->
+     focused, the accent at 8%, which alone marks it, as on iOS. -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_selected="true">
         <layer-list>
             <item>
                 <shape>
                     <solid android:color="#14B07E2E" />
-                </shape>
-            </item>
-            <item
-                android:width="3dp"
-                android:gravity="start">
-                <shape>
-                    <solid android:color="@color/hmt_accent_strong" />
                 </shape>
             </item>
             <item

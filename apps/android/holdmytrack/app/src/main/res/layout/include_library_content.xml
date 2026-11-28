@@ -72,15 +72,17 @@
 
             <com.google.android.material.chip.Chip
                 android:id="@+id/library_sort"
-                style="@style/Widget.Material3.Chip.Assist"
+                style="@style/Widget.HoldMyTrack.LibraryChip"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:checkable="false"
                 app:chipIcon="@drawable/ic_arrow_up_down"
+                app:chipIconVisible="true"
                 tools:text="Newest first" />
 
             <com.google.android.material.chip.Chip
                 android:id="@+id/library_type"
-                style="@style/Widget.Material3.Chip.Filter"
+                style="@style/Widget.HoldMyTrack.LibraryChip"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:checkable="false"
@@ -88,7 +90,7 @@
 
             <com.google.android.material.chip.Chip
                 android:id="@+id/library_dates"
-                style="@style/Widget.Material3.Chip.Filter"
+                style="@style/Widget.HoldMyTrack.LibraryChip"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:checkable="false"
@@ -96,7 +98,7 @@
 
             <com.google.android.material.chip.Chip
                 android:id="@+id/library_distance"
-                style="@style/Widget.Material3.Chip.Filter"
+                style="@style/Widget.HoldMyTrack.LibraryChip"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:checkable="false"
@@ -104,7 +106,7 @@
 
             <com.google.android.material.chip.Chip
                 android:id="@+id/library_trip"
-                style="@style/Widget.Material3.Chip.Filter"
+                style="@style/Widget.HoldMyTrack.LibraryChip"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:checkable="false"
@@ -112,9 +114,10 @@
 
             <com.google.android.material.chip.Chip
                 android:id="@+id/library_reset"
-                style="@style/Widget.Material3.Chip.Assist"
+                style="@style/Widget.HoldMyTrack.LibraryChip"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:checkable="false"
                 android:text="@string/panel_reset"
                 android:visibility="gone" />
         </com.google.android.material.chip.ChipGroup>

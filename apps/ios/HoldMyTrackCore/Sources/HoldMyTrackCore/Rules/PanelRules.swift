@@ -30,6 +30,22 @@ public enum PanelRules {
         return focused.map { [$0] } ?? []
     }
 
+    public struct Tile: Equatable, Sendable {
+        /// Drawn at full strength; off, it fades.
+        public let enabled: Bool
+        /// Takes a tap or a long press.
+        public let interactive: Bool
+    }
+
+    /// A row's type tile, which is its checkbox where the list checks (checks): a Pending row can't
+    /// be checked until its reprocess lands, though a checked one can be unchecked, and fades; an
+    /// open Trip's rows don't check, and keep the tile's look.
+    public static func tile(checks: Bool, pending: Bool, checked: Bool) -> Tile {
+        guard checks else { return Tile(enabled: true, interactive: false) }
+        let can = !pending || checked
+        return Tile(enabled: can, interactive: can)
+    }
+
     /// Show/Hide over target: any of it hidden shows all of it, otherwise hides all of it, so one
     /// tap always leaves the group in one state.
     public static func toggledVisibility(hidden: Set<String>, target: Set<String>) -> Set<String> {

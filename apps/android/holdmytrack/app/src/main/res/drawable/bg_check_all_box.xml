@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Tracks tab's master checkbox (include_tracks_sheet): Material's box, filled with the ✓ cut
+     out when every row is checked, and an outline with the dash inside when only some are, as
+     iOS draws it. The marks are drawn here, with Material's own turned off
+     (include_tracks_sheet): it doesn't draw the dash over a box of the app's own. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item android:drawable="@drawable/checkbox_box_partial" app:state_indeterminate="true" />
+    <item android:drawable="@drawable/checkbox_box_filled" android:state_checked="true" />
+    <item android:drawable="@drawable/checkbox_box_outline" />
+</selector>

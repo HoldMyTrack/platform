@@ -428,7 +428,7 @@ final class TripsPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
             .foregroundColor: UIColor(resource: .ink),
             .paragraphStyle: unbroken,
         ])
-        config.image = Controls.icon(UIImage(resource: expanded ? .chevronDown : .chevronRight), size: 16)
+        config.image = expanded ? Self.triangleDown : Self.triangleRight
         config.imageProperties.tintColor = UIColor(resource: open ? .accentStrong : .inkSecondary)
         cell.contentConfiguration = config
         cell.backgroundColor = open ? UIColor(resource: .surfaceTint) : .clear
@@ -452,7 +452,22 @@ final class TripsPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
         return cell
     }
 
-    /// A folder's action in its own box, as Android's panel chips.
+    /// The folder's filled ▶, turned to point down while its list shows, as Android's.
+    private static let triangleRight = triangle(down: false)
+    private static let triangleDown = triangle(down: true)
+
+    private static func triangle(down: Bool) -> UIImage {
+        let size: CGFloat = 12
+        return UIGraphicsImageRenderer(size: CGSize(width: size, height: size)).image { context in
+            if down {
+                context.cgContext.translateBy(x: size, y: 0)
+                context.cgContext.rotate(by: .pi / 2)
+            }
+            UIImage(resource: .playFilled).draw(in: CGRect(x: 0, y: 0, width: size, height: size))
+        }.withRenderingMode(.alwaysTemplate)
+    }
+
+    /// A folder's action in an outlined box, as Android's.
     private static func chip(_ icon: ImageResource, _ label: String, id: String) -> UIButton {
         var config = UIButton.Configuration.bordered()
         config.image = Controls.icon(UIImage(resource: icon), size: 16)
