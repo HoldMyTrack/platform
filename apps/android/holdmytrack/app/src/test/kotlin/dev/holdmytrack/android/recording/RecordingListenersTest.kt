@@ -29,7 +29,8 @@ class RecordingListenersTest {
         listeners.add(two)
         listeners.tell()
         assertEquals(2, told)
-        listeners.clear()
+        listeners.remove(one)
+        listeners.remove(two)
         listeners.tell()
         assertEquals(2, told)
     }

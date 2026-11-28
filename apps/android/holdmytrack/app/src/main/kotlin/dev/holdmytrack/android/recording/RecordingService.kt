@@ -110,8 +110,8 @@ class RecordingService : Service() {
 
     val state: RecordingState get() = session.state
 
-    /** Told of live redraws (state changes and new fixes) by each bound map that added itself;
-     *  cleared once every map has unbound. */
+    /** Told of live redraws (state changes and new fixes): each bound map adds itself and
+     *  removes itself as it stops, never another map's ([RecordingListeners]). */
     val listeners = RecordingListeners()
 
     /** The latest fix, for the notification's speed and altitude; none until the first after
@@ -123,11 +123,6 @@ class RecordingService : Service() {
     private val locationListener = LocationListener { location -> onLocation(location) }
 
     override fun onBind(intent: Intent?): IBinder = binder
-
-    override fun onUnbind(intent: Intent?): Boolean {
-        listeners.clear()
-        return false
-    }
 
     /** Not sticky — see the class doc: a process death is recovered from the journal, at the
      *  user's say, not by the system restarting this in the background. */

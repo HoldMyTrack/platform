@@ -17,8 +17,6 @@ class RecordingListeners {
         listeners -= listener
     }
 
-    fun clear() = listeners.clear()
-
     /** Tells each listener, a copy taken first so one may remove itself as it's told. */
     fun tell() = listeners.toList().forEach { it() }
 }
