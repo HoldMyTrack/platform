@@ -22,9 +22,10 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import dev.holdmytrack.android.MainActivity
-import dev.holdmytrack.android.net.Session
-import dev.holdmytrack.android.recording.db.LiveRecordingJournal
 import dev.holdmytrack.android.R
+import dev.holdmytrack.android.net.Session
+import dev.holdmytrack.android.recording.RecordingService
+import dev.holdmytrack.android.recording.db.LiveRecordingJournal
 import dev.holdmytrack.android.tour.TourCard
 import dev.holdmytrack.android.tour.TourSeen
 import dev.holdmytrack.android.tour.TourStore
@@ -257,6 +258,7 @@ fun tapAway(selector: BySelector) {
 
 /** Opens the app with no session, on Sign in. */
 fun signedOut() {
+    clearLeftover()
     instrumentation.runOnMainSync { Session.clear() }
     start()
     need(id("email"))
@@ -276,9 +278,15 @@ fun scrollTo(selector: BySelector) {
     need(selector)
 }
 
-/** Drops a recording a killed run left in the journal, whoever's: its prompt would cover the map. */
+/** Drops whatever recording the journal holds, through the service as a deleted account's goes
+ *  (`RecordingService.forgetAccount`), so one still running ends with its row. The journal holds
+ *  one recording and offers it to its own account over the map, so a killed run's walk would
+ *  cover the next flow under that account, and another account's would hide this one's. */
 fun clearLeftover() {
-    LiveRecordingJournal(context).let { journal -> journal.leftover()?.let { journal.clear(it.account) } }
+    val journal = LiveRecordingJournal(context)
+    val left = journal.leftover() ?: return
+    RecordingService.forgetAccount(context, left.account)
+    expect("the journal emptied", waitUntil { journal.leftover() == null })
 }
 
 /** Opens the app signed in to [account], on the map, whoever it was left signed in as. */
