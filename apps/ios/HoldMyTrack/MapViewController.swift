@@ -691,8 +691,10 @@ final class MapViewController: UIViewController, @preconcurrency MLNMapViewDeleg
             notices.topAnchor.constraint(equalTo: column.topAnchor),
             notices.leadingAnchor.constraint(equalTo: column.leadingAnchor),
             notices.trailingAnchor.constraint(equalTo: column.trailingAnchor),
-            sheet.leadingAnchor.constraint(equalTo: guide.leadingAnchor),
-            sheet.trailingAnchor.constraint(equalTo: guide.trailingAnchor),
+            // Edge to edge, as Android's: in landscape the sheet runs under the notch's side
+            // margin, and its content keeps clear of it.
+            sheet.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            sheet.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             sheet.bottomAnchor.constraint(equalTo: guide.bottomAnchor),
         ])
     }

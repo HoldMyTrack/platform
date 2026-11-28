@@ -9,7 +9,6 @@ import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.core.view.isVisible
 import com.google.android.material.button.MaterialButton
 import dev.holdmytrack.android.R
-import dev.holdmytrack.android.ui.LargeText
 
 /** What the mode bar and its notices depend on, read at each render ([MapChromeRules]). */
 data class ModeBarState(
@@ -76,9 +75,8 @@ class ModeBar(
     /** Checks [mode]'s button. */
     fun check(mode: MapMode) {
         buttons.forEach { (value, button) ->
-            val active = value == mode
-            button.isChecked = active
-            renderLabel(button, active)
+            button.isChecked = value == mode
+            renderLabel(button)
         }
     }
 
@@ -115,19 +113,18 @@ class ModeBar(
         if (fog.tag === label.text) return
         fog.tag = label.text
         fog.text = label.text
-        renderLabel(fog, fog.isChecked)
-        fog.contentDescription = label.description
+        spoken[fog] = label.description
+        renderLabel(fog)
     }
 
-    /**
-     * At a large font size only the active mode keeps its label; the others show icons
-     * (`ui/LargeText`), still named for TalkBack. The layout's label is kept in the button's tag.
-     */
-    private fun renderLabel(button: MaterialButton, active: Boolean) {
+    /** What TalkBack reads where it isn't the label: Fog's level and lock ([renderFogLevel]). */
+    private val spoken = mutableMapOf<MaterialButton, CharSequence>()
+
+    /** Each mode keeps its label at every text size, as iOS's toggle does. The layout's label is
+     *  kept in the button's tag. */
+    private fun renderLabel(button: MaterialButton) {
         val label = (button.tag as? CharSequence) ?: button.text.also { button.tag = it }
-        button.contentDescription = label
-        if (!LargeText.isOn(button.resources)) return
-        button.text = if (active) label else ""
-        button.iconPadding = if (active) button.resources.getDimensionPixelSize(R.dimen.hmt_space_6) else 0
+        button.text = label
+        button.contentDescription = spoken[button] ?: label
     }
 }

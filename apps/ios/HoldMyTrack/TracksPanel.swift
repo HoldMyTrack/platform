@@ -131,7 +131,8 @@ final class TracksPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
         let m = DesignTokens.Space.s12
         NSLayoutConstraint.activate([
             scroll.topAnchor.constraint(equalTo: content.topAnchor),
-            scroll.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: DesignTokens.Space.s4),
+            // Clear of a landscape phone's notch side: the sheet itself runs edge to edge.
+            scroll.leadingAnchor.constraint(equalTo: content.safeAreaLayoutGuide.leadingAnchor, constant: DesignTokens.Space.s4),
             scroll.trailingAnchor.constraint(equalTo: content.trailingAnchor),
             scroll.heightAnchor.constraint(equalTo: filters.heightAnchor),
             progress.topAnchor.constraint(equalTo: scroll.bottomAnchor, constant: DesignTokens.Space.s2),
@@ -141,12 +142,12 @@ final class TracksPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
             table.leadingAnchor.constraint(equalTo: content.leadingAnchor),
             table.trailingAnchor.constraint(equalTo: content.trailingAnchor),
             footer.topAnchor.constraint(equalTo: table.bottomAnchor, constant: DesignTokens.Space.s4),
-            footer.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: m),
-            footer.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -m),
+            footer.leadingAnchor.constraint(equalTo: content.safeAreaLayoutGuide.leadingAnchor, constant: m),
+            footer.trailingAnchor.constraint(equalTo: content.safeAreaLayoutGuide.trailingAnchor, constant: -m),
             footer.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -DesignTokens.Space.s8),
             note.topAnchor.constraint(equalTo: table.topAnchor, constant: DesignTokens.Space.s16),
-            note.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: m),
-            note.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -m),
+            note.leadingAnchor.constraint(equalTo: content.safeAreaLayoutGuide.leadingAnchor, constant: m),
+            note.trailingAnchor.constraint(equalTo: content.safeAreaLayoutGuide.trailingAnchor, constant: -m),
         ])
     }
 
@@ -395,6 +396,12 @@ final class TracksPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
                   onOpenTrip: { [weak self] in self?.onEvent?(.openTrip($0)) },
                   onRemove: nil)
         return cell
+    }
+
+    /// The rule under the text, past the tile: the cells' content moves in by the safe area on a
+    /// landscape phone's notch side, and the inset counts from the cell's edge.
+    func tableView(_ tableView: UITableView, willDisplay cell: UITableViewCell, forRowAt indexPath: IndexPath) {
+        cell.separatorInset.left = tableView.separatorInset.left + tableView.safeAreaInsets.left
     }
 
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {

@@ -416,15 +416,7 @@ final class YouViewController: UITableViewController {
             cell.accessoryType = .none
             cell.selectionStyle = .none
             let control = themeControl()
-            // The label's narrowest unbroken width: laid out as the cell lays it, icon and padding
-            // included, holding only its widest word.
-            var widest = config
-            widest.text = Self.widestWordText(config.text ?? "", config.textProperties.font)
-            widest.directionalLayoutMargins = .zero
-            let labelWidth = UIListContentView(configuration: widest).systemLayoutSizeFitting(
-                CGSize(width: UIView.layoutFittingExpandedSize.width, height: 0),
-                withHorizontalFittingPriority: .fittingSizeLevel, verticalFittingPriority: .fittingSizeLevel).width
-            let fits = !RowStacks.stacks(widths: [labelWidth, control.intrinsicContentSize.width], gap: rowMargin,
+            let fits = !RowStacks.stacks(widths: [Self.labelWidth(config), control.intrinsicContentSize.width], gap: rowMargin,
                                          available: rowWidth(cell), shares: .natural)
             guard largeText || !fits else {
                 cell.accessoryView = control
@@ -440,7 +432,14 @@ final class YouViewController: UITableViewController {
             return cell
         case .language:
             (config.text, config.image, cell.accessibilityIdentifier) = (String(localized: "Language"), UIImage(resource: .globe), "youLanguage")
-            config.secondaryText = Locale.current.localizedString(forLanguageCode: AppLanguage.current)?.localizedCapitalized
+            let value = Locale.current.localizedString(forLanguageCode: AppLanguage.current)?.localizedCapitalized
+            config.secondaryText = value
+            // Its value beside the label while both fit on one line, under it otherwise, as
+            // Android's Language row stacks; the chevron keeps its own room.
+            let valueWidth = ((value ?? "") as NSString).size(withAttributes: [.font: config.secondaryTextProperties.font]).width
+            let fits = !RowStacks.stacks(widths: [Self.labelWidth(config), valueWidth], gap: rowMargin,
+                                         available: rowWidth(cell) - chevronRoom, shares: .natural)
+            if largeText || !fits { config.prefersSideBySideTextAndSecondaryText = false }
         case .tour: (config.text, config.image, cell.accessibilityIdentifier) = (String(localized: "you.tour", defaultValue: "Take a tour", comment: "The You tab: start the tour again."), UIImage(resource: .circleHelp), "youTour")
         case .web:
             host(webTiles(width: rowWidth(cell)), in: cell)
@@ -463,9 +462,27 @@ final class YouViewController: UITableViewController {
 
     private static let customTag = 4242
 
+    /// What a disclosure chevron takes of a row's content width: its glyph, which grows with the
+    /// text, and the row's gap before it.
+    private var chevronRoom: CGFloat {
+        UIFontMetrics(forTextStyle: .body).scaledValue(for: 12, compatibleWith: traitCollection) + rowMargin
+    }
+
+    /// A row label's narrowest unbroken width: laid out as the cell lays it, icon and padding
+    /// included, holding only its widest word.
+    private static func labelWidth(_ config: UIListContentConfiguration) -> CGFloat {
+        var widest = config
+        widest.text = widestWordText(config.text ?? "", config.textProperties.font)
+        widest.secondaryText = nil
+        widest.directionalLayoutMargins = .zero
+        return UIListContentView(configuration: widest).systemLayoutSizeFitting(
+            CGSize(width: UIView.layoutFittingExpandedSize.width, height: 0),
+            withHorizontalFittingPriority: .fittingSizeLevel, verticalFittingPriority: .fittingSizeLevel).width
+    }
+
     /// Whether the text is large enough that rows laid out for the default size stack (the shared
-    /// largeText rule): You's numbers two by two, Theme's control under its label, the tiles one
-    /// above another. Theme and the tiles also stack when they don't fit (RowStacks).
+    /// largeText rule): You's numbers two by two, Theme's control and Language's value under their
+    /// labels, the tiles one above another. These also stack when they don't fit (RowStacks).
     private var largeText: Bool {
         LargeText.isOn(scale: Double(UIFontMetrics(forTextStyle: .body).scaledValue(for: 100, compatibleWith: traitCollection) / 100))
     }

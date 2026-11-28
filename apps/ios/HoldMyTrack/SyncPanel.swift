@@ -129,8 +129,9 @@ final class SyncPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
         }
         NSLayoutConstraint.activate([
             head.topAnchor.constraint(equalTo: content.topAnchor),
-            head.leadingAnchor.constraint(equalTo: content.leadingAnchor),
-            head.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            // Clear of a landscape phone's notch side, as the table's rows are.
+            head.leadingAnchor.constraint(equalTo: content.safeAreaLayoutGuide.leadingAnchor),
+            head.trailingAnchor.constraint(equalTo: content.safeAreaLayoutGuide.trailingAnchor),
             table.topAnchor.constraint(equalTo: head.bottomAnchor),
             table.bottomAnchor.constraint(equalTo: content.bottomAnchor),
             table.leadingAnchor.constraint(equalTo: content.leadingAnchor),

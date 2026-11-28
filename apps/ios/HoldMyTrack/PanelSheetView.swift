@@ -75,7 +75,8 @@ final class PanelSheetView: UIView, UIGestureRecognizerDelegate {
             handle.leadingAnchor.constraint(equalTo: leadingAnchor),
             handle.trailingAnchor.constraint(equalTo: trailingAnchor),
             handle.heightAnchor.constraint(equalToConstant: Self.handleHeight),
-            grip.centerXAnchor.constraint(equalTo: handle.centerXAnchor),
+            // Over the content, which keeps clear of a landscape phone's notch side.
+            grip.centerXAnchor.constraint(equalTo: handle.safeAreaLayoutGuide.centerXAnchor),
             grip.centerYAnchor.constraint(equalTo: handle.centerYAnchor),
             grip.widthAnchor.constraint(equalToConstant: 36),
             grip.heightAnchor.constraint(equalToConstant: 5),
