@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A map menu's master switch track (Widget.HoldMyTrack.LayersOption.Switch): on and off as
+     Material draws them, and on but disabled, while nothing is picked, the accent faded rather
+     than grey, as iOS draws it. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:alpha="0.38" android:color="@color/hmt_accent" android:state_checked="true" android:state_enabled="false" />
+    <item android:alpha="0.12" android:color="@color/hmt_ink" android:state_enabled="false" />
+    <item android:color="?attr/colorPrimary" android:state_checked="true" />
+    <item android:color="?attr/colorSurfaceContainerHighest" />
+</selector>

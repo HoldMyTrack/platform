@@ -1,6 +1,7 @@
 package dev.holdmytrack.android.panel
 
 import android.annotation.SuppressLint
+import android.graphics.Rect
 import android.view.GestureDetector
 import android.view.LayoutInflater
 import android.view.MotionEvent
@@ -384,6 +385,7 @@ class TracksPanel(
      *  the padding changed. */
     private fun fitContent(): Boolean {
         val parentHeight = (sheet.parent as? View)?.height?.takeIf { it > 0 } ?: return false
+        fitHalf(parentHeight)
         val halfTop = (parentHeight * (1 - behavior.halfExpandedRatio)).toInt()
         val fitFor = behavior.expandedOffset to halfTop
         val moving = behavior.state !in RESTING_STATES
@@ -392,6 +394,20 @@ class TracksPanel(
         if (sheet.paddingBottom == padding) return false
         sheet.setPadding(sheet.paddingLeft, sheet.paddingTop, sheet.paddingRight, padding)
         return true
+    }
+
+    /** The half-open sheet tall enough to show the Tracks tab's first row under its filters,
+     *  with the footer, where half the map can't (a landscape phone): [SheetRules.halfRatio]. */
+    private fun fitHalf(parentHeight: Int) {
+        val wanted = if (tab == PanelTab.TRACKS) {
+            val listTop = Rect().also { (sheet as ViewGroup).offsetDescendantRectToMyCoords(list, it) }.top
+            val row = list.getChildAt(0)?.height?.takeIf { it > 0 } ?: (ROW_ESTIMATE_DP * res.displayMetrics.density).toInt()
+            listTop + row + footer.height
+        } else {
+            0
+        }
+        val ratio = SheetRules.halfRatio(parentHeight, wanted, behavior.expandedOffset)
+        if (kotlin.math.abs(behavior.halfExpandedRatio - ratio) > 0.001f) behavior.halfExpandedRatio = ratio
     }
 
     /** The open and half tops the padding was last fitted for. */
@@ -822,6 +838,9 @@ class TracksPanel(
     internal companion object {
         /** How long a list load runs before the progress bar shows. */
         const val PROGRESS_DELAY_MS = 300L
+
+        /** A row's height before one is laid out ([fitHalf]). */
+        const val ROW_ESTIMATE_DP = 64
 
         /** About twelve rows, then a dropdown's list scrolls ([TrackFilters]). */
         const val TYPE_LIST_MAX_DP = 192

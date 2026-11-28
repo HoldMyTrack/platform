@@ -574,13 +574,16 @@
         <item name="android:textColor">@color/hmt_ink</item>
     </style>
 
-    <!-- The Layers menu's two switches, Show layers and Satellite: the checkboxes' row height and
-         text, the label at the start and the switch at the end. -->
+    <!-- The Layers menu's two switches, Show layers and Satellite, and Places' Show places: the
+         checkboxes' row height and text, the label at the start and the switch at the end; on but
+         disabled, the accent faded, as iOS draws it (menu_switch_track). -->
     <style name="Widget.HoldMyTrack.LayersOption.Switch" parent="Widget.Material3.CompoundButton.MaterialSwitch">
         <item name="android:minHeight">48dp</item>
         <item name="android:textSize">@dimen/hmt_text_md</item>
         <item name="android:textColor">@color/hmt_ink</item>
         <item name="android:paddingStart">@dimen/hmt_space_4</item>
+        <item name="trackTint">@color/menu_switch_track</item>
+        <item name="thumbTint">@color/menu_switch_thumb</item>
     </style>
 
     <!-- The Tracks panel's toolbar actions (Show/Hide, Info, Edit, Add to trip, ⋯): a bare 24dp

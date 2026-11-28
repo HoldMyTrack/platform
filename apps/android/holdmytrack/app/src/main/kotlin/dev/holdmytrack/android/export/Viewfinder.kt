@@ -107,6 +107,10 @@ object Viewfinder {
      *  it began leaves the map where it is. */
     fun moved(a: Box, b: Box): Boolean =
         abs(a.x - b.x) > 0.5f || abs(a.y - b.y) > 0.5f || abs(a.w - b.w) > 0.5f || abs(a.h - b.h) > 0.5f
+
+    /** Whether Show stats is in words: the toolbar with them, [barInWords] wide (0 before it's
+     *  measured), fits the [room] beside the window; otherwise its icon alone. */
+    fun statsInWords(barInWords: Int, room: Int): Boolean = barInWords == 0 || barInWords <= room
 }
 
 /** A Custom image's sizes, by its long side; the short side follows the window's shape. */

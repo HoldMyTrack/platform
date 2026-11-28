@@ -22,6 +22,20 @@
             android:layout_height="wrap_content"
             android:text="@string/places_master" />
 
+        <!-- Why the switch is off while nothing is picked, under its label, as iOS says it. -->
+        <TextView
+            android:id="@+id/places_master_hint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="-8dp"
+            android:paddingStart="@dimen/hmt_space_4"
+            android:paddingEnd="@dimen/hmt_space_4"
+            android:paddingBottom="@dimen/hmt_space_4"
+            android:text="@string/places_master_empty"
+            android:textColor="@color/hmt_ink_muted"
+            android:textSize="@dimen/hmt_text_xs"
+            android:visibility="gone" />
+
         <View
             android:layout_width="match_parent"
             android:layout_height="1dp"

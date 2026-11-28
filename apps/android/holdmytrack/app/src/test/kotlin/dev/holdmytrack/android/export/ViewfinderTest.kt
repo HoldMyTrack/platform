@@ -99,4 +99,14 @@ class ViewfinderTest {
         assertEquals(100f, cx, 1e-4f)
         assertEquals(110f, cy, 1e-4f)
     }
+
+    @Test
+    fun showStatsIsInWordsWhereTheBarFits() {
+        assertTrue(Viewfinder.statsInWords(barInWords = 900, room = 1000))
+        assertTrue(Viewfinder.statsInWords(barInWords = 1000, room = 1000))
+        assertTrue(Viewfinder.statsInWords(barInWords = 0, room = 400))
+    }
+
+    @Test
+    fun showStatsIsAnIconWhereTheBarInWordsDoesNot() = assertFalse(Viewfinder.statsInWords(barInWords = 1001, room = 1000))
 }
