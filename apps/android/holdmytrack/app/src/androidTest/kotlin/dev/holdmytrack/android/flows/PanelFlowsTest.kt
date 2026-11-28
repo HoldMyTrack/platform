@@ -5,7 +5,6 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.Until
 import dev.holdmytrack.android.R
-import dev.holdmytrack.android.net.Session
 import dev.holdmytrack.android.recording.RecordingService
 import org.junit.After
 import org.junit.AfterClass
@@ -193,14 +192,6 @@ class PanelFlowsTest {
             Thread.sleep(500)
         }
         expect("every walk deleted", !device.hasObject(walks))
-    }
-
-    /** Opens the app on the demo account, as [signIn] does for the test account. */
-    private fun signInDemo() {
-        instrumentation.runOnMainSync { Session.clear() }
-        start()
-        tapAway(id("demo"))
-        need(id("panel_handle"))
     }
 
     private fun layersLabel(): String? = device.findObject(id("layers_button"))?.contentDescription

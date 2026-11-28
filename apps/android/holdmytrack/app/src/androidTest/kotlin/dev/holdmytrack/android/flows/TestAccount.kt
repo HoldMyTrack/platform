@@ -31,7 +31,12 @@ import java.util.zip.ZipInputStream
  */
 class TestAccount private constructor(val email: String, val password: String, private val client: OkHttpClient) {
 
-    /** The account's track ids by start day (`2026-10-01`, …). */
+    /** Every track id the account holds. */
+    var ids: List<String> = emptyList()
+        private set
+
+    /** The account's track ids by start day (`2026-10-01`, …): one per day, for accounts whose
+     *  tracks start on different days. */
     lateinit var idsByDay: Map<String, String>
         private set
 
@@ -47,6 +52,82 @@ class TestAccount private constructor(val email: String, val password: String, p
         call("GET", "/v2/trips", null)!!.jsonObject["trips"]!!.jsonArray.map { it.jsonObject }.associate { trip ->
             trip["name"]!!.jsonPrimitive.content to trip["track_ids"]!!.jsonArray.map { it.jsonPrimitive.content }
         }
+
+    /** The account's private locations, each as the server returns it. */
+    fun privateLocations(): List<JsonObject> =
+        call("GET", "/v2/private-locations", null)!!.jsonArray.map { it.jsonObject }
+
+    /** One of `/static/testing/`'s samples, as a file holds it. */
+    fun sample(name: String): ByteArray = download("/static/testing/$name")
+
+    /** Uploads [bytes] as [name] and waits until it's parsed beside the tracks already there. */
+    fun add(name: String, bytes: ByteArray) {
+        upload(name, bytes)
+        settle(ids.size + 1)
+    }
+
+    /** A place to capture: its id, a point inside its area, and one north of the area's bounds. */
+    data class Place(val id: Long, val inside: Pair<Double, Double>, val outside: Pair<Double, Double>)
+
+    /** The first place of [category] in [box] (west, south, east, north) with an area, null where
+     *  the stack has none. Inside is the outer ring's mean where that lies inside the area, else
+     *  the first midpoint of two corners that does, so a concave area or a hole can't put it out. */
+    fun place(category: String, box: List<Double>): Place? {
+        val found = call("GET", "/v2/spots?bbox=${box.joinToString(",")}&categories=$category", null)!!.jsonObject
+        val id = found["spots"]?.jsonArray?.firstOrNull()?.jsonObject?.get("id")?.jsonPrimitive?.content?.toLong() ?: return null
+        val area = call("GET", "/v2/spots/$id", null)!!.jsonObject["area"]?.takeIf { it is JsonObject }?.jsonObject ?: return null
+        // A MultiPolygon: its first polygon, an outer ring then any holes, each [lon, lat] points.
+        val rings = area["coordinates"]!!.jsonArray[0].jsonArray.map { ring ->
+            ring.jsonArray.map { p -> p.jsonArray.map { it.jsonPrimitive.content.toDouble() } }.let { it.dropLast(1) }
+        }
+        val outer = rings.firstOrNull()?.takeIf { it.size >= 3 } ?: return null
+        fun inside(lon: Double, lat: Double) = inRing(outer, lon, lat) && rings.drop(1).none { inRing(it, lon, lat) }
+        val mean = outer.sumOf { it[0] } / outer.size to outer.sumOf { it[1] } / outer.size
+        val corners = outer.indices.flatMap { i -> (i + 1 until outer.size).map { j -> (outer[i][0] + outer[j][0]) / 2 to (outer[i][1] + outer[j][1]) / 2 } }
+        val (lon, lat) = (listOf(mean) + corners).firstOrNull { (x, y) -> inside(x, y) } ?: return null
+        return Place(id, lat to lon, outer.maxOf { it[1] } + PLACE_OUTSIDE_DEG to lon)
+    }
+
+    /** Whether [lon], [lat] lies inside [ring], by the crossings of a ray east from it. */
+    private fun inRing(ring: List<List<Double>>, lon: Double, lat: Double): Boolean {
+        var inside = false
+        for (i in ring.indices) {
+            val (x1, y1) = ring[i]
+            val (x2, y2) = ring[(i + 1) % ring.size]
+            if ((y1 > lat) != (y2 > lat) && lon < x1 + (lat - y1) / (y2 - y1) * (x2 - x1)) inside = !inside
+        }
+        return inside
+    }
+
+    /** The places the account has captured. */
+    fun captures(): List<Long> =
+        call("GET", "/v2/spots/captures", null)!!.jsonObject["captures"]!!.jsonArray.map { it.jsonObject["spot_id"]!!.jsonPrimitive.content.toLong() }
+
+    /** The track's photos' captions, in route order, an empty string for none. */
+    fun photoCaptions(trackId: String): List<String> =
+        call("GET", "/v2/photos?track=$trackId", null)!!.jsonObject["photos"]!!.jsonArray.map {
+            it.jsonObject["caption"]?.takeIf { c -> c is JsonPrimitive }?.jsonPrimitive?.content.orEmpty()
+        }
+
+    /** The track's distance as the server last processed it, null while it has none. */
+    fun distance(trackId: String): Double? =
+        call("GET", "/v2/tracks", null)!!.jsonObject["tracks"]!!.jsonArray.map { it.jsonObject }
+            .firstOrNull { it["id"]!!.jsonPrimitive.content == trackId }?.get("distance_meters")?.jsonPrimitive?.content?.toDoubleOrNull()
+
+    /** The route edit saved on [trackId], null while it has none. */
+    fun routeEdit(trackId: String): JsonObject? =
+        call("GET", "/v2/tracks/$trackId/route-points", null)!!.jsonObject["edit"]?.takeIf { it is JsonObject }?.jsonObject
+
+    /** Whether the account holds [count] tracks, none pending, within [timeoutMs]: asked at least once. */
+    fun waitForTracks(count: Int, timeoutMs: Long): Boolean {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (true) {
+            val tracks = call("GET", "/v2/tracks", null)!!.jsonObject["tracks"]!!.jsonArray.map { it.jsonObject }
+            if (tracks.size == count && tracks.none { it["pending"]!!.jsonPrimitive.boolean }) return true
+            if (System.currentTimeMillis() >= deadline) return false
+            Thread.sleep(1_000)
+        }
+    }
 
     fun delete() {
         runCatching { call("DELETE", "/v2/account", buildJsonObject { put("email", email) }) }
@@ -71,6 +152,7 @@ class TestAccount private constructor(val email: String, val password: String, p
         while (true) {
             val tracks = call("GET", "/v2/tracks", null)!!.jsonObject["tracks"]!!.jsonArray.map { it.jsonObject }
             if (tracks.size == count && tracks.none { it["pending"]!!.jsonPrimitive.boolean }) {
+                ids = tracks.map { it["id"]!!.jsonPrimitive.content }
                 idsByDay = tracks.associate { it["started_at"]!!.jsonPrimitive.content.take(10) to it["id"]!!.jsonPrimitive.content }
                 return
             }
@@ -119,6 +201,8 @@ class TestAccount private constructor(val email: String, val password: String, p
     companion object {
         private val BASE = BuildConfig.API_BASE_URL
         private const val SETTLE_TIMEOUT_MS = 120_000L
+        /** About 120 m of latitude: how far north of a place's area its outside point is. */
+        private const val PLACE_OUTSIDE_DEG = 0.0011
         private val TESTING = listOf("west-side.gpx", "evening-loop.tcx", "mill-creek-falls.fit")
         private val FROM_ZIP = listOf("2026-08-02 Italy.gpx", "2026-08-03 Italy.gpx", "2026-08-04 Italy.gpx")
 
