@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- One Trip on the Trips tab, after the web's .trips-tab__folder: the triangle and the
-     name, which is the folder's own tap target (open it, or fold the open one), then the pencil, send and the bin — always
-     shown, as the web shows them at phone width. A hairline over it; open, the accent tint
-     and a bar down its left edge (bg_trip_folder). -->
+     name, wrapping to two lines, which is the folder's own tap target (open it, or fold the
+     open one), then the pencil, send and the bin in outlined squares (bg_folder_action),
+     always shown, as the web shows them at phone width. A hairline over it; open, the accent
+     tint (bg_trip_folder). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
@@ -41,8 +42,10 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginStart="@dimen/hmt_space_8"
+            android:breakStrategy="simple"
             android:ellipsize="end"
-            android:maxLines="1"
+            android:hyphenationFrequency="none"
+            android:maxLines="2"
             android:textAppearance="@style/TextAppearance.HoldMyTrack.PanelTab"
             android:textFontWeight="600"
             android:textSize="@dimen/hmt_text_lg"
@@ -51,19 +54,19 @@
 
     <ImageButton
         android:id="@+id/trip_edit"
-        style="@style/Widget.HoldMyTrack.PanelChip"
+        style="@style/Widget.HoldMyTrack.FolderAction"
         android:contentDescription="@string/trip_edit"
         android:src="@drawable/ic_pencil" />
 
     <ImageButton
         android:id="@+id/trip_send"
-        style="@style/Widget.HoldMyTrack.PanelChip"
+        style="@style/Widget.HoldMyTrack.FolderAction"
         android:contentDescription="@string/trip_send"
         android:src="@drawable/ic_send" />
 
     <ImageButton
         android:id="@+id/trip_delete"
-        style="@style/Widget.HoldMyTrack.PanelChip"
+        style="@style/Widget.HoldMyTrack.FolderAction"
         android:contentDescription="@string/trip_delete"
         android:src="@drawable/ic_trash_2" />
 </LinearLayout>

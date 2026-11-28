@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A toolbar or Trip folder action's icon: ink, and ink at 30% while there's nothing to act on,
+     so a disabled one reads as off without a box around it. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:alpha="0.3" android:color="@color/hmt_ink" android:state_enabled="false" />
+    <item android:color="@color/hmt_ink" />
+</selector>

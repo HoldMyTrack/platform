@@ -1,20 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A Trip's folder (item_trip_folder): a hairline above it, and, open, the accent at 8% with a
-     3dp strong-accent bar down its left edge, as a selected Tracks row (bg_panel_row) and the
-     web's open .trips-tab__folder. -->
+<!-- A Trip's folder (item_trip_folder): a hairline above it, and, open, the accent at 8%, as a
+     focused Tracks row (bg_panel_row). -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_selected="true">
         <layer-list>
             <item>
                 <shape>
                     <solid android:color="#14B07E2E" />
-                </shape>
-            </item>
-            <item
-                android:width="3dp"
-                android:gravity="start">
-                <shape>
-                    <solid android:color="@color/hmt_accent_strong" />
                 </shape>
             </item>
             <item

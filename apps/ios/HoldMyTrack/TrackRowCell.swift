@@ -49,7 +49,12 @@ final class TrackRowCell: UITableViewCell {
 
         var removeConfig = UIButton.Configuration.plain()
         removeConfig.image = UIImage(resource: .x)
-        removeConfig.baseForegroundColor = UIColor(resource: .inkSecondary)
+        removeConfig.baseForegroundColor = UIColor(resource: .inkMuted)
+        // Off for the demo, which its label says, in the same color, as on Android: a faded ×
+        // beside every row would read as a broken list. On, the press still shows.
+        removeConfig.imageColorTransformer = UIConfigurationColorTransformer { [weak self] color in
+            self?.remove.isEnabled == false ? UIColor(resource: .inkMuted) : color
+        }
         remove.configuration = removeConfig
         remove.widthAnchor.constraint(equalToConstant: 44).isActive = true
         remove.accessibilityIdentifier = "removeFromTrip"
@@ -114,8 +119,9 @@ final class TrackRowCell: UITableViewCell {
             tile.layoutIfNeeded()
         }
         // A Pending row can't be checked until its reprocess lands; a checked one can be unchecked.
-        let checkable = onCheck != nil && (!track.pending || row.checked)
-        tile.isEnabled = checkable
+        let tileState = PanelRules.tile(checks: onCheck != nil, pending: track.pending, checked: row.checked)
+        tile.isEnabled = tileState.enabled
+        tile.isUserInteractionEnabled = tileState.interactive
         tile.isAccessibilityElement = onCheck != nil
         tile.accessibilityLabel = row.checked ? String(localized: "Uncheck \(label)") : String(localized: "Check \(label)")
 
@@ -129,7 +135,7 @@ final class TrackRowCell: UITableViewCell {
     }
 
     @objc private func longPress(_ press: UILongPressGestureRecognizer) {
-        guard press.state == .began, tile.isEnabled else { return }
+        guard press.state == .began, tile.isEnabled, tile.isUserInteractionEnabled else { return }
         onCheck?()
     }
 

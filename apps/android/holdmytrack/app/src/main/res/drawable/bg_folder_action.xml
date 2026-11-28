@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A Trip folder's Edit, Send or Delete (item_trip_folder): a 36dp outlined square on the
+     surface, inset in a 48dp touch target, as iOS draws them. Pressed, the tint; off (the demo),
+     the square fades with its icon, as iOS fades a disabled button. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:inset="6dp">
+    <selector>
+        <item android:state_enabled="false">
+            <shape>
+                <solid android:color="@color/hmt_surface" />
+                <stroke
+                    android:width="1dp"
+                    android:color="@color/folder_action_stroke_off" />
+                <corners android:radius="@dimen/hmt_radius_md" />
+            </shape>
+        </item>
+        <item android:state_pressed="true">
+            <shape>
+                <solid android:color="@color/hmt_surface_tint" />
+                <stroke
+                    android:width="1dp"
+                    android:color="@color/hmt_border" />
+                <corners android:radius="@dimen/hmt_radius_md" />
+            </shape>
+        </item>
+        <item>
+            <shape>
+                <solid android:color="@color/hmt_surface" />
+                <stroke
+                    android:width="1dp"
+                    android:color="@color/hmt_border" />
+                <corners android:radius="@dimen/hmt_radius_md" />
+            </shape>
+        </item>
+    </selector>
+</inset>

@@ -16,7 +16,7 @@
 
     <ImageButton
         android:id="@+id/panel_visibility"
-        style="@style/Widget.HoldMyTrack.PanelChip"
+        style="@style/Widget.HoldMyTrack.ToolbarAction"
         android:contentDescription="@string/panel_no_target"
         android:src="@drawable/ic_eye_off" />
 
@@ -27,7 +27,7 @@
 
     <ImageButton
         android:id="@+id/panel_info"
-        style="@style/Widget.HoldMyTrack.PanelChip"
+        style="@style/Widget.HoldMyTrack.ToolbarAction"
         android:contentDescription="@string/panel_no_target"
         android:src="@drawable/ic_info" />
 
@@ -38,7 +38,7 @@
 
     <ImageButton
         android:id="@+id/panel_edit"
-        style="@style/Widget.HoldMyTrack.PanelChip"
+        style="@style/Widget.HoldMyTrack.ToolbarAction"
         android:contentDescription="@string/panel_no_target"
         android:src="@drawable/ic_pencil" />
 
@@ -49,7 +49,7 @@
 
     <ImageButton
         android:id="@+id/panel_add_to_trip"
-        style="@style/Widget.HoldMyTrack.PanelChip"
+        style="@style/Widget.HoldMyTrack.ToolbarAction"
         android:contentDescription="@string/panel_no_target"
         android:src="@drawable/ic_book_plus" />
 
@@ -62,7 +62,7 @@
          (panel/SelectionMoreMenu): seven 48 dp controls don't fit across a phone. -->
     <ImageButton
         android:id="@+id/panel_more"
-        style="@style/Widget.HoldMyTrack.PanelChip"
+        style="@style/Widget.HoldMyTrack.ToolbarAction"
         android:contentDescription="@string/panel_no_target"
         android:src="@drawable/ic_ellipsis" />
 
@@ -73,7 +73,7 @@
 
     <ImageButton
         android:id="@+id/panel_focus"
-        style="@style/Widget.HoldMyTrack.PanelChip.Accent"
+        style="@style/Widget.HoldMyTrack.ToolbarAction.Accent"
         android:contentDescription="@string/panel_no_target"
         android:src="@drawable/ic_focus" />
 </LinearLayout>

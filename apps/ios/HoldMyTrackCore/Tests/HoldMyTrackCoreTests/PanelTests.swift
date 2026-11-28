@@ -10,6 +10,20 @@ struct PanelTests {
         Track(id: id, startedAt: "2026-10-11T09:39:00Z", trackType: type, name: name, description: description)
     }
 
+    // MARK: Row tile
+
+    @Test func aRowTileChecksUnlessPending() {
+        #expect(PanelRules.tile(checks: true, pending: false, checked: false) == .init(enabled: true, interactive: true))
+        #expect(PanelRules.tile(checks: true, pending: true, checked: false) == .init(enabled: false, interactive: false))
+        #expect(PanelRules.tile(checks: true, pending: true, checked: true) == .init(enabled: true, interactive: true))
+    }
+
+    @Test func anOpenTripsRowTileKeepsItsLookAndTakesNoTap() {
+        for pending in [false, true] {
+            #expect(PanelRules.tile(checks: false, pending: pending, checked: false) == .init(enabled: true, interactive: false))
+        }
+    }
+
     // MARK: Toolbar
 
     @Test func withNoTargetNothingButTheMasterCheckboxApplies() {

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The master checkbox's box (bg_check_all_box): the accent when any row is checked, its marks with it, the
+     secondary ink when none is, faded while there are no rows. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item android:alpha="0.38" android:color="@color/hmt_ink" android:state_enabled="false" />
+    <item android:color="@color/hmt_accent" app:state_indeterminate="true" />
+    <item android:color="@color/hmt_accent" android:state_checked="true" />
+    <item android:color="@color/hmt_ink_secondary" />
+</selector>

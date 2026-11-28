@@ -341,6 +341,26 @@
         <item name="android:paddingEnd">@dimen/hmt_space_8</item>
     </style>
 
+    <!-- Library's sort and filters (include_library_content): Material chips drawn as the Tracks
+         sheet's filters (bg_panel_type_trigger), the tinted fill, the panel border and the small
+         radius, 40dp tall. -->
+    <style name="Widget.HoldMyTrack.LibraryChip" parent="Widget.Material3.Chip.Filter">
+        <item name="chipBackgroundColor">@color/library_chip_bg</item>
+        <item name="chipStrokeColor">@color/hmt_border_panel</item>
+        <item name="chipStrokeWidth">1dp</item>
+        <item name="chipMinHeight">40dp</item>
+        <item name="chipIconTint">@color/hmt_ink</item>
+        <item name="checkedIconTint">@color/hmt_ink</item>
+        <item name="android:textAppearance">@style/TextAppearance.HoldMyTrack.FilterChip</item>
+        <item name="android:textColor">@color/hmt_ink</item>
+        <item name="shapeAppearanceOverlay">@style/ShapeAppearance.HoldMyTrack.FilterChip</item>
+    </style>
+
+    <style name="ShapeAppearance.HoldMyTrack.FilterChip" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">@dimen/hmt_radius_sm</item>
+    </style>
+
     <style name="TextAppearance.HoldMyTrack.FilterChip" parent="TextAppearance.HoldMyTrack.BodyMedium">
         <item name="android:textColor">@color/hmt_ink</item>
     </style>
@@ -563,22 +583,30 @@
         <item name="android:paddingStart">@dimen/hmt_space_4</item>
     </style>
 
-    <!-- The Tracks panel's toolbar actions (Show/Hide, Edit, Delete), after the web's
-         .tracks-panel__edit & co. at phone width: a 34dp tinted square around a 16dp icon,
-         drawn inset in a 48dp touch target (bg_panel_chip). -->
-    <style name="Widget.HoldMyTrack.PanelChip" parent="">
+    <!-- The Tracks panel's toolbar actions (Show/Hide, Info, Edit, Add to trip, ⋯): a bare 24dp
+         icon in a 48dp touch target, as iOS draws them; pressed, a round ripple. -->
+    <style name="Widget.HoldMyTrack.ToolbarAction" parent="">
         <item name="android:layout_width">48dp</item>
         <item name="android:layout_height">48dp</item>
-        <item name="android:background">@drawable/bg_panel_chip</item>
-        <item name="android:padding">16dp</item>
+        <item name="android:background">?attr/selectableItemBackgroundBorderless</item>
+        <item name="android:padding">12dp</item>
         <item name="android:scaleType">fitCenter</item>
-        <item name="tint">@color/panel_chip_icon</item>
+        <item name="tint">@color/toolbar_action_icon</item>
     </style>
 
-    <!-- Focus on map, the toolbar's accent-tinted main action (.tracks-panel__focus). -->
-    <style name="Widget.HoldMyTrack.PanelChip.Accent">
-        <item name="android:background">@drawable/bg_panel_chip_accent</item>
-        <item name="tint">@color/panel_chip_accent_icon</item>
+    <!-- Zoom, the toolbar's main action, in the accent. -->
+    <style name="Widget.HoldMyTrack.ToolbarAction.Accent">
+        <item name="tint">@color/toolbar_action_accent_icon</item>
+    </style>
+
+    <!-- A Trip folder's Edit, Send and Delete: a 16dp icon in an outlined square (bg_folder_action). -->
+    <style name="Widget.HoldMyTrack.FolderAction" parent="">
+        <item name="android:layout_width">48dp</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:background">@drawable/bg_folder_action</item>
+        <item name="android:padding">16dp</item>
+        <item name="android:scaleType">fitCenter</item>
+        <item name="tint">@color/toolbar_action_icon</item>
     </style>
 
     <!-- A row's Pending / Hidden badge, the web's .tracks-panel__hidden-badge: 10sp

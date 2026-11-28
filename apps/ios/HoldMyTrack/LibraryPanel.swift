@@ -166,6 +166,9 @@ final class LibraryPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
                              (distanceButton, "libraryDistance"), (tripButton, "libraryTrip")] {
             Controls.styleFilter(button, id: id)
         }
+        // The sort's icon before its title, as Android's chip, in place of the filters' ▾.
+        sortButton.configuration?.image = Controls.icon(UIImage(resource: .arrowUpDown), size: 16)
+        sortButton.configuration?.imagePlacement = .leading
         sortButton.showsMenuAsPrimaryAction = true
         typeButton.showsMenuAsPrimaryAction = true
         tripButton.showsMenuAsPrimaryAction = true
