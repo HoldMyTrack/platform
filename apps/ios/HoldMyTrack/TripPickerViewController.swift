@@ -125,15 +125,13 @@ final class TripPickerViewController: UIViewController, UITableViewDataSource, U
         var content = UIListContentConfiguration.valueCell()
         content.textProperties.font = Typeface.sans(DesignTokens.Text.xl)
         content.textProperties.adjustsFontForContentSizeCategory = true
-        content.secondaryTextProperties.color = UIColor(resource: .inkSecondary)
-        cell.accessoryType = .none
+        // Dimmed in the configuration: an alpha on contentView doesn't survive setting it.
+        var alpha: CGFloat = 1
         if indexPath.section == 0 {
             content.text = String(localized: "New trip…")
-            content.image = UIImage(resource: .plus)
-            content.imageProperties.tintColor = UIColor(resource: .accent)
             cell.accessibilityIdentifier = "tripPickerNew"
             cell.accessibilityTraits = .button
-            cell.contentView.alpha = sending == nil ? 1 : 0.5
+            alpha = sending == nil ? 1 : 0.5
         } else if let row = shown?.rows[indexPath.row], let trip = trips.first(where: { $0.id == row.id }) {
             content.text = trip.name
             content.secondaryText = sending == row.id
@@ -141,11 +139,12 @@ final class TripPickerViewController: UIViewController, UITableViewDataSource, U
                 : row.holdsAll
                 ? String(localized: "tripPicker.holdsAll", defaultValue: "Already in this trip", comment: "Add to trip: a Trip that has every target track, which can't be picked.")
                 : format.trackCount(trip.trackIDs.count)
-            cell.accessoryType = row.holdsAll ? .checkmark : .none
-            cell.contentView.alpha = row.holdsAll ? 0.5 : 1
+            alpha = row.holdsAll ? 0.5 : 1
             cell.accessibilityIdentifier = "tripPickerRow"
             cell.accessibilityTraits = row.holdsAll ? [.button, .notEnabled] : .button
         }
+        content.textProperties.color = UIColor(resource: .ink).withAlphaComponent(alpha)
+        content.secondaryTextProperties.color = UIColor(resource: .inkSecondary).withAlphaComponent(alpha)
         cell.contentConfiguration = content
         cell.backgroundColor = .clear
         return cell

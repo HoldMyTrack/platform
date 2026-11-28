@@ -119,7 +119,7 @@ img {{ width:100%; max-width:380px; height:auto; border:1px solid var(--rule); b
 @media (max-width: 640px) {{ .pair {{ grid-template-columns:1fr }} }}
 </style></head><body><main>
 <header><h1>HoldMyTrack UI: Android and iOS</h1>
-<p class="lede">Every entry of <code>apps/docs/ui-states.json</code> on the demo account, Android left, iOS right. Taken {when} at commit {e(commit())}. Anything that differs and isn't under "May differ" is a bug in one app or an open question.</p>
+<p class="lede">Every entry of <code>apps/docs/ui-states.json</code> on the demo account, or a test account where the demo can't change what a state needs, Android left, iOS right. Taken {when} at commit {e(commit())}. Anything that differs and isn't under "May differ" is a bug in one app or an open question.</p>
 <ul class="setups">{setups}</ul></header>
 <div class="summary">{summary or "<p>Nothing missing, pending or open.</p>"}</div>
 {"".join(sections)}

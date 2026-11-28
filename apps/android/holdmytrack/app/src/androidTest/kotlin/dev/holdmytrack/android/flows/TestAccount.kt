@@ -189,13 +189,13 @@ class TestAccount private constructor(val email: String, val password: String, p
             settle(0)
             return
         }
-        TESTING.forEach { name -> upload(name, download("/static/testing/$name")) }
+        SAMPLES.forEach { name -> upload(name, download("/static/testing/$name")) }
         ZipInputStream(download("/static/testing/holdmytrack-sample.zip").inputStream()).use { zip ->
             generateSequence { zip.nextEntry }.filter { it.name in FROM_ZIP }.forEach { entry ->
                 upload(entry.name, zip.readBytes())
             }
         }
-        settle(TESTING.size + FROM_ZIP.size)
+        settle(SAMPLES.size + FROM_ZIP.size)
     }
 
     companion object {
@@ -203,7 +203,8 @@ class TestAccount private constructor(val email: String, val password: String, p
         private const val SETTLE_TIMEOUT_MS = 120_000L
         /** About 120 m of latitude: how far north of a place's area its outside point is. */
         private const val PLACE_OUTSIDE_DEG = 0.0011
-        private val TESTING = listOf("west-side.gpx", "evening-loop.tcx", "mill-creek-falls.fit")
+        /** The samples under `/static/testing/`, the three around Cleveland. */
+        val SAMPLES = listOf("west-side.gpx", "evening-loop.tcx", "mill-creek-falls.fit")
         private val FROM_ZIP = listOf("2026-08-02 Italy.gpx", "2026-08-03 Italy.gpx", "2026-08-04 Italy.gpx")
 
         /** [tracks] false leaves it with none, [country] false leaves its Country unset for the
