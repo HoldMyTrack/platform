@@ -281,9 +281,13 @@ final class TripsPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
     }
 
     /// "3 tracks · 58 km · 3h 26m moving": the Trip's, or one type's share of it.
+    /// Each figure kept whole, so large text wraps the line between them, never inside "9h 46m".
     private func line(_ totals: TripTotals) -> String {
-        String(localized: "trips.stats", defaultValue: "\(format.trackCount(totals.count)) · \(format.totalDistance(totals.distanceMeters)) · \(format.duration(totals.movingSeconds)) moving",
-               comment: "A Trip's numbers: its tracks, distance and moving time.")
+        let count = PanelFormat.whole(format.trackCount(totals.count))
+        let distance = PanelFormat.whole(format.totalDistance(totals.distanceMeters))
+        let moving = PanelFormat.whole(format.duration(totals.movingSeconds))
+        return String(localized: "trips.stats", defaultValue: "\(count)\u{00A0}· \(distance)\u{00A0}· \(moving) moving",
+                      comment: "A Trip's numbers: its tracks, distance and moving time.")
     }
 
     /// The whole Trip's numbers, whatever the dates select, under its description and set in as

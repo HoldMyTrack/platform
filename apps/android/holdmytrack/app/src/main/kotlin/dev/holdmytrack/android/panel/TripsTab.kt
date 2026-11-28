@@ -315,12 +315,13 @@ class TripsTab(
         setTextSize(TypedValue.COMPLEX_UNIT_PX, res.getDimension(R.dimen.hmt_text_sm))
     }
 
-    /** "3 tracks · 58 km · 3h 26m moving" — the Trip's, or one type's share of it. */
+    /** "3 tracks · 58 km · 3h 26m moving" — the Trip's, or one type's share of it. Each figure kept
+     *  whole, so large text wraps the line between them, never inside "3h 26m". */
     private fun statsLine(totals: TripTotals): String = res.getString(
         R.string.trip_stats,
-        res.getQuantityString(R.plurals.trip_track_count, totals.count, totals.count),
-        PanelFormat.totalDistance(res, totals.distanceMeters),
-        PanelFormat.duration(res, totals.movingSeconds),
+        FormatParts.whole(res.getQuantityString(R.plurals.trip_track_count, totals.count, totals.count)),
+        FormatParts.whole(PanelFormat.totalDistance(res, totals.distanceMeters)),
+        FormatParts.whole(PanelFormat.duration(res, totals.movingSeconds)),
     )
 
     private fun confirmDelete(trip: Trip) {

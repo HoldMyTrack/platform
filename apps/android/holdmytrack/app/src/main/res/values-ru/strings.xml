@@ -734,7 +734,7 @@
     <string name="trip_creating">Создание…</string>
     <string name="trip_edit_title">Изменить путешествие</string>
     <string name="trip_save_failed">Не удалось сохранить путешествие</string>
-    <string name="trip_stats">%1$s · %2$s · %3$s в движении</string>
+    <string name="trip_stats">%1$s\u00A0· %2$s\u00A0· %3$s в движении</string>
     <string name="trip_by_type">По типам треков</string>
     <plurals name="trip_track_count">
         <item quantity="one">%1$d трек</item>

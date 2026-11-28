@@ -16,6 +16,12 @@ struct PanelFormatTests {
         #expect(format.trackCount(1234) == "1,234 tracks")
     }
 
+    @Test func aFiguresSpacesDontBreak() {
+        #expect(PanelFormat.whole("9h 46m") == "9h\u{00A0}46m")
+        #expect(PanelFormat.whole(format.trackCount(1234)) == "1,234\u{00A0}tracks")
+        #expect(PanelFormat.whole("43m") == "43m")
+    }
+
     @Test func aRadiusIsInTheAccountsUnits() {
         #expect(format.radius(2000) == "2,000 m")
         let imperial = PanelFormat(account: Account(email: "a@b.c", isDemo: false, emailVerified: true, country: "US", unitSystem: "imperial"))

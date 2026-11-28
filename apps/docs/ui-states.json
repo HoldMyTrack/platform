@@ -85,11 +85,11 @@
     {"id": "tracks-half-large", "setup": "large", "title": "Tracks, large text",
      "expect": "Rows grow and wrap; badges stay on one line; nothing breaks mid-word."},
     {"id": "trips-half-large", "setup": "large", "title": "Trips, large text",
-     "expect": "The folder's name wraps between words; the totals' types and shares stay in two columns or stack."},
+     "expect": "The folder's name wraps between words; the totals wrap between figures, never inside one (\"9h 46m\" stays whole); the totals' types and shares stay in two columns or stack."},
     {"id": "library-half-large", "setup": "large", "title": "Library, large text",
      "expect": "Chips keep their labels or scroll sideways; rows grow."},
     {"id": "you-large", "setup": "large", "title": "You, large text",
-     "expect": "The four stats stack two by two once they don't fit, as Android's do; no label breaks mid-word."},
+     "expect": "The four stats stack two by two once they don't fit, as Android's do; Theme's control sits under its label; no label breaks mid-word."},
 
     {"id": "edit-window", "setup": "default", "title": "Edit window", "capture": "The demo account has no Edit window."},
     {"id": "photos-tab", "setup": "default", "title": "Edit window's Photos tab", "capture": "The demo account has no Edit window."},
