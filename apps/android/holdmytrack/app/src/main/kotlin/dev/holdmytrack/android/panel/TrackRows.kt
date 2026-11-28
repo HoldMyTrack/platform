@@ -1,18 +1,19 @@
 package dev.holdmytrack.android.panel
 
+import android.content.res.ColorStateList
 import android.view.View
 import android.widget.ImageView
-import androidx.annotation.DrawableRes
 import android.widget.PopupMenu
 import android.widget.TextView
+import androidx.annotation.DrawableRes
 import androidx.appcompat.widget.TooltipCompat
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
-import android.content.res.ColorStateList
 import dev.holdmytrack.android.R
-import dev.holdmytrack.android.net.Track
 import dev.holdmytrack.android.net.Session
+import dev.holdmytrack.android.net.Track
 import dev.holdmytrack.android.recording.RecordingTypes
+import dev.holdmytrack.android.ui.LargeText
 
 /** One row as drawn: the track and its marks, so a diff rebinds only what changed — a
  *  tick, the selection moving, a refetch — rather than every row, which also cancelled a tap
@@ -60,9 +61,10 @@ class TrackRowHolder(view: View) : RecyclerView.ViewHolder(view) {
     private val title: TextView = view.findViewById(R.id.track_title)
     private val meta: TextView = view.findViewById(R.id.track_meta)
     private val badges: View = view.findViewById(R.id.track_badges)
-    private val pending: View = view.findViewById(R.id.track_pending)
-    private val hidden: View = view.findViewById(R.id.track_hidden)
+    private val pending: View = view.findViewById<TextView>(R.id.track_pending).also { LargeText.scaleFully(it, R.dimen.hmt_text_2xs) }
+    private val hidden: View = view.findViewById<TextView>(R.id.track_hidden).also { LargeText.scaleFully(it, R.dimen.hmt_text_2xs) }
     private val privateBadge: TextView = view.findViewById<TextView>(R.id.track_private).apply {
+        LargeText.scaleFully(this, R.dimen.hmt_text_2xs)
         // The web's lock before the word, at the badge's own text size and color.
         val size = textSize.toInt()
         val lock = ContextCompat.getDrawable(context, R.drawable.ic_lock)?.mutate()?.apply {
@@ -71,7 +73,7 @@ class TrackRowHolder(view: View) : RecyclerView.ViewHolder(view) {
         }
         setCompoundDrawablesRelative(lock, null, null, null)
     }
-    private val trip: TextView = view.findViewById(R.id.track_trip)
+    private val trip: TextView = view.findViewById<TextView>(R.id.track_trip).also { LargeText.scaleFully(it, R.dimen.hmt_text_2xs) }
     private val remove: View = view.findViewById(R.id.track_remove)
 
     fun bind(

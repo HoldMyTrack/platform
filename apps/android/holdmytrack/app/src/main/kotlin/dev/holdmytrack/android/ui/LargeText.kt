@@ -1,10 +1,12 @@
 package dev.holdmytrack.android.ui
 
 import android.content.res.Resources
+import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.google.android.material.button.MaterialButtonToggleGroup
 
 /**
  * The phone's font size turned up past [THRESHOLD] (Settings → Display → Font size): rows laid
@@ -17,6 +19,19 @@ object LargeText {
     private const val THRESHOLD = 1.3f
 
     fun isOn(res: Resources): Boolean = isOn(res.configuration.fontScale)
+
+    /**
+     * [view]'s text at the [sizeRes] dimen (in sp) grown by the whole font scale ([fullyScaled]), as
+     * iOS grows its small text: Android 14+ scales sizes non-linearly, so a 10sp label barely grows
+     * at 1.3× while the text beside it does.
+     */
+    fun scaleFully(view: TextView, sizeRes: Int) {
+        val value = TypedValue().also { view.resources.getValue(sizeRes, it, true) }
+        view.setTextSize(TypedValue.COMPLEX_UNIT_DIP, fullyScaled(TypedValue.complexToFloat(value.data), view.resources.configuration.fontScale))
+    }
+
+    /** A text size of [sp] at font scale [scale], in dp: the whole scale, never the curve. */
+    fun fullyScaled(sp: Float, scale: Float): Float = sp * scale
 
     /** [scale]: the font scale. Cases in `testdata/client-rules/large-text.json`. */
     fun isOn(scale: Float): Boolean = scale >= THRESHOLD
@@ -98,7 +113,8 @@ object LargeText {
     /**
      * [row] as a column: each child that shared the row's width by weight takes the whole width
      * instead, and loses the start margin that spaced it from the one before, which now sits
-     * above it — with a little room between them.
+     * above it — with a little room between them. A segmented control (Theme's) spans the row too,
+     * its segments sharing it alike, as iOS's does.
      */
     private fun stackNow(row: LinearLayout) {
         row.orientation = LinearLayout.VERTICAL
@@ -106,9 +122,18 @@ object LargeText {
         for (i in 0 until row.childCount) {
             val child = row.getChildAt(i)
             val params = child.layoutParams as LinearLayout.LayoutParams
-            if (params.width == 0) {
+            if (params.width == 0 || child is MaterialButtonToggleGroup) {
                 params.width = ViewGroup.LayoutParams.MATCH_PARENT
                 params.weight = 0f
+            }
+            if (child is MaterialButtonToggleGroup) {
+                for (j in 0 until child.childCount) {
+                    val segment = child.getChildAt(j)
+                    segment.layoutParams = (segment.layoutParams as LinearLayout.LayoutParams).apply {
+                        width = 0
+                        weight = 1f
+                    }
+                }
             }
             if (i > 0) {
                 params.marginStart = 0

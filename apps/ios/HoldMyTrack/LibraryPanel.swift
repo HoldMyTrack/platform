@@ -229,14 +229,16 @@ final class LibraryPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
         table.keyboardDismissMode = .onDrag
         table.accessibilityIdentifier = "libraryList"
 
+        // In its margins, which take in a landscape phone's notch side: the sheet runs edge to edge.
         let inset = { (v: UIView) -> UIView in
             let box = UIView()
+            box.directionalLayoutMargins = .init(top: 0, leading: DesignTokens.Space.s16, bottom: 0, trailing: DesignTokens.Space.s16)
             v.translatesAutoresizingMaskIntoConstraints = false
             box.addSubview(v)
             NSLayoutConstraint.activate([
                 v.topAnchor.constraint(equalTo: box.topAnchor), v.bottomAnchor.constraint(equalTo: box.bottomAnchor),
-                v.leadingAnchor.constraint(equalTo: box.leadingAnchor, constant: DesignTokens.Space.s16),
-                v.trailingAnchor.constraint(equalTo: box.trailingAnchor, constant: -DesignTokens.Space.s16),
+                v.leadingAnchor.constraint(equalTo: box.layoutMarginsGuide.leadingAnchor),
+                v.trailingAnchor.constraint(equalTo: box.layoutMarginsGuide.trailingAnchor),
             ])
             return box
         }
@@ -245,7 +247,16 @@ final class LibraryPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
         emptyRow = inset(emptyBox)
         checkedRow.isHidden = true
         emptyRow.isHidden = true
-        let column = UIStackView(arrangedSubviews: [head, scroller, inset(countRow), checkedRow, emptyRow, table, pagerRow])
+        // The chips' row inside the safe area, clear of a landscape phone's notch side.
+        let chips = UIView()
+        scroller.translatesAutoresizingMaskIntoConstraints = false
+        chips.addSubview(scroller)
+        NSLayoutConstraint.activate([
+            scroller.topAnchor.constraint(equalTo: chips.topAnchor), scroller.bottomAnchor.constraint(equalTo: chips.bottomAnchor),
+            scroller.leadingAnchor.constraint(equalTo: chips.safeAreaLayoutGuide.leadingAnchor),
+            scroller.trailingAnchor.constraint(equalTo: chips.safeAreaLayoutGuide.trailingAnchor),
+        ])
+        let column = UIStackView(arrangedSubviews: [head, chips, inset(countRow), checkedRow, emptyRow, table, pagerRow])
         column.axis = .vertical
         column.spacing = DesignTokens.Space.s4
         column.translatesAutoresizingMaskIntoConstraints = false
