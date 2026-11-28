@@ -382,32 +382,39 @@ class TracksPanel(
     }
 
     /** Ends the content at the screen's bottom wherever the sheet's top is ([SheetFit]); whether
-     *  the padding changed. */
+     *  the padding or the half-open top ([fitHalf]) changed. */
     private fun fitContent(): Boolean {
         val parentHeight = (sheet.parent as? View)?.height?.takeIf { it > 0 } ?: return false
-        fitHalf(parentHeight)
+        val halfMoved = fitHalf(parentHeight)
         val halfTop = (parentHeight * (1 - behavior.halfExpandedRatio)).toInt()
         val fitFor = behavior.expandedOffset to halfTop
         val moving = behavior.state !in RESTING_STATES
         val padding = SheetFit.bottomPadding(sheet.top, fitFor.first, halfTop, sheet.paddingBottom, moving, resized = fitFor != fittedFor)
         fittedFor = fitFor
-        if (sheet.paddingBottom == padding) return false
+        if (sheet.paddingBottom == padding) return halfMoved
         sheet.setPadding(sheet.paddingLeft, sheet.paddingTop, sheet.paddingRight, padding)
         return true
     }
 
     /** The half-open sheet tall enough to show the Tracks tab's first row under its filters,
-     *  with the footer, where half the map can't (a landscape phone): [SheetRules.halfRatio]. */
-    private fun fitHalf(parentHeight: Int) {
+     *  with the footer, where half the map can't (a landscape phone): [SheetRules.halfTop]. A
+     *  sheet resting half open is laid out again at the new top, since Material only moves it on
+     *  layout; whether the top changed. */
+    private fun fitHalf(parentHeight: Int): Boolean {
         val wanted = if (tab == PanelTab.TRACKS) {
             val listTop = Rect().also { (sheet as ViewGroup).offsetDescendantRectToMyCoords(list, it) }.top
-            val row = list.getChildAt(0)?.height?.takeIf { it > 0 } ?: (ROW_ESTIMATE_DP * res.displayMetrics.density).toInt()
+            // A fixed row, scaled with the text, not whichever row is laid out first, so the
+            // height stays put while the list scrolls or loads.
+            val row = (ROW_ESTIMATE_DP * res.displayMetrics.density * res.configuration.fontScale).toInt()
             listTop + row + footer.height
         } else {
             0
         }
-        val ratio = SheetRules.halfRatio(parentHeight, wanted, behavior.expandedOffset)
-        if (kotlin.math.abs(behavior.halfExpandedRatio - ratio) > 0.001f) behavior.halfExpandedRatio = ratio
+        val top = SheetRules.halfTop(parentHeight, wanted, behavior.expandedOffset)
+        if ((parentHeight * (1 - behavior.halfExpandedRatio)).toInt() == top) return false
+        behavior.halfExpandedRatio = SheetRules.halfRatio(parentHeight, top)
+        if (behavior.state == BottomSheetBehavior.STATE_HALF_EXPANDED) sheet.requestLayout()
+        return true
     }
 
     /** The open and half tops the padding was last fitted for. */
@@ -839,7 +846,8 @@ class TracksPanel(
         /** How long a list load runs before the progress bar shows. */
         const val PROGRESS_DELAY_MS = 300L
 
-        /** A row's height before one is laid out ([fitHalf]). */
+        /** A row's height at the default text size, which the half-open sheet keeps room for
+         *  ([fitHalf]). */
         const val ROW_ESTIMATE_DP = 64
 
         /** About twelve rows, then a dropdown's list scrolls ([TrackFilters]). */

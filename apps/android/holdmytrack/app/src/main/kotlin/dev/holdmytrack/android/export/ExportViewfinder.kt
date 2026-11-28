@@ -28,6 +28,7 @@ import androidx.core.content.edit
 import androidx.core.graphics.scale
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.doOnNextLayout
 import com.google.android.material.button.MaterialButton
 import dev.holdmytrack.android.R
 import dev.holdmytrack.android.map.PhotoMarkers
@@ -126,6 +127,8 @@ class ExportViewfinder(
             prefs.edit { putBoolean(KEY_SHOW_STATS, on) }
             renderStatsButton()
             askStats()
+            // The ✓ changes the bar's width: centred again, and words or icon decided again.
+            replaceAfterLayout()
         }
         view.findViewById<View>(R.id.export_stats_box).setOnClickListener {
             if (!statsCheck.isEnabled && !busy) Toast.makeText(context, R.string.export_show_stats_hint, Toast.LENGTH_SHORT).show()
@@ -219,6 +222,7 @@ class ExportViewfinder(
             statsCheck.backgroundTintList = ColorStateList.valueOf(Color.TRANSPARENT)
             statsCheck.iconTint = ColorStateList.valueOf(context.getColor(R.color.hmt_ink))
             statsCheck.contentDescription = null
+            statsCheck.tooltipText = null
         } else {
             statsCheck.text = null
             statsCheck.setIconResource(R.drawable.ic_chart)
@@ -226,7 +230,15 @@ class ExportViewfinder(
             statsCheck.backgroundTintList = context.getColorStateList(R.color.map_mode_bg)
             statsCheck.iconTint = context.getColorStateList(R.color.map_mode_text)
             statsCheck.contentDescription = context.getString(R.string.export_show_stats)
+            statsCheck.tooltipText = context.getString(R.string.export_show_stats)
         }
+        fadeStats()
+    }
+
+    /** The toolbar placed again once it's laid out at the width its buttons now give it. */
+    private fun replaceAfterLayout() {
+        toolbar.requestLayout()
+        toolbar.doOnNextLayout { if (isOpen) placeAround() }
     }
 
     /** Show stats in words where the toolbar with them fits beside the window
@@ -237,6 +249,7 @@ class ExportViewfinder(
         if (words == statsInWords) return
         statsInWords = words
         renderStatsButton()
+        replaceAfterLayout()
     }
 
     /** A disabled view that is still clickable keeps its taps, so the toggle stops being clickable
@@ -245,8 +258,13 @@ class ExportViewfinder(
         statsCheck.isEnabled = enabled
         statsCheck.isClickable = enabled
         statsCheck.isLongClickable = enabled
-        // Faded to half, as iOS's: the outlined style's ink doesn't dim on its own.
-        statsCheck.alpha = if (enabled) 1f else 0.5f
+        fadeStats()
+    }
+
+    /** In words, a disabled Show stats is faded to half, as iOS's, during a capture too: the
+     *  outlined style's ink doesn't dim on its own. The icon's tints dim it already. */
+    private fun fadeStats() {
+        statsCheck.alpha = if (statsInWords && !statsCheck.isEnabled) 0.5f else 1f
     }
 
     /** The stats card for the image as it is now framed, or none (`ExportStatsRules.request`). */

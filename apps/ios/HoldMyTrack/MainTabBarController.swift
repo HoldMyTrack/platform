@@ -226,7 +226,7 @@ final class MainTabBarController: UITabBarController, UITabBarControllerDelegate
         // An editor or the export over the map has the screen: no tab or recording starts under it.
         map.onBottomBar = { [weak self] shown in
             self?.tabBar.isHidden = !shown
-            self?.barFloor.isHidden = !shown
+            self?.view.setNeedsLayout()
             self?.recordButton.isHidden = !shown
         }
         recorder.format = PanelFormat(account: account)
@@ -265,6 +265,8 @@ final class MainTabBarController: UITabBarController, UITabBarControllerDelegate
             }
             let edge = tabBar.frame
             barFloor.frame = CGRect(x: edge.minX, y: edge.maxY, width: edge.width, height: max(0, holder.bounds.maxY - edge.maxY))
+            // Only under a bar in view: hidden, or slid off the screen, it leaves no strip.
+            barFloor.isHidden = tabBar.isHidden || edge.minY >= holder.bounds.maxY
         }
         let side = RecordButton.side
         recordButton.frame = CGRect(x: bar.midX - side / 2, y: bar.minY + items / 2 - side / 2, width: side, height: side)

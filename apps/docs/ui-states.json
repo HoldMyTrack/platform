@@ -32,7 +32,7 @@
     {"id": "places-menu", "setup": "default", "title": "Places menu",
      "expect": "Show places and each Spot category, all off at first: Show places on but disabled, its track the accent faded, with \"Pick places first\" under it."},
     {"id": "export", "setup": "default", "title": "Export viewfinder",
-     "expect": "The window over the map, its corners in the accent; above it ✕, the size menu, Show stats in words (its chart icon alone where the bar has no room for them), and Capture in the accent.",
+     "expect": "The window over the map, its corners in the accent; above it ✕, the size menu (its label alone, no ▾), Show stats in words (its chart icon alone where the bar has no room for them), and Capture in the accent.",
      "differences": [{"what": "iOS saves the image to Photos and offers the share sheet; Android saves to Pictures/HoldMyTrack and offers its share sheet.", "why": "Where each platform keeps pictures."}]},
 
     {"id": "trips-collapsed", "setup": "default", "title": "Trips, sheet closed",
