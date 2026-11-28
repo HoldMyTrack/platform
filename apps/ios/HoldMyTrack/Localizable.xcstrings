@@ -13178,13 +13178,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ · %2$@ · %3$@ moving"
+            "value" : "%1$@ · %2$@ · %3$@ moving"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ · %2$@ · %3$@ в движении"
+            "value" : "%1$@ · %2$@ · %3$@ в движении"
           }
         }
       }

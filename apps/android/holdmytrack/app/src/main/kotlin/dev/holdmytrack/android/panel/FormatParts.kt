@@ -21,6 +21,10 @@ sealed interface DurationParts {
  */
 object FormatParts {
 
+    /** [figure] ("9h 46m", "3 tracks") with its spaces no-break, so a line of several figures
+     *  wraps between them and never splits one. */
+    fun whole(figure: String): String = figure.replace(' ', '\u00A0')
+
     private const val METERS_PER_MILE = 1609.344
 
     private fun converted(meters: Double, imperial: Boolean) = if (imperial) meters / METERS_PER_MILE else meters / 1000

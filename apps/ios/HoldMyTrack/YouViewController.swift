@@ -275,7 +275,7 @@ final class YouViewController: UITableViewController {
             pair(stat(String(localized: "you.activeDays", defaultValue: "Active days", comment: "The You tab's numbers: days with a track."), t.map { format.count($0.activeDays) }),
                  stat(String(localized: "you.longestStreak", defaultValue: "Longest streak", comment: "The You tab's numbers: the most days in a row with a track."), t.map { format.count($0.longestStreakDays) })),
         ])
-        numbers.axis = LargeText.isOn(scale: Double(UIFontMetrics(forTextStyle: .body).scaledValue(for: 100, compatibleWith: traitCollection) / 100)) ? .vertical : .horizontal
+        numbers.axis = largeText ? .vertical : .horizontal
         let stacked = numbers.axis == .vertical
         numbers.distribution = stacked ? .fill : .fillEqually
         numbers.spacing = stacked ? DesignTokens.Space.s12 : DesignTokens.Space.s8
@@ -366,6 +366,7 @@ final class YouViewController: UITableViewController {
         cell.contentConfiguration = nil
         cell.accessoryType = .disclosureIndicator
         cell.accessoryView = nil
+        cell.accessibilityElements = nil
         cell.selectionStyle = .default
         cell.backgroundColor = UIColor(resource: .surface)
         var config = UIListContentConfiguration.valueCell()
@@ -394,7 +395,18 @@ final class YouViewController: UITableViewController {
             (config.text, config.image, cell.accessibilityIdentifier) = (String(localized: "Theme"), UIImage(resource: .contrast), "youTheme")
             cell.accessoryType = .none
             cell.selectionStyle = .none
-            cell.accessoryView = themeControl()
+            guard largeText else {
+                cell.accessoryView = themeControl()
+                break
+            }
+            // Large text: the label over the control, as Android stacks it, so neither squeezes the other.
+            config.directionalLayoutMargins = .zero
+            let label = UIListContentView(configuration: config)
+            let control = themeControl()
+            host(Controls.column([label, control], spacing: DesignTokens.Space.s8), in: cell)
+            // The label and each segment reachable on their own, as beside the label the control is.
+            cell.accessibilityElements = [label, control]
+            return cell
         case .language:
             (config.text, config.image, cell.accessibilityIdentifier) = (String(localized: "Language"), UIImage(resource: .globe), "youLanguage")
             config.secondaryText = Locale.current.localizedString(forLanguageCode: AppLanguage.current)?.localizedCapitalized
@@ -419,6 +431,12 @@ final class YouViewController: UITableViewController {
     }
 
     private static let customTag = 4242
+
+    /// Whether the text is large enough that rows laid out for the default size stack (the shared
+    /// largeText rule): You's numbers two by two, Theme's control under its label.
+    private var largeText: Bool {
+        LargeText.isOn(scale: Double(UIFontMetrics(forTextStyle: .body).scaledValue(for: 100, compatibleWith: traitCollection) / 100))
+    }
 
     /// A custom row's content inside its cell's margins.
     private func host(_ content: UIView, in cell: UITableViewCell) {

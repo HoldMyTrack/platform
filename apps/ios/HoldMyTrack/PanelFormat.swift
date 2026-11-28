@@ -122,6 +122,12 @@ struct PanelFormat {
         [trackCount(count), totalDistance(meters), duration(seconds)].joined(separator: " · ")
     }
 
+    /// figure ("9h 46m", "3 tracks") with its spaces no-break, so a line of several figures
+    /// wraps between them and never splits one, as Android's FormatParts.whole.
+    static func whole(_ figure: String) -> String {
+        figure.replacingOccurrences(of: " ", with: "\u{00A0}")
+    }
+
     /// "6 tracks", "1,234 tracks", as Android counts them: the count grouped, the plural from n.
     func trackCount(_ n: Int) -> String {
         String(localized: "panel.trackCount", defaultValue: "\(n) \(count(n)) tracks", comment: "A count of tracks: the number for the plural, then the number as written.")
