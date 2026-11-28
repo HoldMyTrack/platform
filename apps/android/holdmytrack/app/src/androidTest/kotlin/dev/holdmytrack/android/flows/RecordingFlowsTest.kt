@@ -89,8 +89,6 @@ class RecordingFlowsTest {
         @JvmStatic
         fun createAccount() {
             prepareDevice()
-            // The journal holds one recording: another account's left over would be the one read.
-            LiveRecordingJournal(context).let { journal -> journal.leftover()?.let { journal.clear(it.account) } }
             account = TestAccount.create(tracks = false)
         }
 

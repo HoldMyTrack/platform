@@ -23,6 +23,7 @@ import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import dev.holdmytrack.android.MainActivity
 import dev.holdmytrack.android.net.Session
+import dev.holdmytrack.android.recording.db.LiveRecordingJournal
 import dev.holdmytrack.android.R
 import dev.holdmytrack.android.tour.TourCard
 import dev.holdmytrack.android.tour.TourSeen
@@ -275,8 +276,14 @@ fun scrollTo(selector: BySelector) {
     need(selector)
 }
 
+/** Drops a recording a killed run left in the journal, whoever's: its prompt would cover the map. */
+fun clearLeftover() {
+    LiveRecordingJournal(context).let { journal -> journal.leftover()?.let { journal.clear(it.account) } }
+}
+
 /** Opens the app signed in to [account], on the map, whoever it was left signed in as. */
 fun signIn(account: TestAccount, tourSeen: Boolean = true) {
+    clearLeftover()
     instrumentation.runOnMainSync { Session.clear() }
     start(tourSeen)
     need(id("email").enabled(true)).text = account.email
@@ -287,6 +294,7 @@ fun signIn(account: TestAccount, tourSeen: Boolean = true) {
 
 /** Opens the app on the demo account, as [signIn] does for a test account. */
 fun signInDemo(tourSeen: Boolean = true) {
+    clearLeftover()
     instrumentation.runOnMainSync { Session.clear() }
     start(tourSeen)
     // On screen first: Sign in can take seconds to open, and tapAway takes a button not yet
