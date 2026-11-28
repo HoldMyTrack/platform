@@ -1,6 +1,7 @@
 import XCTest
 
-/// A screenshot of every `apps/docs/ui-states.json` entry this app can reach on the demo account,
+/// A screenshot of every `apps/docs/ui-states.json` entry this app can reach on the demo account, or
+/// on a test account where the demo can't change what a state needs (testD_Account),
 /// attached under its id for `make ui-compare` to put beside Android's. Runs only when asked
 /// (`TEST_RUNNER_HMT_UI_SHOTS=1`), so `make e2e-ios` skips it.
 final class UIShotsTests: XCTestCase {
@@ -117,6 +118,39 @@ final class UIShotsTests: XCTestCase {
         let app = try launch(extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL"])
         demo(app)
         halves(app, "large")
+    }
+
+    /// What the demo can't change, on a throwaway account that Android's UiShotsTest fills the same
+    /// way: the three sample tracks, an empty Trip and a newer one holding all three.
+    @MainActor
+    func testD_Account() throws {
+        let base = try LaunchTests.requireDevStack(self)
+        let account = try TestAccount(base: base)
+        defer { account.delete() }
+        try account.trip("Lakeside", tracks: [])
+        try account.trip("Cuyahoga October")
+        let app = try launch()
+        account.signIn(app)
+        XCTAssertTrue(app.otherElements["map"].waitForExistence(timeout: 20))
+        settle(4)
+        // Right after Save Password's sheet the grip has no hit point, so it's tapped by
+        // coordinate until the rows show.
+        let handle = app.buttons["panelHandle"]
+        let row = app.cells.matching(identifier: "trackRow").firstMatch
+        for _ in 0..<3 where !row.exists {
+            if handle.label == "Expand the panel" { handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+            _ = row.waitForExistence(timeout: 5)
+        }
+        XCTAssertTrue(row.exists)
+        row.tap()
+        XCTAssertTrue(app.otherElements["trackActions"].waitForExistence(timeout: 10))
+        settle()
+        app.buttons["barAddToTrip"].tap()
+        XCTAssertTrue(app.otherElements["tripPicker"].waitForExistence(timeout: 5))
+        // The Trips are read as the sheet opens.
+        XCTAssertTrue(app.cells.matching(identifier: "tripPickerRow").element(boundBy: 1).waitForExistence(timeout: 10))
+        settle()
+        shot("add-to-trip")
     }
 
     // MARK: Steps

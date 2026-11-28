@@ -13,8 +13,11 @@ import androidx.test.uiautomator.Until
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
+import dev.holdmytrack.android.BuildConfig
 import dev.holdmytrack.android.MainActivity
 import dev.holdmytrack.android.R
+import dev.holdmytrack.android.flows.TestAccount
+import dev.holdmytrack.android.flows.signIn
 import dev.holdmytrack.android.net.Session
 import dev.holdmytrack.android.tour.TourStore
 import org.junit.Assert.assertTrue
@@ -25,9 +28,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.MethodSorters
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 
 /**
- * A screenshot of every `apps/docs/ui-states.json` entry this app can reach on the demo account,
+ * A screenshot of every `apps/docs/ui-states.json` entry this app can reach on the demo account, or
+ * on a test account where the demo can't change what a state needs ([d_account]),
  * saved as `<id>.png` in the app's files folder (`ui-shots/`), for `make ui-compare` to put beside
  * iOS's. Runs only when asked (`-e uiShots true`), so `make e2e-android` skips it.
  */
@@ -142,7 +148,40 @@ class UiShotsTest {
         device.executeShellCommand("settings put system font_scale 1.0")
     }
 
+    /** What the demo can't change, on a throwaway account that iOS's UIShotsTests fills the same
+     *  way: the three sample tracks, an empty Trip and a newer one holding all three. */
+    @Test
+    fun d_account() {
+        assumeTrue("the dev stack answers /healthz", devStack())
+        val account = TestAccount.create(tracks = false)
+        try {
+            TestAccount.SAMPLES.forEach { account.add(it, account.sample(it)) }
+            account.createTrip("Lakeside", emptyList())
+            account.createTrip("Cuyahoga October", account.ids)
+            signIn(account)
+            half()
+            need(id("track_title")).click()
+            need(id("track_actions")); settle()
+            need(id("panel_add_to_trip")).click()
+            // The Trips are read as the sheet opens.
+            need(By.text("Lakeside")); settle()
+            shot("add-to-trip")
+            device.pressBack(); settle()
+        } finally {
+            account.delete()
+        }
+    }
+
     private val failed = mutableListOf<String>()
+
+    /** Whether the stack the app was built against answers, as iOS's LaunchTests.requireDevStack asks. */
+    private fun devStack(): Boolean = runCatching {
+        (URL("${BuildConfig.API_BASE_URL}/healthz").openConnection() as HttpURLConnection).run {
+            connectTimeout = 5_000
+            readTimeout = 5_000
+            try { responseCode == 200 } finally { disconnect() }
+        }
+    }.getOrDefault(false)
 
     /** One part of the walk: a failure is noted, and the next part starts from the Tracks tab. */
     private fun step(name: String, block: () -> Unit) {

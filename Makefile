@@ -132,7 +132,8 @@ e2e-ios: e2e-stack ## iOS end-to-end: the UI tests on a simulator (IOS_DESTINATI
 	cd apps/ios && xcodebuild test -project HoldMyTrack.xcodeproj -scheme HoldMyTrack \
 	  -destination '$(IOS_DESTINATION)' -only-testing:$(IOS_UI_TESTS) HMT_API_BASE_URL=http://localhost:5173
 
-# Each app's shot test captures apps/docs/ui-states.json's entries on the demo account; both skip
+# Each app's shot test captures apps/docs/ui-states.json's entries on the demo account, or on a test
+# account where the demo can't change what a state needs; both skip
 # unless asked (uiShots, HMT_UI_SHOTS). The Android shots are pulled from the app's files folder
 # before the emulator script stops an emulator it started.
 UI_SHOTS := ui-compare

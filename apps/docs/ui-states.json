@@ -1,5 +1,5 @@
 {
-  "description": "The screens and states both apps must keep looking alike (AGENTS.md, Code and tests). Each app's shot test (Android UiShotsTest, iOS UIShotsTests) captures every entry by id on the demo account, and scripts/ui-compare.py puts the two side by side with these notes: expect is what both should show, differences what may differ and why, pending a decided change not made yet, open a difference seen but not decided. An entry with a capture reason can't be reached on the demo account and is listed only.",
+  "description": "The screens and states both apps must keep looking alike (AGENTS.md, Code and tests). Each app's shot test (Android UiShotsTest, iOS UIShotsTests) captures every entry by id on the demo account, or on a test account it makes on the dev stack where the demo can't change what the state needs, and scripts/ui-compare.py puts the two side by side with these notes: expect is what both should show, differences what may differ and why, pending a decided change not made yet, open a difference seen but not decided. An entry with a capture reason can't be reached by the shot tests and is listed only.",
   "setups": {
     "default": "Portrait, the phone's default text size.",
     "landscape": "Landscape, the phone's default text size.",
@@ -17,10 +17,14 @@
     {"id": "tracks-expanded", "setup": "default", "title": "Tracks, sheet open all the way",
      "expect": "The sheet up to the status bar, over the mode toggle and the rail, with the list's rows below the chips."},
     {"id": "track-focused", "setup": "default", "title": "A track focused",
-     "expect": "A row tapped: the toolbar takes the summary's place, its buttons bare icons spread across it, no box around them: Hide (the crossed eye), Info, Edit (dimmed for the demo), Add to trip, ⋯ and Zoom in the accent. The focused row is tinted, with no bar down its edge. The sheet stays at half, the list under the toolbar, and the bottom line names the track and its distance. The mode toggle and the rail stay. The map draws the track in pace bands, above the sheet."},
+     "expect": "A row tapped: the toolbar takes the summary's place, its buttons bare icons spread across it, no box around them: Hide (the crossed eye), Info, Edit and Add to trip (both dimmed for the demo), ⋯ and Zoom in the accent. The focused row is tinted, with no bar down its edge. The sheet stays at half, the list under the toolbar, and the bottom line names the track and its distance. The mode toggle and the rail stay. The map draws the track in pace bands, above the sheet."},
     {"id": "track-info", "setup": "default", "title": "A track's Info",
      "expect": "Info tapped on the focused track: a sheet titled Info with the server's lines (Type, Start, End, Distance, Moving time, Elapsed time, Pace or Speed, Elevation gain), the pace bands' legend from Slower to Faster, and the note on what moving time leaves out.",
      "differences": [{"what": "A bottom sheet with a drag handle and no ✕ on Android, a page sheet with a grabber and Close at the top left on iOS.", "why": "Each platform's way out of a sheet: Android has Back, a swipe down and a tap on the map; iOS has no Back."}]},
+    {"id": "add-to-trip", "setup": "default", "title": "Add to trip",
+     "expect": "On the test account, Add to trip tapped on the focused track: a sheet titled Add to trip with New trip… first, then the Trips newest first, each with how many tracks it holds. Cuyahoga October holds the track, so it is dimmed and says Already in this trip; Lakeside is empty.",
+     "differences": [{"what": "A bottom sheet with a drag handle and no ✕ on Android, a page sheet with a grabber and Close at the top left on iOS.", "why": "As track-info."}],
+     "open": ["An empty Trip's count reads 0 on Android and 0 tracks on iOS.", "iOS draws a line between the rows; Android has none.", "The sheet is the page's beige on iOS and white on Android."]},
     {"id": "tracks-checked", "setup": "default", "title": "A track checked",
      "expect": "The focused row's tile tapped: the toolbar stays, the master checkbox is partly checked, an outlined box with the dash in the accent, and the bottom line counts one checked. The mode toggle and the rail stay."},
     {"id": "fog", "setup": "default", "title": "Fog of War",
