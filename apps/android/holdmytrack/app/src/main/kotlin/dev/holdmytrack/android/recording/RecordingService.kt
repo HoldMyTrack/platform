@@ -62,7 +62,7 @@ data class RecordingStats(
  * the notification's own Pause/Resume and Stop actions both send [ACTION_START] /
  * [ACTION_TOGGLE] / [ACTION_STOP], so a recording can be controlled from the notification
  * shade with no HoldMyTrack screen open at all. Binding is only how `MapFragment` watches it
- * ([onChange], [points]) to draw the live track.
+ * ([listeners], [points]) to draw the live track.
  *
  * **Stop saves here, not in a screen**, for the same reason: Stop can come from the
  * notification. A recording shorter than [RecordingRules.MIN_DURATION_MS] of moving time (pauses excluded),
@@ -110,9 +110,9 @@ class RecordingService : Service() {
 
     val state: RecordingState get() = session.state
 
-    /** Set by whoever is bound and wants live redraws (state changes and new fixes); cleared
-     *  on unbind. Nothing here fans out to more than one listener — only `MapFragment` binds. */
-    var onChange: (() -> Unit)? = null
+    /** Told of live redraws (state changes and new fixes) by each bound map that added itself;
+     *  cleared once every map has unbound. */
+    val listeners = RecordingListeners()
 
     /** The latest fix, for the notification's speed and altitude; none until the first after
      *  a start or resume. */
@@ -125,7 +125,7 @@ class RecordingService : Service() {
     override fun onBind(intent: Intent?): IBinder = binder
 
     override fun onUnbind(intent: Intent?): Boolean {
-        onChange = null
+        listeners.clear()
         return false
     }
 
@@ -323,7 +323,7 @@ class RecordingService : Service() {
         if (state != RecordingState.IDLE) {
             getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification())
         }
-        onChange?.invoke()
+        listeners.tell()
     }
 
     private fun startForeground() {
