@@ -80,11 +80,14 @@ class RecordingController(
     private var stopDialog: AlertDialog? = null
     private var pendingStopConfirm = false
 
+    /** This map's own listener: removing it leaves one a newer map added ([RecordingListeners]). */
+    private val listener: () -> Unit = { render() }
+
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName, binder: IBinder) {
             val service = (binder as RecordingService.LocalBinder).service
             recorder = service
-            service.onChange = ::render
+            service.listeners.add(listener)
             render()
             if (pendingStopConfirm) {
                 pendingStopConfirm = false
@@ -140,7 +143,7 @@ class RecordingController(
     /** From the fragment's `onStop`. */
     fun stop() {
         if (!bound) return
-        recorder?.onChange = null
+        recorder?.listeners?.remove(listener)
         context.unbindService(connection)
         bound = false
         recorder = null
