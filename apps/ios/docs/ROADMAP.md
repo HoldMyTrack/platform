@@ -89,7 +89,7 @@ Server changes the app depends on, deployed before any iOS build reaches a teste
   - Done when: the rule's cases pass, and saving Settings changes the map's units on return. Built, and checked against a dev stack with the app at the web's dev server (`docs/DEVELOPMENT.md`): a saved name shows on return, and a Country changed while the page shows changes the map's units when it closes. A Country picked and saved by hand changes the units on return, whether the page is left by Back or by another tab.
 - [ ] **6.2 Settings, Profile, About**
   - First run: a verified account with no Country opens Settings, and only saving gets past it. The avatar uses the page's file input, which iOS answers with its own photo picker.
-  - Done when: each page works offline with an error and Try again, and in both languages and themes. Built, with the first-run gate checked against a dev stack; left: offline, both languages and themes, and the avatar's upload.
+  - Done when: each page works offline with an error and Try again, and in both languages and themes. Built; `SitePageTests` checks the first-run gate, both languages and themes, and the avatar's upload against a dev stack. Left: offline, with Airplane Mode on a device.
 
 ## Phase 7c — HealthKit sync
 
