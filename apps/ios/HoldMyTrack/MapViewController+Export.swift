@@ -40,6 +40,7 @@ extension MapViewController {
         finder.closeButton.addAction(UIAction { [weak self] _ in self?.closeExport() }, for: .primaryActionTriggered)
         finder.captureButton.addAction(UIAction { [weak self] _ in self?.captureExport() }, for: .primaryActionTriggered)
         finder.statsButton.addAction(UIAction { [weak self] _ in self?.toggleExportStats() }, for: .primaryActionTriggered)
+        finder.onStatsShape = { [weak self] in self?.renderExportStatsButton() }
         finder.onCrop = { [weak self] start, corner, dx, dy in
             guard let self else { return }
             self.setExportWindow(Viewfinder.resize(start, corner: corner, dx: dx, dy: dy, aspect: self.export.choice.aspect, area: self.exportArea, minWindow: ExportState.minWindow))
@@ -221,9 +222,28 @@ extension MapViewController {
     private func renderExportStatsButton() {
         guard let finder = export.view else { return }
         let on = ExportState.showStats && exportStatsOffered
-        finder.statsButton.configuration?.image = on ? Controls.icon(UIImage(resource: .check), size: 16) : nil
-        finder.statsButton.configuration?.imagePadding = DesignTokens.Space.s4
-        finder.statsButton.alpha = exportStatsOffered && !export.busy ? 1 : 0.5
+        let enabled = exportStatsOffered && !export.busy
+        let title = String(localized: "export.showStats", defaultValue: "Show stats", comment: "Map image export: draw the checked tracks' stats card on the image.")
+        if finder.statsInWords {
+            // In words, a ✓ before them while on.
+            finder.statsButton.configuration?.title = title
+            finder.statsButton.configuration?.image = on ? Controls.icon(UIImage(resource: .check), size: 16) : nil
+            finder.statsButton.configuration?.imagePadding = DesignTokens.Space.s4
+            finder.statsButton.configuration?.baseBackgroundColor = UIColor(resource: .surface)
+            finder.statsButton.configuration?.baseForegroundColor = UIColor(resource: .ink)
+            finder.statsButton.accessibilityLabel = nil
+        } else {
+            // Its chart icon alone, filled while on, as Android's and the mode toggle's.
+            finder.statsButton.configuration?.title = nil
+            finder.statsButton.configuration?.image = Controls.icon(UIImage(resource: .chart), size: 20)
+            finder.statsButton.configuration?.imagePadding = 0
+            finder.statsButton.configuration?.baseBackgroundColor = UIColor(resource: on ? .ink : .surface)
+            finder.statsButton.configuration?.baseForegroundColor = UIColor(resource: on ? .surface : .ink)
+            finder.statsButton.accessibilityLabel = title
+        }
+        finder.statsButton.alpha = enabled ? 1 : 0.5
+        // The bar measured again: the button's width changed with it.
+        finder.setNeedsLayout()
         finder.statsButton.accessibilityTraits = on ? [.button, .selected] : .button
     }
 
