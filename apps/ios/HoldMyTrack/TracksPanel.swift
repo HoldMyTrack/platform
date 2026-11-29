@@ -70,6 +70,8 @@ final class TracksPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
     // MARK: Building
 
     private func buildContent() {
+        summary.accessibilityIdentifier = "panelSummary"
+        footer.accessibilityIdentifier = "panelFooter"
         for (button, id) in [(typeButton, "typeFilter"), (datesButton, "datesFilter"), (distanceButton, "distanceFilter")] {
             Controls.styleFilter(button, id: id)
         }
