@@ -115,11 +115,16 @@ jobs:
             jq -r '[.devices | to_entries | sort_by(.key)[] | select(.key | test("iOS")) | .value[] | select(.name | startswith("iPhone"))] | last | .udid')
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
       - name: Unit tests
+        id: unit
         run: |
           set -o pipefail
           xcodebuild test -project HoldMyTrack.xcodeproj -scheme HoldMyTrack \
             -destination "id=${{ steps.sim.outputs.udid }}" -only-testing:HoldMyTrackTests \
-            -clonedSourcePackagesDirPath ~/spm -derivedDataPath "$RUNNER_TEMP/dd" -enableCodeCoverage YES | tail -n 100
+            -clonedSourcePackagesDirPath ~/spm -derivedDataPath "$RUNNER_TEMP/dd" -enableCodeCoverage YES | tee "$RUNNER_TEMP/unit.log" | tail -n 100
+      # The tail above ends in xcodebuild's summary, which names a failed compile but not its error.
+      - name: Unit test errors
+        if: failure() && steps.unit.outcome == 'failure'
+        run: grep -E -A3 "error:|fatal error|Segmentation fault|signal [0-9]+|Abort trap" "$RUNNER_TEMP/unit.log" | head -n 80
       # Coverage of the app target's own files; HoldMyTrackCore's come from the package tests
       # above, so each file is measured once. A Debug build keeps the app's code in a debug dylib
       # beside a stub executable, or in the executable when that split is off. A missing profile
