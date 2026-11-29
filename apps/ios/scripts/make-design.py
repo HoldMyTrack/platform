@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Writes the iOS app's share of the visual language from the files that define it, so nothing
-is copied by hand (apps/ios/docs/ROADMAP.md, 3.2):
+is copied by hand (apps/ios/docs/IMPLEMENTATION.md §6):
 
 - the palette, light and dark, from the web's tokens.css as named colors in the asset catalog;
 - the spacing, radius and type scales from the same file as HoldMyTrack/DesignTokens.swift;
