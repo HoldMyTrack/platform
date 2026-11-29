@@ -66,6 +66,7 @@ HoldMyTrack keeps the outdoor tracks a user chooses to bring in and draws them a
 | Nightly backups: database dump, originals, photos, avatars | System | Cloudflare R2 | Up to 8 weeks after deletion; newest 3 dumps also on the server |
 | Data download archive | User's request | Cloudflare R2 | 7 days |
 | A GPX download of chosen tracks, clipped as the map shows them | User's request | The server's disk, while it is sent | Deleted once the request ends; one a crash leaves, when the server next starts |
+| The last read of Health Connect or Apple Health: each workout waiting, its type, times, distance and route simplified for drawing | Health Connect, Apple Health | The phone, per account | Until the next read, the source is switched off, or the account is deleted from the phone |
 | Photos and the avatar the Android app has shown | System | The phone, in the app's cache | Until the photo is deleted, the account signs out, or newer images push it out of 64 MB |
 
 **Who can see it:**

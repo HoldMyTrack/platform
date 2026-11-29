@@ -304,8 +304,9 @@ public struct RecordingStore: Sendable {
         if hidden.contains(id) { setHidden(hidden.subtracting([id]), account: account) }
     }
 
-    /// The Sync rows swiped aside (apps/docs/SPEC.md FR-3.5), by recording id. Only a
-    /// delete prunes it: a list that failed to read never empties it.
+    /// The Sync rows swiped aside (apps/docs/SPEC.md FR-3.5), by recording or workout id. A
+    /// recording's delete prunes it, and so does a whole read of Apple Health
+    /// (HealthSync.hiddenAfterRead); a read that failed never does.
     public func hidden(account: String) -> Set<String> {
         guard let data = try? Data(contentsOf: folder(account: account).appending(path: "hidden")),
               let ids = try? JSONDecoder().decode([String].self, from: data) else { return [] }

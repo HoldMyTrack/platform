@@ -47,6 +47,36 @@ struct HealthSyncTests {
         #expect(track.points.first?.time == start)
     }
 
+    @Test func aPauseAddsNoDistanceForTheGapBetweenItsStretches() throws {
+        let start = now.addingTimeInterval(-86_400)
+        let first = route(10, from: start)
+        // Resumed 2 km on: the jump between the two stretches isn't ridden.
+        let second = route(10, from: start.addingTimeInterval(600), lat: 52.02)
+        let joined = try #require(row(days: 1, routes: [first, second]))
+        let apart = 2 * 9 * 11.1
+        #expect(abs(joined.meters - apart) < 5, "\(joined.meters)")
+    }
+
+    @Test func syncsLineSaysWhereAppleHealthStands() {
+        let at = now
+        #expect(HealthSync.line(.off, state: .idle, checkedAt: at) == .off)
+        #expect(HealthSync.line(.unavailable, state: .reading, checkedAt: nil) == .unavailable)
+        #expect(HealthSync.line(.notAsked, state: .idle, checkedAt: nil) == .setup)
+        #expect(HealthSync.line(.asked, state: .reading, checkedAt: at) == .reading)
+        #expect(HealthSync.line(.asked, state: .failed("locked"), checkedAt: at) == .failed("locked"))
+        #expect(HealthSync.line(.asked, state: .idle, checkedAt: at) == .read(at))
+        #expect(HealthSync.line(.asked, state: .idle, checkedAt: nil) == .notRead)
+    }
+
+    @Test func whereToLookOnlyWhenAReadFoundNoWorkoutWithARoute() {
+        let empty = HealthRead(checkedAt: now, workouts: [], found: 0)
+        let allSynced = HealthRead(checkedAt: now, workouts: [], found: 12)
+        #expect(HealthSync.saysWhereToLook(readable: true, read: empty))
+        #expect(!HealthSync.saysWhereToLook(readable: true, read: allSynced), "all on the account: access is fine")
+        #expect(!HealthSync.saysWhereToLook(readable: true, read: nil), "not read yet")
+        #expect(!HealthSync.saysWhereToLook(readable: false, read: empty))
+    }
+
     @Test func typesLandUnderHealthConnectsAndFITsNames() {
         #expect(HealthSync.typeName(.cycling) == "cycling")
         #expect(HealthSync.typeName(.handCycling) == "cycling")
@@ -92,7 +122,7 @@ struct HealthSyncTests {
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let store = RecordingStore(root: root)
-        let read = HealthRead(checkedAt: now, workouts: [try #require(row(days: 1))])
+        let read = HealthRead(checkedAt: now, workouts: [try #require(row(days: 1))], found: 3)
         store.setHealthRead(read, account: "a@example.com")
         #expect(store.healthRead(account: "a@example.com") == read)
         #expect(store.healthRead(account: "b@example.com") == nil)

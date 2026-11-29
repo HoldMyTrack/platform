@@ -7,15 +7,10 @@ import HoldMyTrackCore
 /// read (RecordingStore.healthRead) until the next one, so Sync lists them at once. A read lists
 /// the workouts with a route from the last 90 days the account doesn't have (`POST /v2/sync/known`).
 /// Only while Sync shows: Sync cancels a read when it goes, and nothing schedules one. A failed read
-/// keeps what was kept.
+/// keeps what was kept, and one that finishes after the switch changed (Apple Health access, a
+/// sheet over Sync) is dropped.
 @MainActor
 final class WorkoutsSync {
-    enum State: Equatable {
-        case idle
-        case reading
-        case failed(String)
-    }
-
     static let changed = Notification.Name("WorkoutsSync.changed")
 
     private let api: APIClient
@@ -24,7 +19,7 @@ final class WorkoutsSync {
     private var task: Task<Void, Never>?
     /// The running read's token, so one cancelled and replaced neither clears nor reports over it.
     private var current: UUID?
-    private(set) var state = State.idle {
+    private(set) var state = HealthSync.ReadState.idle {
         didSet { if state != oldValue { changed() } }
     }
 
@@ -41,9 +36,24 @@ final class WorkoutsSync {
         HealthKitAccess.offered && HealthAccess.block(isDemo: account.isDemo, emailVerified: account.emailVerified) == nil
     }
 
-    /// What the last read listed; nothing while switched off, since switching off forgets it.
-    var rows: [RecordedTrack] { offered ? store.healthRead(account: key)?.workouts ?? [] : [] }
-    var checkedAt: Date? { offered ? store.healthRead(account: key)?.checkedAt : nil }
+    /// The last read, decoded once and replaced by the next, since every render asks.
+    private var cached: HealthRead?
+    private var loaded = false
+
+    /// The last read; none while switched off, or switched on and not read since, since switching
+    /// off forgets it (HealthAccessViewController).
+    var kept: HealthRead? {
+        let source = store.healthSource(account: key)
+        guard offered, source.on, !source.firstReadPending else { return nil }
+        if !loaded {
+            cached = store.healthRead(account: key)
+            loaded = true
+        }
+        return cached
+    }
+
+    var rows: [RecordedTrack] { kept?.workouts ?? [] }
+    var checkedAt: Date? { kept?.checkedAt }
 
     /// Sync showed: a read when one is due (HealthSync.readDue).
     func readIfDue() {
@@ -63,6 +73,7 @@ final class WorkoutsSync {
         guard offered, task == nil else { return }
         let token = UUID()
         current = token
+        let started = store.healthSource(account: key)
         task = Task { [weak self] in
             guard let self else { return }
             defer { if self.current == token { self.task = nil; self.current = nil } }
@@ -74,10 +85,18 @@ final class WorkoutsSync {
                 let answer = ids.isEmpty ? (known: [], processing: []) : try await self.api.known(source: HealthSync.source, ids)
                 try Task.checkCancellation()
                 guard self.current == token else { return }
+                // Switched off, or off and on, while it read: what it found answers for the old switch.
+                guard self.store.healthSource(account: self.key) == started else {
+                    self.state = .idle
+                    return
+                }
                 let waiting = HealthSync.waiting(read, known: answer.known, processing: answer.processing)
                 self.store.setHidden(HealthSync.hiddenAfterRead(self.store.hidden(account: self.key), recordings: self.store.list(account: self.key), read: waiting),
                                      account: self.key)
-                self.store.setHealthRead(HealthRead(checkedAt: Date(), workouts: waiting), account: self.key)
+                let kept = HealthRead(checkedAt: Date(), workouts: waiting, found: read.count)
+                self.store.setHealthRead(kept, account: self.key)
+                self.cached = kept
+                self.loaded = true
                 var source = self.store.healthSource(account: self.key)
                 source.firstReadPending = false
                 self.store.setHealthSource(source, account: self.key)
@@ -101,14 +120,6 @@ final class WorkoutsSync {
         task = nil
         current = nil
         if state == .reading { state = .idle }
-    }
-
-    /// Switched off: what was read is no longer listed, and a running read stops.
-    func forget() {
-        stop()
-        store.forgetHealthRead(account: key)
-        state = .idle
-        changed()
     }
 
     private func changed() {

@@ -110,9 +110,9 @@ The web's design (root `docs/IMPLEMENTATION.md` §4.3.3), drawn by MapLibre's sn
 
 ### 4.2 Load
 
-- **`WorkoutsSync` is the only place HealthKit is read**, for the Sync panel while it shows: it stops on the panel's stop and when the app goes to the background. It reads 90 days of workouts and each one's routes, asks `POST /v2/sync/known` which UUIDs the account has (root `docs/IMPLEMENTATION.md` §4.0.3), and replaces the kept read whole. A read cancelled or failed keeps the last one.
+- **`WorkoutsSync` is the only place HealthKit is read**, for the Sync panel while it shows: it stops on the panel's stop and when the app goes to the background. It reads 90 days of workouts and each one's routes, asks `POST /v2/sync/known` which UUIDs the account has (root `docs/IMPLEMENTATION.md` §4.0.3), and replaces the kept read whole. A read cancelled or failed keeps the last one; one that finishes after the switch changed, which Apple Health access does over Sync while a read runs, is dropped, or switching off would be undone.
 - **A workout is a `RecordedTrack` with `source` `healthkit`**, so the list, the lines, the overlap hint and the hidden set serve both kinds of row. Its points are the route simplified for drawing, with `pointCount` the route's; sending reads the route again by UUID. `SyncList.canEdit` keeps Edit, Delete and Download GPX to recordings, and `RecordingSends` is handed recordings only.
-- **A workout's routes are joined**: a pause splits a workout's route into several `HKWorkoutRoute` samples, as the seeder's `ride-two-routes` case shows.
+- **A workout's routes are joined**: a pause splits a workout's route into several `HKWorkoutRoute` samples, as the seeder's `ride-two-routes` case shows. The row's distance leaves out the gap between them; the line drawn bridges it, as the server's track will.
 
 ### 4.4 File upload
 

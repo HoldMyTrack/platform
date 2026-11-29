@@ -23,13 +23,17 @@ public enum HealthSync {
 
     /// A workout as a Sync row, from its routes' fixes: one route per stretch between pauses, joined
     /// in time order. Nil when it started before the window or its route has fewer than minPoints.
-    /// The distance is the whole route's, before it's simplified for drawing.
+    /// The distance is each stretch's, before it's simplified for drawing, never the gap between
+    /// two; the line drawn bridges a pause, as the track will once synced.
     public static func row(id: String, type: HKWorkoutActivityType, start: Date, end: Date, duration: TimeInterval,
                            routes: [[RecordedPoint]], now: Date) -> RecordedTrack? {
         guard start >= now.addingTimeInterval(-window) else { return nil }
         let points = routes.flatMap { $0 }.sorted { $0.time < $1.time }
         guard points.count >= minPoints else { return nil }
-        let meters = zip(points, points.dropFirst()).reduce(0) { $0 + Recording.distance($1.0, $1.1) }
+        let meters = routes.reduce(0) { total, route in
+            let stretch = route.sorted { $0.time < $1.time }
+            return total + zip(stretch, stretch.dropFirst()).reduce(0) { $0 + Recording.distance($1.0, $1.1) }
+        }
         let full = RecordedTrack(id: id, startedAt: start, endedAt: end, movingSeconds: duration, meters: meters,
                                  type: typeName(type), points: points, source: source)
         return RecordedTrack(id: id, startedAt: start, endedAt: end, movingSeconds: duration, meters: meters,
@@ -54,6 +58,41 @@ public enum HealthSync {
     /// the read listed. A workout gone (synced from another phone, aged out) is forgotten.
     public static func hiddenAfterRead(_ hidden: Set<String>, recordings: [RecordedTrack], read: [RecordedTrack]) -> Set<String> {
         hidden.intersection(Set(recordings.map(\.id)).union(read.map(\.id)))
+    }
+
+    /// Where a read stands, as Sync's Apple Health line says it.
+    public enum ReadState: Equatable, Sendable {
+        case idle
+        case reading
+        case failed(String)
+    }
+
+    /// What Sync's Apple Health line says.
+    public enum Line: Equatable, Sendable {
+        case unavailable, off, setup, reading, notRead
+        case failed(String)
+        case read(Date)
+    }
+
+    public static func line(_ readiness: HealthAccess.Readiness, state: ReadState, checkedAt: Date?) -> Line {
+        switch readiness {
+        case .unavailable: return .unavailable
+        case .off: return .off
+        case .notAsked: return .setup
+        case .asked:
+            switch state {
+            case .reading: return .reading
+            case .failed(let message): return .failed(message)
+            case .idle: return checkedAt.map(Line.read) ?? .notRead
+            }
+        }
+    }
+
+    /// Whether Sync says where Apple Health's access is checked: a read found no workout with a
+    /// route at all, which is what a refusal looks like. One whose workouts are all on the account
+    /// found some.
+    public static func saysWhereToLook(readable: Bool, read: HealthRead?) -> Bool {
+        readable && read?.found == 0
     }
 
     /// Apple Health's workout type as the `track_type` sent, in the names Health Connect's and
@@ -90,11 +129,15 @@ public enum HealthSync {
 /// so Sync lists it again, after the app is closed too, without reading Apple Health.
 public struct HealthRead: Codable, Equatable, Sendable {
     public let checkedAt: Date
+    /// The workouts waiting (HealthSync.waiting).
     public let workouts: [RecordedTrack]
+    /// How many workouts with a route the read found, those on the account included.
+    public let found: Int
 
-    public init(checkedAt: Date, workouts: [RecordedTrack]) {
+    public init(checkedAt: Date, workouts: [RecordedTrack], found: Int) {
         self.checkedAt = checkedAt
         self.workouts = workouts
+        self.found = found
     }
 }
 

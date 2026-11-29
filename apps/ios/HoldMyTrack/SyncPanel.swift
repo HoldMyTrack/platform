@@ -228,26 +228,21 @@ final class SyncPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
         healthRefresh.isHidden = !HealthAccess.readable(readiness)
         healthRefresh.isEnabled = workouts.state != .reading
         healthLine.textColor = UIColor(resource: .inkSecondary)
-        healthLine.text = switch readiness {
+        let line = HealthSync.line(readiness, state: workouts.state, checkedAt: workouts.checkedAt)
+        healthLine.text = switch line {
         case .unavailable: String(localized: "health.unavailableStatus")
         case .off: String(localized: "sync.healthOff", defaultValue: "Apple Health is off. Turn it on in Apple Health access to list its workouts here.",
                           comment: "Sync: Apple Health's switch is off.")
-        case .notAsked: String(localized: "sync.healthSetup", defaultValue: "Apple Health needs one more step before its workouts can be listed.",
-                               comment: "Sync: Apple Health is on and Health's sheet hasn't been answered.")
-        case .asked:
-            switch workouts.state {
-            case .reading: String(localized: "sync.healthReading", defaultValue: "Reading Apple Health…", comment: "Sync: Apple Health is being read.")
-            case .failed(let message): message
-            case .idle:
-                if let checkedAt = workouts.checkedAt {
-                    String(localized: "sync.healthRead", defaultValue: "Apple Health · read \(checkedAt.formatted(.relative(presentation: .named)))",
-                           comment: "Sync: when Apple Health was last read, as in \"5 minutes ago\".")
-                } else {
-                    String(localized: "sync.healthNotRead", defaultValue: "Apple Health · not read yet", comment: "Sync: Apple Health hasn't been read yet.")
-                }
-            }
+        case .setup: String(localized: "sync.healthSetup", defaultValue: "Apple Health needs one more step before its workouts can be listed.",
+                            comment: "Sync: Apple Health is on and Health's sheet hasn't been answered.")
+        case .reading: String(localized: "sync.healthReading", defaultValue: "Reading Apple Health…", comment: "Sync: Apple Health is being read.")
+        case .failed(let message): message
+        case .read(let checkedAt):
+            String(localized: "sync.healthRead", defaultValue: "Apple Health · read \(checkedAt.formatted(.relative(presentation: .named)))",
+                   comment: "Sync: when Apple Health was last read, as in \"5 minutes ago\".")
+        case .notRead: String(localized: "sync.healthNotRead", defaultValue: "Apple Health · not read yet", comment: "Sync: Apple Health hasn't been read yet.")
         }
-        if case .failed = workouts.state, readiness == .asked { healthLine.textColor = UIColor(resource: .danger) }
+        if case .failed = line { healthLine.textColor = UIColor(resource: .danger) }
     }
 
     func stop() {
@@ -296,15 +291,15 @@ final class SyncPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
         if !failedLines.isEmpty { items.append(.notice(failedLines.joined(separator: "\n"), id: "syncProblems", failed: true)) }
         if list.types.count > 1 { items.append(.filters) }
         items += list.shown.map(Item.row)
-        let healthRead = healthReadiness.map(HealthAccess.readable) ?? false
+        let healthReadable = healthReadiness.map(HealthAccess.readable) ?? false
         if list.everything.isEmpty {
-            items.append(.note(healthRead
+            items.append(.note(healthReadable
                 ? String(localized: "sync.listEmptyHealth", defaultValue: "Nothing waiting. Recordings and Apple Health's workouts with a route show up here until they're on your map.",
                          comment: "Sync: nothing on the phone or in Apple Health to send.")
                 : String(localized: "sync.listEmpty", defaultValue: "Nothing waiting. Recordings show up here until they're on your map.", comment: "Sync: nothing on the phone to send.")))
         }
         // Apple Health never says what it withheld: a read that found nothing says where to look.
-        if healthRead, workouts.checkedAt != nil, health.isEmpty {
+        if HealthSync.saysWhereToLook(readable: healthReadable, read: workouts.kept) {
             items.append(.note(String(localized: "health.where")))
         }
         if list.hiddenCount > 0 || showHidden { items.append(.showHidden) }
@@ -371,6 +366,13 @@ final class SyncPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
 
     static func date(_ track: RecordedTrack) -> String { PanelFormat.dateTime(track.startedAt) }
 
+    /// Where a row comes from, said on it and in the similar-tracks sheet.
+    static func from(_ track: RecordedTrack) -> String {
+        track.isRecording
+            ? String(localized: "sync.recorded", defaultValue: "Recorded on this phone", comment: "Sync: where a row comes from.")
+            : String(localized: "sync.fromHealth", defaultValue: "From Apple Health", comment: "Sync: a row that is a workout from Apple Health.")
+    }
+
     /// A row's title: the name typed for it, else when it started.
     static func title(_ track: RecordedTrack) -> String {
         if let name = track.name, !name.isEmpty { return name }
@@ -380,10 +382,7 @@ final class SyncPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
     private func row(_ track: RecordedTrack) -> SyncRowCell.Row {
         let named = !(track.name ?? "").isEmpty
         let format = PanelFormat(account: account)
-        let from = track.isRecording
-            ? String(localized: "sync.recorded", defaultValue: "Recorded on this phone", comment: "Sync: where a row comes from.")
-            : String(localized: "sync.fromHealth", defaultValue: "From Apple Health", comment: "Sync: a row that is a workout from Apple Health.")
-        let meta = [named ? Self.date(track) : nil, format.distance(track.meters), TrackTypes.shared.label(track.type), from]
+        let meta = [named ? Self.date(track) : nil, format.distance(track.meters), TrackTypes.shared.label(track.type), Self.from(track)]
             .compactMap { $0 }.joined(separator: " · ")
         let hidden = hidden.contains(track.id)
         return SyncRowCell.Row(
@@ -430,8 +429,8 @@ final class SyncPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
         guard let host else { return }
         let format = PanelFormat(account: account)
         func meta(_ t: RecordedTrack) -> String {
-            [(t.name ?? "").isEmpty ? nil : Self.date(t), format.distance(t.meters), TrackTypes.shared.label(t.type),
-             String(localized: "sync.recorded", defaultValue: "Recorded on this phone", comment: "Sync: where a row comes from.")].compactMap { $0 }.joined(separator: " · ")
+            [(t.name ?? "").isEmpty ? nil : Self.date(t), format.distance(t.meters), TrackTypes.shared.label(t.type), Self.from(t)]
+                .compactMap { $0 }.joined(separator: " · ")
         }
         let waiting = similar[track.id, default: []].map { other in
             SimilarTracksViewController.Item(kind: TrackTypes.shared.kind(other.type), title: Self.title(other), meta: meta(other)) { [weak self] in self?.pick(other) }
