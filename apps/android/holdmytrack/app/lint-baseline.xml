@@ -146,9 +146,9 @@
 
     <issue
         id="Overdraw"
-        message="Possible overdraw: Root element paints background `@color/hmt_accent_container` with a theme that also paints a background (inferred theme is `@style/Theme.HoldMyTrack.Map`)"
-        errorLine1="    android:background=&quot;@color/hmt_accent_container&quot;"
-        errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        message="Possible overdraw: Root element paints background `@color/hmt_notice_bg` with a theme that also paints a background (inferred theme is `@style/Theme.HoldMyTrack.Map`)"
+        errorLine1="    android:background=&quot;@color/hmt_notice_bg&quot;"
+        errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/res/layout/item_trip_inbox.xml"
             line="9"

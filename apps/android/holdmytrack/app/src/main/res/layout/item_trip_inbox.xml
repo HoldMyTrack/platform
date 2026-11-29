@@ -6,7 +6,7 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@color/hmt_accent_container"
+    android:background="@color/hmt_notice_bg"
     android:orientation="vertical"
     android:paddingStart="@dimen/hmt_space_16"
     android:paddingTop="@dimen/hmt_space_10"

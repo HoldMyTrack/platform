@@ -492,7 +492,7 @@ final class TripsPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
         config.textProperties.font = Typeface.sans(DesignTokens.Text.md)
         config.textProperties.color = UIColor(resource: send == nil ? .inkSecondary : .ink)
         cell.contentConfiguration = config
-        cell.backgroundColor = UIColor(resource: .noticeBg)
+        cell.backgroundColor = Controls.noticeFill
         cell.selectionStyle = .none
         cell.accessoryView = nil
         if let send {

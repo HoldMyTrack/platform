@@ -19,8 +19,19 @@ enum Toast {
         row.spacing = DesignTokens.Space.s12
         let box = UIView()
         box.isUserInteractionEnabled = action != nil
-        box.backgroundColor = UIColor(resource: .noticeBg)
+        // The notice fill on the surface, so the map doesn't show through it.
+        box.backgroundColor = UIColor(resource: .surface)
         box.layer.cornerRadius = DesignTokens.Radius.md
+        let tint = UIView()
+        tint.backgroundColor = Controls.noticeFill
+        tint.layer.cornerRadius = DesignTokens.Radius.md
+        tint.isUserInteractionEnabled = false
+        tint.translatesAutoresizingMaskIntoConstraints = false
+        box.addSubview(tint)
+        NSLayoutConstraint.activate([
+            tint.topAnchor.constraint(equalTo: box.topAnchor), tint.bottomAnchor.constraint(equalTo: box.bottomAnchor),
+            tint.leadingAnchor.constraint(equalTo: box.leadingAnchor), tint.trailingAnchor.constraint(equalTo: box.trailingAnchor),
+        ])
         if let action {
             let button = Controls.textButton(action.title, id: "toastAction")
             button.setContentCompressionResistancePriority(.required, for: .horizontal)
