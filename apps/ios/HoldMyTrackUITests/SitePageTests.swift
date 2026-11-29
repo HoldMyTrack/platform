@@ -50,7 +50,7 @@ final class SitePageTests: XCTestCase {
     @MainActor
     func testThePagesFollowTheAppsLanguageAndTheme() throws {
         let base = try LaunchTests.requireDevStack(self)
-        let account = try TestAccount(base: base)
+        let account = try TestAccount(base: base, samples: [])
         defer { account.delete() }
         let runs: [(language: String, theme: String, dark: Bool, words: [String: String])] = [
             ("en", "light", false, ["youSettings": "Country", "youProfile": "Explored places",
@@ -71,6 +71,8 @@ final class SitePageTests: XCTestCase {
                 let when = "\(id), \(run.language), \(run.theme)"
                 let opener = id == "youAbout" ? app.buttons[id] : app.cells[id]
                 XCTAssertTrue(opener.waitForExistence(timeout: 10), when)
+                // About's tile sits under the rows, below the fold on a small screen or in Russian.
+                if !opener.isHittable { app.swipeUp() }
                 opener.tap()
                 let page = app.webViews["webPage"]
                 XCTAssertTrue(page.waitForExistence(timeout: 10), when)
@@ -95,7 +97,7 @@ final class SitePageTests: XCTestCase {
         let base = try LaunchTests.requireDevStack(self)
         let account = try TestAccount(base: base, samples: [])
         defer { account.delete() }
-        XCTAssertEqual(account.avatarURL(), "", "no avatar to start with")
+        XCTAssertEqual(try account.avatarURL(), "", "no avatar to start with")
         let app = XCUIApplication()
         app.launchArguments = ["-hmtSignedOut", "-hmtTourSeen"]
         app.launch()
@@ -116,14 +118,13 @@ final class SitePageTests: XCTestCase {
         let first = app.images.matching(identifier: "PXGGridLayout-Info").firstMatch
         XCTAssertTrue(first.waitForExistence(timeout: 15))
         first.tap()
-        // A file input's picker takes several photos, so the pick waits for Done.
+        // iOS's picker for a file input waits for Done after the pick where it offers one.
         let done = app.buttons["Done"]
-        XCTAssertTrue(done.waitForExistence(timeout: 5))
-        done.tap()
+        if done.waitForExistence(timeout: 5) { done.tap() }
 
         // Picking the file submits the form (static/settings.js).
         XCTAssertTrue(page.staticTexts["Avatar updated."].waitForExistence(timeout: 15), "the page says so")
-        XCTAssertNotEqual(account.avatarURL(), "", "the server has the avatar")
+        XCTAssertNotEqual(try account.avatarURL(), "", "the server has the avatar")
     }
 
     /// The You tab, tapped again while a sheet iOS raised after sign-in takes the tap.
@@ -136,10 +137,11 @@ final class SitePageTests: XCTestCase {
         XCTFail("the You tab didn't open")
     }
 
-    /// The median luminance of image, 0 black to 1 white, from a 32×32 copy: a page's background,
-    /// whatever text and pictures sit on it.
+    /// The median luminance of image's top tenth, 0 black to 1 white, from a 32×32 copy: the
+    /// page's background above its first pictures, whatever text sits on it.
     private static func medianLuminance(_ image: UIImage) -> Double {
-        guard let cg = image.cgImage else { return -1 }
+        guard let full = image.cgImage,
+              let cg = full.cropping(to: CGRect(x: 0, y: 0, width: full.width, height: max(1, full.height / 10))) else { return -1 }
         let side = 32
         var pixels = [UInt8](repeating: 0, count: side * side * 4)
         let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in

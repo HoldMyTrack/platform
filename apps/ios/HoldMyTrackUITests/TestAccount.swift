@@ -88,8 +88,11 @@ final class TestAccount {
     }
 
     /// The account's avatar, "" for none.
-    func avatarURL() -> String {
-        ((try? call("GET", "/v2/auth/me", nil)) as? [String: Any])?["avatar_url"] as? String ?? ""
+    func avatarURL() throws -> String {
+        guard let url = (try call("GET", "/v2/auth/me", nil) as? [String: Any])?["avatar_url"] as? String else {
+            throw NSError(domain: "TestAccount", code: 3, userInfo: [NSLocalizedDescriptionKey: "no avatar_url in /v2/auth/me"])
+        }
+        return url
     }
 
     /// The account's Private locations, as the server sends them.
