@@ -64,6 +64,7 @@ class TrackFilters(
     /** The triggers as [state] has them, and an open TYPE dropdown's rows. */
     fun render() {
         typeDot.visibility = if (state.excludedTypes.isNotEmpty()) View.VISIBLE else View.GONE
+        typeTrigger.contentDescription = res.getString(if (state.excludedTypes.isNotEmpty()) R.string.panel_filter_by_type_on else R.string.panel_filter_by_type)
         renderDistance()
         resetFilters.visibility = if (state.hasActiveFilters) View.VISIBLE else View.GONE
         typePopup?.let { renderTypeRows(it.contentView) }

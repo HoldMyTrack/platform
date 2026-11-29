@@ -1,6 +1,7 @@
 package dev.holdmytrack.android.map
 
 import android.annotation.SuppressLint
+import android.content.res.Resources
 import android.text.format.DateFormat
 import android.view.LayoutInflater
 import android.view.View
@@ -117,6 +118,14 @@ class DatesSheet(
     companion object {
         private const val PICKER_TAG = "dates_picker"
         private const val DAY_MS = 86_400_000L
+
+        /** Dates' chip on the Tracks and Library tabs: "Dates" for all time, else the days set. */
+        fun chipText(res: Resources, filter: DateFilter, today: String): String = when (val label = filter.label) {
+            DateFilter.Label.All -> res.getString(R.string.dates_name)
+            is DateFilter.Label.Between -> res.getString(R.string.dates_between, short(label.after, today), short(label.before, today))
+            is DateFilter.Label.After -> res.getString(R.string.dates_after_date, short(label.after, today))
+            is DateFilter.Label.Before -> res.getString(R.string.dates_before_date, short(label.before, today))
+        }
 
         /** A day as Dates' chip and rows show it: "Jun 3", or "Jun 3, 2025" outside [today]'s
          *  year, in the device's language. */

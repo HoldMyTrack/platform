@@ -17,7 +17,6 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.button.MaterialButton
-import com.google.android.material.chip.Chip
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.slider.RangeSlider
 import dev.holdmytrack.android.R
@@ -64,12 +63,19 @@ class LibraryTab(
 
     private val search: TextView = content.findViewById(R.id.library_search)
     private val syncButton: MaterialButton = content.findViewById(R.id.library_sync)
-    private val sortChip: Chip = content.findViewById(R.id.library_sort)
-    private val typeChip: Chip = content.findViewById(R.id.library_type)
-    private val datesChip: Chip = content.findViewById(R.id.library_dates)
-    private val distanceChip: Chip = content.findViewById(R.id.library_distance)
-    private val tripChip: Chip = content.findViewById(R.id.library_trip)
-    private val resetChip: Chip = content.findViewById(R.id.library_reset)
+    private val sortChip: View = content.findViewById(R.id.library_sort)
+    private val sortText: TextView = content.findViewById(R.id.library_sort_label)
+    private val typeChip: View = content.findViewById(R.id.library_type)
+    private val typeDot: View = content.findViewById(R.id.library_type_dot)
+    private val datesChip: View = content.findViewById(R.id.library_dates)
+    private val datesLabel: TextView = content.findViewById(R.id.library_dates_label)
+    private val datesDot: View = content.findViewById(R.id.library_dates_dot)
+    private val distanceChip: View = content.findViewById(R.id.library_distance)
+    private val distanceLabel: TextView = content.findViewById(R.id.library_distance_label)
+    private val tripChip: View = content.findViewById(R.id.library_trip)
+    private val tripLabel: TextView = content.findViewById(R.id.library_trip_label)
+    private val tripDot: View = content.findViewById(R.id.library_trip_dot)
+    private val resetChip: View = content.findViewById(R.id.library_reset)
     private val count: TextView = content.findViewById(R.id.library_count)
     private val bar: View = content.findViewById(R.id.library_bar)
     private val checkedLine: TextView = content.findViewById(R.id.library_checked)
@@ -222,12 +228,17 @@ class LibraryTab(
 
     private fun render() {
         val page = page
-        sortChip.text = res.getString(sortLabel(state.sort, state.desc))
-        mark(typeChip, state.exclude.isNotEmpty())
-        mark(datesChip, state.after != null || state.before != null)
-        mark(distanceChip, state.distance != null)
+        sortText.text = res.getString(sortLabel(state.sort, state.desc))
+        sortChip.contentDescription = sortText.text
+        mark(typeDot, state.exclude.isNotEmpty())
+        typeChip.contentDescription = res.getString(if (state.exclude.isNotEmpty()) R.string.panel_filter_by_type_on else R.string.panel_filter_by_type)
+        // What's set, as the Tracks tab's Dates and iOS's chip.
+        val datesFilter = DateFilter(state.after, state.before)
+        mark(datesDot, !datesFilter.isAllTime)
+        datesLabel.text = DatesSheet.chipText(res, datesFilter, DateFilter.today(Session.timezone))
+        datesChip.contentDescription = "${res.getString(R.string.dates_filter)}, ${datesLabel.text}"
         // The band picked, or "Any distance", as the Tracks tab's filter and iOS's chip.
-        distanceChip.text = state.distance?.let { band ->
+        distanceLabel.text = state.distance?.let { band ->
             res.getString(
                 R.string.panel_distance_range,
                 PanelFormat.distanceBandValue(res, band.min),
@@ -235,9 +246,11 @@ class LibraryTab(
                 PanelFormat.unit(res),
             )
         } ?: res.getString(R.string.panel_any_distance_chip)
-        distanceChip.contentDescription = "${res.getString(R.string.panel_distance)}, ${distanceChip.text}"
-        mark(tripChip, state.trip != null)
-        tripChip.text = state.trip?.let { id -> trips.firstOrNull { it.id == id }?.name } ?: res.getString(R.string.library_trip)
+        distanceChip.contentDescription = "${res.getString(R.string.panel_distance)}, ${distanceLabel.text}"
+        mark(tripDot, state.trip != null)
+        val tripName = state.trip?.let { id -> trips.firstOrNull { it.id == id }?.name }
+        tripLabel.text = tripName ?: res.getString(R.string.library_trip)
+        tripChip.contentDescription = listOfNotNull(res.getString(R.string.library_trip), tripName).joinToString(", ")
         distanceChip.visibility = if (page?.distance?.let { it.first < it.second } == true) View.VISIBLE else View.GONE
         resetChip.visibility = if (state.anyFilter) View.VISIBLE else View.GONE
 
@@ -272,11 +285,9 @@ class LibraryTab(
         adapter.submitList(rows.map { TrackRowItem(it, checked = it.id in checked, focused = false, hidden = false, selecting = checked.isNotEmpty()) })
     }
 
-    /** A chip's set look: filled while its filter is on. */
-    private fun mark(chip: Chip, on: Boolean) {
-        chip.isCheckable = true
-        chip.isChecked = on
-        chip.isCheckable = false
+    /** A filter's dot, shown while the filter is on, as the Tracks tab's. */
+    private fun mark(dot: View, on: Boolean) {
+        dot.visibility = if (on) View.VISIBLE else View.GONE
     }
 
     private fun emptyText(page: TrackPage): String {

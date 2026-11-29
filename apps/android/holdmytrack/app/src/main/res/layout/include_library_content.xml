@@ -61,66 +61,199 @@
         android:layout_height="wrap_content"
         android:scrollbars="none">
 
-        <com.google.android.material.chip.ChipGroup
+        <!-- Sort, then the filters built as the Tracks sheet's (include_tracks_sheet): a label, a
+             dot while the filter is on and a ▾, read to TalkBack as one control. Sort and
+             distance keep the same shape without a dot, so lint's compound drawable is waived. -->
+        <LinearLayout
             android:id="@+id/library_chips"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:orientation="horizontal"
             android:paddingStart="@dimen/hmt_space_16"
             android:paddingTop="@dimen/hmt_space_4"
-            android:paddingEnd="@dimen/hmt_space_16"
-            app:singleLine="true">
+            android:paddingEnd="@dimen/hmt_space_16">
 
-            <com.google.android.material.chip.Chip
+            <LinearLayout
                 android:id="@+id/library_sort"
-                style="@style/Widget.HoldMyTrack.LibraryChip"
+                style="@style/Widget.HoldMyTrack.FilterChip"
+                tools:ignore="UseCompoundDrawables"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:checkable="false"
-                app:chipIcon="@drawable/ic_arrow_up_down"
-                app:chipIconVisible="true"
-                tools:text="Newest first" />
+                android:paddingStart="@dimen/hmt_space_12"
+                android:paddingEnd="@dimen/hmt_space_12">
 
-            <com.google.android.material.chip.Chip
+                <ImageView
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:layout_marginEnd="@dimen/hmt_space_6"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_arrow_up_down"
+                    app:tint="@color/hmt_ink" />
+
+                <TextView
+                    android:id="@+id/library_sort_label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:importantForAccessibility="no"
+                    android:maxLines="1"
+                    android:ellipsize="end"
+                    tools:text="Newest first"
+                    android:textAppearance="@style/TextAppearance.HoldMyTrack.FilterChip" />
+            </LinearLayout>
+
+            <LinearLayout
                 android:id="@+id/library_type"
-                style="@style/Widget.HoldMyTrack.LibraryChip"
+                style="@style/Widget.HoldMyTrack.FilterChip"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:checkable="false"
-                android:text="@string/panel_type" />
+                android:layout_marginStart="@dimen/hmt_space_8"
+                android:contentDescription="@string/panel_filter_by_type">
 
-            <com.google.android.material.chip.Chip
+                <TextView
+                    android:id="@+id/library_type_label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:importantForAccessibility="no"
+                    android:maxLines="1"
+                    android:ellipsize="end"
+                    android:text="@string/panel_type"
+                    android:textAppearance="@style/TextAppearance.HoldMyTrack.FilterChip" />
+
+                <View
+                    android:id="@+id/library_type_dot"
+                    android:layout_width="6dp"
+                    android:layout_height="6dp"
+                    android:layout_marginStart="@dimen/hmt_space_6"
+                    android:background="@drawable/bg_panel_dot"
+                    android:visibility="gone" />
+
+                <ImageView
+                    android:layout_width="14dp"
+                    android:layout_height="14dp"
+                    android:layout_marginStart="@dimen/hmt_space_6"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_chevron_down"
+                    app:tint="@color/panel_ink_40" />
+            </LinearLayout>
+
+            <LinearLayout
                 android:id="@+id/library_dates"
-                style="@style/Widget.HoldMyTrack.LibraryChip"
+                style="@style/Widget.HoldMyTrack.FilterChip"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:checkable="false"
-                android:text="@string/library_dates" />
+                android:layout_marginStart="@dimen/hmt_space_8"
+                android:contentDescription="@string/dates_filter">
 
-            <com.google.android.material.chip.Chip
+                <TextView
+                    android:id="@+id/library_dates_label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:importantForAccessibility="no"
+                    android:maxLines="1"
+                    android:ellipsize="end"
+                    android:text="@string/library_dates"
+                    android:textAppearance="@style/TextAppearance.HoldMyTrack.FilterChip" />
+
+                <View
+                    android:id="@+id/library_dates_dot"
+                    android:layout_width="6dp"
+                    android:layout_height="6dp"
+                    android:layout_marginStart="@dimen/hmt_space_6"
+                    android:background="@drawable/bg_panel_dot"
+                    android:visibility="gone" />
+
+                <ImageView
+                    android:layout_width="14dp"
+                    android:layout_height="14dp"
+                    android:layout_marginStart="@dimen/hmt_space_6"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_chevron_down"
+                    app:tint="@color/panel_ink_40" />
+            </LinearLayout>
+
+            <LinearLayout
                 android:id="@+id/library_distance"
-                style="@style/Widget.HoldMyTrack.LibraryChip"
+                style="@style/Widget.HoldMyTrack.FilterChip"
+                tools:ignore="UseCompoundDrawables"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:checkable="false"
-                android:text="@string/panel_any_distance_chip" />
+                android:layout_marginStart="@dimen/hmt_space_8"
+                android:contentDescription="@string/panel_distance">
 
-            <com.google.android.material.chip.Chip
+                <TextView
+                    android:id="@+id/library_distance_label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:importantForAccessibility="no"
+                    android:maxLines="1"
+                    android:ellipsize="end"
+                    android:text="@string/panel_any_distance_chip"
+                    android:textAppearance="@style/TextAppearance.HoldMyTrack.FilterChip" />
+
+                <ImageView
+                    android:layout_width="14dp"
+                    android:layout_height="14dp"
+                    android:layout_marginStart="@dimen/hmt_space_6"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_chevron_down"
+                    app:tint="@color/panel_ink_40" />
+            </LinearLayout>
+
+            <LinearLayout
                 android:id="@+id/library_trip"
-                style="@style/Widget.HoldMyTrack.LibraryChip"
+                style="@style/Widget.HoldMyTrack.FilterChip"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:checkable="false"
-                android:text="@string/library_trip" />
+                android:layout_marginStart="@dimen/hmt_space_8"
+                android:contentDescription="@string/library_trip">
 
-            <com.google.android.material.chip.Chip
+                <TextView
+                    android:id="@+id/library_trip_label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:importantForAccessibility="no"
+                    android:maxLines="1"
+                    android:ellipsize="end"
+                    android:text="@string/library_trip"
+                    android:textAppearance="@style/TextAppearance.HoldMyTrack.FilterChip" />
+
+                <View
+                    android:id="@+id/library_trip_dot"
+                    android:layout_width="6dp"
+                    android:layout_height="6dp"
+                    android:layout_marginStart="@dimen/hmt_space_6"
+                    android:background="@drawable/bg_panel_dot"
+                    android:visibility="gone" />
+
+                <ImageView
+                    android:layout_width="14dp"
+                    android:layout_height="14dp"
+                    android:layout_marginStart="@dimen/hmt_space_6"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_chevron_down"
+                    app:tint="@color/panel_ink_40" />
+            </LinearLayout>
+
+            <LinearLayout
                 android:id="@+id/library_reset"
-                style="@style/Widget.HoldMyTrack.LibraryChip"
+                style="@style/Widget.HoldMyTrack.FilterChip"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:checkable="false"
-                android:text="@string/panel_reset"
-                android:visibility="gone" />
-        </com.google.android.material.chip.ChipGroup>
+                android:layout_marginStart="@dimen/hmt_space_8"
+                android:visibility="gone"
+                android:paddingStart="@dimen/hmt_space_12"
+                android:paddingEnd="@dimen/hmt_space_12">
+
+                <TextView
+                    android:id="@+id/library_reset_label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:maxLines="1"
+                    android:ellipsize="end"
+                    android:text="@string/panel_reset"
+                    android:textAppearance="@style/TextAppearance.HoldMyTrack.FilterChip" />
+            </LinearLayout>
+        </LinearLayout>
     </HorizontalScrollView>
 
     <TextView

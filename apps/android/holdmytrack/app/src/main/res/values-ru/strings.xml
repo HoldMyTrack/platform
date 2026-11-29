@@ -444,6 +444,7 @@
     <string name="panel_type">Тип</string>
     <string name="panel_all_types">Все типы</string>
     <string name="panel_filter_by_type">Фильтр по типу</string>
+    <string name="panel_filter_by_type_on">Фильтр по типу, часть типов скрыта</string>
     <string name="panel_type_empty">Пока нечего фильтровать.</string>
     <string name="panel_distance">Расстояние</string>
     <string name="panel_any_distance_chip">Любое расстояние</string>

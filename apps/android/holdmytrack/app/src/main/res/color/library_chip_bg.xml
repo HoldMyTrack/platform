@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- A Library chip's fill (Widget.HoldMyTrack.LibraryChip): the Tracks filters' tint, and the
-     accent container while its filter is on. -->
-<selector xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:color="@color/hmt_accent_container" android:state_checked="true" />
-    <item android:color="@color/hmt_surface_tint" />
-</selector>
