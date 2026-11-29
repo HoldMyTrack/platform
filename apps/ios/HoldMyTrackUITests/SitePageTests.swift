@@ -146,9 +146,12 @@ final class SitePageTests: XCTestCase {
         let context = CGContext(data: &bytes, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
                                 space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
         context?.draw(top, in: CGRect(x: 0, y: 0, width: side, height: side))
-        let shades = stride(from: 0, to: bytes.count, by: 4).map { i in
-            (0.2126 * Double(bytes[i]) + 0.7152 * Double(bytes[i + 1]) + 0.0722 * Double(bytes[i + 2])) / 255
-        }.sorted()
+        var shades: [Double] = []
+        for i in stride(from: 0, to: bytes.count, by: 4) {
+            let red = 0.2126 * Double(bytes[i]), green = 0.7152 * Double(bytes[i + 1]), blue = 0.0722 * Double(bytes[i + 2])
+            shades.append((red + green + blue) / 255)
+        }
+        shades.sort()
         return shades[shades.count / 2]
     }
 }
