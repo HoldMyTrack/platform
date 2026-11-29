@@ -26,7 +26,11 @@
        {"id": "settings-signed-in", "title": "Settings opens signed in and closes", "states": ["settings"],
         "android": ["YouFlowsTest.settingsOpensSignedInAndCloses"], "ios": ["SitePageTests.testSettingsOpensSignedInAndCloses"]},
        {"id": "first-run-gate", "title": "A first run waits on Settings",
-        "android": ["YouFlowsTest.aFirstRunWaitsOnSettings"], "ios": ["SitePageTests.testTheFirstRunGatesOnSettings"]}
+        "android": ["YouFlowsTest.aFirstRunWaitsOnSettings"], "ios": ["SitePageTests.testTheFirstRunGatesOnSettings"]},
+       {"id": "pages-language-theme", "title": "Settings, Profile and About follow the app's language and theme",
+        "android": null, "ios": ["SitePageTests.testThePagesFollowTheAppsLanguageAndTheme"]},
+       {"id": "avatar-upload", "title": "An avatar picked from the photo library uploads",
+        "android": null, "ios": ["SitePageTests.testAnAvatarUploadsFromThePhotoLibrary"]}
      ]},
     {"id": "privacy", "title": "Privacy", "spec": "FR-1.7",
      "flows": [

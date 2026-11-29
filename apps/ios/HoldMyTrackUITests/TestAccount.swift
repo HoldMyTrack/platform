@@ -87,6 +87,11 @@ final class TestAccount {
         return json?["edit"] as? [String: Any]
     }
 
+    /// The account's avatar, "" for none.
+    func avatarURL() -> String {
+        ((try? call("GET", "/v2/auth/me", nil)) as? [String: Any])?["avatar_url"] as? String ?? ""
+    }
+
     /// The account's Private locations, as the server sends them.
     func privateLocations() -> [[String: Any]] {
         (try? call("GET", "/v2/private-locations", nil)) as? [[String: Any]] ?? []
