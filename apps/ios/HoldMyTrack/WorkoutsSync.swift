@@ -37,6 +37,8 @@ final class WorkoutsSync {
         var synced = 0
         var alreadyPresent = 0
         var stoppedBecause: String?
+        /// Cut short by leaving Sync: said when Sync next opens, once.
+        var leftSync = false
     }
 
     private var sendTask: Task<Void, Never>?
@@ -52,6 +54,13 @@ final class WorkoutsSync {
     private var following: Task<Void, Never>?
 
     var sending: Bool { sendTask != nil }
+
+    /// Sync opened: the last send's summary goes, unless it was cut short by leaving Sync, which
+    /// is said this once. Refusals stay, as their rows stay ticked.
+    func opened() {
+        guard !sending else { return }
+        if report?.leftSync == true { report?.leftSync = false } else { report = nil }
+    }
 
     /// Sends the ticked rows under `healthkit`, a batch at a time (HealthSend.batches), each
     /// route read again by UUID; ticked tells which were taken, a batch at a time, so a send cut
@@ -74,7 +83,7 @@ final class WorkoutsSync {
                 self.changed()
                 self.follow()
             }
-            var done = 0
+            var sent = 0
             for ids in planned {
                 var batch: [(row: RecordedTrack, points: [RecordedPoint])] = []
                 for id in ids {
@@ -104,9 +113,9 @@ final class WorkoutsSync {
                     for (id, refusal) in verdicts.refused { self.refusals[id] = refusal }
                     if let kept = self.kept { self.keep(kept.sending(Set(verdicts.landed))) }
                     taken(verdicts.landed)
+                    sent += verdicts.landed.count
                 }
-                done += ids.count
-                self.progress = (done, rows.count)
+                self.progress = (sent, rows.count)
                 self.changed()
                 if Task.isCancelled { return }
             }
@@ -217,9 +226,19 @@ final class WorkoutsSync {
                     return
                 }
                 let waiting = HealthSync.waiting(read, known: answer.known, processing: answer.processing)
+                // Sent ones the read finds landed or failed: as follow() would have said.
+                var landedAny = false
+                for row in self.kept?.workouts.filter(\.sent) ?? [] {
+                    switch RecordingSync.outcome(row.id, known: answer.known, processing: answer.processing) {
+                    case .landed: landedAny = true
+                    case .failed: self.failed.append(row)
+                    case nil: break
+                    }
+                }
                 self.store.setHidden(HealthSync.hiddenAfterRead(self.store.hidden(account: self.key), recordings: self.store.list(account: self.key), read: waiting),
                                      account: self.key)
                 self.keep(HealthRead(checkedAt: Date(), workouts: waiting, found: read.count))
+                if landedAny { self.onLanded?() }
                 self.follow()
                 var source = self.store.healthSource(account: self.key)
                 source.firstReadPending = false
@@ -241,7 +260,12 @@ final class WorkoutsSync {
     /// Sync went, or the app left the screen: a read or a send running stops, keeping what was
     /// kept and what was sent.
     func stop() {
-        sendTask?.cancel()
+        if let sendTask {
+            sendTask.cancel()
+            report?.stoppedBecause = String(localized: "sync.stoppedLeft", defaultValue: "You left Sync, so the rest weren't sent.",
+                                            comment: "Sync: a send of workouts stopped because Sync closed or the app went to the background.")
+            report?.leftSync = true
+        }
         stopReading()
     }
 

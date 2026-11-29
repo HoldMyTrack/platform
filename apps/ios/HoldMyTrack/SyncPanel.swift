@@ -198,7 +198,9 @@ final class SyncPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
     /// The tab showed, from another tab or a launch: every type, hidden rows put away.
     func start() {
         showing = true
-        ticked = []
+        workouts.opened()
+        // A refused workout stays ticked with its reason; nothing else is ticked on opening.
+        ticked = Set(workouts.refusals.keys)
         describedTypes = nil
         highlight = nil
         framed = false

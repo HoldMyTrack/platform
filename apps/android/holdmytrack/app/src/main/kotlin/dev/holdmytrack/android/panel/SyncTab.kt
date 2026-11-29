@@ -518,8 +518,9 @@ class SyncTab(
 
     /** Ticks every row shown, or, when they all are, unticks them. */
     private fun toggleAll() {
-        val tickable = list().tickable.map { it.key }
-        if (tickable.all { it in ticked }) ticked -= tickable.toSet() else ticked += tickable
+        val next = SyncList.toggledAll(ticked.toSet(), list().tickable.map { it.key })
+        ticked.clear()
+        ticked += next
         render()
     }
 

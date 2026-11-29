@@ -88,8 +88,9 @@ final class HealthTests: XCTestCase {
         defer { account.delete() }
         let app = XCUIApplication()
         let rows = try openSyncWithAppleHealth(app, account)
-        let listed = rows.count
         let line = app.staticTexts["syncTicked"]
+        // Every workout listed, those below the sheet's fold included, as the bar counts them.
+        let listed = try XCTUnwrap(Int(line.label.split(separator: " ")[3]), line.label)
         XCTAssertTrue(line.label.hasPrefix("Ticked: 0 of \(listed)"), line.label)
         XCTAssertFalse(app.buttons["syncAdd"].isEnabled, "nothing ticked, nothing to add")
 
@@ -99,7 +100,9 @@ final class HealthTests: XCTestCase {
         app.buttons["syncSelectAll"].tap()
         XCTAssertTrue(line.label.hasPrefix("Ticked: 0 of"), line.label)
 
-        rows.firstMatch.buttons["syncTick"].tap()
+        let first = rows.firstMatch
+        let title = first.staticTexts.firstMatch.label
+        first.buttons["syncTick"].tap()
         XCTAssertTrue(line.label.hasPrefix("Ticked: 1 of \(listed)"), line.label)
         attach(app, "One workout ticked")
         app.buttons["syncAdd"].tap()
@@ -108,9 +111,9 @@ final class HealthTests: XCTestCase {
         XCTAssertTrue(results.staticTexts.firstMatch.label.hasPrefix("Sent: 1."), results.staticTexts.firstMatch.label)
         attach(app, "Sent")
         XCTAssertTrue(account.waitForTracks(1, timeout: 60), "the workout is a track on the account")
-        let gone = NSPredicate(format: "count == %d", listed - 1)
-        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: gone, object: rows)], timeout: 20), .completed,
-                       "landed, it leaves the list")
+        let stillThere = app.cells.matching(identifier: "workoutRow").containing(NSPredicate(format: "label == %@", title))
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 0"), object: stillThere)], timeout: 20), .completed,
+                       "landed, \(title) leaves the list")
     }
 
     /// Signs in as account, opens Sync from the empty map, turns Apple Health on, answering

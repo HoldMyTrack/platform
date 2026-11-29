@@ -60,6 +60,9 @@ The geometric and numeric rules (`editRoute*`, `photoClusters`, `photoMarkerLayo
 | `typeOptions` | `current`, `known` (`{ type, count }`) | `[{ type, count }]` |
 | `recordingTypes` | `server` (`{ type, count }`), `local` (types) | `[{ type, count }]` |
 | `recordingSendAllowed` (Android and iOS) | `emailVerified`, `isDemo` | boolean |
+| `syncBatches` (Android and iOS) | `tracks` (`{ id, points }`, in order) | the ids in requests, in order |
+| `syncSelectAll` (Android and iOS) | `ticked`, `tickable` (ids) | the ids ticked after |
+| `syncVerdicts` (Android and iOS) | `batch` (ids, in order), `results` (`{ id, status, error }`) | `{ enqueued, alreadyPresent, refused }`: ids in the batch's order, `refused` `{ id, error }` with `error` null for none |
 | `recordingSendOrder` (Android and iOS) | `recordings` (`{ id, startedAt, sent }`), `hidden`, `held`, `refused`, `setBack`, `retry` | ids, in order |
 | `recordingSendFailure` (Android and iOS) | `answer` (a status, `"none"` or `"unreadable"`), `afterUnanswered` | `{ outcome, unanswered }` |
 | `recordingSendDeletion` (Android and iOS) | `stored`, `going`, `landed` | `"deleted"`, `"sending"` or `"landed"` |

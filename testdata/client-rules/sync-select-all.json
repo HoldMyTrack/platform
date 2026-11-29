@@ -1,0 +1,13 @@
+{
+  "rule": "syncSelectAll",
+  "description": "Select all on the Sync tab (apps/docs/SPEC.md FR-3.5): ticks every tickable row shown, or, when every one is ticked already, unticks them. A tick on a row not shown is left alone.",
+  "clients": ["android", "ios"],
+  "cases": [
+    { "name": "none ticked: all are", "input": { "ticked": [], "tickable": ["a", "b"] }, "expected": ["a", "b"] },
+    { "name": "some ticked: all are", "input": { "ticked": ["a"], "tickable": ["a", "b"] }, "expected": ["a", "b"] },
+    { "name": "all ticked: none are", "input": { "ticked": ["a", "b"], "tickable": ["a", "b"] }, "expected": [] },
+    { "name": "a tick on a row filtered out stays", "input": { "ticked": ["a", "b", "x"], "tickable": ["a", "b"] }, "expected": ["x"] },
+    { "name": "and is kept when ticking all", "input": { "ticked": ["x"], "tickable": ["a"] }, "expected": ["a", "x"] },
+    { "name": "nothing tickable changes nothing", "input": { "ticked": ["x"], "tickable": [] }, "expected": ["x"] }
+  ]
+}

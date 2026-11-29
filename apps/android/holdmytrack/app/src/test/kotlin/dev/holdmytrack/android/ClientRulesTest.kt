@@ -33,7 +33,12 @@ import dev.holdmytrack.android.panel.TripsList
 import dev.holdmytrack.android.panel.TripForms
 import dev.holdmytrack.android.panel.TrackFacets
 import dev.holdmytrack.android.recording.RecordingTypes
+import dev.holdmytrack.android.sync.Candidate
 import dev.holdmytrack.android.sync.RecordingSendRules
+import dev.holdmytrack.android.sync.SyncBatcher
+import dev.holdmytrack.android.sync.SyncList
+import dev.holdmytrack.android.sync.SyncVerdicts
+import dev.holdmytrack.android.net.SyncResult
 import dev.holdmytrack.android.sync.Similar
 import kotlinx.serialization.json.longOrNull
 import java.time.LocalDate
@@ -160,6 +165,12 @@ class ClientRulesTest {
 
     private fun tourSeen(seen: JsonObject) = TourSeen(seen.bool("tour"), seen.strings("cards").map { TourCard.valueOf(enumName(it)) }.toSet())
 
+    /** A Health Connect session with only an id: what syncVerdicts reads of one. */
+    private fun ruleCandidate(id: String) = Candidate(
+        key = id, source = "healthconnect", externalId = id, startedAt = Instant.EPOCH, endedAt = Instant.EPOCH, trackType = "",
+        distanceM = 0.0, name = "", line = emptyList(), metrics = emptyList(), bbox = emptyList(), pointCount = 0, origin = null,
+    )
+
     private fun ids(values: Collection<String>, sort: Boolean = true): JsonArray =
         buildJsonArray { (if (sort) values.sorted() else values).forEach { add(JsonPrimitive(it)) } }
 
@@ -279,6 +290,30 @@ class ClientRulesTest {
         },
         "libraryEmptyReason" to { input ->
             JsonPrimitive(caseName(LibraryRules.emptyReason(libraryState(input["state"]!!.jsonObject), input.int("total"), input.bool("anyTrack")).name))
+        },
+        "syncBatches" to { input ->
+            val batcher = SyncBatcher<String>()
+            val batches = mutableListOf<List<String>>()
+            for (track in input["tracks"]!!.jsonArray.map { it.jsonObject }) {
+                batcher.add(track.string("id")!!, track.int("points"))?.let { batches += it }
+            }
+            batcher.rest().takeIf { it.isNotEmpty() }?.let { batches += it }
+            JsonArray(batches.map { ids(it, sort = false) })
+        },
+        "syncSelectAll" to { input -> ids(SyncList.toggledAll(input.strings("ticked").toSet(), input.strings("tickable"))) },
+        "syncVerdicts" to { input ->
+            val results = input["results"]!!.jsonArray.map { it.jsonObject }.map { SyncResult(it.string("id")!!, it.string("status")!!, it.string("error").orEmpty()) }
+            val verdicts = SyncVerdicts.of(input.strings("batch").map(::ruleCandidate), results)
+            buildJsonObject {
+                put("enqueued", ids(verdicts.enqueued.map { it.key }, sort = false))
+                put("alreadyPresent", ids(verdicts.alreadyPresent.map { it.key }, sort = false))
+                put("refused", JsonArray(verdicts.refused.map { (candidate, result) ->
+                    buildJsonObject {
+                        put("id", candidate.key)
+                        put("error", result?.error?.ifBlank { null })
+                    }
+                }))
+            }
         },
         "recordingSendAllowed" to { input -> JsonPrimitive(RecordingSendRules.sends(signedIn = true, input.bool("emailVerified"), input.bool("isDemo"))) },
         "recordingSendOrder" to { input ->

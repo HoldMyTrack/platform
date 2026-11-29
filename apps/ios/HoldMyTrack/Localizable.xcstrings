@@ -14665,6 +14665,24 @@
           }
         }
       }
+    },
+    "sync.stoppedLeft" : {
+      "comment" : "Sync: a send of workouts stopped because Sync closed or the app went to the background.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You left Sync, so the rest weren't sent."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вы ушли из синхронизации, поэтому остальные не отправлены."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

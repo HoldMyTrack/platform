@@ -116,7 +116,7 @@ The web's design (root `docs/IMPLEMENTATION.md` §4.3.3), drawn by MapLibre's sn
 ### 4.3 Sending and landing
 
 - **`WorkoutsSync.send` sends what the panel hands it**, ticked and shown (`HealthSend.sendable`), in batches planned from each row's `pointCount` (`HealthSend.batches`). Each route is read again by UUID as its batch comes (`HealthKitAccess.reread`), since the kept row holds only the drawn line. A request that fails stops the send with the rest still ticked; each batch the server takes is marked sent in the kept read at once, so a send cut short keeps what it sent.
-- **Landing is followed on any tab**: `WorkoutsSync` lives with the tab bar, and asks `POST /v2/sync/known` every 2 seconds while the kept read has sent rows, as `RecordingsSync` does for recordings. A landed row leaves the kept read and the map reloads (`recordingLanded`); a failed one is unmarked and said over the list.
+- **Landing is followed on any tab**: `WorkoutsSync` lives with the tab bar, and asks `POST /v2/sync/known` every 2 seconds while the kept read has sent rows, as `RecordingsSync` does for recordings. A landed row leaves the kept read and the map reloads (`recordingLanded`); a failed one is unmarked and said over the list. A read that finds a sent row landed or failed says so the same way, since it replaces the kept read before the next ask would.
 
 ### 4.4 File upload
 
