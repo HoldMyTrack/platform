@@ -8,6 +8,7 @@ import org.junit.Before
 import org.junit.BeforeClass
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlin.math.roundToInt
 
 /**
  * End-to-end flows over the Trips tab's sheet, as [MapFlowsTest] runs its own: its list starting
@@ -71,7 +72,7 @@ class TripsFlowsTest {
         val handle = still(id("panel_handle")).visibleBounds
         val folder = still(id("trip_toggle")).visibleBounds
         val gap = folder.top - handle.bottom
-        expect("the list starts under the grip, $gap px: $`when`", gap in 0 until GRIP_GAP_DP * context.resources.displayMetrics.density.toInt())
+        expect("the list starts under the grip, $gap px: $`when`", gap in 0 until (GRIP_GAP_DP * context.resources.displayMetrics.density).roundToInt())
     }
 
     /** The grip dragged to [toY], slowly enough to read as a drag and not a tap. */
