@@ -1,0 +1,11 @@
+{
+  "rule": "mapTapFocusesTrack",
+  "clients": ["android", "ios"],
+  "description": "Whether a tap on the map in Normal mode focuses or checks the track tapped, or clears the focus when it lands off every track, on the tab showing: on Tracks and Trips; not on Library, whose list shows no focus and where the tap would change another tab's, or on Sync, where a tap picks a recording's line.",
+  "cases": [
+    { "name": "on Tracks", "input": { "tab": "tracks" }, "expected": true },
+    { "name": "on Trips", "input": { "tab": "trips" }, "expected": true },
+    { "name": "not on Library", "input": { "tab": "library" }, "expected": false },
+    { "name": "not on Sync", "input": { "tab": "sync" }, "expected": false }
+  ]
+}

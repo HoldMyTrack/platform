@@ -258,6 +258,7 @@ The web's Library (`docs/SPEC.md` FR-17.1) as the bottom bar's Library: a sheet 
 - Opening a track opens it on the Tracks tab with the track focused. When its day is outside the range, the range becomes that day, as if picked.
 - Download gives one track as GPX and Checked tracks as a zip.
 - The map under Library and Sync draws every track that isn't Hidden or Pending: the Tracks tab's Type, Distance and Dates (`docs/SPEC.md` FR-5.2, FR-5.3, FR-5.12) apply on that tab only and stay set for it. Library's own filters narrow its list, not the map.
+- A tap on the map there, on a route or off every one, focuses no track and leaves the Tracks tab's focus and checked group as they are.
 
 ## 7. FR-5 — In-App GPS Recording
 

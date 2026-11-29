@@ -76,6 +76,11 @@ object MapChromeRules {
      *  Library or its Sync, where it shows every track (`testdata/client-rules/map-tracks-filters.json`). */
     fun tracksFiltersApply(tab: PanelTab): Boolean = tab != PanelTab.LIBRARY && tab != PanelTab.SYNC
 
+    /** Whether a tap on the map focuses or checks tracks on [tab], and clears the focus off
+     *  them: not on Library, where it would change the Tracks tab's unseen, nor on Sync, whose
+     *  taps pick recordings (`testdata/client-rules/map-tap-focuses-track.json`). */
+    fun tapFocusesTrack(tab: PanelTab): Boolean = tab == PanelTab.TRACKS || tab == PanelTab.TRIPS
+
     /** The empty and capped notices step aside while recording and on the Sync tab, whose lists
      *  aren't the area's; failures stay up. */
     fun noticeShown(kind: MapNotice?, recording: Boolean, onSync: Boolean): Boolean =

@@ -532,6 +532,7 @@ class ClientRulesTest {
             JsonPrimitive(RowStacks.stacks(widths, input.number("gap").toFloat(), input.number("available").toFloat(), RowShares.valueOf(input.string("shares")!!.uppercase())))
         },
         "mapTracksFilters" to { input -> JsonPrimitive(MapChromeRules.tracksFiltersApply(PanelTab.valueOf(input.string("tab")!!.uppercase()))) },
+        "mapTapFocusesTrack" to { input -> JsonPrimitive(MapChromeRules.tapFocusesTrack(PanelTab.valueOf(input.string("tab")!!.uppercase()))) },
         "photoMarkerSize" to { input -> JsonPrimitive(PhotoClusters.markerSize(input.number("zoom")).name.lowercase()) },
         "photoMarkerLayout" to { input ->
             val points = input["points"]!!.jsonArray.map { it.jsonObject }.map { ScreenPoint(it.string("id")!!, it.number("x").toFloat(), it.number("y").toFloat()) }
