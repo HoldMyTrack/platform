@@ -3,7 +3,7 @@
 # dependency cache to reconcile, no dev-vs-test split — `serve`/`work`/`migrate` are the same
 # binary, invoked with different args (compose.yaml's api/worker services), not different
 # images.
-FROM golang:1.27-bookworm@sha256:4fa7c968ba93f1635670522dbb01a2c78150443e1385746924566079f36570ea AS build
+FROM golang:1.27-bookworm@sha256:ce59b41415e2524ae99926fe1f37ce48ba8c194dcbd2a56a65436cdcefa2bd34 AS build
 ARG GIT_SHA=unknown
 WORKDIR /src
 COPY go.mod go.sum ./
