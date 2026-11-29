@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>dev.holdmytrack.healthseeder</string>
+	<key>CFBundleExecutable</key>
+	<string>HealthSeeder</string>
+	<key>CFBundleName</key>
+	<string>Health Seeder</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.0</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>MinimumOSVersion</key>
+	<string>17.0</string>
+	<key>UIDeviceFamily</key>
+	<array>
+		<integer>1</integer>
+	</array>
+	<key>UILaunchScreen</key>
+	<dict/>
+	<key>UIFileSharingEnabled</key>
+	<true/>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Health Seeder lists the workouts it wrote.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Health Seeder writes test workouts with routes for developing HoldMyTrack.</string>
+</dict>
+</plist>

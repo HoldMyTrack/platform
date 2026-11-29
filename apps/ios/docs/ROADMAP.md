@@ -20,12 +20,12 @@ Settled by the owner on 2026-10-24: D1–D12 in `apps/ios/docs/ARCHITECTURE.md` 
 
 ```mermaid
 flowchart LR
-    P1[1 Device probes] --> P7c[7c HealthKit sync]
-    P1 --> P7d[7d Recording]
+    P1[1 Device probes] --> P7d[7d Recording]
+    P1 --> P8
     P2[2 Server] --> P5[5 Sign-in]
     P5 --> P6[6 Pages]
     P6 --> P7e[7e You tab and upload]
-    P7c & P7d & P7e --> P8[8 Store prep]
+    P7c[7c HealthKit sync] & P7d & P7e --> P8[8 Store prep]
     P8 --> P9[9 TestFlight] --> P10[10 Release]
 ```
 
@@ -33,12 +33,12 @@ Phases 7c–7e can run in parallel.
 
 ## Phase 1 — Device probes
 
-Confirm on a real device what HealthKit gives and how a recording survives the app being swiped away, before building on either. A throwaway app, not kept.
+Confirm on a real device what HealthKit gives and how a recording survives the app being swiped away. Phase 7c is built on the simulator first, so 1.1 checks it against a real Health store before it ships.
 
-- [ ] **1.1 Probe app on an iPhone paired with an Apple Watch**
-  - Request read access to workouts and workout routes only. Read 90 days of `HKWorkout`, then each one's `HKWorkoutRoute` through `HKWorkoutRouteQuery`.
+- [ ] **1.1 HealthKit on an iPhone paired with an Apple Watch**
+  - A TestFlight build of 7c on a tester's phone, read-only as the app is: 90 days of `HKWorkout`, then each one's `HKWorkoutRoute` through `HKWorkoutRouteQuery`.
   - Measure: how many workouts have a route, by source app (Apple's Workout, and any of Strava, Garmin Connect, COROS, Wahoo, Komoot, WorkOutDoors the tester uses); points per route and their spacing; whether altitude is present; time to read 90 days; what a read returns when access was denied, which HealthKit hides; and whether a read works with the phone locked.
-  - Done when: the numbers are in root `docs/IMPLEMENTATION.md` §4.0 beside Android's Health Connect measurements, with the go or no-go for phase 7c.
+  - Done when: the numbers are in root `docs/IMPLEMENTATION.md` §4.0 beside Android's Health Connect measurements, and each shape of route the device has that the seeder lacks is a case in `scripts/seed-health/`.
 - [ ] **1.2 Recording after a swipe**
   - Record with `CLLocationUpdate.liveUpdates` under a `CLBackgroundActivitySession` on When In Use access, then swipe the app away from the app switcher and keep walking. Apple describes relaunching an app the system terminated during such a session; whether a user's swipe counts is what this measures. Repeat after a reboot and with Low Power Mode on.
   - Also measure whether `applicationWillTerminate` runs on a swipe while recording, and whether a local notification posted from it is delivered.
@@ -93,7 +93,7 @@ Server changes the app depends on, deployed before any iOS build reaches a teste
 
 ## Phase 7c — HealthKit sync
 
-`apps/android/docs/SPEC.md` FR-3.1–FR-3.5, with HealthKit in Health Connect's place. Go only on phase 1's result. The gate rule holds: nothing ticked, nothing sent unasked, nothing guessed (ADR-0039).
+`apps/android/docs/SPEC.md` FR-3.1–FR-3.5, with HealthKit in Health Connect's place. Built and checked on the simulator against the workouts `scripts/seed-health.sh` writes, one per case `seed-health/Seeder.swift` names; released only after 1.1. The gate rule holds: nothing ticked, nothing sent unasked, nothing guessed (ADR-0039).
 
 - [ ] **7c.1 HealthKit access**
   - Reached from Sync's head, as Android's Health Connect access is (`apps/android/docs/SPEC.md` FR-3.1). A switch per account, off at first. Turning it on asks for workouts and workout routes and nothing else; never heart rate or any other body signal (ADR-0017). `NSHealthShareUsageDescription` says only the routes are read, with its Russian in an `InfoPlist.xcstrings` the Check translations build phase is given.
@@ -103,7 +103,7 @@ Server changes the app depends on, deployed before any iOS build reaches a teste
 - [ ] **7c.2 Load and the list**
   - Load reads workouts started in the last 90 days with a route of at least 2 points, in the foreground only, with no `HKObserverQuery` or background delivery. External id is the workout's UUID. `POST /v2/sync/known` leaves out what the account has; overlaps are marked as a hint; swiping hides a row (`apps/docs/SPEC.md` FR-3.2, FR-3.5).
   - Workout types map onto HoldMyTrack's in one table under test, so the Type filter matches Android's.
-  - Done when: phase 1's device lists the same workouts as the probe found.
+  - Done when: the seeder's workouts are listed as its cases expect, and 1.1's device lists the workouts the Health app shows with a route.
 - [ ] **7c.3 Sending**
   - Ticked rows under `healthkit`, in batches of at most 25 tracks or 20,000 points, the route read again by UUID; a route over 50,000 points refused by the app; ingest polled every 2 seconds; refused rows kept ticked with their reason (`apps/docs/SPEC.md` FR-3.4).
   - Done when: a ticked workout lands on the map, a second send makes no second track, and leaving mid-run loses nothing.

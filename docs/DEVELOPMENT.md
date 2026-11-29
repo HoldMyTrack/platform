@@ -109,6 +109,8 @@ CI also runs `./gradlew --continue :app:lintDebug :app:minifyReleaseWithR8 :app:
 
 CI also runs SwiftLint (`apps/ios/.swiftlint.yml`) and compiles the Release build, unsigned, as `apps/ios/scripts/upload-testflight.sh` archives it, which drops the Debug-only code and takes `stamp-build.sh`'s Release path. Lint fails on any warning `apps/ios/swiftlint-baseline.json` doesn't list: fix a new one, and run `swiftlint lint --write-baseline swiftlint-baseline.json` in `apps/ios` only to drop entries a fix removed. `make test-ios` runs the lint too.
 
+The simulator has a Health store but no workouts in it. `apps/ios/scripts/seed-health.sh` writes some, one per case HealthKit sync handles and one per GPX file given, moved into the last 90 days; `list` shows what the store holds and `clear` deletes what it wrote. It installs a separate app, Health Seeder, which holds the write permission HoldMyTrack never asks for. On its first run, tap Select All before Allow in Health's sheet: Allow with the switches off is a refusal that a reinstall doesn't clear.
+
 ### End-to-end suites
 
 Each client's flows run against the dev stack, which `make e2e-stack` rebuilds from the checkout it runs in, starts and waits for on `.env`'s `API_PORT`. The rebuild applies that checkout's migrations to the dev database, and the stack keeps running that checkout's code after the run. Every checkout shares the one compose project, so a new worktree needs the main checkout's `.env` and any `compose.override.yaml` copied in; without `.env` the target stops. A release runs its client's suite on the commit it ships (`DEPLOY.md` §10).
