@@ -78,7 +78,7 @@ final class SitePageTests: XCTestCase {
                 XCTAssertTrue(page.waitForExistence(timeout: 10), when)
                 let words = page.staticTexts.matching(NSPredicate(format: "label ==[c] %@", run.words[id]!)).firstMatch
                 XCTAssertTrue(words.waitForExistence(timeout: 15), "\(when): \(run.words[id]!)")
-                let shade = Self.medianLuminance(page.screenshot().image)
+                let shade = Self.medianLuminance(page.screenshot().image.cgImage)
                 if run.dark {
                     XCTAssertLessThan(shade, 0.35, "\(when): a dark page, luminance \(shade)")
                 } else {
@@ -139,21 +139,15 @@ final class SitePageTests: XCTestCase {
 
     /// The median luminance of image's top tenth, 0 black to 1 white, from a 32×32 copy: the
     /// page's background above its first pictures, whatever text sits on it.
-    private static func medianLuminance(_ image: UIImage) -> Double {
-        guard let full = image.cgImage,
-              let cg = full.cropping(to: CGRect(x: 0, y: 0, width: full.width, height: max(1, full.height / 10))) else { return -1 }
+    private static func medianLuminance(_ image: CGImage?) -> Double {
+        guard let image, let top = image.cropping(to: CGRect(x: 0, y: 0, width: image.width, height: max(1, image.height / 10))) else { return -1 }
         let side = 32
-        var pixels = [UInt8](repeating: 0, count: side * side * 4)
-        let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
-            guard let context = CGContext(data: buffer.baseAddress, width: side, height: side, bitsPerComponent: 8,
-                                          bytesPerRow: side * 4, space: CGColorSpaceCreateDeviceRGB(),
-                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
-            context.draw(cg, in: CGRect(x: 0, y: 0, width: side, height: side))
-            return true
-        }
-        guard drawn else { return -1 }
-        let shades = stride(from: 0, to: pixels.count, by: 4).map { i in
-            (0.2126 * Double(pixels[i]) + 0.7152 * Double(pixels[i + 1]) + 0.0722 * Double(pixels[i + 2])) / 255
+        var bytes = [UInt8](repeating: 0, count: side * side * 4)
+        let context = CGContext(data: &bytes, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
+                                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        context?.draw(top, in: CGRect(x: 0, y: 0, width: side, height: side))
+        let shades = stride(from: 0, to: bytes.count, by: 4).map { i in
+            (0.2126 * Double(bytes[i]) + 0.7152 * Double(bytes[i + 1]) + 0.0722 * Double(bytes[i + 2])) / 255
         }.sorted()
         return shades[shades.count / 2]
     }
