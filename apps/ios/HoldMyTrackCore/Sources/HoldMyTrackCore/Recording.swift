@@ -203,9 +203,16 @@ public struct RecordedTrack: Codable, Equatable, Sendable {
     public var description: String?
     /// The server took it and its ingest hasn't ended: it's listed as on its way meanwhile.
     public var sent: Bool
+    /// Where the row comes from: `recorded`, this app's recording, or `healthkit`, a workout from
+    /// Apple Health (HealthSync), which the Sync tab lists beside them but can't edit or delete.
+    public let source: String
+    /// How many points the route has; a workout's points are only those kept for drawing.
+    public let pointCount: Int
+
+    public var isRecording: Bool { source == RecordingSync.source }
 
     public init(id: String, startedAt: Date, endedAt: Date, movingSeconds: TimeInterval, meters: Double, type: String, points: [RecordedPoint],
-                name: String? = nil, description: String? = nil, sent: Bool = false) {
+                name: String? = nil, description: String? = nil, sent: Bool = false, pointCount: Int? = nil, source: String = RecordingSync.source) {
         self.id = id
         self.startedAt = startedAt
         self.endedAt = endedAt
@@ -216,9 +223,11 @@ public struct RecordedTrack: Codable, Equatable, Sendable {
         self.name = name
         self.description = description
         self.sent = sent
+        self.pointCount = pointCount ?? points.count
+        self.source = source
     }
 
-    enum CodingKeys: String, CodingKey { case id, startedAt, endedAt, movingSeconds, meters, type, points, name, description, sent }
+    enum CodingKeys: String, CodingKey { case id, startedAt, endedAt, movingSeconds, meters, type, points, name, description, sent, pointCount, source }
 
     /// A file written before a field existed reads it as unset.
     public init(from decoder: Decoder) throws {
@@ -227,7 +236,9 @@ public struct RecordedTrack: Codable, Equatable, Sendable {
                   endedAt: try c.decode(Date.self, forKey: .endedAt), movingSeconds: try c.decode(TimeInterval.self, forKey: .movingSeconds),
                   meters: try c.decode(Double.self, forKey: .meters), type: try c.decode(String.self, forKey: .type),
                   points: try c.decode([RecordedPoint].self, forKey: .points), name: try c.decodeIfPresent(String.self, forKey: .name),
-                  description: try c.decodeIfPresent(String.self, forKey: .description), sent: try c.decodeIfPresent(Bool.self, forKey: .sent) ?? false)
+                  description: try c.decodeIfPresent(String.self, forKey: .description), sent: try c.decodeIfPresent(Bool.self, forKey: .sent) ?? false,
+                  pointCount: try c.decodeIfPresent(Int.self, forKey: .pointCount),
+                  source: try c.decodeIfPresent(String.self, forKey: .source) ?? RecordingSync.source)
     }
 }
 

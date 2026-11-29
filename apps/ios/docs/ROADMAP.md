@@ -104,6 +104,7 @@ Server changes the app depends on, deployed before any iOS build reaches a teste
   - Load reads workouts started in the last 90 days with a route of at least 2 points, in the foreground only, with no `HKObserverQuery` or background delivery. External id is the workout's UUID. `POST /v2/sync/known` leaves out what the account has; overlaps are marked as a hint; swiping hides a row (`apps/docs/SPEC.md` FR-3.2, FR-3.5).
   - Workout types map onto HoldMyTrack's in one table under test, so the Type filter matches Android's.
   - Done when: the seeder's workouts are listed as its cases expect, and 1.1's device lists the workouts the Health app shows with a route.
+  - Built, in Debug builds: `HealthTests` lists the seeder's 12 workouts with a route on the simulator. Left: 1.1's device.
 - [ ] **7c.3 Sending**
   - Ticked rows under `healthkit`, in batches of at most 25 tracks or 20,000 points, the route read again by UUID; a route over 50,000 points refused by the app; ingest polled every 2 seconds; refused rows kept ticked with their reason (`apps/docs/SPEC.md` FR-3.4).
   - Release builds offer Apple Health access (`HealthKitAccess.offered`), and this app's `SPEC.md` gets its Apple Health access section. The privacy policy, `docs/DPIA.md` (its review trigger) and `PrivacyInfo.xcprivacy` (Fitness) name Apple Health and what is read and sent, saying the same screens read it; Help has no iPhone section to name it in.

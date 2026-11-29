@@ -56,7 +56,57 @@ final class HealthTests: XCTestCase {
         attach(app, "Apple Health on")
 
         app.buttons["healthClose"].tap()
-        XCTAssertTrue(labelled(line, "Apple Health is on.", timeout: 5))
+        let on = NSPredicate(format: "label BEGINSWITH 'Apple Health · ' OR label == 'Reading Apple Health…'")
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: on, object: line)], timeout: 10), .completed, line.label)
+    }
+
+    /// With Apple Health on, Sync reads it and lists its workouts with a route beside the
+    /// recordings, each from Apple Health and with no Edit; Refresh reads again. Needs workouts in
+    /// the simulator's Health store (apps/ios/scripts/seed-health.sh) and Health's sheet answered,
+    /// which the test above does.
+    @MainActor
+    func testWorkoutsFromAppleHealthAreListedOnSync() throws {
+        let base = try LaunchTests.requireDevStack(self)
+        let account = try TestAccount(base: base, samples: [])
+        defer { account.delete() }
+        let app = XCUIApplication()
+        app.launchArguments = ["-hmtSignedOut", "-hmtTourSeen"]
+        app.launch()
+        account.signIn(app)
+        let toSync = app.buttons["noticeAction"]
+        XCTAssertTrue(toSync.waitForExistence(timeout: 15))
+        toSync.tap()
+        app.buttons["syncHealthAccess"].tap()
+        let toggle = app.switches["healthSwitch"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        toggle.tap()
+        let allow = app.buttons["UIA.Health.Allow.Button"]
+        if allow.waitForExistence(timeout: 3) {
+            app.cells["UIA.Health.AuthSheet.AllCategoryButton"].tap()
+            allow.tap()
+            let all = app.cells.containing(.staticText, identifier: "All Recorded Data and Future Data").firstMatch
+            if all.waitForExistence(timeout: 5) {
+                all.tap()
+                app.buttons.matching(NSPredicate(format: "label == 'Allow'")).firstMatch.tap()
+            }
+        }
+        XCTAssertTrue(labelled(app.staticTexts["healthStatusTitle"], "Ready to read", timeout: 10))
+        app.buttons["healthClose"].tap()
+
+        let line = app.staticTexts["syncHealthLine"]
+        let read = NSPredicate(format: "label BEGINSWITH 'Apple Health · read'")
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: read, object: line)], timeout: 60), .completed, line.label)
+        let fromHealth = app.cells.matching(identifier: "workoutRow")
+        guard fromHealth.count > 0 else {
+            throw XCTSkip("No workouts with a route in the simulator's Health store: run apps/ios/scripts/seed-health.sh")
+        }
+        attach(app, "\(fromHealth.count) workouts from Apple Health")
+        XCTAssertFalse(fromHealth.firstMatch.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Edit'")).firstMatch.exists, "a workout has no Edit")
+        XCTAssertTrue(fromHealth.firstMatch.staticTexts.matching(NSPredicate(format: "label ENDSWITH 'From Apple Health'")).firstMatch.exists)
+        app.buttons["syncHealthRefresh"].tap()
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: read, object: line)], timeout: 60), .completed, line.label)
+        Thread.sleep(forTimeInterval: 3)
+        attach(app, "Sync after Refresh")
     }
 
     @MainActor

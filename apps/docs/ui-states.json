@@ -62,7 +62,7 @@
      "expect": "Upload at the head (none for the demo), the demo's read-only notice in a box of the accent at 10%, a beige-grey, and \"Nothing waiting\" with no recordings on the phone.",
      "differences": [
        {"what": "iOS has \"‹ Library\" at the top; Android goes back with the system Back.", "why": "Each platform's back navigation."},
-       {"what": "Android's empty note names Health Connect sessions; iOS's names only recordings.", "why": "iOS has no health source yet (HealthKit is planned)."}]},
+       {"what": "Android's empty note names Health Connect sessions; iOS's names only recordings.", "why": "A release build of iOS offers Apple Health only once its workouts are sent (apps/ios/docs/ROADMAP.md 7c.3); a Debug build names them too."}]},
     {"id": "sync-expanded", "setup": "default", "title": "Sync, sheet open all the way",
      "expect": "As half open, up to the status bar."},
 

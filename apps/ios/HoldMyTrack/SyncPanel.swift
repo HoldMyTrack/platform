@@ -36,6 +36,11 @@ final class SyncPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
     let content = UIView()
 
     private let recordings: RecordingsSync
+    private let workouts: WorkoutsSync
+    /// Where Apple Health stood when last asked; nil until then, or where it isn't offered.
+    private var healthReadiness: HealthAccess.Readiness?
+    private let healthRefresh = Controls.iconButton(UIImage(resource: .refreshCw), label: String(localized: "sync.healthRefresh", defaultValue: "Read Apple Health again",
+                                                                                                  comment: "Sync: the button that reads Apple Health now."), id: "syncHealthRefresh")
     private let api: APIClient
     private let account: Account
     private weak var host: UIViewController?
@@ -82,6 +87,7 @@ final class SyncPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
 
     init(recordings: RecordingsSync, api: APIClient, account: Account, host: UIViewController) {
         self.recordings = recordings
+        workouts = WorkoutsSync(api: api, account: account)
         self.api = api
         self.account = account
         self.host = host
@@ -95,11 +101,15 @@ final class SyncPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
         healthLine.accessibilityIdentifier = "syncHealthLine"
         let healthAccess = Controls.textButton(HealthAccessViewController.screenTitle, id: "syncHealthAccess")
         healthAccess.contentHorizontalAlignment = .leading
-        healthRow = UIStackView(arrangedSubviews: [healthLine, healthAccess])
+        let healthLineRow = UIStackView(arrangedSubviews: [healthLine, healthRefresh])
+        healthLineRow.alignment = .center
+        healthRefresh.setContentHuggingPriority(.required, for: .horizontal)
+        healthRow = UIStackView(arrangedSubviews: [healthLineRow, healthAccess])
         healthRow.axis = .vertical
         healthRow.alignment = .leading
         // Hidden where the access screen would only say why nothing can sync.
-        healthRow.isHidden = !HealthKitAccess.offered || HealthAccess.block(isDemo: account.isDemo, emailVerified: account.emailVerified) != nil
+        healthRow.isHidden = !workouts.offered
+        healthLineRow.widthAnchor.constraint(equalTo: healthRow.widthAnchor).isActive = true
         super.init()
         head.axis = .vertical
         head.spacing = DesignTokens.Space.s8
@@ -130,6 +140,7 @@ final class SyncPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
         head.addArrangedSubview(healthRow)
         head.addArrangedSubview(bar)
         healthAccess.addAction(UIAction { [weak self] _ in self?.onEvent?(.healthAccess) }, for: .primaryActionTriggered)
+        healthRefresh.addAction(UIAction { [weak self] _ in self?.workouts.read() }, for: .primaryActionTriggered)
         retry.addAction(UIAction { [weak self] _ in self?.retryAll() }, for: .primaryActionTriggered)
 
         table.dataSource = self
@@ -159,9 +170,19 @@ final class SyncPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
         NotificationCenter.default.addObserver(forName: TrackTypes.changed, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.render() }
         }
+        NotificationCenter.default.addObserver(forName: WorkoutsSync.changed, object: workouts, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.render()
+                self?.showHealthLine()
+            }
+        }
         // Access may have changed in the Health app.
         NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.renderHealth() }
+        }
+        // Apple Health is read only while Sync is on screen.
+        NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.workouts.stop() }
         }
     }
 
@@ -181,28 +202,56 @@ final class SyncPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
         failedLines = []
         takeFailed()
         render()
-        renderHealth()
+        renderHealth(opening: true)
     }
 
-    /// Where Apple Health stands, under the head; read again when its access screen closes.
-    func renderHealth() {
+    /// Where Apple Health stands, under the head, asked again on opening, when its access screen
+    /// closes and when the app returns; a read follows when one is due (WorkoutsSync).
+    func renderHealth(opening: Bool = false) {
         guard showing, !healthRow.isHidden else { return }
         let key = AccountKey.of(email: account.email, isDemo: account.isDemo)
         Task { [weak self] in
             let readiness = await HealthKitAccess.readiness(RecordingController.defaultStore.healthSource(account: key))
-            guard let self else { return }
-            self.healthLine.text = switch readiness {
-            case .unavailable: String(localized: "health.unavailableStatus")
-            case .off: String(localized: "sync.healthOff", defaultValue: "Apple Health is off. Turn it on in Apple Health access to list its workouts here.",
-                              comment: "Sync: Apple Health's switch is off.")
-            case .notAsked: String(localized: "sync.healthSetup", defaultValue: "Apple Health needs one more step before its workouts can be listed.",
-                                   comment: "Sync: Apple Health is on and Health's sheet hasn't been answered.")
-            case .asked: String(localized: "sync.healthOn", defaultValue: "Apple Health is on.", comment: "Sync: Apple Health is on and can be read.")
+            guard let self, self.showing else { return }
+            let was = self.healthReadiness
+            self.healthReadiness = readiness
+            if was != readiness { self.render() }
+            self.showHealthLine()
+            if HealthAccess.readable(readiness) {
+                if opening { self.workouts.readIfDue() } else { self.workouts.readIfPending() }
             }
         }
     }
 
+    private func showHealthLine() {
+        guard let readiness = healthReadiness else { return }
+        healthRefresh.isHidden = !HealthAccess.readable(readiness)
+        healthRefresh.isEnabled = workouts.state != .reading
+        healthLine.textColor = UIColor(resource: .inkSecondary)
+        healthLine.text = switch readiness {
+        case .unavailable: String(localized: "health.unavailableStatus")
+        case .off: String(localized: "sync.healthOff", defaultValue: "Apple Health is off. Turn it on in Apple Health access to list its workouts here.",
+                          comment: "Sync: Apple Health's switch is off.")
+        case .notAsked: String(localized: "sync.healthSetup", defaultValue: "Apple Health needs one more step before its workouts can be listed.",
+                               comment: "Sync: Apple Health is on and Health's sheet hasn't been answered.")
+        case .asked:
+            switch workouts.state {
+            case .reading: String(localized: "sync.healthReading", defaultValue: "Reading Apple Health…", comment: "Sync: Apple Health is being read.")
+            case .failed(let message): message
+            case .idle:
+                if let checkedAt = workouts.checkedAt {
+                    String(localized: "sync.healthRead", defaultValue: "Apple Health · read \(checkedAt.formatted(.relative(presentation: .named)))",
+                           comment: "Sync: when Apple Health was last read, as in \"5 minutes ago\".")
+                } else {
+                    String(localized: "sync.healthNotRead", defaultValue: "Apple Health · not read yet", comment: "Sync: Apple Health hasn't been read yet.")
+                }
+            }
+        }
+        if case .failed = workouts.state, readiness == .asked { healthLine.textColor = UIColor(resource: .danger) }
+    }
+
     func stop() {
+        workouts.stop()
         showing = false
         overlapsTask?.cancel()
         onEvent?(.lines([], highlight: nil))
@@ -225,13 +274,14 @@ final class SyncPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
     func render() {
         guard showing else { return }
         let all = recordings.all
-        let listedTypes = Set(all.map(\.type))
+        let health = workouts.rows
+        let listedTypes = Set((all + health).map(\.type))
         if listedTypes != describedTypes {
             describedTypes = listedTypes
             TrackTypes.shared.refresh(Array(listedTypes), api: api)
         }
         hidden = recordings.hidden
-        list = SyncList.of(all, hidden: hidden, showHidden: showHidden, types: types, inFlight: recordings.inFlight)
+        list = SyncList.of(all, workouts: health, hidden: hidden, showHidden: showHidden, types: types, inFlight: recordings.inFlight)
         types = list.pickedTypes(types)
         similar = SyncSimilar.waiting(list.comparable)
         // An answer about a row no longer compared, hidden since or filtered out, goes.
@@ -246,8 +296,16 @@ final class SyncPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
         if !failedLines.isEmpty { items.append(.notice(failedLines.joined(separator: "\n"), id: "syncProblems", failed: true)) }
         if list.types.count > 1 { items.append(.filters) }
         items += list.shown.map(Item.row)
+        let healthRead = healthReadiness.map(HealthAccess.readable) ?? false
         if list.everything.isEmpty {
-            items.append(.note(String(localized: "sync.listEmpty", defaultValue: "Nothing waiting. Recordings show up here until they're on your map.", comment: "Sync: nothing on the phone to send.")))
+            items.append(.note(healthRead
+                ? String(localized: "sync.listEmptyHealth", defaultValue: "Nothing waiting. Recordings and Apple Health's workouts with a route show up here until they're on your map.",
+                         comment: "Sync: nothing on the phone or in Apple Health to send.")
+                : String(localized: "sync.listEmpty", defaultValue: "Nothing waiting. Recordings show up here until they're on your map.", comment: "Sync: nothing on the phone to send.")))
+        }
+        // Apple Health never says what it withheld: a read that found nothing says where to look.
+        if healthRead, workouts.checkedAt != nil, health.isEmpty {
+            items.append(.note(String(localized: "health.where")))
         }
         if list.hiddenCount > 0 || showHidden { items.append(.showHidden) }
         self.items = items
@@ -285,7 +343,7 @@ final class SyncPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
 
     /// The recordings not sent yet, sent by themselves, or now on Retry.
     private func renderBar() {
-        let unsent = RecordingSends.waiting(list.everything, hidden: hidden, isDemo: account.isDemo)
+        let unsent = RecordingSends.waiting(list.everything.filter(\.isRecording), hidden: hidden, isDemo: account.isDemo)
         bar.isHidden = unsent == 0
         unsentLine.text = recordings.sending
             ? String(localized: "sync.sending", defaultValue: "Sending recordings…", comment: "Sync: recordings are being sent now.")
@@ -322,15 +380,17 @@ final class SyncPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
     private func row(_ track: RecordedTrack) -> SyncRowCell.Row {
         let named = !(track.name ?? "").isEmpty
         let format = PanelFormat(account: account)
-        let meta = [named ? Self.date(track) : nil, format.distance(track.meters), TrackTypes.shared.label(track.type),
-                    String(localized: "sync.recorded", defaultValue: "Recorded on this phone", comment: "Sync: where a row comes from.")]
+        let from = track.isRecording
+            ? String(localized: "sync.recorded", defaultValue: "Recorded on this phone", comment: "Sync: where a row comes from.")
+            : String(localized: "sync.fromHealth", defaultValue: "From Apple Health", comment: "Sync: a row that is a workout from Apple Health.")
+        let meta = [named ? Self.date(track) : nil, format.distance(track.meters), TrackTypes.shared.label(track.type), from]
             .compactMap { $0 }.joined(separator: " · ")
         let hidden = hidden.contains(track.id)
         return SyncRowCell.Row(
             id: track.id, title: Self.title(track), meta: meta,
-            note: recordings.note(track).map(Self.words),
+            note: track.isRecording ? recordings.note(track).map(Self.words) : track.sent ? Self.words(.processing) : nil,
             processing: track.sent || recordings.isSending(track.id), kind: TrackTypes.shared.kind(track.type),
-            hidden: hidden, editable: list.canEdit(track),
+            hidden: hidden, editable: list.canEdit(track), workout: !track.isRecording,
             similar: SyncSimilar.count(track, waiting: similar, onMap: overlaps[track.id] != nil),
             highlighted: track.id == highlight
         )
@@ -404,7 +464,7 @@ final class SyncPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
             : String(localized: "sync.hidden", defaultValue: "Hidden — it won't be offered again", comment: "Sync: a row swiped aside.")
         onEvent?(.hid(text, undo: { [weak self] in
             // One that landed or was deleted meanwhile isn't hidden again: nothing would prune it.
-            guard let self, self.recordings.all.contains(where: { $0.id == track.id }) else { return }
+            guard let self, (self.recordings.all + self.workouts.rows).contains(where: { $0.id == track.id }) else { return }
             self.recordings.hidden = SyncHidden.setting(track.id, hidden: wasHidden, in: self.recordings.hidden)
             self.render()
         }))

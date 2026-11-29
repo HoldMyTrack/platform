@@ -141,6 +141,7 @@ final class HealthAccessViewController: UIViewController {
     private func switched() {
         let source = store.healthSource(account: key).switched(toggle.isOn)
         store.setHealthSource(source, account: key)
+        if !source.on { store.forgetHealthRead(account: key) }
         // A read started before the flip answers for the old switch.
         generation += 1
         Task {
