@@ -39,7 +39,8 @@ final class SyncRowCell: UITableViewCell {
     private let delete = Controls.iconButton(Controls.icon(UIImage(resource: .trash2), size: 18), label: "", id: "recordingDelete")
     private let similar = Controls.iconButton(Controls.icon(UIImage(resource: .info), size: 18), label: "", id: "recordingSimilar")
 
-    private static let tileSide: CGFloat = 36
+    /// The track rows' tile: 40 points, the large radius, as Android's.
+    private static let tileSide: CGFloat = 40
     private static let hiddenAlpha: CGFloat = 0.55
 
     override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
@@ -47,8 +48,11 @@ final class SyncRowCell: UITableViewCell {
         backgroundColor = .clear
         selectionStyle = .none
         accessibilityIdentifier = "recordingRow"
-        tile.layer.cornerRadius = Self.tileSide / 2
+        tile.layer.cornerRadius = DesignTokens.Radius.lg
         tile.contentMode = .center
+        outlineTile()
+        // A layer's border doesn't follow the appearance on its own.
+        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (self: Self, _) in self.outlineTile() }
         spinner.hidesWhenStopped = true
         spinner.translatesAutoresizingMaskIntoConstraints = false
         tile.addSubview(spinner)
@@ -84,6 +88,11 @@ final class SyncRowCell: UITableViewCell {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
+    /// A thin outline, as the track rows' tile.
+    private func outlineTile() {
+        tile.layer.borderColor = UIColor(resource: .borderStrong).resolvedColor(with: traitCollection).cgColor
+    }
+
     func configure(_ row: Row) {
         contentView.backgroundColor = row.highlighted ? UIColor(resource: .surfaceTint) : .clear
         if row.highlighted { accessibilityTraits.insert(.selected) } else { accessibilityTraits.remove(.selected) }
@@ -96,8 +105,8 @@ final class SyncRowCell: UITableViewCell {
         hiddenMark.isHidden = !row.hidden
 
         tile.image = row.processing ? nil : Controls.icon(TrackTypes.icon(row.kind), size: 18)
-        // On a picked row's tinted background, the tile takes the plain surface so it still shows.
-        tile.backgroundColor = UIColor(resource: row.highlighted ? .surface : .surfaceTint)
+        // On its way, the spinner alone, as Android's.
+        tile.layer.borderWidth = row.processing ? 0 : 1
         tile.tintColor = UIColor(resource: .inkSecondary)
         if row.processing { spinner.startAnimating() } else { spinner.stopAnimating() }
         similar.isHidden = row.similar == 0

@@ -30,8 +30,10 @@ final class TrackRowCell: UITableViewCell {
         backgroundColor = .clear
         selectionStyle = .none
 
-        var tileConfig = UIButton.Configuration.filled()
-        tileConfig.cornerStyle = .medium
+        // Plain, with its own background: a disabled filled button (a Pending row's) would draw
+        // UIKit's grey fill over the outline.
+        var tileConfig = UIButton.Configuration.plain()
+        tileConfig.background.cornerRadius = DesignTokens.Radius.lg
         tile.configuration = tileConfig
         tile.widthAnchor.constraint(equalToConstant: 40).isActive = true
         tile.heightAnchor.constraint(equalToConstant: 40).isActive = true
@@ -109,9 +111,12 @@ final class TrackRowCell: UITableViewCell {
 
         self.onCheck = onCheck
         let ticked = row.checked && onCheck != nil
-        var config = tile.configuration ?? .filled()
+        var config = tile.configuration ?? .plain()
         config.image = ticked ? UIImage(resource: .check) : TrackTypes.icon(types.kind(track.trackType))
-        config.baseBackgroundColor = ticked ? UIColor(resource: .accent) : UIColor(resource: .surfaceTint)
+        // Unchecked, a thin outline; checked, filled with the accent.
+        config.background.backgroundColor = ticked ? UIColor(resource: .accent) : .clear
+        config.background.strokeColor = ticked ? nil : UIColor(resource: .borderStrong)
+        config.background.strokeWidth = ticked ? 0 : 1
         config.baseForegroundColor = ticked ? UIColor(resource: .onAccent) : UIColor(resource: .inkSecondary)
         // Set at once: a reused cell would otherwise fade from the look of the row it last showed.
         UIView.performWithoutAnimation {

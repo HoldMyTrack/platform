@@ -74,6 +74,8 @@ class SyncRowHolder(view: View, private val actions: SyncRowActions) : RecyclerV
     private val res = view.resources
     private val tick: View = view.findViewById(R.id.candidate_tick)
     private val icon: ImageView = view.findViewById(R.id.candidate_icon)
+    /** Whether [icon] is drawn ticked: its background changes only when this does. */
+    private var iconTicked = false
     private val text: View = view.findViewById(R.id.candidate_text)
     private val title: TextView = view.findViewById(R.id.candidate_title)
     private val meta: TextView = view.findViewById(R.id.candidate_meta)
@@ -106,6 +108,11 @@ class SyncRowHolder(view: View, private val actions: SyncRowActions) : RecyclerV
 
         val context = itemView.context
         icon.setImageResource(if (row.ticked) R.drawable.ic_check else typeIcon(row.type))
+        // Unticked, a thin outline; ticked, filled with the accent, as the track rows' tile.
+        if (row.ticked != iconTicked) {
+            icon.setBackgroundResource(if (row.ticked) R.drawable.bg_type_tile else R.drawable.bg_type_tile_outline)
+            iconTicked = row.ticked
+        }
         icon.backgroundTintList = if (row.ticked) ColorStateList.valueOf(context.getColor(R.color.hmt_accent)) else null
         icon.imageTintList = ColorStateList.valueOf(context.getColor(if (row.ticked) R.color.hmt_on_accent else R.color.hmt_ink_secondary))
         // On its way: the tile spins instead of offering a tick.
