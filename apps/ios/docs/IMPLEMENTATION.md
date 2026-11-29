@@ -105,7 +105,6 @@ The web's design (root `docs/IMPLEMENTATION.md` §4.3.3), drawn by MapLibre's sn
 - **Two HealthKit types are asked for, read only**: workouts and workout routes (`HealthKitAccess.readTypes`). `NSHealthUpdateUsageDescription` is absent, so asking to write would crash; the simulator's test workouts come from a separate app (`scripts/seed-health.sh`).
 - **"Asked" is all the app can know**: the request status says whether Health's sheet was answered, never what was chosen, so readiness has three states where Android has six (`HealthAccess`).
 - **iOS 27's sheet has a second page** after Allow, how far back to share. A test that taps Allow must answer it; `HealthTests` picks all recorded data. Health's sheet runs in another process, but its elements are in the app's hierarchy with stable `UIA.Health.*` ids.
-- **Only a Debug build offers it** (`HealthKitAccess.offered`) until its workouts are sent (`apps/ios/docs/ROADMAP.md` 7c.3): a release would otherwise ask for access and read nothing, and the privacy policy says it reads nothing.
 - **The switch is the app's** (`HealthSource`, ADR-0039), in the account's recordings folder, so Delete account's wipe of that folder takes it too.
 
 ### 4.2 Load
@@ -113,6 +112,11 @@ The web's design (root `docs/IMPLEMENTATION.md` §4.3.3), drawn by MapLibre's sn
 - **`WorkoutsSync` is the only place HealthKit is read**, for the Sync panel while it shows: it stops on the panel's stop and when the app goes to the background. It reads 90 days of workouts and each one's routes, asks `POST /v2/sync/known` which UUIDs the account has (root `docs/IMPLEMENTATION.md` §4.0.3), and replaces the kept read whole. A read cancelled or failed keeps the last one; one that finishes after the switch changed, which Apple Health access does over Sync while a read runs, is dropped, or switching off would be undone.
 - **A workout is a `RecordedTrack` with `source` `healthkit`**, so the list, the lines, the overlap hint and the hidden set serve both kinds of row. Its points are the route simplified for drawing, with `pointCount` the route's; sending reads the route again by UUID. `SyncList.canEdit` keeps Edit, Delete and Download GPX to recordings, and `RecordingSends` is handed recordings only.
 - **A workout's routes are joined**: a pause splits a workout's route into several `HKWorkoutRoute` samples, as the seeder's `ride-two-routes` case shows. The row's distance leaves out the gap between them; the line drawn bridges it, as the server's track will.
+
+### 4.3 Sending and landing
+
+- **`WorkoutsSync.send` sends what the panel hands it**, ticked and shown (`HealthSend.sendable`), in batches planned from each row's `pointCount` (`HealthSend.batches`). Each route is read again by UUID as its batch comes (`HealthKitAccess.reread`), since the kept row holds only the drawn line. A request that fails stops the send with the rest still ticked; each batch the server takes is marked sent in the kept read at once, so a send cut short keeps what it sent.
+- **Landing is followed on any tab**: `WorkoutsSync` lives with the tab bar, and asks `POST /v2/sync/known` every 2 seconds while the kept read has sent rows, as `RecordingsSync` does for recordings. A landed row leaves the kept read and the map reloads (`recordingLanded`); a failed one is unmarked and said over the list. A read that finds a sent row landed or failed says so the same way, since it replaces the kept read before the next ask would.
 
 ### 4.4 File upload
 

@@ -21,6 +21,8 @@ final class SyncRowCell: UITableViewCell {
         let editable: Bool
         /// A workout from Apple Health, not a recording.
         let workout: Bool
+        /// Its tick: nil for a row that can't be ticked, a recording or one on its way.
+        let ticked: Bool?
         /// How many tracks cover the same time: other rows, and the account's track it overlaps.
         let similar: Int
         /// Picked out on the map.
@@ -30,6 +32,7 @@ final class SyncRowCell: UITableViewCell {
     var onEdit: (() -> Void)?
     var onDelete: (() -> Void)?
     var onSimilar: (() -> Void)?
+    var onTick: (() -> Void)?
 
     private let tile = UIImageView()
     private let spinner = UIActivityIndicatorView(style: .medium)
@@ -39,6 +42,8 @@ final class SyncRowCell: UITableViewCell {
     private let hiddenMark = UIImageView(image: Controls.icon(UIImage(resource: .eyeOff), size: 16))
     private let edit = Controls.iconButton(Controls.icon(UIImage(resource: .pencil), size: 18), label: "", id: "recordingEdit")
     private let delete = Controls.iconButton(Controls.icon(UIImage(resource: .trash2), size: 18), label: "", id: "recordingDelete")
+    /// iOS's own selection circle, as Mail's and Photos' edit lists.
+    private let tick = UIButton(configuration: .plain())
     private let similar = Controls.iconButton(Controls.icon(UIImage(resource: .info), size: 18), label: "", id: "recordingSimilar")
 
     /// The track rows' tile: 40 points, the large radius, as Android's.
@@ -70,12 +75,17 @@ final class SyncRowCell: UITableViewCell {
         similar.addAction(UIAction { [weak self] _ in self?.onSimilar?() }, for: .primaryActionTriggered)
 
         let text = Controls.column([title, meta, note], spacing: 2)
-        let row = UIStackView(arrangedSubviews: [tile, text, hiddenMark, similar, edit, delete])
+        tick.accessibilityIdentifier = "syncTick"
+        tick.setContentHuggingPriority(.required, for: .horizontal)
+        tick.addAction(UIAction { [weak self] _ in self?.onTick?() }, for: .primaryActionTriggered)
+        let row = UIStackView(arrangedSubviews: [tick, tile, text, hiddenMark, similar, edit, delete])
         row.alignment = .center
         row.spacing = DesignTokens.Space.s8
         row.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(row)
         NSLayoutConstraint.activate([
+            tick.widthAnchor.constraint(greaterThanOrEqualToConstant: 44),
+            tick.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
             tile.widthAnchor.constraint(equalToConstant: Self.tileSide),
             tile.heightAnchor.constraint(equalToConstant: Self.tileSide),
             spinner.centerXAnchor.constraint(equalTo: tile.centerXAnchor),
@@ -112,6 +122,14 @@ final class SyncRowCell: UITableViewCell {
         tile.layer.borderWidth = row.processing ? 0 : 1
         tile.tintColor = UIColor(resource: .inkSecondary)
         if row.processing { spinner.startAnimating() } else { spinner.stopAnimating() }
+        tick.isHidden = row.ticked == nil
+        let on = row.ticked == true
+        tick.configuration?.image = UIImage(systemName: on ? "checkmark.circle.fill" : "circle",
+                                            withConfiguration: UIImage.SymbolConfiguration(pointSize: 22))
+        tick.tintColor = UIColor(resource: on ? .accent : .inkMuted)
+        tick.accessibilityLabel = String(localized: "sync.tickRow", defaultValue: "Tick \(row.title)", comment: "Sync: a workout's tick, read out with its title.")
+        tick.accessibilityValue = on ? String(localized: "sync.tickOn", defaultValue: "ticked", comment: "Sync: a workout's tick, on.") : nil
+        if on { tick.accessibilityTraits.insert(.selected) } else { tick.accessibilityTraits.remove(.selected) }
         similar.isHidden = row.similar == 0
         similar.accessibilityLabel = String(localized: "sync.similarRow", defaultValue: "\(row.title): \(row.similar) similar tracks", comment: "Sync: a row's ⓘ, read out with its title and how many tracks cover the same time.")
         // Named per row, since VoiceOver reads each control on its own.

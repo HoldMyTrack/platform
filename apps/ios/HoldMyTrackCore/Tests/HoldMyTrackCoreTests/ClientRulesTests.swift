@@ -86,6 +86,23 @@ let rules: [String: @Sendable (RuleJSON) throws -> RuleJSON] = [
         let change = PendingDiff.of(previous: Set(input.strings("previous")), now: Set(input.strings("now")), awaiting: Set(input.strings("awaiting")), listed: Set(input.strings("listed")))
         return ["started": .bool(change.started), "finished": .bool(change.finished), "left": .ids(change.left), "landed": .ids(change.landed), "awaiting": .ids(change.awaiting), "pending": .ids(change.pending)]
     },
+    "syncBatches": { input in
+        let tracks = input["tracks"].list!.map { (id: $0["id"].string!, points: $0.int("points")) }
+        return .array(HealthSend.batches(tracks).map { .array($0.map { .string($0) }) })
+    },
+    "syncSelectAll": { input in
+        let tickable = input.strings("tickable").map { RecordedTrack(id: $0, startedAt: .distantPast, endedAt: .distantPast, movingSeconds: 0, meters: 0, type: "", points: []) }
+        return .ids(HealthSend.toggledAll(Set(input.strings("ticked")), tickable: tickable))
+    },
+    "syncVerdicts": { input in
+        let results = input["results"].list!.map { (id: $0["id"].string!, status: $0["status"].string!, error: $0["error"].string) }
+        let verdicts = HealthSend.verdicts(input.strings("batch"), results: results)
+        let refused: [RuleJSON] = input.strings("batch").compactMap { id in
+            guard case .server(let error) = verdicts.refused[id] else { return nil }
+            return ["id": .string(id), "error": error.map(RuleJSON.string) ?? .null]
+        }
+        return ["enqueued": .array(verdicts.enqueued.map { .string($0) }), "alreadyPresent": .array(verdicts.alreadyPresent.map { .string($0) }), "refused": .array(refused)]
+    },
     "recordingSendAllowed": { input in .bool(RecordingSends.sends(emailVerified: input["emailVerified"].bool!, isDemo: input["isDemo"].bool!)) },
     "recordingSendOrder": { input in
         let sends = RecordingSends.toSend(input["recordings"].list!.map(ruleRecording), hidden: Set(input.strings("hidden")), held: Set(input.strings("held")),

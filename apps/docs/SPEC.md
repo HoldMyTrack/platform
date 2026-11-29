@@ -22,7 +22,7 @@ Every feature both apps have built; what they won't do is in §9.
 
 | Term | Meaning |
 | :-- | :-- |
-| **Candidate** | A recording on this phone, or on Android a Health Connect session with a readable route (`apps/android/docs/SPEC.md` FR-3.1), that the account doesn't have yet. "Waiting" means exactly this. |
+| **Candidate** | A recording on this phone, or a Health Connect session on Android or an Apple Health workout on iOS with a readable route (`apps/android/docs/SPEC.md` FR-3.1, `apps/ios/docs/SPEC.md` FR-3.1), that the account doesn't have yet. "Waiting" means exactly this. |
 
 ## 2. Actors
 

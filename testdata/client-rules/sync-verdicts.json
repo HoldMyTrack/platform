@@ -1,0 +1,12 @@
+{
+  "rule": "syncVerdicts",
+  "description": "What POST /v2/sync/tracks's answer means for each track of a batch (apps/android/docs/SPEC.md FR-3.4), in the batch's order: enqueued is taken, already_processed the account had, anything else refused with the server's error, or none when it gave none or left the track out of its answer. A refused one stays ticked with its reason.",
+  "clients": ["android", "ios"],
+  "cases": [
+    { "name": "each status sorted", "input": { "batch": ["a", "b", "c"], "results": [{ "id": "a", "status": "enqueued", "error": "" }, { "id": "b", "status": "already_processed", "error": "" }, { "id": "c", "status": "rejected", "error": "too short" }] }, "expected": { "enqueued": ["a"], "alreadyPresent": ["b"], "refused": [{ "id": "c", "error": "too short" }] } },
+    { "name": "the batch's order, whatever the answer's", "input": { "batch": ["a", "b"], "results": [{ "id": "b", "status": "enqueued", "error": "" }, { "id": "a", "status": "enqueued", "error": "" }] }, "expected": { "enqueued": ["a", "b"], "alreadyPresent": [], "refused": [] } },
+    { "name": "one left out of the answer is refused with no reason", "input": { "batch": ["a", "b"], "results": [{ "id": "a", "status": "enqueued", "error": "" }] }, "expected": { "enqueued": ["a"], "alreadyPresent": [], "refused": [{ "id": "b", "error": null }] } },
+    { "name": "a refusal with an empty error has no reason", "input": { "batch": ["a"], "results": [{ "id": "a", "status": "rejected", "error": "" }] }, "expected": { "enqueued": [], "alreadyPresent": [], "refused": [{ "id": "a", "error": null }] } },
+    { "name": "an id not in the batch is ignored", "input": { "batch": ["a"], "results": [{ "id": "a", "status": "enqueued", "error": "" }, { "id": "z", "status": "enqueued", "error": "" }] }, "expected": { "enqueued": ["a"], "alreadyPresent": [], "refused": [] } }
+  ]
+}

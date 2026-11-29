@@ -36,7 +36,10 @@ final class SyncPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
     let content = UIView()
 
     private let recordings: RecordingsSync
-    private let workouts: WorkoutsSync
+    let workouts: WorkoutsSync
+    /// The workouts ticked to add; none when the tab opens (ADR-0039).
+    private var ticked: Set<String> = []
+    private let sendBar = WorkoutSendBar()
     /// Where Apple Health stood when last asked; nil until then, or where it isn't offered.
     private var healthReadiness: HealthAccess.Readiness?
     private let healthRefresh = Controls.iconButton(UIImage(resource: .refreshCw), label: String(localized: "sync.healthRefresh", defaultValue: "Read Apple Health again",
@@ -138,6 +141,10 @@ final class SyncPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
         title.alignment = .center
         head.addArrangedSubview(title)
         head.addArrangedSubview(healthRow)
+        head.addArrangedSubview(sendBar)
+        sendBar.isHidden = true
+        sendBar.onSelectAll = { [weak self] in self?.selectAll() }
+        sendBar.onAdd = { [weak self] in self?.add() }
         head.addArrangedSubview(bar)
         healthAccess.addAction(UIAction { [weak self] _ in self?.onEvent?(.healthAccess) }, for: .primaryActionTriggered)
         healthRefresh.addAction(UIAction { [weak self] _ in self?.workouts.read() }, for: .primaryActionTriggered)
@@ -191,6 +198,9 @@ final class SyncPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
     /// The tab showed, from another tab or a launch: every type, hidden rows put away.
     func start() {
         showing = true
+        workouts.opened()
+        // A refused workout stays ticked with its reason; nothing else is ticked on opening.
+        ticked = Set(workouts.refusals.keys)
         describedTypes = nil
         highlight = nil
         framed = false
@@ -260,7 +270,7 @@ final class SyncPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
     /// Sent recordings whose ingest failed: back on the list, and said over it.
     private func takeFailed() {
         guard showing else { return }
-        failedLines += recordings.takeFailed().map {
+        failedLines += (recordings.takeFailed() + workouts.takeFailed()).map {
             String(localized: "sync.rowFailed", defaultValue: "Couldn't add \(Self.date($0)) \(TrackTypes.shared.label($0.type)): something went wrong on our side. It's back on the list to try again.",
                    comment: "Sync: a sent recording's ingest failed; its start and type.")
         }
@@ -288,7 +298,9 @@ final class SyncPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
         if account.isDemo {
             items.append(.notice(String(localized: "sync.demo", defaultValue: "The demo account is read-only — it can't add, edit, or delete tracks. Create an account to sync your own data.", comment: "Sync: the demo account can't send."), id: "syncDemo", failed: false))
         }
-        if !failedLines.isEmpty { items.append(.notice(failedLines.joined(separator: "\n"), id: "syncProblems", failed: true)) }
+        if let summary = sendSummary { items.append(.notice(summary, id: "syncResults", failed: false)) }
+        let problems = failedLines + sendProblems
+        if !problems.isEmpty { items.append(.notice(problems.joined(separator: "\n"), id: "syncProblems", failed: true)) }
         if list.types.count > 1 { items.append(.filters) }
         items += list.shown.map(Item.row)
         let healthReadable = healthReadiness.map(HealthAccess.readable) ?? false
@@ -306,6 +318,7 @@ final class SyncPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
         self.items = items
         table.reloadData()
         renderBar()
+        renderSendBar(healthReadable: healthReadable)
         let drawn = list.drawn
         onEvent?(.lines(drawn, highlight: highlight))
         if !framed, let box = SyncLines.box(drawn) {
@@ -387,12 +400,86 @@ final class SyncPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
         let hidden = hidden.contains(track.id)
         return SyncRowCell.Row(
             id: track.id, title: Self.title(track), meta: meta,
-            note: track.isRecording ? recordings.note(track).map(Self.words) : track.sent ? Self.words(.processing) : nil,
+            note: track.isRecording ? recordings.note(track).map(Self.words)
+                : track.sent ? Self.words(.processing) : workouts.refusals[track.id].map(Self.words),
             processing: track.sent || recordings.isSending(track.id), kind: TrackTypes.shared.kind(track.type),
             hidden: hidden, editable: list.canEdit(track), workout: !track.isRecording,
+            ticked: tickable.contains { $0.id == track.id } ? ticked.contains(track.id) : nil,
             similar: SyncSimilar.count(track, waiting: similar, onMap: overlaps[track.id] != nil),
             highlighted: track.id == highlight
         )
+    }
+
+    // MARK: Sending workouts
+
+    /// What Select all and the count offer, and what Add sends.
+    private var tickable: [RecordedTrack] { HealthSend.tickable(list, hidden: hidden) }
+
+    private func renderSendBar(healthReadable: Bool) {
+        let offered = tickable
+        sendBar.isHidden = !(healthReadable && (!offered.isEmpty || workouts.sending))
+        let sending = offered.filter { ticked.contains($0.id) }
+        sendBar.show(ticked: sending.count, tickable: offered.count,
+                     meters: PanelFormat(account: account).totalDistance(sending.reduce(0) { $0 + $1.meters }),
+                     doubled: HealthSend.doubled(sending, similar: similar),
+                     allTicked: !offered.isEmpty && offered.allSatisfy { ticked.contains($0.id) }, progress: workouts.progress)
+    }
+
+    private func toggleTick(_ id: String) {
+        guard tickable.contains(where: { $0.id == id }) else { return }
+        if ticked.remove(id) == nil { ticked.insert(id) }
+        render()
+    }
+
+    private func selectAll() {
+        ticked = HealthSend.toggledAll(ticked, tickable: tickable)
+        render()
+    }
+
+    /// Sends what's ticked and shown, nothing else; what the server takes is unticked and listed
+    /// as on its way, what it refuses stays ticked with its reason.
+    private func add() {
+        let rows = HealthSend.sendable(list, hidden: hidden, ticked: ticked)
+        guard !rows.isEmpty else { return }
+        workouts.send(rows) { [weak self] taken in
+            guard let self else { return }
+            self.ticked.subtract(taken)
+            if let highlight = self.highlight, taken.contains(highlight) { self.highlight = nil }
+        }
+    }
+
+    /// What the last send sent, over the list.
+    private var sendSummary: String? {
+        guard let report = workouts.report, workouts.progress == nil, report.synced + report.alreadyPresent > 0 else { return nil }
+        return report.alreadyPresent > 0
+            ? String(localized: "sync.sentWithPresent", defaultValue: "Sent \(report.synced) new, \(report.alreadyPresent) already in HoldMyTrack. They stay listed until they're on your map.",
+                     comment: "Sync: what a send of workouts did, when some were on the account already.")
+            : String(localized: "sync.sent", defaultValue: "Sent: \(report.synced). They stay listed until they're on your map.", comment: "Sync: how many workouts a send sent.")
+    }
+
+    /// What the last send couldn't do: each refused workout with its reason, and why it stopped.
+    private var sendProblems: [String] {
+        let shown = workouts.rows.filter { workouts.refusals[$0.id] != nil && !$0.sent }
+        var lines = shown.map { row in
+            String(localized: "sync.refusedRow", defaultValue: "Refused: \(Self.date(row)) \(TrackTypes.shared.label(row.type)) — \(Self.words(workouts.refusals[row.id]!))",
+                   comment: "Sync: a workout the send couldn't add; its start, type and why.")
+        }
+        if let stopped = workouts.report?.stoppedBecause {
+            lines.append(String(localized: "sync.stopped", defaultValue: "Stopped early. \(stopped)", comment: "Sync: a send of workouts stopped short, and why."))
+        }
+        return lines
+    }
+
+    /// Why a ticked workout wasn't taken.
+    static func words(_ refusal: HealthSend.Refusal) -> String {
+        switch refusal {
+        case .gone: String(localized: "sync.refusalGone", defaultValue: "It's no longer in Apple Health.", comment: "Sync: a ticked workout deleted from Apple Health since it was read.")
+        case .routeUnreadable: String(localized: "sync.refusalRoute", defaultValue: "Apple Health wouldn't hand over its route. Check that Workout Routes are still allowed, with the phone unlocked.",
+                                      comment: "Sync: a ticked workout whose route couldn't be read again.")
+        case .tooManyPoints(let points): String(localized: "sync.refusalPoints", defaultValue: "More route points than one sync request accepts: \(points)",
+                                                comment: "Sync: a ticked workout whose route is too long to send; its point count.")
+        case .server(let message): message ?? String(localized: "sync.refused")
+        }
     }
 
     // MARK: Actions
@@ -527,6 +614,7 @@ final class SyncPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
             cell.onEdit = { [weak self] in self?.edit(track) }
             cell.onDelete = { [weak self] in self?.confirmDelete(track) }
             cell.onSimilar = { [weak self] in self?.showSimilar(track) }
+            cell.onTick = { [weak self] in self?.toggleTick(track.id) }
             return cell
         }
         if case .filters = item {

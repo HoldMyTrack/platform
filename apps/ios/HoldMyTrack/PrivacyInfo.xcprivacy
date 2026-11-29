@@ -5,6 +5,7 @@ The app's privacy manifest: what it collects, matching docs/DPIA.md section 2 an
 answers in App Store Connect, and the required-reason APIs it calls. MapLibre ships its own.
 UserDefaults (CA92.1) holds the app's own settings: the theme, the export's stats switch, the
 swipe notice and the marker SessionStore reads to clear a previous install's Keychain items.
+Fitness is the workouts read from Apple Health, sent with their routes once the user ticks them.
 -->
 <plist version="1.0">
 <dict>
@@ -64,6 +65,18 @@ swipe notice and the marker SessionStore reads to clear a previous install's Key
 		<dict>
 			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypePreciseLocation</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeFitness</string>
 			<key>NSPrivacyCollectedDataTypeLinked</key>
 			<true/>
 			<key>NSPrivacyCollectedDataTypeTracking</key>

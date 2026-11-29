@@ -24,6 +24,11 @@ data class SyncList(
     val offered: List<Candidate>,
 ) {
     companion object {
+        /** Select all: every [tickable] key ticked, or, when every one is already, none of them.
+         *  A tick on a row not shown stays (`testdata/client-rules/sync-select-all.json`). */
+        fun toggledAll(ticked: Set<String>, tickable: List<String>): Set<String> =
+            if (tickable.all { it in ticked }) ticked - tickable.toSet() else ticked + tickable
+
         fun of(
             sessions: List<Candidate>,
             known: Set<String>,
