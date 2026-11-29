@@ -170,8 +170,7 @@ export function anyFilter(state: LibraryState): boolean {
   );
 }
 
-/** Where a row leads: the map, on the track and its own local day (`/?track=&day=`, as the
- *  Sync page links). */
+/** Where a row leads: the map, on the track and its own local day (`/?track=&day=`). */
 export function mapHref(trackId: string, day: string): string {
   return `/?${new URLSearchParams({ track: trackId, day }).toString()}`;
 }

@@ -77,7 +77,7 @@ func TestAppPlatform(t *testing.T) {
 func TestInAppAccountPages(t *testing.T) {
 	d := newDBTest(t)
 	me := d.newAccount(false)
-	for _, path := range []string{"/settings", "/profile", "/sync"} {
+	for _, path := range []string{"/settings", "/profile"} {
 		web := getPage(d.srv, path, me.session, "").Body.String()
 		app := getPage(d.srv, path, me.session, "android").Body.String()
 		for _, chrome := range []string{siteHeader, siteFooter, backToMap} {
@@ -107,21 +107,8 @@ func TestInAppAccountPages(t *testing.T) {
 			t.Errorf("/settings in-app: %s present", section)
 		}
 	}
-	// Sync's heading is the app screen's title, and its text names no Upload menu.
-	syncWeb := getPage(d.srv, "/sync", me.session, "").Body.String()
-	syncApp := getPage(d.srv, "/sync", me.session, "android").Body.String()
-	if !strings.Contains(syncWeb, `id="sync-history"`) || !strings.Contains(syncWeb, "Upload menu") {
-		t.Error("/sync in a browser: heading or Upload menu text missing")
-	}
-	if strings.Contains(syncApp, `id="sync-history"`) || strings.Contains(syncApp, "Upload menu") {
-		t.Error("/sync in-app: heading or Upload menu text present")
-	}
-	// With nothing imported, the app's page points to the app's Sync tab, not the site's header.
-	if !strings.Contains(syncWeb, "Upload files from the header") || strings.Contains(syncApp, "Upload files from the header") || !strings.Contains(syncApp, "Sync tab") {
-		t.Error("/sync: the empty list's text doesn't fit where it shows")
-	}
 	for _, app := range []string{"android", "ios"} {
-		for _, path := range []string{"/settings", "/profile", "/sync"} {
+		for _, path := range []string{"/settings", "/profile"} {
 			body := getPage(d.srv, path, me.session, app).Body.String()
 			if app == "ios" && (strings.Contains(body, "Android") || strings.Contains(body, "Health Connect") || strings.Contains(body, "Google Play")) {
 				t.Errorf("%s in the iOS app names Android's platform", path)

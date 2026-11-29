@@ -63,65 +63,12 @@ func TestActiveImports(t *testing.T) {
 	}
 }
 
-// A failure that finished after the account last looked is unseen until opening /sync moves
-// imports_seen_at past it.
-func TestUnseenImportFailures(t *testing.T) {
-	d := newDBTest(t)
-	me := d.newAccount(false)
-	if _, err := d.pool.Exec(context.Background(), `UPDATE users SET imports_seen_at = NOW() - INTERVAL '1 hour' WHERE id = $1`, me.id); err != nil {
-		t.Fatal(err)
-	}
-	d.insertImportJob(me, "failed", "upload", "bad.gpx", "")
-	d.insertImportJob(me, "done", "upload", "good.gpx", "")
-
-	var resp activeImportsResponse
-	d.decode(d.do(me, "GET", "/v2/uploads/active", nil), http.StatusOK, &resp)
-	if resp.UnseenFailures != 1 {
-		t.Fatalf("unseen failures %d, want 1", resp.UnseenFailures)
-	}
-	if res := d.do(me, "GET", "/sync", nil); res.Code != http.StatusOK {
-		t.Fatalf("GET /sync: %d", res.Code)
-	}
-	d.decode(d.do(me, "GET", "/v2/uploads/active", nil), http.StatusOK, &resp)
-	if resp.UnseenFailures != 0 {
-		t.Errorf("unseen failures after opening /sync %d, want 0", resp.UnseenFailures)
-	}
-}
-
-// The history says when each import finished, and links a finished one to its track.
-func TestUploadHistoryFinishedAt(t *testing.T) {
-	d := newDBTest(t)
-	me := d.newAccount(false)
-	d.insertImportJob(me, "done", "upload", "walk.gpx", "")
-	d.insertImportJob(me, "pending", "upload", "next.gpx", "")
-	walk := d.newTrack(me, testTrack{trackType: "walk", distanceMeters: 1000})
-	if _, err := d.pool.Exec(context.Background(), `UPDATE tracks SET source = 'upload', external_id = 'walk.gpx' WHERE id = $1`, walk); err != nil {
-		t.Fatal(err)
-	}
-
-	var resp uploadsResponse
-	d.decode(d.do(me, "GET", "/v2/uploads?limit=10", nil), http.StatusOK, &resp)
-	rows := map[string]uploadRow{}
-	for _, u := range resp.Uploads {
-		rows[u.Filename] = u
-	}
-	if w := rows["walk.gpx"]; w.Status != "done" || w.FinishedAt == nil || w.TrackID == nil || *w.TrackID != walk {
-		t.Errorf("finished row: status %q, finished_at %v, track %v; want done, set, %s", w.Status, w.FinishedAt, w.TrackID, walk)
-	}
-	if n := rows["next.gpx"]; n.Status != "processing" || n.FinishedAt != nil {
-		t.Errorf("pending row: status %q, finished_at %v; want processing with none", n.Status, n.FinishedAt)
-	}
-}
-
 // The Upload menu lists unseen failures with their reason, and dismissing one marks only that
 // one seen: the other stays listed.
 func TestUploadMenuFailuresUntilDismissed(t *testing.T) {
 	d := newDBTest(t)
 	me := d.newAccount(false)
 	ctx := context.Background()
-	if _, err := d.pool.Exec(ctx, `UPDATE users SET imports_seen_at = NOW() - INTERVAL '1 hour' WHERE id = $1`, me.id); err != nil {
-		t.Fatal(err)
-	}
 	d.insertImportJob(me, "failed", "upload", "bad.gpx", "")
 	d.insertImportJob(me, "failed", "upload", "worse.gpx", "")
 	// One stored with a code, one without: both read as a failure on our side.

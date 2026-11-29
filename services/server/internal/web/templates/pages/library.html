@@ -14,6 +14,6 @@
   {{if not .InApp}}<a class="settings__back" href="/">{{t "common.back_to_map"}}</a>{{end}}
   {{/* The island draws the title, with the count beside it; without a script, this one. */}}
   <div id="library-root"></div>
-  <noscript><h1 class="profile__title">{{t "library.title"}}</h1><p class="sync__empty">{{t "library.needs_script"}}</p></noscript>
+  <noscript><h1 class="profile__title">{{t "library.title"}}</h1><p class="library__noscript">{{t "library.needs_script"}}</p></noscript>
 </main>
 {{end}}

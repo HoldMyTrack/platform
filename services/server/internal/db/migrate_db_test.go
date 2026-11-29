@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"sort"
 	"strings"
 	"sync"
 	"testing"
@@ -44,6 +45,39 @@ func scratchDatabase(t *testing.T) *pgxpool.Config {
 	}
 	cfg.ConnConfig.Database = name
 	return cfg
+}
+
+// migrateBefore applies every migration whose file name sorts before prefix, recorded as
+// Migrate records them, so a test can seed the schema a later migration rewrites.
+func migrateBefore(t *testing.T, pool *pgxpool.Pool, prefix string) {
+	t.Helper()
+	ctx := context.Background()
+	entries, err := fs.ReadDir(migrationsFS, ".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, e := range entries {
+		if !e.IsDir() && strings.HasSuffix(e.Name(), ".sql") && e.Name() < prefix {
+			names = append(names, e.Name())
+		}
+	}
+	sort.Strings(names)
+	if _, err := pool.Exec(ctx, `CREATE TABLE schema_migrations (filename TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range names {
+		sql, err := migrationsFS.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := pool.Exec(ctx, string(sql)); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if _, err := pool.Exec(ctx, `INSERT INTO schema_migrations (filename) VALUES ($1)`, name); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
 // Several Migrate calls at once on an empty database all succeed, each migration applied

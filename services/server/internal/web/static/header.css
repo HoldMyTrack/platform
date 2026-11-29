@@ -456,9 +456,8 @@
   cursor: pointer;
 }
 
-/* Sync (the import history, /sync): a link, not a menu, beside Upload — the Info menu's look,
-   with its icon, and a red dot for a failed import not yet seen there. */
-.sync-link {
+/* Library and Take a tour: links, not menus, beside Upload, in the Info menu's look with an icon. */
+.header-link {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -474,19 +473,19 @@
 .info-menu__trigger svg,
 .language-menu__trigger svg,
 .upload-menu__trigger svg,
-.sync-link svg {
+.header-link svg {
   flex: none;
   width: 18px;
   height: 18px;
 }
 
-.sync-link:hover,
-.sync-link[aria-current='page'] {
+.header-link:hover,
+.header-link[aria-current='page'] {
   color: var(--fm-ink);
   background: rgb(var(--fm-ink-rgb) / 6%);
 }
 
-/* Take a tour: Sync's look in the accent, so it reads as an invitation rather than a page. */
+/* Take a tour: Library's look in the accent, so it reads as an invitation rather than a page. */
 .tour-link,
 .tour-link:hover {
   color: var(--fm-accent-strong);
@@ -571,7 +570,7 @@ button.page-button {
 
 @media (max-width: 960px) {
   .upload-menu__label,
-  .sync-link__label,
+  .header-link__label,
   .info-menu__label {
     display: none;
   }
@@ -609,7 +608,7 @@ button.page-button {
 
   .info-menu__trigger svg,
   .upload-menu__trigger svg,
-  .sync-link svg {
+  .header-link svg {
     width: 16px;
     height: 16px;
   }
@@ -647,13 +646,13 @@ button.page-button {
   .page-header__tagline,
   .donate-button__label,
   .upload-menu__label,
-  .sync-link__label,
+  .header-link__label,
   .info-menu__label {
     display: none;
   }
 
   .upload-menu__trigger,
-  .sync-link {
+  .header-link {
     padding: 6px;
   }
 

@@ -143,8 +143,6 @@ paths:
     $ref: "paths/trips.yaml#/trip-sends_id_accept"
   /trip-sends/{id}:
     $ref: "paths/trips.yaml#/trip-sends_id"
-  /uploads:
-    $ref: "paths/uploads.yaml#/uploads"
   /uploads/active:
     $ref: "paths/uploads.yaml#/uploads_active"
   /uploads/seen:

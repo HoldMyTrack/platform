@@ -1,6 +1,6 @@
 # Roadmap
 
-Last updated: 2026-11-25.
+Last updated: 2026-11-29.
 
 ## How to read this document
 
@@ -16,27 +16,9 @@ Can land alongside any other work (`IMPLEMENTATION.md` §5.7).
 
 - [ ] Serve the basemap as `/{z}/{x}/{y}` tiles Cloudflare can cache, with `pmtiles serve` on the droplet first: every range read reaches R2, since the free plan caches files only up to 512 MB (`IMPLEMENTATION.md` §5.4). Worth it once traffic grows: about 97,000 basemap requests in the 30 days to 2026-10-14 were under 1% of R2's free reads. The web style (`apps/web/src/map/style.ts`) and the server-built Android style (`mapstyle.go`) move from `pmtiles://` to the tile URL.
 
-### Library replaces Sync
-
-The web and both apps link Library and no import history; `/sync` stays for app releases that still open it as Sync history (`SPEC.md` FR-3.7).
-
-- [x] Android: Library as a tab, with Sync in its head (`apps/docs/SPEC.md` FR-2.9, FR-4.1).
-- [x] iOS: the same layout as Android's, Library as a tab with Sync in its head (`apps/ios/docs/ROADMAP.md` 7e.5).
-- [x] Android: Save sends a recording, with no tick (ADR-0039, `apps/docs/SPEC.md` FR-5.2).
-- [x] iOS: Save sends a recording (`apps/ios/docs/ROADMAP.md` 7d.4).
-- [ ] When `MIN_ANDROID_BUILD` and `MIN_IOS_BUILD` reach those releases, remove `/sync` and the unused `GET /v2/uploads`, and keep finished jobs only as long as the Upload menu's failures need them (`IMPLEMENTATION.md` §4.0).
-
 ### After launch
 
-- [ ] DPIA: drafted in `docs/DPIA.md`; left are its section 7 actions and the controller's sign-off.
 - [ ] Review how long original uploads are kept (today, until the track is deleted) once real accounts show what they cost. They're the most sensitive thing held (`DPIA.md` R2) and likely the largest storage line; an expired one can't be re-clipped, rebuilt or exported (`IMPLEMENTATION.md` §5.7).
-- [ ] The iOS app (`VISION.md` §4.1 Path 2, `ARCHITECTURE.md` §2), no date set; its plan is `apps/ios/docs/ROADMAP.md`.
-
----
-
-## Milestone 3 — Social graph (not committed)
-
-Public pages, followers and the rest (`VISION.md` §5.1, §5.2). No steps: the first is the Milestone 3 decision, made from Milestone 2's numbers, and not building it is one outcome.
 
 ---
 
