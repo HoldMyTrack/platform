@@ -543,11 +543,11 @@ Server-rendered pages that need no JavaScript, with the shared header (FR-9.4).
 - For the app, pages leave out what the app has natively. Signed out, the app's About is cached apart from the browser's.
 - The cookie's value names the app, `android` or `ios`, and a page names that platform's app and health store; any value but `ios` counts as Android.
 
-## 12. FR-10 — Donations
+## 12. FR-10 — Payments
 
-### FR-10.1 Donate
+### FR-10.1 No payments
 
-Donate opens the configured Open Collective's donation page in a new tab. With none configured there is no Donate, and none is (`VISION.md` §6.1). HoldMyTrack takes no payment and stores nothing about a donation.
+HoldMyTrack asks for no payment and stores no payment details; every account has every feature (`VISION.md` §6.1).
 
 ## 13. FR-11 — Admin panel
 
