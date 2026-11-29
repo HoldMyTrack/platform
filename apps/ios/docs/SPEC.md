@@ -69,8 +69,24 @@ Where the iOS app differs from what both apps do (`apps/docs/SPEC.md`), and what
 
 ## 5. FR-3 — Sync and Imports
 
+### FR-3.1 Apple Health access
+
+Apple Health takes Health Connect's place (`apps/android/docs/SPEC.md` FR-3.1), on a screen of its own over Sync.
+
+- Its switch starts off and is kept per account (`apps/docs/SPEC.md` FR-5.3). Off, Apple Health is read nowhere in the app, and what was read from it is forgotten. Turning it off leaves Health's own access alone.
+- Turning it on shows Health's sheet at once. Only workouts and workout routes are asked for, read only; no other type is declared (ADR-0017).
+- Apple Health never says whether reading was refused, or how far back it shares, which iOS 27 asks as the past 30 days or everything. So once its sheet was answered, the screen says where both are changed in the Health app, and so does Sync when a read finds no workout with a route.
+- On a device without Health, such as an iPad, the switch can't turn on.
+- For the demo account or an unconfirmed email, the screen only says why nothing can sync, and Sync doesn't offer it.
+
+### FR-3.2 What's waiting — the list
+
+- Apple Health's workouts are listed beside the recordings as Android lists Health Connect's sessions (`apps/android/docs/SPEC.md` FR-3.2), read only while Sync shows: on opening once a minute has passed since the last read, on Refresh, and once after switching on.
+- A workout paused and resumed is one row; its distance leaves out the gap between the stretches (#949).
+
 ### FR-3.4 Sending and its feedback
 
+- Ticked workouts go under `healthkit` as Android's sessions go under `healthconnect` (`apps/android/docs/SPEC.md` FR-3.4), each route read again from Apple Health. One gone from Apple Health, or whose route it no longer hands over, is refused with the reason and stays ticked.
 - The alert for imports that failed is checked whenever the app comes to the front, on any tab.
 
 ### FR-3.6 Upload

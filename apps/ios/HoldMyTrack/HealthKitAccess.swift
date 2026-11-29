@@ -12,16 +12,6 @@ enum HealthKitAccess {
 
     static var available: Bool { HKHealthStore.isHealthDataAvailable() }
 
-    /// Whether Sync leads to Apple Health access: Debug builds only until its workouts are sent
-    /// (apps/ios/docs/ROADMAP.md 7c.3), so a release never offers a switch that reads nothing.
-    static var offered: Bool {
-        #if DEBUG
-        true
-        #else
-        false
-        #endif
-    }
-
     /// Whether Health's sheet was answered for readTypes. A refusal reads the same as a grant.
     static func asked() async -> Bool {
         guard available else { return false }
@@ -58,6 +48,28 @@ enum HealthKitAccess {
             }
         }
         return rows
+    }
+
+    /// What reading a ticked workout's route again found.
+    enum Reread {
+        case found([RecordedPoint])
+        /// No longer in Apple Health.
+        case gone
+        /// There, with no route to be had: access taken back, or fewer than two points.
+        case refused
+    }
+
+    /// A kept row's route, read again by the workout's UUID to send: a route goes as read, never
+    /// as drawn.
+    static func reread(_ id: String) async throws -> Reread {
+        guard let uuid = UUID(uuidString: id) else { return .gone }
+        let found = try await samples(HKObjectType.workoutType(), HKQuery.predicateForObject(with: uuid))
+        guard let workout = found.first as? HKWorkout else { return .gone }
+        var points: [RecordedPoint] = []
+        for case let route as HKWorkoutRoute in try await samples(HKSeriesType.workoutRoute(), HKQuery.predicateForObjects(from: workout)) {
+            points += try await fixes(route)
+        }
+        return points.count >= HealthSync.minPoints ? .found(points.sorted { $0.time < $1.time }) : .refused
     }
 
     private static func samples(_ type: HKSampleType, _ predicate: NSPredicate, sort: [NSSortDescriptor]? = nil) async throws -> [HKSample] {

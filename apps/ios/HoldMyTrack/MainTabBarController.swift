@@ -243,6 +243,7 @@ final class MainTabBarController: UITabBarController, UITabBarControllerDelegate
             self?.openRecording(track)
         }
         recordings.onLanded = { [weak self] in self?.map.recordingLanded() }
+        map.syncPanel?.workouts.onLanded = { [weak self] in self?.map.recordingLanded() }
         recordings.onFailed = { [weak self] in
             guard let self else { return }
             self.map.say(String(localized: "sync.failed", defaultValue: "A recording couldn't be added: something went wrong on our side. It's back on the Sync tab to try again.",

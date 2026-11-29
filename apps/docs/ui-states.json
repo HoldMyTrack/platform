@@ -62,7 +62,8 @@
      "expect": "Upload at the head (none for the demo), the demo's read-only notice in a box of the accent at 10%, a beige-grey, and \"Nothing waiting\" with no recordings on the phone.",
      "differences": [
        {"what": "iOS has \"‹ Library\" at the top; Android goes back with the system Back.", "why": "Each platform's back navigation."},
-       {"what": "Android's empty note names Health Connect sessions; iOS's names only recordings.", "why": "A release build of iOS offers Apple Health only once its workouts are sent (apps/ios/docs/ROADMAP.md 7c.3); a Debug build names them too."}]},
+       {"what": "Android's empty note names Health Connect sessions for every account; iOS's names Apple Health's workouts only once Apple Health can be read, so the demo's names only recordings.", "why": "iOS offers Apple Health only to an account that can sync, once its sheet was answered (apps/ios/docs/SPEC.md FR-3.1)."},
+       {"what": "A workout's tick is iOS's selection circle; Android's is a checkbox.", "why": "Each platform's standard selection control."}]},
     {"id": "sync-expanded", "setup": "default", "title": "Sync, sheet open all the way",
      "expect": "As half open, up to the status bar."},
 

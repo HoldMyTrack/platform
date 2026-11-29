@@ -125,6 +125,31 @@ public enum HealthSync {
     ]
 }
 
+extension HealthRead {
+    /// The server took these (HealthSend.Verdicts.landed): listed as on their way until their
+    /// ingest ends, no longer tickable.
+    public func sending(_ ids: Set<String>) -> HealthRead {
+        HealthRead(checkedAt: checkedAt, workouts: workouts.map { row in
+            guard ids.contains(row.id) else { return row }
+            var sent = row
+            sent.sent = true
+            return sent
+        }, found: found)
+    }
+
+    /// Their ingest ended (RecordingSync.outcome): a landed one leaves the list, a failed one is
+    /// back on it to send again.
+    public func settled(landed: Set<String>, failed: Set<String>) -> HealthRead {
+        HealthRead(checkedAt: checkedAt, workouts: workouts.compactMap { row in
+            if landed.contains(row.id) { return nil }
+            guard failed.contains(row.id) else { return row }
+            var back = row
+            back.sent = false
+            return back
+        }, found: found)
+    }
+}
+
 /// What Apple Health had waiting when Sync last read it, kept per account beside its recordings
 /// so Sync lists it again, after the app is closed too, without reading Apple Health.
 public struct HealthRead: Codable, Equatable, Sendable {

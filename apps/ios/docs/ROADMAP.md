@@ -99,16 +99,16 @@ Server changes the app depends on, deployed before any iOS build reaches a teste
   - Reached from Sync's head, as Android's Health Connect access is (`apps/android/docs/SPEC.md` FR-3.1). A switch per account, off at first. Turning it on asks for workouts and workout routes and nothing else; never heart rate or any other body signal (ADR-0017). `NSHealthShareUsageDescription` says only the routes are read, with its Russian in an `InfoPlist.xcstrings` the Check translations build phase is given.
   - Readiness differs from Android's six states: HealthKit never says whether reading was denied. States: unavailable, not yet asked, asked. When asked and nothing is found, the screen says where to check access in the Health app.
   - Done when: the readiness rule is a pure function with tests, and no health type beyond the two is in the entitlement or the request.
-  - Built, in Debug builds only until 7c.3, with `HealthTests` walking the switch and Health's sheet on the simulator. Left: the Health app path the screen names, and its data range, checked on a device in 1.1.
+  - Built, with `HealthTests` walking the switch and Health's sheet on the simulator. Left: the Health app path the screen names, and its data range, checked on a device in 1.1.
 - [ ] **7c.2 Load and the list**
   - Load reads workouts started in the last 90 days with a route of at least 2 points, in the foreground only, with no `HKObserverQuery` or background delivery. External id is the workout's UUID. `POST /v2/sync/known` leaves out what the account has; overlaps are marked as a hint; swiping hides a row (`apps/docs/SPEC.md` FR-3.2, FR-3.5).
   - Workout types map onto HoldMyTrack's in one table under test, so the Type filter matches Android's.
   - Done when: the seeder's workouts are listed as its cases expect, and 1.1's device lists the workouts the Health app shows with a route.
-  - Built, in Debug builds: `HealthTests` lists the seeder's 12 workouts with a route on the simulator. Left: 1.1's device.
+  - Built: `HealthTests` lists the seeder's 12 workouts with a route on the simulator. Left: 1.1's device.
 - [ ] **7c.3 Sending**
   - Ticked rows under `healthkit`, in batches of at most 25 tracks or 20,000 points, the route read again by UUID; a route over 50,000 points refused by the app; ingest polled every 2 seconds; refused rows kept ticked with their reason (`apps/docs/SPEC.md` FR-3.4).
-  - Release builds offer Apple Health access (`HealthKitAccess.offered`), and this app's `SPEC.md` gets its Apple Health access section. The privacy policy, `docs/DPIA.md` (its review trigger) and `PrivacyInfo.xcprivacy` (Fitness) name Apple Health and what is read and sent, saying the same screens read it; Help has no iPhone section to name it in.
   - Done when: a ticked workout lands on the map, a second send makes no second track, and leaving mid-run loses nothing.
+  - Built: `HealthTests` ticks a seeded workout, adds it and sees it land on the account. Left: a second send and a run cut short, on 1.1's device.
 
 ## Phase 7d — Recording
 

@@ -14395,6 +14395,276 @@
           }
         }
       }
+    },
+    "sync.addTicked" : {
+      "comment" : "Sync: send the ticked workouts.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add ticked"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавить"
+          }
+        }
+      }
+    },
+    "sync.selectAll" : {
+      "comment" : "Sync: tick every workout shown.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select all"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выбрать все"
+          }
+        }
+      }
+    },
+    "sync.selectNone" : {
+      "comment" : "Sync: untick every workout shown.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select none"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Снять все"
+          }
+        }
+      }
+    },
+    "sync.progress" : {
+      "comment" : "Sync: how far a send of ticked workouts got.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sent %lld of %lld…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отправлено %lld из %lld…"
+          }
+        }
+      }
+    },
+    "sync.tickedSimilar" : {
+      "comment" : "Sync: how many workouts are ticked, of how many, and how many of them cover the same time as another ticked one.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ticked: %lld of %lld · similar: %lld"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выбрано: %lld из %lld · похожих: %lld"
+          }
+        }
+      }
+    },
+    "sync.ticked" : {
+      "comment" : "Sync: how many workouts are ticked, of how many, and their distance.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ticked: %lld of %lld · %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выбрано: %lld из %lld · %@"
+          }
+        }
+      }
+    },
+    "sync.sentWithPresent" : {
+      "comment" : "Sync: what a send of workouts did, when some were on the account already.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sent %lld new, %lld already in HoldMyTrack. They stay listed until they're on your map."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отправлено новых: %lld; уже было в HoldMyTrack: %lld. Тренировки остаются в списке, пока не появятся на карте."
+          }
+        }
+      }
+    },
+    "sync.sent" : {
+      "comment" : "Sync: how many workouts a send sent.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sent: %lld. They stay listed until they're on your map."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отправлено: %lld. Тренировки остаются в списке, пока не появятся на карте."
+          }
+        }
+      }
+    },
+    "sync.refusedRow" : {
+      "comment" : "Sync: a workout the send couldn't add; its start, type and why.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refused: %@ %@ — %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отклонено: %@ %@ — %@"
+          }
+        }
+      }
+    },
+    "sync.stopped" : {
+      "comment" : "Sync: a send of workouts stopped short, and why.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stopped early. %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Остановлено досрочно. %@"
+          }
+        }
+      }
+    },
+    "sync.refusalGone" : {
+      "comment" : "Sync: a ticked workout deleted from Apple Health since it was read.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It's no longer in Apple Health."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Её больше нет в «Здоровье»."
+          }
+        }
+      }
+    },
+    "sync.refusalRoute" : {
+      "comment" : "Sync: a ticked workout whose route couldn't be read again.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Health wouldn't hand over its route. Check that Workout Routes are still allowed, with the phone unlocked."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Здоровье» не отдало её маршрут. Проверьте, что «Маршруты тренировок» всё ещё разрешены, и разблокируйте телефон."
+          }
+        }
+      }
+    },
+    "sync.refusalPoints" : {
+      "comment" : "Sync: a ticked workout whose route is too long to send; its point count.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More route points than one sync request accepts: %lld"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Точек маршрута больше, чем принимает один запрос синхронизации: %lld"
+          }
+        }
+      }
+    },
+    "sync.tickRow" : {
+      "comment" : "Sync: a workout's tick, read out with its title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tick %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выбрать: %@"
+          }
+        }
+      }
+    },
+    "sync.tickOn" : {
+      "comment" : "Sync: a workout's tick, on.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ticked"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "выбрано"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

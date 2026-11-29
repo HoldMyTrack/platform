@@ -199,7 +199,7 @@ extension MapViewController {
         watchPending()
     }
 
-    /// A sent recording is on the map: its tiles, Dates' bounds and the list.
+    /// A sent recording or workout is on the map: its tiles, Dates' bounds and the list.
     func recordingLanded() {
         tracksVersion += 1
         updateTracksQuery()

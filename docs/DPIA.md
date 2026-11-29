@@ -10,7 +10,7 @@ HoldMyTrack launches outside the EU. Its website is open to EU users; the app is
 
 **Controller:** Nikolai Poriadin, the operator, personally, named in the privacy policy with hello@holdmytrack.com. HoldMyTrack runs at holdmytrack.com. The operator lives outside the EU; GDPR applies to a non-EU controller serving EU users (Art. 3(2)), who appoints an EU representative (Art. 27) (section 7).
 
-**What is assessed:** the web app, the server and its storage, and the Android and iOS apps as they ship, with all the data in section 2. Planned cloud connectors and HealthKit sync are out of scope (section 7, review triggers).
+**What is assessed:** the web app, the server and its storage, and the Android and iOS apps as they ship, with all the data in section 2. Planned cloud connectors are out of scope (section 7, review triggers).
 
 ## 1. Why a DPIA is needed
 
@@ -39,7 +39,7 @@ HoldMyTrack keeps the outdoor tracks a user chooses to bring in and draws them a
 **How data comes in** (each opt-in, section 3):
 
 1. File upload on the web or in the app (GPX, FIT, TCX).
-2. Health Connect on Android: exercise sessions and their routes, read only while the Sync screen is open.
+2. Health Connect on Android and Apple Health on iOS: exercise sessions or workouts and their routes, read only while the Sync screen is open, and only the ones the user ticks sent.
 3. In-app GPS recording on Android and iOS, kept on the phone until sent, once the user saves it.
 4. A Trip copy another user sends, added only once the recipient accepts it.
 
@@ -51,8 +51,8 @@ HoldMyTrack keeps the outdoor tracks a user chooses to bring in and draws them a
 | --- | --- | --- | --- |
 | Email, password hash, Google/Facebook/Apple id and name; Apple's refresh token, kept only to revoke the link | User, sign-in provider | Database (DigitalOcean, US) | Until the account is deleted; an account never verified, from 7 days after signup once no verification email is under 24 hours old |
 | Display name, avatar without EXIF, country, timezone, language | User | Database; avatar image in R2 | Until the account is deleted |
-| Track routes: points, times, elevation, derived stats, the places they pass through (country to city) | Uploads, Health Connect, recording | Database, map tiles in R2 | Until the track or account is deleted |
-| Original uploads, unclipped, points inside Private locations included | Uploads, Health Connect, recording | Cloudflare R2 | Until the track or account is deleted; no expiry yet |
+| Track routes: points, times, elevation, derived stats, the places they pass through (country to city) | Uploads, Health Connect, Apple Health, recording | Database, map tiles in R2 | Until the track or account is deleted |
+| Original uploads, unclipped, points inside Private locations included | Uploads, Health Connect, Apple Health, recording | Cloudflare R2 | Until the track or account is deleted; no expiry yet |
 | Private locations (circles around home, work) | User | Database | Until deleted |
 | Trips, names, descriptions | User | Database | Until deleted |
 | Photos, resized and stripped of EXIF | User | Cloudflare R2 | Until deleted |
@@ -83,7 +83,7 @@ Cloudflare's CDN (basemap tiles, so which areas are viewed), Cloudflare Turnstil
 | Processing | Lawful basis (GDPR Art. 6) |
 | --- | --- |
 | Account, tracks, Private locations, Trips, photos, captures | (1)(b) contract: the service the user signed up for |
-| Reading Health Connect and the phone's location | (1)(a) consent, withdrawable in the phone's settings or Health Connect |
+| Reading Health Connect, Apple Health and the phone's location | (1)(a) consent, withdrawable in the phone's settings, Health Connect or the Health app |
 | Server logs, backups, sign-in rate limits, the sign-up bot check, the visitor count | (1)(f) legitimate interest in a working, secure service |
 | Account emails (confirm address, reset password, data download, Trip copy) | (1)(b) contract |
 
@@ -92,8 +92,8 @@ No Article 9 special-category data is processed. Heart rate and other body data 
 **Data minimisation in place:**
 
 - **Only what the user chooses comes in.** No source starts ticked, a recording is sent only once saved, and nothing is imported in bulk (ADR-0039).
-- **No background location outside a recording, and no continuous location log.** Location is read in the background only between the user's start and stop of a recording, under the system's indicator: Android's foreground service notification, iOS's location indicator. Health Connect reads and Spot captures happen only in the foreground.
-- **No health data.** Only exercise sessions and their routes are read from Health Connect, one declared data type.
+- **No background location outside a recording, and no continuous location log.** Location is read in the background only between the user's start and stop of a recording, under the system's indicator: Android's foreground service notification, iOS's location indicator. Health Connect and Apple Health reads and Spot captures happen only in the foreground.
+- **No health data.** Only exercise sessions and their routes are read from Health Connect, and only workouts and their routes from Apple Health, the two types the app declares and asks for.
 - **The iOS app sees only the photos the user picks.** The system's picker hands over those alone, and the library is only ever written to, with exported map images.
 - **Photos are stored stripped.** The file is re-encoded before upload, without EXIF. Its capture time and position are sent to place it; only the time is kept.
 - **A Spot capture sends the place and the time,** not the user's position.
@@ -105,12 +105,12 @@ Users exercise most rights in the product, and the rest by email to hello@holdmy
 
 | Right | How it is met |
 | --- | --- |
-| Information (Art. 13) | Privacy policy at `/privacy`, linked from the site, the apps and the Health Connect rationale |
+| Information (Art. 13) | Privacy policy at `/privacy`, linked from the site, the apps and the Health Connect and Apple Health rationales |
 | Access and portability (Art. 15, 20) | Settings › Download your data: originals, GPX routes, photos and `account.json` |
 | Rectification (Art. 16) | Settings and the Edit window; anything else by email |
 | Erasure (Art. 17) | Settings › Delete account on the web and in the app, gone within minutes; by email if the user cannot sign in. Backups hold it for up to 8 weeks. |
 | Restriction and objection (Art. 18, 21) | By email |
-| Withdrawing consent (Art. 7(3)) | The phone's settings or Health Connect; data already sent stays until the user deletes it |
+| Withdrawing consent (Art. 7(3)) | The phone's settings, Health Connect or the Health app; data already sent stays until the user deletes it |
 | Complaint to an authority (Art. 77) | Stated in the privacy policy |
 
 **Trip copies limit erasure:** an accepted copy is the recipient's, so deleting the sender's account leaves it (section 2, R6).
@@ -166,7 +166,7 @@ R8 stays medium until the actions in section 7 are done. R2 and R9 stay medium b
 - [ ] Re-check that the cookies and browser storage the site sets still match the Cookies list on `/privacy`.
 - [x] Align `VISION.md` §7 with the privacy policy's lawful basis (section 3) (2026-10-31).
 
-**Review this DPIA** before a cloud connector or HealthKit sync ships, when an admin can see routes, or when the user base becomes large-scale. At large scale, systematic monitoring as a core activity also makes a Data Protection Officer mandatory (Art. 37(1)(b)).
+**Review this DPIA** before a cloud connector ships, when an admin can see routes, or when the user base becomes large-scale. At large scale, systematic monitoring as a core activity also makes a Data Protection Officer mandatory (Art. 37(1)(b)).
 
 ### Sign-off
 
