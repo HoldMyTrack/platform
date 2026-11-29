@@ -25,6 +25,7 @@ Where the Android app differs from what both apps do (`apps/docs/SPEC.md`), and 
 ### FR-1.1 Sign in, sign up, start a demo
 
 - Google sends the system account picker's ID token with the phone's timezone.
+- There is no Sign in with Apple. An account made with it signs in with a password, set through Forgot password (`docs/SPEC.md` FR-1.5).
 
 ### FR-1.4 Email verification
 
