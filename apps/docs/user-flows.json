@@ -88,6 +88,8 @@
         "android": ["MapFlowsTest.b_theTripsTabOpensTheNewestTripAndBackReturnsToTheArea"], "ios": ["PanelTests.testTheTripsTabOpensTheNewestTripAndTheTracksTabReturnsToTheArea"]},
        {"id": "trips-under-grip", "title": "The Trips list starts under the grip", "states": ["trips-half", "trips-expanded"],
         "android": ["TripsFlowsTest.theTripsListStartsUnderTheGrip"], "ios": ["PanelTests.testTheTripsListStartsUnderTheGrip"]},
+       {"id": "sheets-fit", "title": "Every tab's sheet starts under its grip and ends above the bottom bar", "states": ["tracks-half", "tracks-expanded", "trips-half", "trips-expanded", "library-half", "library-expanded", "sync-half", "sync-expanded"],
+        "android": ["LayoutFlowsTest.everyTabsSheetStartsUnderItsGripAndEndsAboveTheBottomBar"], "ios": ["LayoutTests.testEveryTabsSheetStartsUnderItsGripAndEndsAboveTheTabBar"]},
        {"id": "trips-mode", "title": "Trips show Normal, and the Tracks tab keeps its mode", "states": ["trips-half", "fog"],
         "android": ["TripsFlowsTest.tripsShowNormalAndTheTracksTabKeepsItsMode"], "ios": ["PanelTests.testTripsShowNormalAndTheTracksTabKeepsItsMode"]},
        {"id": "rename-and-send", "title": "A Trip is renamed and sent from its sheets", "states": ["trips-half"],
