@@ -181,7 +181,7 @@ Tracks, Trips, the record button (FR-5.1), Library (FR-4.1) and You.
 - Trips counts copies waiting to be answered, and Library the recordings waiting to be sent. Starting a recording from another tab moves to the map.
 - The You tab leads to Settings (FR-1.5), Track graph & trends (FR-1.6) and Privacy (FR-1.7), and shows the app's version and commit.
 - Theme belongs to the phone, not the account (`docs/SPEC.md` FR-4.8), so the demo account can change it.
-- About opens in the app (`docs/SPEC.md` FR-9.6); Help and Contacts in the browser, in the browser's language. The apps have no Donate: neither store allows pointing to payment outside its own.
+- About opens in the app (`docs/SPEC.md` FR-9.6); Help and Contacts in the browser, in the browser's language.
 - Delete account (`docs/SPEC.md` FR-1.12), for a real account, is confirmed by typing the email. On success the app also deletes that account's unsynced recordings, one under way or interrupted before Stop, its last recording type and hidden Sync rows, since a new account could take the same email, then signs out.
 
 ### FR-2.10 Photos

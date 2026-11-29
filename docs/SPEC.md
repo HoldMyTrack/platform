@@ -547,7 +547,7 @@ Server-rendered pages that need no JavaScript, with the shared header (FR-9.4).
 
 ### FR-10.1 No payments
 
-HoldMyTrack asks for no payment and stores no payment details; every account has every feature (`VISION.md` §6.1).
+No feature is paid for, and no payment details are stored (`VISION.md` §6.1).
 
 ## 13. FR-11 — Admin panel
 
