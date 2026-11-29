@@ -104,7 +104,9 @@ const camera = () =>
 before(async () => {
   await mkdir(SHOTS, { recursive: true });
 
-  server = spawn('npx', ['vite', '--port', String(PORT), '--strictPort'], {
+  // Vite allows one dev server per project; this suite's must start whatever else runs here,
+  // the other suite's or `npm run dev`.
+  server = spawn('npx', ['vite', '--port', String(PORT), '--strictPort', '--bypass-lock'], {
     cwd: new URL('..', import.meta.url).pathname,
     stdio: 'ignore',
   });
