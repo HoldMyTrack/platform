@@ -1,6 +1,6 @@
 # holdmytrack-android
 
-The HoldMyTrack Android app (`apps/android/docs/ROADMAP.md`). It renders the map, holds a session, and syncs exercise sessions in from Health Connect: a full-screen MapLibre Native map drawing the style document the API serves at `GET /v2/map/style/{flavor}`, sign-in against the same accounts the web client uses, the Normal / Fog of War toggle over the user's own layers, and Path 2 on-device ingest into `POST /v2/sync/tracks`.
+The HoldMyTrack Android app. It renders the map, holds a session, and syncs exercise sessions in from Health Connect: a full-screen MapLibre Native map drawing the style document the API serves at `GET /v2/map/style/{flavor}`, sign-in against the same accounts the web client uses, the Normal / Fog of War toggle over the user's own layers, and Path 2 on-device ingest into `POST /v2/sync/tracks`.
 
 The basemap draws whether or not anyone is signed in — the style endpoint is unauthenticated and the archive it points at is a plain `pmtiles://` URL that MapLibre Native reads natively — so a signed-out HoldMyTrack is a working map rather than a login wall. Signing in is what adds the three user layers, every one of which is behind `requireAuth` server-side.
 

@@ -40,7 +40,7 @@ enum Theme: String, CaseIterable {
 /// opening Settings and Track graph & trends; Privacy with its count; App: Theme inline,
 /// Language and Take a tour; HoldMyTrack's About, Help and Contacts as tiles; Sign out and
 /// Delete account…; the build. The numbers and the Private locations are read on each showing.
-/// No Donate: App Review allows payment links only through Apple's purchase system.
+/// Nothing on it points to payment (ADR-0042).
 final class YouViewController: UITableViewController {
     private unowned let flow: AppFlow
     private var account: Account

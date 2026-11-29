@@ -115,8 +115,8 @@ This is the repository's only layout tree; other documents point here.
 | [`apps/docs/SPEC.md`](apps/docs/SPEC.md) | What both apps do, as numbered requirements under the same rules as `docs/SPEC.md`. |
 | [`apps/docs/ui-states.json`](apps/docs/ui-states.json) | The screens and states both apps must keep alike, with what may differ and why; `make ui-compare` shows them side by side. |
 | [`apps/docs/user-flows.json`](apps/docs/user-flows.json) | What a person does in the apps, by feature, with each app's UI test for each flow or why there is none; `scripts/check-user-flows.py` holds it to the tests. |
-| [`apps/android/docs/`](apps/android/docs/) | The Android app's own `ARCHITECTURE.md` (shape, decisions, stack), `SPEC.md` (where it differs from `apps/docs/SPEC.md`), `IMPLEMENTATION.md` and `ROADMAP.md`. |
-| [`apps/ios/docs/`](apps/ios/docs/) | The iOS app's own four documents, the same as Android's. Its `ROADMAP.md` is the plan from here to the App Store: read it before any iOS work. |
+| [`apps/android/docs/`](apps/android/docs/) | The Android app's own `ARCHITECTURE.md` (shape, decisions, stack), `SPEC.md` (where it differs from `apps/docs/SPEC.md`) and `IMPLEMENTATION.md`. |
+| [`apps/ios/docs/`](apps/ios/docs/) | The iOS app's own documents: Android's three, and `ROADMAP.md`, the plan from here to the App Store, to read before any iOS work. |
 | [`AGENTS.md`](AGENTS.md) | You are a coding agent: the product's boundaries and the documentation, commit and Markdown conventions. |
 
 ## License
