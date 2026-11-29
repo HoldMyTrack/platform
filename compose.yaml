@@ -85,7 +85,7 @@ services:
   db:
     # A new tag changes the OS or glibc under the data: docs/DEPLOY.md §9, which a dev volume
     # needs too.
-    image: postgis/postgis:16-3.6@sha256:d07ce3f06f657b6516c7511412232e97174d7e9dcf4c9fe520109b682b44a201
+    image: postgis/postgis:16-3.7@sha256:c493152a135059753aef4d8db20c9c55a11aaeae0768e8d7710c23df47be89f2
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-holdmytrack}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-holdmytrack}
