@@ -46,7 +46,7 @@ final class TripPickerViewController: UIViewController, UITableViewDataSource, U
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = UIColor(resource: .bg)
+        view.backgroundColor = UIColor(resource: .surface)
         view.accessibilityIdentifier = "tripPicker"
         navigationItem.leftBarButtonItem = UIBarButtonItem(systemItem: .close, primaryAction: UIAction { [weak self] _ in self?.dismiss(animated: true) })
         search.placeholder = String(localized: "tripPicker.search", defaultValue: "Search trips", comment: "Add to trip's search field, once there are many Trips.")
@@ -58,6 +58,7 @@ final class TripPickerViewController: UIViewController, UITableViewDataSource, U
         table.delegate = self
         table.keyboardDismissMode = .onDrag
         table.backgroundColor = .clear
+        table.separatorStyle = .none
         table.accessibilityIdentifier = "tripPickerList"
         note.numberOfLines = 0
         note.textAlignment = .center
@@ -138,7 +139,7 @@ final class TripPickerViewController: UIViewController, UITableViewDataSource, U
                 ? String(localized: "tripPicker.adding", defaultValue: "Adding…", comment: "Add to trip: the picked Trip while the tracks are added.")
                 : row.holdsAll
                 ? String(localized: "tripPicker.holdsAll", defaultValue: "Already in this trip", comment: "Add to trip: a Trip that has every target track, which can't be picked.")
-                : format.trackCount(trip.trackIDs.count)
+                : format.count(trip.trackIDs.count)
             alpha = row.holdsAll ? 0.5 : 1
             cell.accessibilityIdentifier = "tripPickerRow"
             cell.accessibilityTraits = row.holdsAll ? [.button, .notEnabled] : .button
