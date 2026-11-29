@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// Finished jobs go 90 days after they finish; a recent one and a pending one, however old, stay.
+// Finished jobs go 30 days after they finish; a recent one and a pending one, however old, stay.
 func TestSweepJobHistoryRemovesOldFinishedJobs(t *testing.T) {
 	pool, userID := testPool(t)
 	ctx := context.Background()
@@ -21,9 +21,9 @@ func TestSweepJobHistoryRemovesOldFinishedJobs(t *testing.T) {
 		}
 		return id
 	}
-	oldDone := job("done", "91 days", "91 days")
-	oldFailed := job("failed", "100 days", "100 days")
-	recent := job("done", "89 days", "200 days")
+	oldDone := job("done", "31 days", "31 days")
+	oldFailed := job("failed", "40 days", "40 days")
+	recent := job("done", "29 days", "200 days")
 	pending := job("pending", "0", "200 days")
 	if _, err := pool.Exec(ctx, `UPDATE jobs SET finished_at = NULL WHERE id = $1`, pending); err != nil {
 		t.Fatal(err)

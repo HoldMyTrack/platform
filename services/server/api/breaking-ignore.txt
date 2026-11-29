@@ -11,3 +11,7 @@ GET /map/layers removed the required property `views/satellite/heatmap` from the
 # 2026-11: Library's page bounds count each type, for the Type filter's counts. `bounds` came with
 # Library's pages days before, and only the web, deployed with the server, reads it.
 GET /tracks the `bounds/types/items/` response's property `type` changed from `string` to `object` for status `200`
+
+# 2026-11: the import history list went with the Sync page. Only Android builds from before
+# Library read it, and MIN_ANDROID_BUILD lets in none of them; no iOS build reads it.
+GET /uploads api path removed without deprecation

@@ -25,8 +25,8 @@ function AuthenticatedApp() {
  *  already gone. */
 const openPrivateLocations = takeFlagParam('private-locations');
 
-/** `?track=<id>&day=<YYYY-MM-DD>` is the map arriving on one track — the /sync page's
- *  "View on map" (`SPEC.md` FR-3.7), which works out the track's day on the server.
+/** `?track=<id>&day=<YYYY-MM-DD>` is the map arriving on one track, from a Library row
+ *  (library/libraryState.ts's mapHref).
  *  Taken once and stripped, like `?private-locations`, so a refresh doesn't set Dates to its day again. */
 const openTrack = takeTrackParam();
 

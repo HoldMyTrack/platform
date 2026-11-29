@@ -89,7 +89,7 @@ Signing out deletes the session on the server; its cookie or token stops working
 - **Avatar**: PNG, JPEG or WebP up to 5 MB, stored upright without its metadata.
 - **Name**: an optional label; not unique, and nothing signs in with it.
 - **Country** (required in every save) decides the units everywhere: imperial for the United States, Liberia and Myanmar, metric for every other country and for an account that has never saved one.
-- **Timezone** (IANA, UTC until changed, a former name stored under its current one) decides "today": where Dates' pickers and Trends' default window end, and the track graph's current year. It stands in for a track's zone where that isn't known (FR-3.8).
+- **Timezone** (IANA, UTC until changed, a former name stored under its current one) decides "today": where Dates' pickers and Trends' default window end, and the track graph's current year. It stands in for a track's zone where that isn't known (FR-3.7).
 - **Language**: automatic (the default), English or Russian (FR-12).
 - Name, Country and Timezone (and Language, over the API) save together: one invalid value and nothing is saved.
 - **First run**: a real, verified account that has never saved Country is sent to Settings from the map, Profile and sign-in until it saves Country and Timezone once.
@@ -195,8 +195,8 @@ Every ingest path needs a session and goes through one pipeline; a demo session 
 ### FR-3.2 Import status
 
 - Files come in through the header's Upload menu, which shows each one queued, uploading or processing, and a phone sync's tracks still processing. What came in is Library sorted by date added (FR-17.1); no list of imports is shown on the web or in the apps.
-- A failed import is listed in the Upload menu with its reason, marking the menu, until it is dismissed there, each on its own, or `/sync` is opened. The apps show it in an alert, which dismisses it (`apps/docs/SPEC.md` FR-3.4).
-- A finished import is kept 90 days, for the Upload menu's failures and `/sync` (FR-3.7).
+- A failed import is listed in the Upload menu with its reason, marking the menu, until it is dismissed there, each on its own. The apps show it in an alert, which dismisses it (`apps/docs/SPEC.md` FR-3.4).
+- A finished import is kept 30 days, so a failure not dismissed leaves the Upload menu then.
 - A phone sync of several tracks is one import. The web can't start a phone sync.
 
 ### FR-3.3 Duplicate detection
@@ -232,11 +232,7 @@ The apps record tracks on the phone and send each one the user saves; a discarde
 - It is the only path that sets a name and description at ingest.
 - A recording the server takes is deleted from the phone once it is on the map; a refused one, or one whose ingest fails, stays on the phone to send again.
 
-### FR-3.7 The Sync page
-
-`/sync` is Sync history for app releases from before Library; the web and the apps don't link it. It lists finished imports from every source, newest first, in the account's timezone: ready ones with a link to the track, failed ones with the reason in the reader's language (FR-12.1). Imports still processing aren't listed.
-
-### FR-3.8 A track's own timezone
+### FR-3.7 A track's own timezone
 
 A track's times and dates are the wall clock where it was recorded, whatever the account's or viewer's zone.
 
@@ -466,7 +462,7 @@ The list holds every track whose route crosses the visible map, of all time unle
 
 ### FR-5.12 DATES filter
 
-- From and To, local dates (FR-3.8), both inclusive and either optional; none set is all time. Each is bounded by the first track and today (the account's, FR-1.7), or the newest track when it's later, recorded in a zone ahead.
+- From and To, local dates (FR-3.7), both inclusive and either optional; none set is all time. Each is bounded by the first track and today (the account's, FR-1.7), or the newest track when it's later, recorded in a zone ahead.
 - Setting it moves the camera once onto the tracks it matches, wherever they are; clearing it leaves the camera.
 - It filters the Tracks tab and Normal mode's routes only, not Trips, the Privacy tab or Fog.
 
@@ -509,7 +505,7 @@ An account only sees its own data. Every endpoint takes the account from the ses
 
 ### FR-8.1 Trends
 
-- Weekly (Monday to Sunday) or monthly totals of count, distance, moving time and elevation gain by local date (FR-3.8), for a window defaulting to the trailing 12 months, every bucket returned, empty ones as zeroes.
+- Weekly (Monday to Sunday) or monthly totals of count, distance, moving time and elevation gain by local date (FR-3.7), for a window defaulting to the trailing 12 months, every bucket returned, empty ones as zeroes.
 - A track with no moving time counts its elapsed time. Shown on the Profile page. Best efforts and personal bests are out of scope (§22).
 
 ## 11. FR-9 — Public pages: About, Help, Contacts, privacy policy, Android test suite
@@ -723,7 +719,7 @@ The user's own photos on a track, each at a moment on its route, so a track or T
 - A photo's place is a moment on the route, never a stored position; its position is worked out on every read.
 - A moment the user chose places it there, clamped to the route.
 - Otherwise its capture time does, on the route or within 5 minutes of either end (placing it at that end).
-- A capture time without a zone is read in the track's zone (FR-3.8), else in the UTC offset nearest it, in 15-minute steps from −12:00 to +14:00, that puts it on the route.
+- A capture time without a zone is read in the track's zone (FR-3.7), else in the UTC offset nearest it, in 15-minute steps from −12:00 to +14:00, that puts it on the route.
 - Else an EXIF position within 500 m of the route places it at the nearest point. Else the upload is refused for the user to choose.
 - A moment outside the drawn route (cut off by Edit route or a Private location) shows at the nearest end, and is kept so the photo returns if the route does. A photo on a stretch passing through a Private location shows nothing the route doesn't (FR-7.1).
 

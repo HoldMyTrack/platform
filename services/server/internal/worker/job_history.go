@@ -9,12 +9,12 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// jobHistoryRetention is how long a finished job is kept: the import history the Upload menu,
-// /sync and the apps' Sync history show (docs/SPEC.md FR-3.2), and every other kind's record. A
-// pending job is never removed.
-const jobHistoryRetention = 90 * 24 * time.Hour
+// jobHistoryRetention is how long a finished job is kept: an import's record, whose failure the
+// Upload menu lists until dismissed (docs/SPEC.md FR-3.2), and every other kind's. A pending job
+// is never removed.
+const jobHistoryRetention = 30 * 24 * time.Hour
 
-// jobHistoryInterval is how often sweepJobHistory runs; a day's lateness is nothing against 90.
+// jobHistoryInterval is how often sweepJobHistory runs; a day's lateness is nothing against 30.
 const jobHistoryInterval = 24 * time.Hour
 
 // jobHistoryBatch bounds one DELETE, so the first sweep over a long-grown table doesn't hold

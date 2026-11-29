@@ -192,7 +192,7 @@ flowchart LR
 
 **All three are idempotent on `(user_id, source, external_id)`**, under concurrent duplicates too. The check at receive time is a fast path; the guarantee is `idx_tracks_dedupe` plus the persist step's `ON CONFLICT DO NOTHING` (§4.1 step 6).
 
-**The import history is the `jobs` table** (`kind = 'ingest'`): every file and synced track is a job carrying its file name, source, state and error, so the Upload menu and `/sync`, which app releases from before Library open as Sync history, read one history with no uploads table (`imports.go`, `uploads.go`). A daily sweep deletes finished jobs 90 days after they finish (`worker/job_history.go`). `GET /v2/uploads/{external_id}` answers only from the caller's own jobs: an upload's id is its file's hash, which would otherwise tell anyone holding a file whether someone uploaded it. Clients refresh the map when an import finishes, not when its request returns, since the request only enqueued it.
+**The import history is the `jobs` table** (`kind = 'ingest'`): every file and synced track is a job carrying its file name, source, state and error, so the Upload menu reads imports with no uploads table (`imports.go`). A failed one stays listed until its `jobs.seen_at` is set by a dismissal. A daily sweep deletes finished jobs 30 days after they finish (`worker/job_history.go`). `GET /v2/uploads/{external_id}` answers only from the caller's own jobs: an upload's id is its file's hash, which would otherwise tell anyone holding a file whether someone uploaded it. Clients refresh the map when an import finishes, not when its request returns, since the request only enqueued it.
 
 #### 4.0.3 `POST /v2/sync/tracks`
 
@@ -585,7 +585,7 @@ The routes are under `/v2/photos` because the mux rejects `/v2/tracks/{id}/photo
 
 A request is an `exports` row and an `export` job, made under a lock on the `users` row, so repeated taps return the one being prepared. The worker's long lane builds it (§4.1). Each route is written from `DisplayedPoints` and each raw payload once. The email links to Settings, never to the archive. A part is served through `http.ServeContent`, so a Range request resumes it, to its account or to the holder of an export link: the Android app makes one per part for the system download manager, which would otherwise keep the session's token in a database outside the app. A link names one part and lasts a day, or until its export ends or the account's sign-ins are ended. The weekly limit counts from `users.last_export_ready_at`, stamped in the statement that marks an export ready, because a new request expires the earlier row and the sweep deletes it.
 
-### 4.30 Each track's own timezone (FR-3.8)
+### 4.30 Each track's own timezone (FR-3.7)
 
 **The track's zone, for labels and grouping alike.** The account's zone would show a 07:00 run in Tokyo at 18:00 the day before, and the viewing device's would group the same history differently on a laptop and a phone. Labels in one zone and grouping in another would put a row near midnight in a different day from its slider slot. A source's own offset is no substitute: GPX and TCX carry none, and an offset has no history. The polygons sit in PostGIS like the country outlines (§4.2.4), not in a Go library such as `tzf`, whose simplified copy would be a second geography. A track entirely inside a Private location still carries its zone, far coarser than the location it hides.
 

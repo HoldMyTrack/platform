@@ -2,8 +2,6 @@ package db
 
 import (
 	"context"
-	"io/fs"
-	"sort"
 	"strings"
 	"testing"
 
@@ -57,33 +55,7 @@ func TestMigrationRenamesStoredValues(t *testing.T) {
 	}
 	defer pool.Close()
 
-	// Every migration before 0057, recorded as Migrate records them.
-	entries, err := fs.ReadDir(migrationsFS, ".")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var names []string
-	for _, e := range entries {
-		if !e.IsDir() && strings.HasSuffix(e.Name(), ".sql") && e.Name() < "0057" {
-			names = append(names, e.Name())
-		}
-	}
-	sort.Strings(names)
-	if _, err := pool.Exec(ctx, `CREATE TABLE schema_migrations (filename TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`); err != nil {
-		t.Fatal(err)
-	}
-	for _, name := range names {
-		sql, err := migrationsFS.ReadFile(name)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := pool.Exec(ctx, string(sql)); err != nil {
-			t.Fatalf("%s: %v", name, err)
-		}
-		if _, err := pool.Exec(ctx, `INSERT INTO schema_migrations (filename) VALUES ($1)`, name); err != nil {
-			t.Fatal(err)
-		}
-	}
+	migrateBefore(t, pool, "0057")
 
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO users (id, email, password_hash, email_verified) VALUES ('00000000-0000-0000-0000-0000000000a1', 'mig@example.test', 'x', true);
