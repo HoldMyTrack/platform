@@ -89,9 +89,7 @@ func TestAccountFlow(t *testing.T) {
 	}
 	d.decode(d.do(account{}, "POST", "/v2/auth/login", map[string]any{"email": email, "password": password}), http.StatusOK, nil)
 
-	d.decode(d.do(account{}, "POST", "/v2/auth/forgot-password", map[string]any{"email": email}), http.StatusOK, nil)
-	token := d.mailedToken(email, "/reset")
-	d.decode(d.do(account{}, "POST", "/v2/auth/reset-password", map[string]any{"token": token, "password": "another long password"}), http.StatusOK, nil)
+	d.resetPassword(email, "another long password")
 	if rec := d.do(account{}, "POST", "/v2/auth/login", map[string]any{"email": email, "password": password}); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("old password after reset: %d", rec.Code)
 	}

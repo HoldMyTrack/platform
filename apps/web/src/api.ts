@@ -77,7 +77,7 @@ async function errorMessageFromResponse(res: Response, fallback: string): Promis
  *  for an empty string, never an absent field. `country` is an ISO 3166-1 alpha-2 code or
  *  `''`; the server derives `unitSystem` from it, metric when it's `''`. `avatarUrl` is already a
  *  full API path (`/v2/account/avatar?v=...`) — callers prefix `API_BASE_URL`. */
-export interface UserProfile {
+interface UserProfile {
   displayName: string;
   country: string;
   avatarUrl: string;
@@ -93,7 +93,7 @@ export interface UserProfile {
   fogWords: { region: string; county: string };
 }
 
-export interface AuthUser extends UserProfile {
+interface AuthUser extends UserProfile {
   email: string;
   /** docs/SPEC.md FR-1.8 — always `true` for a
    *  `DemoUser` (the gate never applies to one, so that type doesn't carry this field at all),
@@ -107,7 +107,7 @@ export interface AuthUser extends UserProfile {
  *  having no `email` field at all is what lets `'email' in user` narrow a SessionUser
  *  correctly with no separate discriminant tag needed — the rest of `UserProfile` is still
  *  real, though, since a demo account is a real row with real column defaults. */
-export interface DemoUser extends UserProfile {}
+interface DemoUser extends UserProfile {}
 
 /** What `getCurrentUser` can resolve to: a signed-in account or the demo. */
 export type SessionUser = AuthUser | DemoUser;

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"regexp"
 	"strings"
 	"sync"
@@ -68,7 +69,7 @@ func TestChangeEmailIsPendingUntilConfirmed(t *testing.T) {
 	before, _ := d.email(a)
 	target := "new-" + before
 
-	d.decode(d.do(a, http.MethodPatch, "/v2/auth/email", map[string]string{"email": target}), http.StatusOK, nil)
+	d.changeEmail(a, target)
 	if email, verified := d.email(a); email != before || !verified {
 		t.Fatalf("after change: email %q verified %v, want %q still verified", email, verified, before)
 	}
@@ -99,7 +100,7 @@ func TestVerificationCodeConfirmsOnlyItsOwnAddress(t *testing.T) {
 	}
 	oldCode := d.mailedCode(before)
 
-	d.decode(d.do(a, http.MethodPatch, "/v2/auth/email", map[string]string{"email": "other-" + before}), http.StatusOK, nil)
+	d.changeEmail(a, "other-"+before)
 	if status, _ := d.typeCode(a, oldCode); status != http.StatusBadRequest {
 		t.Fatalf("old code: status %d, want 400", status)
 	}
@@ -113,7 +114,7 @@ func TestChangeEmailToAnotherAccountsAddressIsRefused(t *testing.T) {
 	d.srv.mailer = &sentMail{}
 	a, b := d.newAccount(false), d.newAccount(false)
 	taken, _ := d.email(b)
-	rec := d.do(a, http.MethodPatch, "/v2/auth/email", map[string]string{"email": taken})
+	rec := d.form(a, "/verify-pending/email", url.Values{"email": {taken}})
 	if rec.Code != http.StatusConflict {
 		t.Fatalf("status %d, want 409", rec.Code)
 	}
@@ -195,8 +196,9 @@ func TestForgotPasswordAnswersBeforeMailing(t *testing.T) {
 	d.srv.mailer = mail
 	defer close(mail.release)
 
-	req := httptest.NewRequest(http.MethodPost, "/v2/auth/forgot-password", strings.NewReader(`{"email":"`+email+`"}`))
-	req.Header.Set("Content-Type", "application/json")
+	req := httptest.NewRequest(http.MethodPost, "/forgot", strings.NewReader(url.Values{"email": {email}}.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Origin", "https://app.example")
 	req.RemoteAddr = "198.51.100.31:4321" // the forgot-password limit is per address, and shared by the package's tests
 	rec := httptest.NewRecorder()
 	d.srv.ServeHTTP(rec, req) // returns only once the answer is complete
@@ -207,14 +209,5 @@ func TestForgotPasswordAnswersBeforeMailing(t *testing.T) {
 	case <-mail.begun:
 	case <-time.After(5 * time.Second):
 		t.Fatal("no reset mail went out after the answer")
-	}
-}
-
-// A link in an email sent before the email carried only its code goes where a new code is sent.
-func TestOldVerificationLinkGoesToVerifyPending(t *testing.T) {
-	d := newDBTest(t)
-	rec := d.do(account{}, http.MethodGet, "/verify?token=sent-before-the-deploy", nil)
-	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/verify-pending" {
-		t.Fatalf("old link: %d to %q, want a redirect to /verify-pending", rec.Code, rec.Header().Get("Location"))
 	}
 }

@@ -1,5 +1,8 @@
 package dev.holdmytrack.android.web
 
+import java.net.URI
+import java.net.URISyntaxException
+
 /**
  * Where a navigation in [WebPageFragment] goes, from the link's parts and the screen's state: the
  * decision half of its `route`, which acts on the answer. Both apps run
@@ -22,15 +25,28 @@ object WebRoute {
 
         /** The first run's save reached the map: the session is read before the map opens. */
         data object Onboarded : Route
-
-        /** Sync history's View on map. */
-        data class ViewOnMap(val track: String, val day: String) : Route
     }
 
     /**
-     * The route for a link of [scheme], [authority] and [path], with the map's [track] and [day]
-     * query parameters, against the API's [baseScheme] and [baseAuthority], on the screen showing
-     * [page]. [leaving] is whether an earlier navigation already sent the user elsewhere; [post]
+     * The route for [url] as the WebView hands it over, read into its scheme, authority (host and
+     * port, as written) and path against [base], the API's own URL; the query and fragment play
+     * no part. A URL that doesn't parse goes [Route.Outside], as another origin's does.
+     */
+    fun ofUrl(url: String, base: String, page: String, leaving: Boolean, onboarding: Boolean, post: Boolean): Route {
+        val link = parse(url) ?: return Route.Outside
+        val api = parse(base)
+        return of(link.scheme, link.authority, link.path, api?.scheme, api?.authority, page, leaving, onboarding, post)
+    }
+
+    private fun parse(url: String): URI? = try {
+        URI(url)
+    } catch (_: URISyntaxException) {
+        null
+    }
+
+    /**
+     * The route for a link of [scheme], [authority] and [path], against the API's [baseScheme] and
+     * [baseAuthority], on the screen showing [page]. [leaving] is whether an earlier navigation already sent the user elsewhere; [post]
      * is whether the navigation is a form's POST, which stays, since the server answers it with
      * a page or a redirect that is routed in turn.
      */
@@ -38,8 +54,6 @@ object WebRoute {
         scheme: String?,
         authority: String?,
         path: String?,
-        track: String?,
-        day: String?,
         baseScheme: String?,
         baseAuthority: String?,
         page: String,
@@ -54,11 +68,7 @@ object WebRoute {
         if (post) return Route.Stay
         return when (at) {
             "/signin", "/verify-pending" -> Route.Close
-            "/" -> when {
-                track != null && day != null -> Route.ViewOnMap(track, day)
-                onboarding -> Route.Onboarded
-                else -> Route.Close
-            }
+            "/" -> if (onboarding) Route.Onboarded else Route.Close
             else -> Route.Outside
         }
     }

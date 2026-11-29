@@ -25,10 +25,6 @@ paths:
     $ref: "paths/auth.yaml#/auth_me"
   /auth/demo:
     $ref: "paths/auth.yaml#/auth_demo"
-  /auth/forgot-password:
-    $ref: "paths/auth.yaml#/auth_forgot-password"
-  /auth/reset-password:
-    $ref: "paths/auth.yaml#/auth_reset-password"
   /auth/verify-code:
     $ref: "paths/auth.yaml#/auth_verify-code"
   /auth/providers:
@@ -57,8 +53,6 @@ paths:
     $ref: "paths/auth.yaml#/auth_handoff"
   /auth/resend-verification:
     $ref: "paths/auth.yaml#/auth_resend-verification"
-  /auth/email:
-    $ref: "paths/auth.yaml#/auth_email"
   /account:
     $ref: "paths/account.yaml#/account"
   /account/settings:
@@ -95,14 +89,8 @@ paths:
     $ref: "paths/tracks.yaml#/tracks_info"
   /tracks/pending:
     $ref: "paths/tracks.yaml#/tracks_pending"
-  /tracks/summary:
-    $ref: "paths/tracks.yaml#/tracks_summary"
   /tracks/histogram:
     $ref: "paths/tracks.yaml#/tracks_histogram"
-  /tracks/graph-stats:
-    $ref: "paths/tracks.yaml#/tracks_graph-stats"
-  /tracks/trends:
-    $ref: "paths/tracks.yaml#/tracks_trends"
   /tracks/{id}/route-metrics:
     $ref: "paths/tracks.yaml#/tracks_id_route-metrics"
   /tracks/{id}/route-points:

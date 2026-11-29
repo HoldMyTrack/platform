@@ -194,8 +194,8 @@ func profileHref(shade, bucket, place string) string {
 	return href
 }
 
-// statsOf is trackStats computed from daily totals instead of in SQL: the same four
-// numbers, since a day's bucket is exactly the day trackStats' queries group by.
+// statsOf is a year's four numbers from its local-day buckets, in date order: the tracks and
+// distance summed, the days counted, and the longest run of consecutive days.
 func statsOf(days []histogramBucket) trackStatsBlock {
 	var b trackStatsBlock
 	var run int64

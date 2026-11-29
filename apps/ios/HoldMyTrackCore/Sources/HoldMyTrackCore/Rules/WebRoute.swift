@@ -11,16 +11,14 @@ public enum WebRoute: Equatable, Sendable {
     case close
     /// The first run's save reached the map: the session is read before the map opens.
     case onboarded
-    /// A link to a track on the map, the web's Sync page's View on map.
-    case viewOnMap(track: String, day: String)
 
-    /// The route for a link of scheme, authority and path, with the map's track and day query
-    /// parameters, against the API's baseScheme and baseAuthority, on the screen showing page.
+    /// The route for a link of scheme, authority and path, against the API's baseScheme and
+    /// baseAuthority, on the screen showing page.
     /// leaving is whether an earlier navigation already sent the user elsewhere; post is whether
     /// the navigation is a form's POST, which stays, since the server answers it with a page or a
     /// redirect that is routed in turn.
     public static func of(
-        scheme: String?, authority: String?, path: String?, track: String?, day: String?,
+        scheme: String?, authority: String?, path: String?,
         baseScheme: String?, baseAuthority: String?, page: String, leaving: Bool, onboarding: Bool, post: Bool
     ) -> WebRoute {
         if scheme != baseScheme || authority != baseAuthority { return .outside }
@@ -30,9 +28,7 @@ public enum WebRoute: Equatable, Sendable {
         if post { return .stay }
         switch at {
         case "/signin", "/verify-pending": return .close
-        case "/":
-            if let track, let day { return .viewOnMap(track: track, day: day) }
-            return onboarding ? .onboarded : .close
+        case "/": return onboarding ? .onboarded : .close
         default: return .outside
         }
     }

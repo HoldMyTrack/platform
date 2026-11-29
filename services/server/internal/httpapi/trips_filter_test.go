@@ -60,12 +60,6 @@ func TestTripFilter(t *testing.T) {
 		}
 	}
 
-	var summary trackSummaryResponse
-	d.decode(d.do(me, "GET", "/v2/tracks/summary?trip="+trip.ID, nil), http.StatusOK, &summary)
-	if summary.Count != 2 || summary.DistanceMeters != 43000 {
-		t.Errorf("summary %+v, want the Trip's two tracks", summary)
-	}
-
 	days := func(query string) ([]string, string) {
 		t.Helper()
 		var resp trackHistogramResponse
@@ -117,7 +111,7 @@ func TestTripFilter(t *testing.T) {
 		t.Errorf("another account's Trip drew %d bytes", n)
 	}
 
-	for _, path := range []string{"/v2/tracks", "/v2/tracks/summary", "/v2/tracks/histogram?days=5&", "/tiles/v1/tracks/12/0/0.mvt"} {
+	for _, path := range []string{"/v2/tracks", "/v2/tracks/histogram?days=5&", "/tiles/v1/tracks/12/0/0.mvt"} {
 		sep := "?"
 		if path[len(path)-1] == '&' {
 			sep = ""

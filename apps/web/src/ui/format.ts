@@ -128,8 +128,8 @@ export function formatDuration(seconds: number | null): string {
 }
 
 /**
- * The range-summary numbers (§4.7's `GET /v2/tracks/summary`), rounded for a one-line
- * stats display. These are totals, so they are never null — a sum over no tracks is 0.
+ * A total distance, rounded for a one-line stats display: the Tracks panel's footer and
+ * Library's. A total is never null; a sum over no tracks is 0.
  *
  * Distance keeps one decimal below 10 (km or mi): rounding a real but small history to a
  * flat "0 km" reads as broken, where "0.5 km" reads as a short one.

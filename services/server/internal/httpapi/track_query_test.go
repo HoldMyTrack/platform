@@ -73,27 +73,6 @@ func TestDateWindow(t *testing.T) {
 	}
 }
 
-func TestGraphStatsYearAndTrendBucket(t *testing.T) {
-	now := time.Date(2026, 7, 1, 0, 0, 0, 0, time.UTC)
-	if y, err := graphStatsYear(query(t, ""), now); y != 2026 || err != nil {
-		t.Errorf("default year: %d %v", y, err)
-	}
-	if y, err := graphStatsYear(query(t, "year=2024"), now); y != 2024 || err != nil {
-		t.Errorf("year=2024: %d %v", y, err)
-	}
-	for _, bad := range []string{"year=0", "year=twenty"} {
-		if _, err := graphStatsYear(query(t, bad), now); err == nil {
-			t.Errorf("%s: parsed, want refused", bad)
-		}
-	}
-	for raw, want := range map[string]string{"": "week", "bucket=week": "week", "bucket=month": "month", "bucket=day": ""} {
-		got, err := trendBucket(query(t, raw))
-		if got != want || (err != nil) != (want == "") {
-			t.Errorf("%q: got %q %v, want %q", raw, got, err, want)
-		}
-	}
-}
-
 func TestPointSpeeds(t *testing.T) {
 	// About 111 m a step north, ten seconds apart, then a step in the same second.
 	lons := []float64{0, 0, 0, 0}

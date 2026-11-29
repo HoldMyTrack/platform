@@ -594,7 +594,7 @@ class ClientRulesTest {
             val link = input["link"]!!.jsonObject
             val base = input["base"]!!.jsonObject
             val route = WebRoute.of(
-                link.string("scheme"), link.string("authority"), link.string("path"), link.string("track"), link.string("day"),
+                link.string("scheme"), link.string("authority"), link.string("path"),
                 base.string("scheme"), base.string("authority"), input.string("page")!!,
                 input["leaving"]?.jsonPrimitive?.booleanOrNull == true, input["onboarding"]?.jsonPrimitive?.booleanOrNull == true,
                 input["post"]?.jsonPrimitive?.booleanOrNull == true,
@@ -605,9 +605,6 @@ class ClientRulesTest {
                 WebRoute.Route.Ignore -> JsonPrimitive("ignore")
                 WebRoute.Route.Close -> JsonPrimitive("close")
                 WebRoute.Route.Onboarded -> JsonPrimitive("onboarded")
-                is WebRoute.Route.ViewOnMap -> buildJsonObject {
-                    put("viewOnMap", buildJsonObject { put("track", route.track); put("day", route.day) })
-                }
             }
         },
         "layerLift" to { input -> JsonPrimitive(MapLayersDoc.needsLift(input.strings("current"), input.string("id")!!, input.strings("own").toSet())) },

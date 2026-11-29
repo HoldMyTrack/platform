@@ -56,43 +56,6 @@ auth_demo:
     responses:
       "201": { $ref: "../components/responses.yaml#/Session" }
       "429": { $ref: "../components/responses.yaml#/Error" }
-auth_forgot-password:
-  post:
-    summary: Email a password reset link, if the address has an account
-    description: The same answer whether or not it has one.
-    security: []
-    requestBody:
-      required: true
-      content:
-        application/json:
-          schema:
-            type: object
-            additionalProperties: false
-            required: [email]
-            properties:
-              email: { type: string }
-    responses:
-      "200": { $ref: "../components/responses.yaml#/Message" }
-      "400": { $ref: "../components/responses.yaml#/Error" }
-      "429": { $ref: "../components/responses.yaml#/Error" }
-auth_reset-password:
-  post:
-    summary: Set a new password with a reset link's token, ending every other session, and sign in
-    security: []
-    requestBody:
-      required: true
-      content:
-        application/json:
-          schema:
-            type: object
-            additionalProperties: false
-            required: [token, password]
-            properties:
-              token: { type: string }
-              password: { type: string }
-    responses:
-      "200": { $ref: "../components/responses.yaml#/Session" }
-      "400": { $ref: "../components/responses.yaml#/Error" }
 auth_verify-code:
   post:
     summary: Verify the caller's address with the 6-digit code from its newest verification email
@@ -321,27 +284,4 @@ auth_resend-verification:
       "200": { $ref: "../components/responses.yaml#/Message" }
       "400": { $ref: "../components/responses.yaml#/Error" }
       "401": { $ref: "../components/responses.yaml#/Unauthenticated" }
-      "429": { $ref: "../components/responses.yaml#/Error" }
-auth_email:
-  patch:
-    summary: Change the address of an account that isn't verified yet, and send it a new code
-    requestBody:
-      required: true
-      content:
-        application/json:
-          schema:
-            type: object
-            additionalProperties: false
-            required: [email]
-            properties:
-              email: { type: string }
-    responses:
-      "200":
-        description: The account as saved
-        content:
-          application/json:
-            schema: { $ref: "../components/schemas.yaml#/Account" }
-      "400": { $ref: "../components/responses.yaml#/Error" }
-      "401": { $ref: "../components/responses.yaml#/Unauthenticated" }
-      "409": { $ref: "../components/responses.yaml#/Error" }
       "429": { $ref: "../components/responses.yaml#/Error" }

@@ -8,9 +8,9 @@ import (
 	"go/parser"
 	"go/token"
 	"io"
-	"io/fs"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -89,35 +89,38 @@ func TestContractIsValid(t *testing.T) {
 func TestContractCoversEveryRoute(t *testing.T) {
 	registered := map[string]bool{}
 	fset := token.NewFileSet()
-	pkgs, err := parser.ParseDir(fset, ".", func(fi fs.FileInfo) bool {
-		return !strings.HasSuffix(fi.Name(), "_test.go")
-	}, 0)
+	names, err := filepath.Glob("*.go")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, pkg := range pkgs {
-		for _, file := range pkg.Files {
-			ast.Inspect(file, func(n ast.Node) bool {
-				call, ok := n.(*ast.CallExpr)
-				if !ok {
-					return true
-				}
-				if fn, ok := call.Fun.(*ast.Ident); !ok || fn.Name != "route" || len(call.Args) != 2 {
-					return true
-				}
-				var args [2]string
-				for i, arg := range call.Args {
-					lit, ok := arg.(*ast.BasicLit)
-					if !ok || lit.Kind != token.STRING {
-						t.Errorf("%s: route needs literal arguments to be checked against the contract", fset.Position(call.Pos()))
-						return true
-					}
-					args[i], _ = strconv.Unquote(lit.Value)
-				}
-				registered[args[0]+" "+args[1]] = true
-				return true
-			})
+	for _, name := range names {
+		if strings.HasSuffix(name, "_test.go") {
+			continue
 		}
+		file, err := parser.ParseFile(fset, name, nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ast.Inspect(file, func(n ast.Node) bool {
+			call, ok := n.(*ast.CallExpr)
+			if !ok {
+				return true
+			}
+			if fn, ok := call.Fun.(*ast.Ident); !ok || fn.Name != "route" || len(call.Args) != 2 {
+				return true
+			}
+			var args [2]string
+			for i, arg := range call.Args {
+				lit, ok := arg.(*ast.BasicLit)
+				if !ok || lit.Kind != token.STRING {
+					t.Errorf("%s: route needs literal arguments to be checked against the contract", fset.Position(call.Pos()))
+					return true
+				}
+				args[i], _ = strconv.Unquote(lit.Value)
+			}
+			registered[args[0]+" "+args[1]] = true
+			return true
+		})
 	}
 	if len(registered) == 0 {
 		t.Fatal("found no route calls")

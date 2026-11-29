@@ -15,3 +15,13 @@ GET /tracks the `bounds/types/items/` response's property `type` changed from `s
 # 2026-11: the import history list went with the Sync page. Only Android builds from before
 # Library read it, and MIN_ANDROID_BUILD lets in none of them; no iOS build reads it.
 GET /uploads api path removed without deprecation
+
+# 2026-11: endpoints no client calls. The web, deployed with the server, never called them, and
+# no Android or iOS build MIN_ANDROID_BUILD or MIN_IOS_BUILD lets in does; the web's own
+# /forgot, /reset and /verify-pending forms do what the three auth ones did.
+PATCH /auth/email api path removed without deprecation
+POST /auth/forgot-password api path removed without deprecation
+POST /auth/reset-password api path removed without deprecation
+GET /tracks/summary api path removed without deprecation
+GET /tracks/graph-stats api path removed without deprecation
+GET /tracks/trends api path removed without deprecation

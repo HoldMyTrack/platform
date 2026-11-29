@@ -38,7 +38,7 @@ export function infoShowsBands(target: ReadonlySet<string>, focused: string | nu
 }
 
 /** How long a changed target waits, with no further change, before Info reads it. */
-export const INFO_FOLLOW_DELAY_MS = 400;
+const INFO_FOLLOW_DELAY_MS = 400;
 
 /** How long Info waits before reading its target, given the target it last read ([readKey], null
  *  before its first read): the first read goes at once, and a later one waits for the clicks to

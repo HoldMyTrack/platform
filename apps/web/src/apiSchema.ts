@@ -183,81 +183,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/auth/forgot-password": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Email a password reset link, if the address has an account
-         * @description The same answer whether or not it has one.
-         */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        email: string;
-                    };
-                };
-            };
-            responses: {
-                200: components["responses"]["Message"];
-                400: components["responses"]["Error"];
-                429: components["responses"]["Error"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/auth/reset-password": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Set a new password with a reset link's token, ending every other session, and sign in */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        token: string;
-                        password: string;
-                    };
-                };
-            };
-            responses: {
-                200: components["responses"]["Session"];
-                400: components["responses"]["Error"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/auth/verify-code": {
         parameters: {
             query?: never;
@@ -803,52 +728,6 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
-        trace?: never;
-    };
-    "/auth/email": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Change the address of an account that isn't verified yet, and send it a new code */
-        patch: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        email: string;
-                    };
-                };
-            };
-            responses: {
-                /** @description The account as saved */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Account"];
-                    };
-                };
-                400: components["responses"]["Error"];
-                401: components["responses"]["Unauthenticated"];
-                409: components["responses"]["Error"];
-                429: components["responses"]["Error"];
-            };
-        };
         trace?: never;
     };
     "/account": {
@@ -2000,60 +1879,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/tracks/summary": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Totals over the tracks the filter selects */
-        get: {
-            parameters: {
-                query?: {
-                    /** @description Local start date, inclusive. */
-                    from?: components["parameters"]["FilterFrom"];
-                    /** @description Local start date, inclusive. */
-                    to?: components["parameters"]["FilterTo"];
-                    /** @description Comma-separated track types. */
-                    types?: components["parameters"]["FilterTypes"];
-                    /** @description One Trip's tracks only. */
-                    trip?: components["parameters"]["FilterTrip"];
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description The totals */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            count: number;
-                            distance_meters: number;
-                            /** @description Moving time, or elapsed where a track has none, as every other total counts it. */
-                            duration_seconds: number;
-                            elevation_gain_m: number;
-                        };
-                    };
-                };
-                400: components["responses"]["Error"];
-                401: components["responses"]["Unauthenticated"];
-                403: components["responses"]["NotVerified"];
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/tracks/histogram": {
         parameters: {
             query?: never;
@@ -2109,112 +1934,6 @@ export interface paths {
                              * @description The local day of the first track at all (in the Trip, with trip); missing when there is none.
                              */
                             earliest?: string;
-                        };
-                    };
-                };
-                400: components["responses"]["Error"];
-                401: components["responses"]["Unauthenticated"];
-                403: components["responses"]["NotVerified"];
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/tracks/graph-stats": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The track graph's cards, for one year and for all time */
-        get: {
-            parameters: {
-                query?: {
-                    /** @description Defaults to the current year in the account's zone. */
-                    year?: number;
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description The statistics */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            year: number;
-                            year_stats: components["schemas"]["TrackStatsBlock"];
-                            all_time: components["schemas"]["TrackStatsBlock"];
-                        };
-                    };
-                };
-                400: components["responses"]["Error"];
-                401: components["responses"]["Unauthenticated"];
-                403: components["responses"]["NotVerified"];
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/tracks/trends": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Totals per week or month, every period in the window included */
-        get: {
-            parameters: {
-                query?: {
-                    bucket?: "week" | "month";
-                    /** @description Local date, inclusive; defaults to 12 months before to. */
-                    from?: string;
-                    /** @description Local date, inclusive; defaults to today. */
-                    to?: string;
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description The periods, oldest first */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            /** @enum {string} */
-                            bucket: "week" | "month";
-                            /** Format: date */
-                            from: string;
-                            /** Format: date */
-                            to: string;
-                            periods: {
-                                /** Format: date */
-                                period_start: string;
-                                count: number;
-                                distance_meters: number;
-                                moving_seconds: number;
-                                elevation_gain_m: number;
-                            }[];
                         };
                     };
                 };
@@ -4270,12 +3989,6 @@ export interface components {
                 name: string;
             }[];
         };
-        TrackStatsBlock: {
-            count: number;
-            distance_meters: number;
-            active_days: number;
-            longest_streak_days: number;
-        };
         /** @description Points are addressed by their timestamp, in unix milliseconds. */
         RouteEdit: {
             /** @description [first, last]: only the points in this range are kept. */
@@ -4602,6 +4315,14 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
+        /** @description A redirect */
+        Redirect: {
+            headers: {
+                Location?: string;
+                [name: string]: unknown;
+            };
+            content?: never;
+        };
         /** @description A message to show the user */
         Message: {
             headers: {
@@ -4612,14 +4333,6 @@ export interface components {
                     message: string;
                 };
             };
-        };
-        /** @description A redirect */
-        Redirect: {
-            headers: {
-                Location?: string;
-                [name: string]: unknown;
-            };
-            content?: never;
         };
         /** @description The account's email isn't verified yet, or it is the read-only demo */
         Forbidden: {

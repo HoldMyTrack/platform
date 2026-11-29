@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"strings"
 	"testing"
@@ -194,6 +195,49 @@ func (d *dbTest) send(as account, method, path, contentType string, body []byte)
 	d.srv.ServeHTTP(rec, req)
 	checkContract(d.t, req, body, rec)
 	return rec
+}
+
+// form posts one of the site's own forms to path as as (the zero account is signed out), from
+// its own origin and with the session as the cookie a browser holds.
+func (d *dbTest) form(as account, path string, fields url.Values) *httptest.ResponseRecorder {
+	d.t.Helper()
+	req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(fields.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Origin", "https://app.example")
+	if as.session != "" {
+		req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: as.session})
+	}
+	rec := httptest.NewRecorder()
+	d.srv.ServeHTTP(rec, req)
+	return rec
+}
+
+// changeEmail asks, from /verify-pending, for as's address to become email.
+func (d *dbTest) changeEmail(as account, email string) {
+	d.t.Helper()
+	if rec := d.form(as, "/verify-pending/email", url.Values{"email": {email}}); rec.Code != http.StatusSeeOther {
+		d.t.Fatalf("change email: status %d, want 303: %s", rec.Code, strings.TrimSpace(rec.Body.String()))
+	}
+}
+
+// resetPassword asks /forgot for a reset link to email and sets password through it, returning
+// the session /reset starts.
+func (d *dbTest) resetPassword(email, password string) string {
+	d.t.Helper()
+	if rec := d.form(account{}, "/forgot", url.Values{"email": {email}}); rec.Code != http.StatusOK {
+		d.t.Fatalf("forgot: status %d, want 200", rec.Code)
+	}
+	rec := d.form(account{}, "/reset", url.Values{"token": {d.mailedToken(email, "/reset")}, "password": {password}})
+	if rec.Code != http.StatusSeeOther {
+		d.t.Fatalf("reset: status %d, want 303: %s", rec.Code, strings.TrimSpace(rec.Body.String()))
+	}
+	for _, c := range rec.Result().Cookies() {
+		if c.Name == sessionCookieName {
+			return c.Value
+		}
+	}
+	d.t.Fatal("reset started no session")
+	return ""
 }
 
 // decode reads rec's JSON body into v, failing the test on a status other than want.

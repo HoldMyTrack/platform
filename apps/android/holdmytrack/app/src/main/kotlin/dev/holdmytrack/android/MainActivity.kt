@@ -446,7 +446,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         /** Opens the map on [trackId], on [day] (`YYYY-MM-DD`, its local date where it was
-         *  recorded) — the sync history's View on map. Clears whatever is over an existing map,
+         *  recorded): View on map, from Library or a Sync row. Clears whatever is over an existing map,
          *  which then selects it. */
         fun viewOnMap(context: Context, trackId: String, day: String) {
             context.startActivity(

@@ -4,6 +4,10 @@
 
 ## 1. App shell and navigation
 
+### 1.3 Tabs
+
+**View on map**, from Library and a Sync row, moves the tab bar to Tracks, and `MapViewController.viewOnMap` focuses the track once the next list holds it, applying its day as the range first when it's outside it.
+
 ### 1.4 The web's pages in a web view
 
 Settings, Track graph & trends and About are the server's pages in `WebPageViewController` (ADR-0042); how the server renders a page for the app is root `docs/IMPLEMENTATION.md` §4.19.
@@ -12,7 +16,6 @@ Settings, Track graph & trends and About are the server's pages in `WebPageViewC
 - **`route` acts on where a navigation goes**, decided by the shared `webPageRoute` rule (`WebPageSession.route` reads a URL into its parts, the port in the authority). It runs in `decidePolicyFor`, told whether the navigation is a POST, and again on a server redirect. A form the server refuses, answering with the page at the form's path, stays in the page; first-run Settings' save, redirecting to `/`, reaches `AppFlow.check` and so the map.
 - **The account is read again when a page is left, when its own form's answer loads, and as You shows** (`AppFlow.refreshAccount`, `YouRefresh`; a page popped back to You leaves it to You), since Settings can change the units, name or Country; the map and the You tab hear `AppFlow.accountChanged`. Left means Back, dismissed or another tab picked (`WebPageExit`), and only a left page reloads on return: a screen the page opened over itself, such as the avatar's photo picker, is neither. The answer's read catches a save that lands after a quick tab switch. An answer that lands after a sign-out is dropped, or it would put the last account under the next session. The app's language is iOS's per-app setting (`ARCHITECTURE.md` §1, D11), which the page doesn't change.
 - **The avatar is shrunk in the page** (`AvatarScript`): iOS hands the picked file to the page itself, and the app's own hook for that (`runOpenPanel`) needs iOS 18.4. The script runs ahead of the page's listener, which submits the form.
-- **View on map** is a link to `/` with the track's id and day: the tab bar moves to Tracks and `MapViewController.viewOnMap` focuses the track once the next list holds it, applying its day as the range first when it's outside it.
 
 ## 2. Session and auth
 

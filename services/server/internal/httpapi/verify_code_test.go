@@ -13,6 +13,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/HoldMyTrack/platform/services/server/internal/i18n"
 )
 
 func TestNormalizeVerificationCode(t *testing.T) {
@@ -199,7 +201,7 @@ func TestVerificationCodeForAnAddressTakenMeanwhile(t *testing.T) {
 	d := newDBTest(t)
 	a, email := d.unverifiedWithCode()
 	target := "taken-" + email
-	d.decode(d.do(a, http.MethodPatch, "/v2/auth/email", map[string]string{"email": target}), http.StatusOK, nil)
+	d.changeEmail(a, target)
 	code := d.mailedCode(target)
 	other := d.newAccount(false)
 	if _, err := d.pool.Exec(context.Background(), `UPDATE users SET email = $2 WHERE id = $1`, other.id, target); err != nil {
@@ -266,12 +268,11 @@ func TestAddressChangeToAnAddressPendingElsewhere(t *testing.T) {
 	d := newDBTest(t)
 	a, email := d.unverifiedWithCode()
 	target := "pending-" + email
-	d.decode(d.do(a, http.MethodPatch, "/v2/auth/email", map[string]string{"email": target}), http.StatusOK, nil)
+	d.changeEmail(a, target)
 	b, _ := d.unverifiedWithCode()
-	var body struct{ Error string }
-	d.decode(d.do(b, http.MethodPatch, "/v2/auth/email", map[string]string{"email": target}), http.StatusConflict, &body)
-	if body.Error != "email_pending" {
-		t.Errorf("error %q, want email_pending", body.Error)
+	rec := d.form(b, "/verify-pending/email", url.Values{"email": {target}})
+	if want := i18n.Get("en").T("error.email_pending"); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), want) {
+		t.Errorf("status %d, want 409 saying %q", rec.Code, want)
 	}
 }
 

@@ -12,12 +12,12 @@ export interface Searchable {
 
 /** Case- and accent-insensitive, so "aland" finds "Åland Islands" and "sao" finds "São Paulo":
  *  every nonspacing mark goes, as on Android and iOS (testdata/client-rules/type-search.json). */
-export function fold(s: string): string {
+function fold(s: string): string {
   return s.toLowerCase().normalize('NFD').replace(/\p{Mn}/gu, '');
 }
 
 /** A string's length as the server counts it, in code points. */
-export function codePoints(s: string): number {
+function codePoints(s: string): number {
   return [...s].length;
 }
 
@@ -25,7 +25,7 @@ export function codePoints(s: string): number {
  *  whole label ("walk" → Walk, before Dog Walk) — then labels with a word starting with the
  *  query, then anything containing it; the caller's own order is kept within each rank. A row's
  *  detail (a type's count) is never searched. */
-export function search<T extends Searchable>(options: T[], query: string): T[] {
+function search<T extends Searchable>(options: T[], query: string): T[] {
   const q = fold(trimWhiteSpace(query));
   const ranked: T[][] = [[], [], []];
   for (const o of options) {
@@ -56,16 +56,27 @@ export function typeOptions(current: string, known: { type: string; count: numbe
   return !current || known.some((k) => k.type === current) ? known : [{ type: current, count: 0 }, ...known];
 }
 
+/** A Type picker row's search terms beyond its label: its raw value. */
+export function typeKeywords(value: string): string[] {
+  return [fold(value)];
+}
+
+/** Whether the Type picker offers text as a new type: at most maxLength code points. */
+export function canAddType(text: string, maxLength: number): boolean {
+  return codePoints(text) <= maxLength;
+}
+
 /** The Type picker's search (testdata/client-rules/type-search.json): the values shown, and the
- *  text offered as a new type, if any. */
+ *  text offered as a new type, if any. TrackTypePicker builds its rows with the same
+ *  typeKeywords and canAddType. */
 export function typeSearch(
   options: { value: string; label: string }[],
   query: string,
   maxLength: number,
 ): { shown: string[]; add: string | null } {
-  const rows = options.map((o) => ({ ...o, keywords: [fold(o.value)], added: false }));
+  const rows = options.map((o) => ({ ...o, keywords: typeKeywords(o.value), added: false }));
   const shown = searchRows(rows, query, (text) =>
-    codePoints(text) > maxLength ? null : { value: text, label: text, keywords: [], added: true },
+    canAddType(text, maxLength) ? { value: text, label: text, keywords: [], added: true } : null,
   );
   return { shown: shown.filter((r) => !r.added).map((r) => r.value), add: shown.find((r) => r.added)?.value ?? null };
 }

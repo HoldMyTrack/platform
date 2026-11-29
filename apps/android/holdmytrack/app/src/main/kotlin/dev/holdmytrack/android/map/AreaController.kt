@@ -247,7 +247,7 @@ class AreaController(
     // View on map and Trips.
 
     /**
-     * A Sync history row's View on map: the track selected. Not listed, Dates become its [day]
+     * View on map: the track selected. Not listed, Dates become its [day]
      * (its local date where it was recorded), which flies the camera there, and the selection
      * waits for that list.
      */

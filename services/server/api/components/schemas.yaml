@@ -243,15 +243,6 @@ UploadResult:
       type: string
       description: The file's SHA-256, what GET /uploads/{external_id} takes.
     filename: { type: string }
-TrackStatsBlock:
-  type: object
-  required: [count, distance_meters, active_days, longest_streak_days]
-  additionalProperties: false
-  properties:
-    count: { type: integer }
-    distance_meters: { type: number }
-    active_days: { type: integer }
-    longest_streak_days: { type: integer }
 RouteEdit:
   type: object
   description: Points are addressed by their timestamp, in unix milliseconds.

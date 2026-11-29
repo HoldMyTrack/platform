@@ -24,7 +24,6 @@ public enum PhotoZoom {
         }
     }
 
-    public static let fitView = View(scale: 1, x: 0, y: 0)
     /// Past this the 2048 px stored copy is only blur on a typical screen.
     public static let maxScale = 8.0
     /// One press of + or −.
@@ -62,7 +61,8 @@ public enum PhotoZoom {
     }
 
     private static func clamp(_ value: Double, _ limit: Double) -> Double {
-        // + 0 turns a -0 into 0, so a view that hasn't moved compares equal to fitView.
+        // + 0 turns a -0 into 0, so a view that hasn't moved compares equal to the fitted one,
+        // View(scale: 1, x: 0, y: 0).
         min(max(value, -limit), limit) + 0
     }
 }
