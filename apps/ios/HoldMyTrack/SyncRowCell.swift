@@ -19,6 +19,8 @@ final class SyncRowCell: UITableViewCell {
         let hidden: Bool
         /// Edit and Delete: on the phone and not being sent (SyncList.canEdit).
         let editable: Bool
+        /// A workout from Apple Health, not a recording.
+        let workout: Bool
         /// How many tracks cover the same time: other rows, and the account's track it overlaps.
         let similar: Int
         /// Picked out on the map.
@@ -97,6 +99,7 @@ final class SyncRowCell: UITableViewCell {
         contentView.backgroundColor = row.highlighted ? UIColor(resource: .surfaceTint) : .clear
         if row.highlighted { accessibilityTraits.insert(.selected) } else { accessibilityTraits.remove(.selected) }
         title.text = row.title
+        accessibilityIdentifier = row.workout ? "workoutRow" : "recordingRow"
         meta.text = row.meta
         note.text = row.note
         note.isHidden = row.note == nil

@@ -14252,24 +14252,6 @@
         }
       }
     },
-    "sync.healthOn" : {
-      "comment" : "Sync: Apple Health is on and can be read.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apple Health is on."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "«Здоровье» включено."
-          }
-        }
-      }
-    },
     "sync.healthSetup" : {
       "comment" : "Sync: Apple Health is on and Health's sheet hasn't been answered.",
       "extractionState" : "manual",
@@ -14284,6 +14266,132 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "«Здоровье» нужно донастроить, прежде чем его тренировки появятся здесь."
+          }
+        }
+      }
+    },
+    "sync.healthRefresh" : {
+      "comment" : "Sync: the button that reads Apple Health now.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read Apple Health again"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Прочитать «Здоровье» ещё раз"
+          }
+        }
+      }
+    },
+    "sync.healthReading" : {
+      "comment" : "Sync: Apple Health is being read.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reading Apple Health…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Читаем «Здоровье»…"
+          }
+        }
+      }
+    },
+    "sync.healthRead" : {
+      "comment" : "Sync: when Apple Health was last read, as in \"5 minutes ago\".",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Health · read %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Здоровье» · прочитано %@"
+          }
+        }
+      }
+    },
+    "sync.healthNotRead" : {
+      "comment" : "Sync: Apple Health hasn't been read yet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Health · not read yet"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Здоровье» · ещё не прочитано"
+          }
+        }
+      }
+    },
+    "sync.healthFailed" : {
+      "comment" : "Sync: reading Apple Health failed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Health couldn't be read. Try again with the phone unlocked."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось прочитать «Здоровье». Попробуйте ещё раз, разблокировав телефон."
+          }
+        }
+      }
+    },
+    "sync.fromHealth" : {
+      "comment" : "Sync: a row that is a workout from Apple Health.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From Apple Health"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Из «Здоровья»"
+          }
+        }
+      }
+    },
+    "sync.listEmptyHealth" : {
+      "comment" : "Sync: nothing on the phone or in Apple Health to send.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing waiting. Recordings and Apple Health's workouts with a route show up here until they're on your map."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ничего не ждёт. Записи и тренировки с маршрутом из «Здоровья» остаются здесь, пока не попадут на карту."
           }
         }
       }

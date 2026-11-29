@@ -39,6 +39,50 @@ enum HealthKitAccess {
         HealthAccess.readiness(available: available, on: source.on, asked: source.on ? await asked() : false)
     }
 
+    /// Every workout started in the last 90 days with a route, as Sync rows (HealthSync.row),
+    /// newest first. Only while Sync shows: the caller cancels it when Sync goes.
+    static func readWorkouts(now: Date = Date()) async throws -> [RecordedTrack] {
+        let since = HKQuery.predicateForSamples(withStart: now.addingTimeInterval(-HealthSync.window), end: nil)
+        let newest = [NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: false)]
+        let workouts = try await samples(HKObjectType.workoutType(), since, sort: newest).compactMap { $0 as? HKWorkout }
+        var rows: [RecordedTrack] = []
+        for workout in workouts {
+            try Task.checkCancellation()
+            var routes: [[RecordedPoint]] = []
+            for case let route as HKWorkoutRoute in try await samples(HKSeriesType.workoutRoute(), HKQuery.predicateForObjects(from: workout)) {
+                routes.append(try await fixes(route))
+            }
+            if let row = HealthSync.row(id: workout.uuid.uuidString, type: workout.workoutActivityType, start: workout.startDate,
+                                        end: workout.endDate, duration: workout.duration, routes: routes, now: now) {
+                rows.append(row)
+            }
+        }
+        return rows
+    }
+
+    private static func samples(_ type: HKSampleType, _ predicate: NSPredicate, sort: [NSSortDescriptor]? = nil) async throws -> [HKSample] {
+        try await withCheckedThrowingContinuation { done in
+            store.execute(HKSampleQuery(sampleType: type, predicate: predicate, limit: HKObjectQueryNoLimit, sortDescriptors: sort) { _, found, error in
+                if let error { done.resume(throwing: error) } else { done.resume(returning: found ?? []) }
+            })
+        }
+    }
+
+    /// A route's fixes, which HealthKit hands over in batches; elevation only where one was measured.
+    private static func fixes(_ route: HKWorkoutRoute) async throws -> [RecordedPoint] {
+        try await withCheckedThrowingContinuation { done in
+            var points: [RecordedPoint] = []
+            store.execute(HKWorkoutRouteQuery(route: route) { _, batch, finished, error in
+                if let error { return done.resume(throwing: error) }
+                points += (batch ?? []).map {
+                    RecordedPoint(lat: $0.coordinate.latitude, lon: $0.coordinate.longitude,
+                                  ele: $0.verticalAccuracy >= 0 ? $0.altitude : nil, time: $0.timestamp)
+                }
+                if finished { done.resume(returning: points) }
+            })
+        }
+    }
+
     /// The Health app, where access is changed. iOS opens no page of an app's Health access.
     static func openHealth() {
         if let url = URL(string: "x-apple-health://") { UIApplication.shared.open(url) }

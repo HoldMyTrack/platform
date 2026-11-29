@@ -77,7 +77,12 @@ extension APIClient {
 
     /// Which of ids the account has, and which of those are still being processed.
     public func knownRecordings(_ ids: [String]) async throws -> (known: Set<String>, processing: Set<String>) {
-        let json: SyncKnownJSON = try decode(try await send("POST", "v2/sync/known", body: SyncKnownRequestJSON(source: RecordingSync.source, externalIDs: ids)))
+        try await known(source: RecordingSync.source, ids)
+    }
+
+    /// Which of ids, sent under source, the account has, and which of those are still being processed.
+    public func known(source: String, _ ids: [String]) async throws -> (known: Set<String>, processing: Set<String>) {
+        let json: SyncKnownJSON = try decode(try await send("POST", "v2/sync/known", body: SyncKnownRequestJSON(source: source, externalIDs: ids)))
         return (Set(json.known), Set(json.processing))
     }
 }

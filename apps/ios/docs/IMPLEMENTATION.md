@@ -108,6 +108,12 @@ The web's design (root `docs/IMPLEMENTATION.md` §4.3.3), drawn by MapLibre's sn
 - **Only a Debug build offers it** (`HealthKitAccess.offered`) until its workouts are sent (`apps/ios/docs/ROADMAP.md` 7c.3): a release would otherwise ask for access and read nothing, and the privacy policy says it reads nothing.
 - **The switch is the app's** (`HealthSource`, ADR-0039), in the account's recordings folder, so Delete account's wipe of that folder takes it too.
 
+### 4.2 Load
+
+- **`WorkoutsSync` is the only place HealthKit is read**, for the Sync panel while it shows: it stops on the panel's stop and when the app goes to the background. It reads 90 days of workouts and each one's routes, asks `POST /v2/sync/known` which UUIDs the account has (root `docs/IMPLEMENTATION.md` §4.0.3), and replaces the kept read whole. A read cancelled or failed keeps the last one; one that finishes after the switch changed, which Apple Health access does over Sync while a read runs, is dropped, or switching off would be undone.
+- **A workout is a `RecordedTrack` with `source` `healthkit`**, so the list, the lines, the overlap hint and the hidden set serve both kinds of row. Its points are the route simplified for drawing, with `pointCount` the route's; sending reads the route again by UUID. `SyncList.canEdit` keeps Edit, Delete and Download GPX to recordings, and `RecordingSends` is handed recordings only.
+- **A workout's routes are joined**: a pause splits a workout's route into several `HKWorkoutRoute` samples, as the seeder's `ride-two-routes` case shows. The row's distance leaves out the gap between them; the line drawn bridges it, as the server's track will.
+
 ### 4.4 File upload
 
 **Each accepted file is followed by its own id** (`Uploads.watch`, `GET /v2/uploads/{external_id}`) until it's no longer processing, and one that lands posts `Uploads.landed`, which the map hears to catch up (`MapViewController.importLanded`). Not by the count of imports running: that counts every source on the account, so a web import starting as the phone's ends would hide it. The reads pause while the app is away.
