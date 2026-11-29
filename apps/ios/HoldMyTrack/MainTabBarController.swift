@@ -73,6 +73,7 @@ final class MainTabBarController: UITabBarController, UITabBarControllerDelegate
             switch event {
             case .library: libraryHost?.switchTo(.library)
             case .upload: self.presentUpload()
+            case .healthAccess: self.presentHealthAccess()
             case .lines(let tracks, let highlight):
                 map?.drawSyncLines(tracks, highlight: highlight)
             case .frame(let box):
@@ -480,6 +481,16 @@ final class MainTabBarController: UITabBarController, UITabBarControllerDelegate
         }
         Uploads.shared.share(files)
         presentUpload()
+    }
+
+    /// Apple Health access over Sync; Sync reads where it stands again when it closes.
+    private func presentHealthAccess() {
+        whenFree { [weak self] top in
+            guard let self else { return }
+            top.present(HealthAccessViewController.sheet(api: self.flow.api, account: self.account, store: RecordingController.defaultStore) { [weak self] in
+                self?.map.syncPanel?.renderHealth()
+            }, animated: true)
+        }
     }
 
     /// Upload as a sheet over what shows, unless it's up already anywhere in what's presented,

@@ -75,6 +75,24 @@
         }
       }
     },
+    "NSHealthShareUsageDescription" : {
+      "comment" : "The Apple Health access sheet's explanation, shown when Apple Health is switched on.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HoldMyTrack reads your workouts and their routes to add the outdoor ones to your map. It reads no heart rate or other health data, and writes nothing."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HoldMyTrack читает ваши тренировки и их маршруты, чтобы добавить тренировки на улице на вашу карту. Он не читает ни пульс, ни другие данные о здоровье и ничего не записывает."
+          }
+        }
+      }
+    },
     "NSLocationWhenInUseUsageDescription" : {
       "comment" : "The location permission prompt, shown on the first Find my location or capture.",
       "extractionState" : "manual",

@@ -15,6 +15,8 @@ final class SyncPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
         case library
         /// Upload, over Sync as a sheet.
         case upload
+        /// Apple Health access, over Sync as a sheet.
+        case healthAccess
         /// A row hidden or back: said over the map, with Undo.
         case hid(String, undo: () -> Void)
         /// The rows to draw on the map, highlight picked out.
@@ -42,6 +44,9 @@ final class SyncPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
     private let unsentLine = Controls.label("", font: Typeface.sans(DesignTokens.Text.md, weight: DesignTokens.Weight.semibold, relativeTo: .body), color: UIColor(resource: .ink))
     private let retry = Controls.iconButton(UIImage(resource: .refreshCw), label: String(localized: "sync.retry", defaultValue: "Send recordings again", comment: "Sync: the button that sends the recordings not sent yet now."), id: "syncRetry")
     private let bar: UIStackView
+    /// Apple Health's state and the way to its access screen (HealthAccessViewController).
+    private let healthLine = Controls.body()
+    private let healthRow: UIStackView
 
     private var showing = false
     private var types: Set<String> = []
@@ -86,6 +91,15 @@ final class SyncPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
         retry.setContentHuggingPriority(.required, for: .horizontal)
         bar = UIStackView(arrangedSubviews: [unsentLine, retry])
         bar.alignment = .center
+        healthLine.numberOfLines = 0
+        healthLine.accessibilityIdentifier = "syncHealthLine"
+        let healthAccess = Controls.textButton(HealthAccessViewController.screenTitle, id: "syncHealthAccess")
+        healthAccess.contentHorizontalAlignment = .leading
+        healthRow = UIStackView(arrangedSubviews: [healthLine, healthAccess])
+        healthRow.axis = .vertical
+        healthRow.alignment = .leading
+        // Hidden where the access screen would only say why nothing can sync.
+        healthRow.isHidden = !HealthKitAccess.offered || HealthAccess.block(isDemo: account.isDemo, emailVerified: account.emailVerified) != nil
         super.init()
         head.axis = .vertical
         head.spacing = DesignTokens.Space.s8
@@ -113,7 +127,9 @@ final class SyncPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
         let title = UIStackView(arrangedSubviews: [back, UIView(), upload])
         title.alignment = .center
         head.addArrangedSubview(title)
+        head.addArrangedSubview(healthRow)
         head.addArrangedSubview(bar)
+        healthAccess.addAction(UIAction { [weak self] _ in self?.onEvent?(.healthAccess) }, for: .primaryActionTriggered)
         retry.addAction(UIAction { [weak self] _ in self?.retryAll() }, for: .primaryActionTriggered)
 
         table.dataSource = self
@@ -143,6 +159,10 @@ final class SyncPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
         NotificationCenter.default.addObserver(forName: TrackTypes.changed, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.render() }
         }
+        // Access may have changed in the Health app.
+        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.renderHealth() }
+        }
     }
 
     // MARK: Showing
@@ -161,6 +181,25 @@ final class SyncPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
         failedLines = []
         takeFailed()
         render()
+        renderHealth()
+    }
+
+    /// Where Apple Health stands, under the head; read again when its access screen closes.
+    func renderHealth() {
+        guard showing, !healthRow.isHidden else { return }
+        let key = AccountKey.of(email: account.email, isDemo: account.isDemo)
+        Task { [weak self] in
+            let readiness = await HealthKitAccess.readiness(RecordingController.defaultStore.healthSource(account: key))
+            guard let self else { return }
+            self.healthLine.text = switch readiness {
+            case .unavailable: String(localized: "health.unavailableStatus")
+            case .off: String(localized: "sync.healthOff", defaultValue: "Apple Health is off. Turn it on in Apple Health access to list its workouts here.",
+                              comment: "Sync: Apple Health's switch is off.")
+            case .notAsked: String(localized: "sync.healthSetup", defaultValue: "Apple Health needs one more step before its workouts can be listed.",
+                                   comment: "Sync: Apple Health is on and Health's sheet hasn't been answered.")
+            case .asked: String(localized: "sync.healthOn", defaultValue: "Apple Health is on.", comment: "Sync: Apple Health is on and can be read.")
+            }
+        }
     }
 
     func stop() {

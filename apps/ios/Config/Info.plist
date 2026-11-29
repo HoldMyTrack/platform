@@ -120,6 +120,8 @@
 	<array>
 		<string>location</string>
 	</array>
+	<key>NSHealthShareUsageDescription</key>
+	<string>HoldMyTrack reads your workouts and their routes to add the outdoor ones to your map. It reads no heart rate or other health data, and writes nothing.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>HoldMyTrack shows where you are on the map when you tap Find my location, records the tracks you start with the record button, and checks you're inside a place you capture.</string>
 	<key>NSLocationTemporaryUsageDescriptionDictionary</key>
