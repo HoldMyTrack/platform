@@ -92,8 +92,8 @@ final class SignInViewController: UIViewController, ASWebAuthenticationPresentat
             let box = UIStackView(arrangedSubviews: [label])
             box.isLayoutMarginsRelativeArrangement = true
             box.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 10, leading: 12, bottom: 10, trailing: 12)
-            box.backgroundColor = UIColor(resource: .noticeBg)
-            box.layer.cornerRadius = DesignTokens.Radius.md
+            box.backgroundColor = Controls.noticeFill
+            box.layer.cornerRadius = DesignTokens.Radius.sm
             top.append(box)
         }
         let card = Controls.column(top + [intro, apple, google, facebook, or, email, password, forgotRow, errorLabel, primary, signUpRow,

@@ -115,10 +115,11 @@ final class PhotosTabView: UIView {
         let column = Controls.column([head, hint, waitingSlider, buttons], spacing: DesignTokens.Space.s8)
         column.translatesAutoresizingMaskIntoConstraints = false
         waitingBox.addSubview(column)
-        waitingBox.backgroundColor = UIColor(resource: .noticeBg)
-        waitingBox.layer.cornerRadius = DesignTokens.Radius.md
+        // The open row's look, as Android's photo waiting for a place.
+        waitingBox.backgroundColor = UIColor(resource: .surfaceTint)
+        waitingBox.layer.cornerRadius = DesignTokens.Radius.sm
         waitingBox.accessibilityIdentifier = "photoWaiting"
-        let m = DesignTokens.Space.s12
+        let m = DesignTokens.Space.s6
         NSLayoutConstraint.activate([
             column.topAnchor.constraint(equalTo: waitingBox.topAnchor, constant: m),
             column.bottomAnchor.constraint(equalTo: waitingBox.bottomAnchor, constant: -m),

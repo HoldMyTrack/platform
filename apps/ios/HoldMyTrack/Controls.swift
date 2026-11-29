@@ -4,6 +4,9 @@ import UIKit
 /// the look, so a screen only says what it shows.
 @MainActor
 enum Controls {
+    /// A notice box's fill, as Android's hmt_notice_bg: the accent at 10%.
+    static var noticeFill: UIColor { UIColor(resource: .accent).withAlphaComponent(0.1) }
+
     /// The screen's one main action: filled with the accent.
     static func primaryButton(_ title: String, id: String) -> UIButton {
         var config = UIButton.Configuration.filled()
