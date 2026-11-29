@@ -420,6 +420,7 @@
     <string name="panel_type">Type</string>
     <string name="panel_all_types">All types</string>
     <string name="panel_filter_by_type">Filter by type</string>
+    <string name="panel_filter_by_type_on">Filter by type, some types hidden</string>
     <string name="panel_type_empty">No tracks to filter yet.</string>
     <string name="panel_distance">Distance</string>
     <string name="panel_any_distance_chip">Any distance</string>

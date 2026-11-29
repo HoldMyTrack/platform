@@ -224,13 +224,7 @@ class AreaController(
 
     private fun renderDates() {
         val dates = session.dates
-        val text = when (val label = dates.label) {
-            DateFilter.Label.All -> res.getString(R.string.dates_name)
-            is DateFilter.Label.Between -> res.getString(R.string.dates_between, DatesSheet.short(label.after, today), DatesSheet.short(label.before, today))
-            is DateFilter.Label.After -> res.getString(R.string.dates_after_date, DatesSheet.short(label.after, today))
-            is DateFilter.Label.Before -> res.getString(R.string.dates_before_date, DatesSheet.short(label.before, today))
-        }
-        panel.setDates(text, !dates.isAllTime)
+        panel.setDates(DatesSheet.chipText(res, dates, today), !dates.isAllTime)
     }
 
     /** Setting Dates moves the camera once onto what they match, wherever it is, asked for without
