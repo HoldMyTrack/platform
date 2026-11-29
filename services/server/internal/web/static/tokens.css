@@ -60,10 +60,6 @@
   --fm-accent-strong: #8f661e;
   --fm-accent-hover: #765419;
 
-  --fm-donate: #b0532f;
-  --fm-donate-hover: #96431f;
-  --fm-donate-text: #fff7ee;
-
   --fm-danger: #a33;
   --fm-danger-rgb: 170 51 51;
   --fm-danger-hover: #8a2a2a;
@@ -152,10 +148,6 @@
   --fm-accent-strong: #e4b867;
   --fm-accent-hover: #e9c27a;
 
-  --fm-donate: #b0532f;
-  --fm-donate-hover: #c2613a;
-  --fm-donate-text: #fff7ee;
-
   --fm-danger: #e27272;
   --fm-danger-rgb: 226 114 114;
   --fm-danger-hover: #ea8a8a;
@@ -198,10 +190,6 @@
     --fm-accent-rgb: 214 165 83;
     --fm-accent-strong: #e4b867;
     --fm-accent-hover: #e9c27a;
-
-    --fm-donate: #b0532f;
-    --fm-donate-hover: #c2613a;
-    --fm-donate-text: #fff7ee;
 
     --fm-danger: #e27272;
     --fm-danger-rgb: 226 114 114;

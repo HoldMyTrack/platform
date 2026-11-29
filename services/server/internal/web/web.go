@@ -31,20 +31,6 @@ var embedded embed.FS
 // serves. Rooted so templates/ and static/ sit at its top level, same as a WEB_DEV_DIR checkout.
 func Embedded() fs.FS { return embedded }
 
-// OpenCollectiveSlug names the collective that funds the project — a fact about the project,
-// not about a deployment, so a constant rather than config. Empty until the collective exists,
-// and the header shows no Donate until then. Launching means setting it and editing About's
-// "donations are not open yet" line by hand.
-const OpenCollectiveSlug = ""
-
-// donateURL is the header's Donate link for the collective slug, "" (no button) for none.
-func donateURL(slug string) string {
-	if slug == "" {
-		return ""
-	}
-	return "https://opencollective.com/" + url.PathEscape(slug) + "/donate"
-}
-
 // Link is one entry of a header menu. LabelKey is its label's catalog key (i18n), translated
 // when the page renders.
 type Link struct {
@@ -129,8 +115,6 @@ type PageData struct {
 	InfoLinks []Link
 	// Languages is the header's language menu (POST /language), in i18n.Supported's order.
 	Languages []Language
-	// DonateURL is the collective's donation page (donateURL), "" for no Donate button.
-	DonateURL string
 	Canonical string
 	// SiteURL is APP_BASE_URL — for the absolute URLs link previews and structured data need.
 	SiteURL string
@@ -343,9 +327,6 @@ func (r *Renderer) fill(data *PageData) {
 	data.Languages = make([]Language, 0, len(i18n.Supported))
 	for _, code := range i18n.Supported {
 		data.Languages = append(data.Languages, Language{Code: code, Name: i18n.Names[code]})
-	}
-	if data.DonateURL == "" {
-		data.DonateURL = donateURL(OpenCollectiveSlug)
 	}
 	canonical := data.Path
 	if data.CanonicalPath != "" {

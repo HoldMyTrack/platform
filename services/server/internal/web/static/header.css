@@ -73,32 +73,6 @@
   margin-left: auto;
 }
 
-.donate-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  border: 1px solid var(--fm-donate);
-  border-radius: 8px;
-  padding: 8px 14px;
-  background: var(--fm-donate);
-  font-weight: 600;
-  font-size: 14px;
-  color: var(--fm-donate-text);
-  text-decoration: none;
-}
-
-.donate-button:hover {
-  color: var(--fm-donate-text);
-  background: var(--fm-donate-hover);
-  border-color: var(--fm-donate-hover);
-}
-
-.donate-button__icon {
-  flex: none;
-  width: 16px;
-  height: 16px;
-}
-
 /* Both header menus are <details>: the <summary> is the trigger, and the dropdown is styled
    like index.css's .user-menu__dropdown/__item. */
 .header-menu {
@@ -576,7 +550,7 @@ button.page-button {
   }
 }
 
-/* index.css's phone header: tighter, no tagline, Donate as a heart alone. The Info menu
+/* index.css's phone header: tighter, no tagline. The Info menu
    stays at every width — without Import/Export there is room for it. */
 @media (max-width: 768px) {
   .page-header {
@@ -613,11 +587,6 @@ button.page-button {
     height: 16px;
   }
 
-  .donate-button__icon {
-    width: 14px;
-    height: 14px;
-  }
-
   .user-menu__avatar {
     width: 32px;
     height: 32px;
@@ -644,7 +613,6 @@ button.page-button {
 
   .page-header__divider,
   .page-header__tagline,
-  .donate-button__label,
   .upload-menu__label,
   .header-link__label,
   .info-menu__label {
@@ -664,10 +632,6 @@ button.page-button {
     left: 10px;
     right: 10px;
     width: auto;
-  }
-
-  .donate-button {
-    padding: 6px 8px;
   }
 }
 

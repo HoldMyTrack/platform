@@ -4,7 +4,7 @@
 | :-- | :-- |
 | **Status** | Current: the app as built |
 | **Last updated** | 2026-11-26 |
-| **Related documents** | `apps/docs/SPEC.md` (what both apps do), `docs/SPEC.md` (the server and web behavior the apps share), `apps/android/docs/ARCHITECTURE.md` (the app's shape and stack), `apps/android/docs/IMPLEMENTATION.md` (how it's built), `apps/android/docs/ROADMAP.md` (open work) |
+| **Related documents** | `apps/docs/SPEC.md` (what both apps do), `docs/SPEC.md` (the server and web behavior the apps share), `apps/android/docs/ARCHITECTURE.md` (the app's shape and stack), `apps/android/docs/IMPLEMENTATION.md` (how it's built) |
 
 ## 1. Introduction
 
@@ -25,6 +25,7 @@ Where the Android app differs from what both apps do (`apps/docs/SPEC.md`), and 
 ### FR-1.1 Sign in, sign up, start a demo
 
 - Google sends the system account picker's ID token with the phone's timezone.
+- There is no Sign in with Apple. An account made with it signs in with a password, set through Forgot password (`docs/SPEC.md` FR-1.5).
 
 ### FR-1.4 Email verification
 
