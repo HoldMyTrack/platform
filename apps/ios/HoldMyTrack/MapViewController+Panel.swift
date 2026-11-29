@@ -444,8 +444,8 @@ extension MapViewController {
         fit(box, animated: true)
     }
 
-    /// A track within TrackTap.radius of the finger: checked while selecting, else focused,
-    /// without opening the sheet. Empty map clears the focus.
+    /// On Tracks and Trips, a track within TrackTap.radius of the finger is checked while
+    /// selecting, else focused, without opening the sheet, and empty map clears the focus.
     @objc private func tappedMap(_ tap: UITapGestureRecognizer) {
         // The Edit window's group mustn't change under it; a tap serves only Delete point.
         guard !editOpen else { return routeEditTapped(at: tap.location(in: mapView)) }
@@ -464,8 +464,8 @@ extension MapViewController {
             tapSyncLine(at: tap.location(in: mapView))
             return
         }
-        // Library's rows aren't the map's: a line tapped there would focus a row on the Tracks tab.
-        guard state.mode == .normal, panelTab != .library, !sheet.isHidden || panelTab == .trips else { return }
+        guard state.mode == .normal, MapChrome.tapFocusesTrack(onLibrary: panelTab == .library || panelTab == .sync),
+              !sheet.isHidden || panelTab == .trips else { return }
         let point = tap.location(in: mapView)
         let r = TrackTap.radius
         let rect = CGRect(x: point.x - r, y: point.y - r, width: 2 * r, height: 2 * r)

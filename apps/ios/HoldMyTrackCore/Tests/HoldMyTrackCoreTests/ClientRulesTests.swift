@@ -243,6 +243,7 @@ let rules: [String: @Sendable (RuleJSON) throws -> RuleJSON] = [
         return .bool(RowStacks.stacks(widths: widths, gap: input.number("gap"), available: input.number("available"), shares: RowShares(rawValue: input["shares"].string ?? "")!))
     },
     "mapTracksFilters": { input in .bool(MapChrome.tracksFiltersApply(onLibrary: ["library", "sync"].contains(input["tab"].string ?? ""))) },
+    "mapTapFocusesTrack": { input in .bool(MapChrome.tapFocusesTrack(onLibrary: ["library", "sync"].contains(input["tab"].string ?? ""))) },
     "basemapStatus": { input in
         .string(BasemapStatus.of(loaded: input["loaded"].bool!, failed: input["failed"].bool!, waitedMs: input.int("waitedMs")).rawValue)
     },

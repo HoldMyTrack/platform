@@ -74,9 +74,10 @@ import org.maplibre.android.maps.Style
  * toggle floating top-start, as on the web (`apps/web/src/map/MapView.tsx`).
  *
  * In Normal mode the Tracks sheet (`panel/TracksPanel`) lists the visible area's
- * tracks under Dates (`docs/SPEC.md` FR-5.11, FR-5.12, [AreaController]). Tapping a track
- * selects it; tapping empty map clears the selection. On the Trips tab one Trip is open, and
- * the tracks and the list are its tracks only ([AreaController.enterTrip]).
+ * tracks under Dates (`docs/SPEC.md` FR-5.11, FR-5.12, [AreaController]). On the Trips tab
+ * one Trip is open, and the tracks and the list are its tracks only
+ * ([AreaController.enterTrip]). On those two tabs, tapping a track focuses it and tapping
+ * empty map clears the focus.
  *
  * GPS recording is controlled from here: the record button in `MainActivity`'s bottom bar taps
  * to start, pause and resume, and a two-second hold stops (`RecordingService` does the rest; its
@@ -803,8 +804,9 @@ class MapFragment : Fragment(R.layout.fragment_map) {
     }
 
     /**
-     * A tap on the map in Normal mode: a track within [TAP_TOLERANCE_DP] (a 2.5dp line is too thin
-     * to hit) is selected and flown to; empty map clears the selection. The sheet stays as it was.
+     * A tap on the map. In Normal mode on Tracks and Trips, a track within [TAP_TOLERANCE_DP] (a
+     * 2.5dp line is too thin to hit) is checked while selecting, else focused and flown to, and
+     * empty map clears the focus. The sheet stays as it was.
      */
     private fun onMapTap(instance: MapLibreMap, point: LatLng): Boolean {
         val v = views ?: return false
@@ -841,6 +843,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
             }
             return true
         }
+        if (!MapChromeRules.tapFocusesTrack(v.panel.tab)) return true
         val screen = instance.projection.toScreenLocation(point)
         val tolerance = TAP_TOLERANCE_DP * resources.displayMetrics.density
         val box = RectF(screen.x - tolerance, screen.y - tolerance, screen.x + tolerance, screen.y + tolerance)

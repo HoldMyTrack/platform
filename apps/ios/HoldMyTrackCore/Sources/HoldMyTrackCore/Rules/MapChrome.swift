@@ -25,6 +25,11 @@ public enum MapChrome {
     /// Sync, where it shows every track (testdata/client-rules/map-tracks-filters.json).
     public static func tracksFiltersApply(onLibrary: Bool) -> Bool { !onLibrary }
 
+    /// Whether a tap on the map focuses or checks tracks, and clears the focus off them: not on
+    /// Library, where it would change the Tracks tab's unseen, nor on its Sync, whose taps pick
+    /// recordings (testdata/client-rules/map-tap-focuses-track.json).
+    public static func tapFocusesTrack(onLibrary: Bool) -> Bool { !onLibrary }
+
     /// Whether the empty and capped notices show: they step aside while recording and on Library
     /// and its Sync, whose lists aren't the area's; failures stay up.
     public static func areaNoticesShown(recording: Bool, onLibrary: Bool) -> Bool { !recording && !onLibrary }
