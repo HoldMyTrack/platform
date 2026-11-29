@@ -49,7 +49,7 @@ class PhotoFlowsTest {
         retrying { still(id("photo_viewer_zoom_in")).click() }
         expect("zoomed in, Fit is offered", waitUntil { need(id("photo_viewer_fit")).isEnabled })
         tapUntil({ still(id("photo_viewer_close")) }) { !device.hasObject(id("photo_viewer_image")) }
-        expect("closing the viewer leaves the popup", device.hasObject(id("photo_popup")))
+        expect("closing the viewer leaves the popup", device.wait(Until.hasObject(id("photo_popup")), TIMEOUT_MS))
         tapUntil({ still(id("photo_popup_close")) }) { !device.hasObject(id("photo_popup")) }
     }
 
