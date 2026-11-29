@@ -4,7 +4,7 @@
 | :-- | :-- |
 | **Status** | Current: the app as built |
 | **Last updated** | 2026-11-26 |
-| **Related documents** | `apps/docs/SPEC.md` (what both apps do), `docs/SPEC.md` (the server and web behavior the apps share), `apps/android/docs/ARCHITECTURE.md` (the app's shape and stack), `apps/android/docs/IMPLEMENTATION.md` (how it's built), `apps/android/docs/ROADMAP.md` (open work) |
+| **Related documents** | `apps/docs/SPEC.md` (what both apps do), `docs/SPEC.md` (the server and web behavior the apps share), `apps/android/docs/ARCHITECTURE.md` (the app's shape and stack), `apps/android/docs/IMPLEMENTATION.md` (how it's built) |
 
 ## 1. Introduction
 
