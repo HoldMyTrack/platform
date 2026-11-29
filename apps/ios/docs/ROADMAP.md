@@ -25,11 +25,11 @@ flowchart LR
     P2[2 Server] --> P5[5 Sign-in]
     P5 --> P6[6 Pages]
     P6 --> P7e[7e You tab and upload]
-    P7b[7b Panel and editors] & P7c & P7d & P7e --> P8[8 Store prep]
+    P7c & P7d & P7e --> P8[8 Store prep]
     P8 --> P9[9 TestFlight] --> P10[10 Release]
 ```
 
-Phases 7b–7e can run in parallel.
+Phases 7c–7e can run in parallel.
 
 ## Phase 1 — Device probes
 
@@ -90,16 +90,6 @@ Server changes the app depends on, deployed before any iOS build reaches a teste
 - [ ] **6.2 Settings, Profile, About**
   - First run: a verified account with no Country opens Settings, and only saving gets past it. The avatar uses the page's file input, which iOS answers with its own photo picker.
   - Done when: each page works offline with an error and Try again, and in both languages and themes. Built, with the first-run gate checked against a dev stack; left: offline, both languages and themes, and the avatar's upload.
-
-## Phase 7b — Panel, editors, Spots, photos, export
-
-`apps/docs/SPEC.md` FR-2.7, FR-2.8, FR-2.10 and FR-2.11.
-
-- [x] **7b.1 Tracks and Trips panel**: rows, filters, selection, checked group, toolbar, Edit, Delete, Add to trip, Pending polling, the Trips tab with copies to accept or decline. Done when: the panel rules' cases drive it and it behaves as `apps/docs/SPEC.md` FR-2.7 describes.
-- [ ] **7b.2 Route editor and Private location editor**. Done when: each operation matches the `edit-route-*` cases on a real route, and a Private location saves and clips. Built, and a Private location is added, saved and deleted against a dev stack; left: its clip checked on a real route.
-- [ ] **7b.3 Spots and capture**: layers per category, the popup, capture by 30 seconds within 25 m in the foreground with precise location, the screen kept awake. Done when: a capture at a real place is accepted by the server.
-- [x] **7b.4 Photos**: `PHPickerViewController`, redrawn upright at most 2,048 px with a 320 px thumbnail, placed by the server's check or by hand. iOS's picker may keep a photo's location, unlike Android's: measure it and say so in this app's `SPEC.md`. Done when: photos added, moved and deleted through Save survive a reload.
-- [x] **7b.5 Map image export**: the viewfinder and presets, saved to Photos with add-only access and offered to the share sheet. Port Android's approach (`apps/android/docs/IMPLEMENTATION.md` §3.5), with the server's stats card (`docs/IMPLEMENTATION.md` §4.3.3). Done when: an exported image shows exactly the window, with the credit, the mark and, when asked for, the stats card.
 
 ## Phase 7c — HealthKit sync
 
