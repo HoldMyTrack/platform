@@ -7,7 +7,9 @@
 # registered iPhone. So the archive is built unsigned, each bundle is signed ad hoc with
 # Config/HoldMyTrack.entitlements so it declares its capabilities, and the export signs it with
 # Apple's cloud-managed distribution certificate, which keeps what the ad-hoc signature declared.
-# Unsigned, the export drops Sign in with Apple, so the exported app is checked for it before upload.
+# Unsigned, the export drops Sign in with Apple, so the exported app is checked for every capability
+# the entitlements file names before upload. The widget is signed without HealthKit, which its App
+# ID doesn't have, and checked for that too.
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -31,8 +33,10 @@ app="$archive/Products/Applications/HoldMyTrack.app"
 for framework in "$app"/Frameworks/*.framework; do
   [ -e "$framework" ] && codesign -f -s - "$framework"
 done
+cp "$entitlements" "$work/appex.entitlements"
+/usr/libexec/PlistBuddy -c 'Delete :com.apple.developer.healthkit' "$work/appex.entitlements"
 for appex in "$app"/PlugIns/*.appex; do
-  [ -e "$appex" ] && codesign -f -s - --entitlements "$entitlements" "$appex"
+  [ -e "$appex" ] && codesign -f -s - --entitlements "$work/appex.entitlements" "$appex"
 done
 codesign -f -s - --entitlements "$entitlements" "$app"
 
@@ -57,10 +61,19 @@ xcodebuild -exportArchive -archivePath "$archive" -exportPath "$work/export" \
 mkdir "$work/ipa"
 (cd "$work/ipa" && unzip -q ../export/HoldMyTrack.ipa)
 signed="$work/ipa/Payload/HoldMyTrack.app"
-if ! codesign -d --entitlements - --xml "$signed" 2>/dev/null | grep -q com.apple.developer.applesignin; then
-  echo "error: the exported app lost Sign in with Apple; nothing was uploaded" >&2
-  exit 1
-fi
+granted=$(codesign -d --entitlements - --xml "$signed" 2>/dev/null)
+for key in $(sed -n 's/.*<key>\(com\.apple\.developer\.[a-z.-]*\)<\/key>.*/\1/p' "$entitlements"); do
+  if ! printf '%s' "$granted" | grep -q "$key"; then
+    echo "error: the exported app lost $key; nothing was uploaded" >&2
+    exit 1
+  fi
+done
+for appex in "$signed"/PlugIns/*.appex; do
+  if [ -e "$appex" ] && codesign -d --entitlements - --xml "$appex" 2>/dev/null | grep -q com.apple.developer.healthkit; then
+    echo "error: $(basename "$appex") claims HealthKit; nothing was uploaded" >&2
+    exit 1
+  fi
+done
 version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$signed/Info.plist")
 build=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$signed/Info.plist")
 echo "Uploading $version ($build), commit $(git rev-parse --short HEAD)"

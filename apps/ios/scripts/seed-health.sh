@@ -40,4 +40,13 @@ mkdir -p "$gpx"
 for file in "$@"; do cp "$file" "$gpx/"; done
 
 echo "Running Health Seeder; on its first run tap Select All, then Allow, in the simulator."
-xcrun simctl launch --console-pty --terminate-running-process "$device" "$bundle" "$mode" | grep '^seed-health:'
+log="$out/run.log"
+status=0
+xcrun simctl launch --console-pty --terminate-running-process "$device" "$bundle" "$mode" > "$log.pty" 2>&1 || status=$?
+tr -d '\r' < "$log.pty" > "$log"
+grep '^seed-health:' "$log" || true
+# The seeder's last line says whether it finished; a launch that failed says why in the log.
+if [ "$status" -ne 0 ] || ! grep -q '^seed-health: done$' "$log"; then
+  cat "$log" >&2
+  exit 1
+fi

@@ -103,6 +103,8 @@
     {"id": "upload", "setup": "default", "title": "Upload", "capture": "The demo account has no Upload."},
     {"id": "recording", "setup": "default", "title": "Recording", "capture": "Needs a moving location; the demo's recording never reaches the server."},
     {"id": "spot-popup", "setup": "default", "title": "A Spot's popup", "capture": "Needs a Spot in view at zoom 13 or more."},
-    {"id": "update-screen", "setup": "default", "title": "Update screen", "capture": "Needs the server to refuse the build."}
+    {"id": "update-screen", "setup": "default", "title": "Update screen", "capture": "Needs the server to refuse the build."},
+    {"id": "health-access", "setup": "default", "title": "The health platform's access screen", "capture": "The demo account sees only why it can't sync, and Health's state differs per phone; iOS's HealthTests attaches its screens.",
+     "differences": [{"what": "Android's Health Connect access lists three permissions with the next step as its button; iOS's Apple Health access says Ready to read once Health's sheet was answered, with where to check access, and is a sheet over Sync.", "why": "HealthKit never says what was allowed (apps/ios/docs/ROADMAP.md 7c.1)."}]}
   ]
 }

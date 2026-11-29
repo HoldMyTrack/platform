@@ -100,6 +100,14 @@ The web's design (root `docs/IMPLEMENTATION.md` §4.3.3), drawn by MapLibre's sn
 
 ## 4. Sync engine
 
+### 4.1 Permissions
+
+- **Two HealthKit types are asked for, read only**: workouts and workout routes (`HealthKitAccess.readTypes`). `NSHealthUpdateUsageDescription` is absent, so asking to write would crash; the simulator's test workouts come from a separate app (`scripts/seed-health.sh`).
+- **"Asked" is all the app can know**: the request status says whether Health's sheet was answered, never what was chosen, so readiness has three states where Android has six (`HealthAccess`).
+- **iOS 27's sheet has a second page** after Allow, how far back to share. A test that taps Allow must answer it; `HealthTests` picks all recorded data. Health's sheet runs in another process, but its elements are in the app's hierarchy with stable `UIA.Health.*` ids.
+- **Only a Debug build offers it** (`HealthKitAccess.offered`) until its workouts are sent (`apps/ios/docs/ROADMAP.md` 7c.3): a release would otherwise ask for access and read nothing, and the privacy policy says it reads nothing.
+- **The switch is the app's** (`HealthSource`, ADR-0039), in the account's recordings folder, so Delete account's wipe of that folder takes it too.
+
 ### 4.4 File upload
 
 **Each accepted file is followed by its own id** (`Uploads.watch`, `GET /v2/uploads/{external_id}`) until it's no longer processing, and one that lands posts `Uploads.landed`, which the map hears to catch up (`MapViewController.importLanded`). Not by the count of imports running: that counts every source on the account, so a web import starting as the phone's ends would hide it. The reads pause while the app is away.

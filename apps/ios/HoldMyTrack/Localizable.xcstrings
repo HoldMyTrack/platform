@@ -13909,6 +13909,384 @@
           }
         }
       }
+    },
+    "health.about" : {
+      "comment" : "Apple Health access: the ⓘ that explains what is read.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "About Apple Health sync"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "О синхронизации со «Здоровьем»"
+          }
+        }
+      }
+    },
+    "health.access" : {
+      "comment" : "Sync: the screen where Apple Health is switched on, and the link to it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Health access"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Доступ к «Здоровью»"
+          }
+        }
+      }
+    },
+    "health.allow" : {
+      "comment" : "Apple Health access: the button that shows Health's sheet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow Apple Health access"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Разрешить доступ к «Здоровью»"
+          }
+        }
+      }
+    },
+    "health.demo" : {
+      "comment" : "Apple Health access, for the demo account.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The demo account is read-only — it can't add, edit, or delete tracks. Create an account to sync your own data."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Демо-аккаунт только для просмотра — в нём нельзя добавлять, изменять и удалять треки. Создайте аккаунт, чтобы синхронизировать свои данные."
+          }
+        }
+      }
+    },
+    "health.listed" : {
+      "comment" : "Apple Health access: what can be read once Health's sheet was answered.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HoldMyTrack can read its workouts and their routes."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HoldMyTrack может читать его тренировки и их маршруты."
+          }
+        }
+      }
+    },
+    "health.name" : {
+      "comment" : "The Health app's name, as a source of workouts.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Health"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Здоровье"
+          }
+        }
+      }
+    },
+    "health.notAsked" : {
+      "comment" : "Apple Health access: Health's sheet hasn't been answered.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HoldMyTrack can't read your workouts yet."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HoldMyTrack пока не может читать ваши тренировки."
+          }
+        }
+      }
+    },
+    "health.off" : {
+      "comment" : "Apple Health access: the switch is off.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Off"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выключено"
+          }
+        }
+      }
+    },
+    "health.offStatus" : {
+      "comment" : "Apple Health access: what off means.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing is read from Apple Health until you turn it on."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Из «Здоровья» ничего не читается, пока вы его не включите."
+          }
+        }
+      }
+    },
+    "health.open" : {
+      "comment" : "Apple Health access: the button that opens the Health app.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Health"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открыть «Здоровье»"
+          }
+        }
+      }
+    },
+    "health.rationale" : {
+      "comment" : "Apple Health access: what is read and why, behind ⓘ.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HoldMyTrack reads your workouts and their GPS routes from Apple Health, and adds the outdoor ones to your map. It reads nothing else — no heart rate, no weight, no sleep — and it never writes anything back. Workouts recorded indoors have no route, so they are skipped."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HoldMyTrack читает из «Здоровья» ваши тренировки и их GPS-маршруты и добавляет тренировки на улице на вашу карту. Больше он ничего не читает — ни пульс, ни вес, ни сон — и никогда ничего не записывает обратно. У тренировок в помещении нет маршрута, поэтому они пропускаются."
+          }
+        }
+      }
+    },
+    "health.reads" : {
+      "comment" : "Apple Health access: what is read.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Workouts and their routes only — never heart rate or any other health data."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Только тренировки и их маршруты — никогда не пульс и никакие другие данные о здоровье."
+          }
+        }
+      }
+    },
+    "health.ready" : {
+      "comment" : "Apple Health access: Health's sheet was answered.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ready to read"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Готово к чтению"
+          }
+        }
+      }
+    },
+    "health.setup" : {
+      "comment" : "Apple Health access: Health's sheet hasn't been answered.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One more step"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Остался один шаг"
+          }
+        }
+      }
+    },
+    "health.unavailable" : {
+      "comment" : "Apple Health access: no Health on this device.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not available"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Недоступно"
+          }
+        }
+      }
+    },
+    "health.unavailableStatus" : {
+      "comment" : "Apple Health access: no Health on this device, such as an iPad.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Health isn't available on this device, so there is nothing to sync from."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "На этом устройстве нет «Здоровья», так что синхронизировать не из чего."
+          }
+        }
+      }
+    },
+    "health.unverified" : {
+      "comment" : "Apple Health access, for an account whose email isn't confirmed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirm your email address first — open HoldMyTrack if you need a new code."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сначала подтвердите адрес почты — если нужен новый код, откройте HoldMyTrack."
+          }
+        }
+      }
+    },
+    "health.where" : {
+      "comment" : "Apple Health access: where to check access, since Health never says whether reading was refused.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Health doesn't tell apps what you allowed. To check, in the Health app tap your picture, then Apps, then HoldMyTrack: Workouts and Workout Routes should be on, sharing all recorded data."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Здоровье» не сообщает приложениям, что вы разрешили. Чтобы проверить, в приложении «Здоровье» нажмите на своё фото, затем «Приложения», затем HoldMyTrack: «Тренировки» и «Маршруты тренировок» должны быть включены, с доступом ко всем записанным данным."
+          }
+        }
+      }
+    },
+    "sync.healthOff" : {
+      "comment" : "Sync: Apple Health's switch is off.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Health is off. Turn it on in Apple Health access to list its workouts here."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Здоровье» выключено. Включите его в разделе «Доступ к „Здоровью“», чтобы увидеть здесь его тренировки."
+          }
+        }
+      }
+    },
+    "sync.healthOn" : {
+      "comment" : "Sync: Apple Health is on and can be read.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Health is on."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Здоровье» включено."
+          }
+        }
+      }
+    },
+    "sync.healthSetup" : {
+      "comment" : "Sync: Apple Health is on and Health's sheet hasn't been answered.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Health needs one more step before its workouts can be listed."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Здоровье» нужно донастроить, прежде чем его тренировки появятся здесь."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

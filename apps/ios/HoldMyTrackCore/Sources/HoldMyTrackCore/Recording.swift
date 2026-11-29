@@ -265,7 +265,7 @@ public struct RecordingStore: Sendable {
     }
 
     /// The account's folder, made if it isn't there, with the store kept out of backups.
-    private func made(_ account: String) throws -> URL {
+    func made(_ account: String) throws -> URL {
         let folder = folder(account: account)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         var values = URLResourceValues()
