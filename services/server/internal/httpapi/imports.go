@@ -77,17 +77,17 @@ LIMIT $2`
 // read.
 func importTitle(l *i18n.Localizer, source, filename string) string {
 	switch {
-	case source == "upload" || source == "takeout":
+	case source == "upload":
 		return filename
 	default:
 		return sourceLabel(l, source)
 	}
 }
 
-// sourceLabel names an import source: "Health Connect", "GPS Logger", "Google Takeout"…
+// sourceLabel names a phone sync's source: "Health Connect", "HealthKit" or "GPS Logger".
 func sourceLabel(l *i18n.Localizer, source string) string {
 	switch source {
-	case "upload", "takeout", "healthconnect", "healthkit", "recorded", "timeline":
+	case "healthconnect", "healthkit", "recorded":
 		return l.T("imports.source." + source)
 	default:
 		return source
@@ -205,4 +205,18 @@ func newBatchID() string {
 		return ""
 	}
 	return id
+}
+
+// jobErrorMessage is what a failed ingest job shows a person: its error_code's catalog message
+// in the reader's language (ingest.FailureCode, IMPLEMENTATION.md §4.21). A failure with no code
+// shows last_error as it is; the worker gives every failed ingest job a
+// code, so that fallback is only a guard.
+func jobErrorMessage(l *i18n.Localizer, errorCode, lastError *string) string {
+	if errorCode != nil {
+		return l.T("ingest_error." + *errorCode)
+	}
+	if lastError != nil {
+		return *lastError
+	}
+	return ""
 }

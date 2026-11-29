@@ -54,8 +54,6 @@ const (
 	clague      = "2026-09-27 Clague Park-2.gpx"         // duplicate.tcx: in sampleZip
 	playArea    = "2026-09-07 Andrew s Nature Play Area.gpx"
 	solon       = "2026-09-13 Solon Community Park.gpx"
-	brecksDrive = "2026-09-26 Brecksville Reservation trip.gpx"
-	brecksWalk  = "2026-09-26 Brecksville Reservation trip-2.gpx"
 )
 
 // outDir is where the files are written. main_test.go points it elsewhere to check that the

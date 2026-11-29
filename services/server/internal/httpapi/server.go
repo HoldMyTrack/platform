@@ -138,8 +138,6 @@ func New(pool *pgxpool.Pool, store *storage.Store, log *slog.Logger, mailer mail
 	s.mux.HandleFunc(route("POST", "/auth/logout"), s.handleLogout)
 	s.mux.HandleFunc(route("GET", "/auth/me"), s.handleMe)
 	s.mux.HandleFunc(route("POST", "/auth/demo"), s.handleDemoStart)
-	s.mux.HandleFunc(route("POST", "/auth/forgot-password"), s.handleForgotPassword)
-	s.mux.HandleFunc(route("POST", "/auth/reset-password"), s.handleResetPassword)
 	// Sign in with Google (google_auth.go) and Facebook (facebook_auth.go) — GET, not POST:
 	// start and callback are all full-page browser navigations, not fetch() calls.
 	s.mux.HandleFunc(route("GET", "/auth/providers"), s.handleAuthProviders)
@@ -160,7 +158,6 @@ func New(pool *pgxpool.Pool, store *storage.Store, log *slog.Logger, mailer mail
 	// Plain requireAuth, not requireVerified — these two exist specifically to help an
 	// account that hasn't verified yet (auth_email.go's own doc comments on each).
 	s.mux.HandleFunc(route("POST", "/auth/resend-verification"), s.requireAuth(s.handleResendVerification))
-	s.mux.HandleFunc(route("PATCH", "/auth/email"), s.requireAuth(s.handleChangeEmail))
 	s.mux.HandleFunc(route("POST", "/auth/verify-code"), s.requireAuth(s.handleVerifyCode))
 	// requireNotDemo below: account and track changes a demo account must never reach
 	// (docs/SPEC.md FR-2.1). requireVerified alone covers everything else a signed-in but
@@ -192,10 +189,7 @@ func New(pool *pgxpool.Pool, store *storage.Store, log *slog.Logger, mailer mail
 	s.mux.HandleFunc(route("POST", "/tracks/stats-card"), s.requireVerified(s.handleStatsCard))
 	s.mux.HandleFunc(route("POST", "/tracks/info"), s.requireVerified(s.handleTrackInfo))
 	s.mux.HandleFunc(route("GET", "/tracks/pending"), s.requireVerified(s.handleTracksPending))
-	s.mux.HandleFunc(route("GET", "/tracks/summary"), s.requireVerified(s.handleTrackSummary))
 	s.mux.HandleFunc(route("GET", "/tracks/histogram"), s.requireVerified(s.handleTrackHistogram))
-	s.mux.HandleFunc(route("GET", "/tracks/graph-stats"), s.requireVerified(s.handleTrackGraphStats))
-	s.mux.HandleFunc(route("GET", "/tracks/trends"), s.requireVerified(s.handleTrackTrends))
 	s.mux.HandleFunc(route("GET", "/tracks/{id}/route-metrics"), s.requireVerified(s.handleTrackRouteMetrics))
 	s.mux.HandleFunc(route("GET", "/tracks/{id}/route-points"), s.requireVerified(s.budgeted(budget.ReadsPaused, s.handleTrackRoutePoints)))
 	s.mux.HandleFunc(route("POST", "/tracks/{id}/route-edit"), s.requireNotDemo(s.handleTrackRouteEdit))
@@ -284,11 +278,6 @@ func (s *Server) registerPages() {
 	s.mux.HandleFunc("POST /forgot", s.sameOrigin(s.handleForgotForm))
 	s.mux.HandleFunc("GET /reset", s.handleResetPage)
 	s.mux.HandleFunc("POST /reset", s.sameOrigin(s.handleResetForm))
-	// A link in a verification email sent before the email carried only its code: to where a
-	// new code is sent. Remove a day after that deploy, when every such row has expired.
-	s.mux.HandleFunc("GET /verify", func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "/verify-pending", http.StatusSeeOther)
-	})
 	s.mux.HandleFunc("GET /verify-pending", s.handleVerifyPendingPage)
 	s.mux.HandleFunc("POST /verify-pending/resend", s.sameOrigin(s.handleVerifyResendForm))
 	s.mux.HandleFunc("POST /verify-pending/email", s.sameOrigin(s.handleVerifyChangeEmailForm))

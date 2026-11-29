@@ -37,7 +37,7 @@ import type { FogLevelBand } from './fogLevels.ts';
  */
 
 /** Mirrors `tilesPrefix` in services/server/internal/httpapi/server.go. */
-export const TILES = '/tiles/v1';
+const TILES = '/tiles/v1';
 
 export const TOGGLE_METADATA = 'holdmytrack:toggle';
 export const VARS_METADATA = 'holdmytrack:vars';

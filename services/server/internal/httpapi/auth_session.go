@@ -166,7 +166,7 @@ func locationFromContext(ctx context.Context) *time.Location {
 
 // requireAuth wraps a handler that needs a signed-in account, passing the resolved authInfo in
 // the request context. The only one of the three auth middlewares that never refuses on
-// isDemo or emailVerified: handleResendVerification and handleChangeEmail use it directly, to
+// isDemo or emailVerified: handleResendVerification uses it directly, to
 // help an account that hasn't verified yet.
 func (s *Server) requireAuth(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {

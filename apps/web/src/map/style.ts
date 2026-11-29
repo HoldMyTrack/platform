@@ -98,7 +98,7 @@ export const SATELLITE_ROAD_OPACITY = 0.4;
  * default. The trail and track layers stay opaque: on satellite imagery they're what the
  * ground can't show.
  */
-export function satelliteDimmedLayerIds(style: readonly LayerSpecification[]): string[] {
+function satelliteDimmedLayerIds(style: readonly LayerSpecification[]): string[] {
   return style
     .filter(
       (layer) =>
@@ -116,7 +116,7 @@ export function satelliteDimmedLayerIds(style: readonly LayerSpecification[]): s
  * that is the hybrid. Derived from layer type rather than listed by id, so a
  * `@protomaps/basemaps` upgrade that adds a fill doesn't paint over the imagery.
  */
-export function satelliteHiddenLayerIds(style: readonly LayerSpecification[]): string[] {
+function satelliteHiddenLayerIds(style: readonly LayerSpecification[]): string[] {
   return style
     .filter((layer) => layer.type === 'background' || (layer.type === 'fill' && layer.source === BASEMAP_SOURCE))
     .map((layer) => layer.id);
@@ -126,7 +126,7 @@ export function satelliteHiddenLayerIds(style: readonly LayerSpecification[]): s
  * Mandatory attribution, not decoration: the Protomaps basemap is an ODbL
  * "Produced Work", so OSM credit has to be visible on the map and on any export.
  */
-export const ATTRIBUTION =
+const ATTRIBUTION =
   '<a href="https://protomaps.com">Protomaps</a> © <a href="https://openstreetmap.org">OpenStreetMap</a>';
 
 /** Plain-text form of `ATTRIBUTION` — derived, not hand-duplicated, so the two can never say

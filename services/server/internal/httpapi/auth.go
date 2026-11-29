@@ -128,7 +128,7 @@ type authResponseWithSession struct {
 }
 
 // loadAuthResponse reads userID's current row and builds the shared authResponse shape —
-// signup, login, demo-start and reset-password all call this instead of hand-building a
+// signup, login, demo-start and the native sign-ins all call this instead of hand-building a
 // response from just the fields they happened to already have, so a freshly created account
 // reports its real column defaults (timezone, everything else unset) rather than
 // a response that looks like every profile field was explicitly cleared.
@@ -275,7 +275,7 @@ func (s *Server) writeSession(w http.ResponseWriter, r *http.Request, userID str
 	writeJSON(w, status, authResponseWithSession{authResponse: resp, SessionToken: sessionID})
 }
 
-// normalizeEmail is decodeAuthRequest's own validation, pulled out so handleForgotPassword
+// normalizeEmail is decodeAuthRequest's own validation, pulled out so requestPasswordReset
 // (which has no password field to validate alongside it) can reuse it without duplicating
 // the trim/lowercase/parse sequence.
 //
@@ -380,7 +380,7 @@ func (s *Server) createAccount(ctx context.Context, rawEmail, password, timezone
 }
 
 // sendVerificationEmail creates a fresh row and emails its code — called from
-// handleSignup, handleChangeEmail, and handleResendVerification, the three places a real
+// handleSignup, changeEmail and resendVerification, the three places a real
 // account needs one (re)sent. lang is the language the email is written in.
 func (s *Server) sendVerificationEmail(ctx context.Context, userID, email, lang string) error {
 	now := time.Now()

@@ -138,7 +138,7 @@ func TestETagVariesWithOrigin(t *testing.T) {
 	if ETag(a) == ETag(b) {
 		t.Error("same ETag for different origins — a client would cache the wrong asset URLs")
 	}
-	if ETag(a) != ETag(a) {
+	if again, _ := Document("light", "en", "https://a.example.com", Satellite{}); ETag(a) != ETag(again) {
 		t.Error("ETag is not stable for identical input")
 	}
 }

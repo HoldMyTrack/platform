@@ -128,15 +128,7 @@ func TestResetDropsAnUnverifiedAccountsFacebookLink(t *testing.T) {
 	f := newFacebookRecovery(t)
 	a, email, subject := f.facebookAccount(false)
 
-	if rec := f.do(account{}, http.MethodPost, "/v2/auth/forgot-password", map[string]any{"email": email}); rec.Code != http.StatusOK {
-		t.Fatalf("forgot-password: %d", rec.Code)
-	}
-	var owner account
-	f.decode(f.do(account{}, http.MethodPost, "/v2/auth/reset-password", map[string]any{
-		"token": f.mailedToken(email, "/reset"), "password": "the-owners-password",
-	}), http.StatusOK, &struct {
-		SessionToken *string `json:"session_token"`
-	}{&owner.session})
+	owner := account{session: f.resetPassword(email, "the-owners-password")}
 	if f.facebookLinks(a) != 0 {
 		t.Fatal("the reset kept the Facebook link")
 	}
@@ -154,14 +146,7 @@ func TestResetDropsAnUnverifiedAccountsFacebookLink(t *testing.T) {
 func TestResetKeepsAVerifiedAccountsFacebookLink(t *testing.T) {
 	f := newFacebookRecovery(t)
 	a, email, _ := f.facebookAccount(true)
-	if rec := f.do(account{}, http.MethodPost, "/v2/auth/forgot-password", map[string]any{"email": email}); rec.Code != http.StatusOK {
-		t.Fatalf("forgot-password: %d", rec.Code)
-	}
-	if rec := f.do(account{}, http.MethodPost, "/v2/auth/reset-password", map[string]any{
-		"token": f.mailedToken(email, "/reset"), "password": "the-owners-password",
-	}); rec.Code != http.StatusOK {
-		t.Fatalf("reset-password: %d", rec.Code)
-	}
+	f.resetPassword(email, "the-owners-password")
 	if f.facebookLinks(a) != 1 {
 		t.Error("the reset dropped a verified account's Facebook link")
 	}
@@ -174,14 +159,7 @@ func TestResetEndsUnredeemedAppSignIns(t *testing.T) {
 	if _, err := f.srv.createHandoff(context.Background(), a.id, testChallenge("the-verifier")); err != nil {
 		t.Fatal(err)
 	}
-	if rec := f.do(account{}, http.MethodPost, "/v2/auth/forgot-password", map[string]any{"email": email}); rec.Code != http.StatusOK {
-		t.Fatalf("forgot-password: %d", rec.Code)
-	}
-	if rec := f.do(account{}, http.MethodPost, "/v2/auth/reset-password", map[string]any{
-		"token": f.mailedToken(email, "/reset"), "password": "the-owners-password",
-	}); rec.Code != http.StatusOK {
-		t.Fatalf("reset-password: %d", rec.Code)
-	}
+	f.resetPassword(email, "the-owners-password")
 	var left int
 	if err := f.pool.QueryRow(context.Background(), `SELECT count(*) FROM auth_handoffs WHERE user_id = $1`, a.id).Scan(&left); err != nil || left != 0 {
 		t.Errorf("%d app sign-in codes left after the reset (%v), want none", left, err)

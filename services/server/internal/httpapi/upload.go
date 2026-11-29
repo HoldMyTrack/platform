@@ -178,7 +178,7 @@ func refusalCode(err error, code string) string {
 }
 
 // refusalMessage is why a file or synced track was refused, in l's language: the message the
-// import history shows for the same failure, or for a type, the one a track edit gets.
+// Upload menu shows for the same failure, or for a type, the one a track edit gets.
 func refusalMessage(l *i18n.Localizer, err error, code string) string {
 	if errors.Is(err, ingest.ErrTypeTooLong) {
 		return l.T("error.track_type_too_long", "max", ingest.MaxTrackTypeLen)

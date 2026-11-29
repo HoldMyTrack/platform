@@ -27,7 +27,6 @@ import androidx.fragment.app.Fragment
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.color.MaterialColors
 import dev.holdmytrack.android.BuildConfig
-import dev.holdmytrack.android.MainActivity
 import dev.holdmytrack.android.R
 import dev.holdmytrack.android.YouPage
 import dev.holdmytrack.android.net.Session
@@ -43,7 +42,7 @@ import java.util.concurrent.Executors
  * cookie — no site header, footer or Back to map, and none of what the app keeps as screens of its
  * own — and this screen hands the WebView the session as the cookie a browser would hold.
  *
- * Where a link goes ([route]): the map (`/`, a link to a track on it) opens the native map;
+ * Where a link goes ([route]): the map (`/`) opens the native map;
  * the same page again (a pager, Week/Month, Shade by, a form's redirect back to it) and a form's
  * POST to the site stay here; anything else opens in a browser tab. The page follows the app's Theme with no help from
  * here: a WebView answers `prefers-color-scheme` from the screen's own light or dark theme.
@@ -187,38 +186,23 @@ class WebPageFragment : Fragment(R.layout.fragment_web_page), YouPage {
         cookies.flush()
     }
 
-    /** This page goes: off the You tab's stack, or, during onboarding, its window closes. */
-    private fun close() {
-        val tab = youTab
-        if (tab != null) tab.pop() else activity?.finish()
-    }
-
     /**
-     * Acts on where a navigation to [uri] goes ([WebRoute]), reporting whether this screen took it
+     * Acts on where a navigation to [url] goes ([WebRoute.ofUrl]), reporting whether this screen took it
      * away from the WebView. Checked as a link is followed and again as a page starts, since a
      * form's redirect (Settings' first run, saved, goes on to `/`) isn't always offered as a link.
      * [post] is whether it is a form's POST ([posted]).
      */
-    private fun route(uri: Uri, post: Boolean = false): Boolean {
-        val base = BuildConfig.API_BASE_URL.toUri()
-        val route = WebRoute.of(
-            uri.scheme, uri.authority, uri.path, uri.getQueryParameter("track"), uri.getQueryParameter("day"),
-            base.scheme, base.authority, page.path, leaving, onboarding, post,
-        )
+    private fun route(url: String, post: Boolean = false): Boolean {
+        val route = WebRoute.ofUrl(url, BuildConfig.API_BASE_URL, page.path, leaving, onboarding, post)
         when (route) {
             WebRoute.Route.Stay -> return false
             WebRoute.Route.Ignore -> {}
-            WebRoute.Route.Outside -> openOutside(uri)
+            WebRoute.Route.Outside -> openOutside(url.toUri())
             // The session has ended, or the account isn't the map's yet: the app's own session
             // check, back on the map, knows what to do.
             WebRoute.Route.Close -> {
                 leaving = true
                 signedOut()
-            }
-            is WebRoute.Route.ViewOnMap -> {
-                leaving = true
-                MainActivity.viewOnMap(requireContext(), route.track, route.day)
-                close()
             }
             WebRoute.Route.Onboarded -> {
                 leaving = true
@@ -241,7 +225,7 @@ class WebPageFragment : Fragment(R.layout.fragment_web_page), YouPage {
 
     private inner class Client : WebViewClient() {
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
-            request.isForMainFrame && route(request.url)
+            request.isForMainFrame && route(request.url.toString())
 
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
             if (request.isForMainFrame && request.method == "POST") posted = request.url.toString()
@@ -251,7 +235,7 @@ class WebPageFragment : Fragment(R.layout.fragment_web_page), YouPage {
         override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
             val post = url == posted
             posted = null
-            if (route(url.toUri(), post)) {
+            if (route(url, post)) {
                 view.stopLoading()
                 return
             }

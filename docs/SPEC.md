@@ -29,7 +29,7 @@ Every built feature of the server and the web app; the apps' own behavior is in 
 
 ### 1.4 API errors
 
-Every error from `/v1`, `/v2` and `/tiles/v1` is JSON `{"error": code, "message": text}`: the code is stable and never changes with language, and the message is a sentence in the request's language (FR-12.1); `services/server/api/` lists the codes. An app build older than the deployment's minimum for that app is refused on every `/v1` request before anything else is checked, and asked to update (`apps/docs/SPEC.md` FR-1.8); no other client is ever refused for its version.
+Every error from `/v2` and `/tiles/v1` is JSON `{"error": code, "message": text}`: the code is stable and never changes with language, and the message is a sentence in the request's language (FR-12.1); `services/server/api/` lists the codes. An app build older than the deployment's minimum for that app is refused on every `/v2` request before anything else is checked, and asked to update (`apps/docs/SPEC.md` FR-1.8); no other client is ever refused for its version.
 
 ## 2. Actors
 
@@ -138,7 +138,7 @@ Every provider: a provider-only account has no password and can set one through 
 
 - A real account, verified or not, confirms by typing its email (case and surrounding spaces ignored). A demo session can't.
 - At once: every session ends, the provider links and every unused reset, verification or app sign-in link stop working, nothing can sign in, and the email is free for a new account. An Apple link's access is revoked at Apple too (FR-1.11).
-- Within minutes: tracks and originals, tiles, photos, Trips, Private locations, captures, import history, data downloads, avatar and settings are deleted. A file being processed finishes first, and an object-storage outage holds the deletion until storage is back, so nothing is left behind.
+- Within minutes: tracks and originals, tiles, photos, Trips, Private locations, captures, the record of imports, data downloads, avatar and settings are deleted. A file being processed finishes first, and an object-storage outage holds the deletion until storage is back, so nothing is left behind.
 - Backups keep the data for up to 8 weeks. Trip copies others accepted stay theirs (FR-13.8).
 - The Android and iOS apps also clear the account's unsynced recordings on that phone. An unverified account deletes on the web by verifying first, or by email (FR-9.2).
 

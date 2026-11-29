@@ -65,23 +65,6 @@ struct ProvidersJSON: Codable, Sendable, Equatable {
     let apple: Bool
 }
 
-struct SettingsOptionJSON: Codable, Sendable, Equatable {
-    let value: String
-    let label: String
-}
-
-struct TimezoneGroupJSON: Codable, Sendable, Equatable {
-    let region: String
-    let label: String
-    let options: [SettingsOptionJSON]
-}
-
-struct SettingsOptionsJSON: Codable, Sendable, Equatable {
-    let countries: [SettingsOptionJSON]
-    let timezones: [TimezoneGroupJSON]
-    let languages: [SettingsOptionJSON]
-}
-
 struct ExportPartJSON: Codable, Sendable, Equatable {
     let n: Int
     let size: Int
@@ -122,18 +105,6 @@ struct AppleTokenJSON: Codable, Sendable, Equatable {
 struct HandoffJSON: Codable, Sendable, Equatable {
     let code: String
     let verifier: String
-}
-
-struct SettingsJSON: Codable, Sendable, Equatable {
-    let displayName: String
-    let country: String
-    let timezone: String
-    let locale: String
-
-    enum CodingKeys: String, CodingKey {
-        case country, timezone, locale
-        case displayName = "display_name"
-    }
 }
 
 struct EmailJSON: Codable, Sendable, Equatable {

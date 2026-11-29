@@ -146,7 +146,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
         onRefetch = { photos.refresh(force = true) },
     )
 
-    /** A View on map from the Sync screen ([viewOnMap]), the track and its day, waiting for
+    /** A View on map ([viewOnMap]), the track and its day, waiting for
      *  the session to be confirmed. */
     private var viewOnMapRequest: Pair<String, String>? = null
 
@@ -653,13 +653,13 @@ class MapFragment : Fragment(R.layout.fragment_map) {
     }
 
     /** A new intent to the host (`MainActivity.onNewIntent`): the notification's Stop, or the
-     *  Sync screen's View on map. */
+     *  View on map from Library or a Sync row. */
     fun onNewIntent(intent: Intent) {
         recording.handleIntent(intent)
         takeViewOnMap(intent)
     }
 
-    /** The Sync screen's View on map ([viewOnMap]): kept until the session is confirmed
+    /** A View on map ([viewOnMap]): kept until the session is confirmed
      *  (`syncSession`); the opening camera is skipped, since this track is the view. */
     private fun takeViewOnMap(intent: Intent) {
         // A relaunch from recents replays the intent; it has been handled.
@@ -721,7 +721,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
         }
     }
 
-    /** A Sync history row's View on map: Normal mode, the collapsed Tracks tab, and the
+    /** View on map: Normal mode, the collapsed Tracks tab, and the
      *  track selected and flown to ([AreaController.viewTrack]). */
     private fun viewTrackOnMap(trackId: String, day: String) {
         val v = views ?: return

@@ -9,57 +9,6 @@ import (
 	"time"
 )
 
-// trackSummaryQuery is §4.7's range summary: one query, one row, the aggregate behind
-// the panel's own "1,284 km · 186 tracks · 42 h · 9,120 m up" line. Same filter shape as
-// the list above, deliberately — the totals have to describe exactly the set of tracks
-// the list is showing, which only holds if both read the same filter, and the time is moving
-// time, as the list, Trips and Trends total it.
-//
-// COALESCE to 0 here, unlike the per-row nullability the list preserves: SUM already skips
-// NULL inputs, and a total over zero rows is legitimately zero rather than unknown. The
-// distinction that matters is between "this track recorded no distance" (a row value,
-// null) and "these tracks add up to nothing" (a total, 0).
-var trackSummaryQuery = `
-SELECT COUNT(*),
-       COALESCE(SUM(distance_meters), 0),
-       COALESCE(SUM(COALESCE(moving_seconds, duration_seconds)), 0),
-       COALESCE(SUM(elevation_gain_m), 0)
-FROM tracks
-WHERE user_id = $1
-  AND ` + inDateRange("$2", "$3") + `
-  AND ($4::text[] IS NULL OR track_type = ANY($4))
-  AND ($5::uuid IS NULL OR tracks.id IN (SELECT track_id FROM trip_tracks WHERE trip_id = $5))`
-
-type trackSummaryResponse struct {
-	Count           int64   `json:"count"`
-	DistanceMeters  float64 `json:"distance_meters"`
-	DurationSeconds int64   `json:"duration_seconds"`
-	ElevationGainM  float64 `json:"elevation_gain_m"`
-}
-
-// handleTrackSummary serves §4.7's `GET /v2/tracks/summary`. No cursor and no rows:
-// the whole point is that a client showing totals doesn't have to page through the history
-// to add them up itself.
-func (s *Server) handleTrackSummary(w http.ResponseWriter, r *http.Request) {
-	filter, err := parseTrackFilter(r.URL.Query())
-	if err != nil {
-		writeAPIError(w, err.Error(), http.StatusBadRequest)
-		return
-	}
-
-	var resp trackSummaryResponse
-	if err := s.pool.QueryRow(r.Context(), trackSummaryQuery,
-		userIDFromContext(r.Context()), filter.From, filter.To, filter.Types, filter.Trip,
-	).Scan(&resp.Count, &resp.DistanceMeters, &resp.DurationSeconds, &resp.ElevationGainM); err != nil {
-		s.log.Error("track summary query failed", "err", err)
-		writeAPIError(w, "internal error", http.StatusInternalServerError)
-		return
-	}
-
-	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusOK, resp)
-}
-
 // histogramWindowMonths is the calendar-window mode's window when a caller sends no `days`
 // and no `from`/`to`: a year, a first paint for a caller with nothing else to go on.
 const histogramWindowMonths = 12
@@ -350,123 +299,12 @@ func (s *Server) scanHistogramBuckets(ctx context.Context, query string, args ..
 	return buckets, nil
 }
 
-// trackStatsAggregateQuery is count/distance/active-days over an optional [from, to) window
-// — the same three numbers trackSummaryQuery above already computes, minus the `types`
-// filter §4.8's graph has no use for (the grid and its cards describe a whole year, not a
-// narrowed view of one), plus active-days, which nothing existing exposes as a single number:
-// a caller wanting it today would have to count histogram buckets itself.
-const trackStatsAggregateQuery = `
-SELECT COUNT(*),
-       COALESCE(SUM(distance_meters), 0),
-       COUNT(DISTINCT ` + localStartedAt + `::date)
-FROM tracks
-WHERE user_id = $1
-  AND ($2::date IS NULL OR ` + localStartedAt + ` >= $2::date)
-  AND ($3::date IS NULL OR ` + localStartedAt + ` < $3::date)`
-
-// trackLongestStreakQuery finds the longest run of consecutive calendar days with at least
-// one track, over the same optional window — a classic gaps-and-islands query, not
-// something any existing query here computes. `day` minus its own row number (as whole days)
-// is constant across a run of consecutive dates and changes at every gap, so grouping by that
-// expression groups exactly the consecutive runs; the largest group is the longest streak.
-const trackLongestStreakQuery = `
-WITH days AS (
-  SELECT DISTINCT ` + localStartedAt + `::date AS day
-  FROM tracks
-  WHERE user_id = $1
-    AND ($2::date IS NULL OR ` + localStartedAt + ` >= $2::date)
-    AND ($3::date IS NULL OR ` + localStartedAt + ` < $3::date)
-),
-islands AS (
-  SELECT day - (ROW_NUMBER() OVER (ORDER BY day))::int * INTERVAL '1 day' AS run
-  FROM days
-)
-SELECT COALESCE(MAX(run_length), 0)
-FROM (SELECT COUNT(*) AS run_length FROM islands GROUP BY run) AS runs`
-
-// trackStatsBlock is one of §4.8's two stat-card rows (a selected year, or all-time) — the
-// same four numbers repeat under each year's grid and again as the page's
-// all-time header cards.
+// trackStatsBlock is the four numbers under a year's grid on the Profile page (statsOf).
 type trackStatsBlock struct {
-	Count             int64   `json:"count"`
-	DistanceMeters    float64 `json:"distance_meters"`
-	ActiveDays        int64   `json:"active_days"`
-	LongestStreakDays int64   `json:"longest_streak_days"`
-}
-
-// trackStats runs both queries above for one optional [from, to) window. Combined, they
-// would compute the window once per CTE anyway, so they stay two.
-func (s *Server) trackStats(ctx context.Context, userID string, from, to *string) (trackStatsBlock, error) {
-	var b trackStatsBlock
-	if err := s.pool.QueryRow(ctx, trackStatsAggregateQuery, userID, from, to).
-		Scan(&b.Count, &b.DistanceMeters, &b.ActiveDays); err != nil {
-		return trackStatsBlock{}, err
-	}
-	if err := s.pool.QueryRow(ctx, trackLongestStreakQuery, userID, from, to).
-		Scan(&b.LongestStreakDays); err != nil {
-		return trackStatsBlock{}, err
-	}
-	return b, nil
-}
-
-type trackGraphStatsResponse struct {
-	Year int `json:"year"`
-	// The requested calendar year's own numbers — repeated under each year's
-	// grid.
-	YearStats trackStatsBlock `json:"year_stats"`
-	// Every track ever recorded, regardless of year — the page's own header cards.
-	AllTime trackStatsBlock `json:"all_time"`
-}
-
-// graphStatsYear is the `year` asked for, or now's when there is none.
-func graphStatsYear(q url.Values, now time.Time) (int, error) {
-	v := q.Get("year")
-	if v == "" {
-		return now.Year(), nil
-	}
-	y, err := strconv.Atoi(v)
-	if err != nil || y < 1 {
-		return 0, errors.New(`invalid "year", want a 4-digit year`)
-	}
-	return y, nil
-}
-
-// handleTrackGraphStats serves §4.8's `GET /v2/tracks/graph-stats?year=YYYY`: the four
-// stat-card numbers (count, distance, active days, longest streak) for one calendar year and
-// for all time. The grid's cells themselves need no new endpoint — they are exactly
-// handleTrackHistogram's existing `?from=&to=` calendar-window mode, year-scoped
-// (`?from=YYYY-01-01&to=YYYY-12-31`), which already returns per-day count/distance buckets and
-// this user's earliest track date for bounding the year switcher.
-//
-// `year` defaults to the account's own current local year when omitted, so a bare request
-// from the graph's first paint (before it knows what to ask for) still gets something
-// sensible back.
-func (s *Server) handleTrackGraphStats(w http.ResponseWriter, r *http.Request) {
-	year, err := graphStatsYear(r.URL.Query(), time.Now().In(locationFromContext(r.Context())))
-	if err != nil {
-		writeAPIError(w, err.Error(), http.StatusBadRequest)
-		return
-	}
-
-	yearStart := sqlDate(time.Date(year, time.January, 1, 0, 0, 0, 0, time.UTC))
-	yearEnd := sqlDate(time.Date(year+1, time.January, 1, 0, 0, 0, 0, time.UTC))
-	userID := userIDFromContext(r.Context())
-
-	yearStats, err := s.trackStats(r.Context(), userID, &yearStart, &yearEnd)
-	if err != nil {
-		s.log.Error("track year-stats query failed", "err", err)
-		writeAPIError(w, "internal error", http.StatusInternalServerError)
-		return
-	}
-	allTime, err := s.trackStats(r.Context(), userID, nil, nil)
-	if err != nil {
-		s.log.Error("track all-time-stats query failed", "err", err)
-		writeAPIError(w, "internal error", http.StatusInternalServerError)
-		return
-	}
-
-	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusOK, trackGraphStatsResponse{Year: year, YearStats: yearStats, AllTime: allTime})
+	Count             int64
+	DistanceMeters    float64
+	ActiveDays        int64
+	LongestStreakDays int64
 }
 
 // trackTrendsQuery is docs/SPEC.md FR-8's "trends": count/distance/moving-time/
@@ -474,10 +312,8 @@ func (s *Server) handleTrackGraphStats(w http.ResponseWriter, r *http.Request) {
 // the window touches comes back, an empty one as zeroes: generate_series lists them from the
 // bucket holding $3 to the one holding the day before $4, and the account's sums are left-joined
 // onto that list, so a chart drawn one bar per period spans the whole window.
-// $1 (the bucket) is a bound parameter, not string-interpolated — date_trunc accepts its
-// first argument as a plain value, so this is not an injection vector — but the handler
-// still validates it against an allow-list first, so a bad value gets a clean 400 instead
-// of a Postgres error.
+// $1 (the bucket) is a bound parameter, not string-interpolated: date_trunc accepts its
+// first argument as a plain value.
 //
 // moving_seconds falls back to duration_seconds per row where it is NULL, so a period of
 // tracks without a moving time isn't undercounted.
@@ -509,16 +345,8 @@ type trendPeriod struct {
 	ElevationGainM float64 `json:"elevation_gain_m"`
 }
 
-type trackTrendsResponse struct {
-	Bucket  string        `json:"bucket"` // "week" or "month"
-	From    string        `json:"from"`
-	To      string        `json:"to"`
-	Periods []trendPeriod `json:"periods"`
-}
-
-// trackTrends runs trackTrendsQuery for the local dates [first, end) — the JSON endpoint
-// below and the Profile page's Trends chart both read it. bucket must already be "week" or
-// "month".
+// trackTrends runs trackTrendsQuery for the local dates [first, end), for the Profile page's
+// Trends chart. bucket must be "week" or "month".
 func (s *Server) trackTrends(ctx context.Context, userID, bucket string, first, end time.Time) ([]trendPeriod, error) {
 	rows, err := s.pool.Query(ctx, trackTrendsQuery, bucket, userID, sqlDate(first), sqlDate(end))
 	if err != nil {
@@ -536,49 +364,4 @@ func (s *Server) trackTrends(ctx context.Context, userID, bucket string, first, 
 		periods = append(periods, p)
 	}
 	return periods, rows.Err()
-}
-
-// trendBucket is the `bucket` asked for, "week" when there is none.
-func trendBucket(q url.Values) (string, error) {
-	switch b := q.Get("bucket"); b {
-	case "":
-		return "week", nil
-	case "week", "month":
-		return b, nil
-	}
-	return "", errors.New(`invalid "bucket", want "week" or "month"`)
-}
-
-// handleTrackTrends serves `GET /v2/tracks/trends?bucket=week|month&from=&to=`.
-// `from`/`to` default to the trailing histogramWindowMonths months, the same default the
-// calendar-window histogram mode already uses — there's no reason a trend line's default
-// window should be a different length than the graph's.
-func (s *Server) handleTrackTrends(w http.ResponseWriter, r *http.Request) {
-	q := r.URL.Query()
-	bucket, err := trendBucket(q)
-	if err != nil {
-		writeAPIError(w, err.Error(), http.StatusBadRequest)
-		return
-	}
-	first, last, err := dateWindow(q, time.Now(), locationFromContext(r.Context()))
-	if err != nil {
-		writeAPIError(w, err.Error(), http.StatusBadRequest)
-		return
-	}
-	end := last.AddDate(0, 0, 1) // exclusive upper bound, matching trackCalendarWindow
-
-	periods, err := s.trackTrends(r.Context(), userIDFromContext(r.Context()), bucket, first, end)
-	if err != nil {
-		s.log.Error("track trends query failed", "err", err)
-		writeAPIError(w, "internal error", http.StatusInternalServerError)
-		return
-	}
-
-	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusOK, trackTrendsResponse{
-		Bucket:  bucket,
-		From:    first.Format(dateLayout),
-		To:      last.Format(dateLayout),
-		Periods: periods,
-	})
 }

@@ -407,31 +407,6 @@ tracks_info:
       "403": { $ref: "../components/responses.yaml#/NotVerified" }
       "404": { $ref: "../components/responses.yaml#/Error" }
       "429": { $ref: "../components/responses.yaml#/Error" }
-tracks_summary:
-  get:
-    summary: Totals over the tracks the filter selects
-    parameters:
-      - $ref: "../components/parameters.yaml#/FilterFrom"
-      - $ref: "../components/parameters.yaml#/FilterTo"
-      - $ref: "../components/parameters.yaml#/FilterTypes"
-      - $ref: "../components/parameters.yaml#/FilterTrip"
-    responses:
-      "200":
-        description: The totals
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [count, distance_meters, duration_seconds, elevation_gain_m]
-              additionalProperties: false
-              properties:
-                count: { type: integer }
-                distance_meters: { type: number }
-                duration_seconds: { type: integer, description: "Moving time, or elapsed where a track has none, as every other total counts it." }
-                elevation_gain_m: { type: number }
-      "400": { $ref: "../components/responses.yaml#/Error" }
-      "401": { $ref: "../components/responses.yaml#/Unauthenticated" }
-      "403": { $ref: "../components/responses.yaml#/NotVerified" }
 tracks_histogram:
   get:
     summary: Per-day totals, by a page of track days or by a calendar window
@@ -482,73 +457,6 @@ tracks_histogram:
                   type: string
                   format: date
                   description: The local day of the first track at all (in the Trip, with trip); missing when there is none.
-      "400": { $ref: "../components/responses.yaml#/Error" }
-      "401": { $ref: "../components/responses.yaml#/Unauthenticated" }
-      "403": { $ref: "../components/responses.yaml#/NotVerified" }
-tracks_graph-stats:
-  get:
-    summary: The track graph's cards, for one year and for all time
-    parameters:
-      - name: year
-        in: query
-        description: Defaults to the current year in the account's zone.
-        schema: { type: integer, minimum: 1 }
-    responses:
-      "200":
-        description: The statistics
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [year, year_stats, all_time]
-              additionalProperties: false
-              properties:
-                year: { type: integer }
-                year_stats: { $ref: "../components/schemas.yaml#/TrackStatsBlock" }
-                all_time: { $ref: "../components/schemas.yaml#/TrackStatsBlock" }
-      "400": { $ref: "../components/responses.yaml#/Error" }
-      "401": { $ref: "../components/responses.yaml#/Unauthenticated" }
-      "403": { $ref: "../components/responses.yaml#/NotVerified" }
-tracks_trends:
-  get:
-    summary: Totals per week or month, every period in the window included
-    parameters:
-      - name: bucket
-        in: query
-        schema: { type: string, enum: [week, month], default: week }
-      - name: from
-        in: query
-        description: Local date, inclusive; defaults to 12 months before to.
-        schema: { type: string, format: date }
-      - name: to
-        in: query
-        description: Local date, inclusive; defaults to today.
-        schema: { type: string, format: date }
-    responses:
-      "200":
-        description: The periods, oldest first
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [bucket, from, to, periods]
-              additionalProperties: false
-              properties:
-                bucket: { type: string, enum: [week, month] }
-                from: { type: string, format: date }
-                to: { type: string, format: date }
-                periods:
-                  type: array
-                  items:
-                    type: object
-                    required: [period_start, count, distance_meters, moving_seconds, elevation_gain_m]
-                    additionalProperties: false
-                    properties:
-                      period_start: { type: string, format: date }
-                      count: { type: integer }
-                      distance_meters: { type: number }
-                      moving_seconds: { type: integer }
-                      elevation_gain_m: { type: number }
       "400": { $ref: "../components/responses.yaml#/Error" }
       "401": { $ref: "../components/responses.yaml#/Unauthenticated" }
       "403": { $ref: "../components/responses.yaml#/NotVerified" }

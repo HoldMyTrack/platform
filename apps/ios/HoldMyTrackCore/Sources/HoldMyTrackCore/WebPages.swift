@@ -33,14 +33,11 @@ public enum WebPageSession {
         ]
     }
 
-    /// The shared webPageRoute rule over a URL: its scheme, host and port, path, and the map's
-    /// `track` and `day` parameters, against the API's base.
+    /// The shared webPageRoute rule over a URL: its scheme, host and port, and path, against the
+    /// API's base.
     public static func route(_ url: URL, base: URL, page: SitePage, leaving: Bool, onboarding: Bool, post: Bool = false) -> WebRoute {
-        let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
-        func param(_ name: String) -> String? { query.first { $0.name == name }?.value }
         return WebRoute.of(
             scheme: url.scheme?.lowercased(), authority: authority(url), path: URLComponents(url: url, resolvingAgainstBaseURL: false)?.path,
-            track: param("track"), day: param("day"),
             baseScheme: base.scheme?.lowercased(), baseAuthority: authority(base), page: page.path, leaving: leaving, onboarding: onboarding, post: post
         )
     }

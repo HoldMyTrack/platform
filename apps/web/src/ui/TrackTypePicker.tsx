@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react';
 import type { TypeFacet } from './trackFacets.ts';
 import { formatTrackType } from './format.ts';
 import { SearchPicker, type PickerOption } from './SearchPicker.tsx';
-import { codePoints, fold, typeOptions } from './pickerSearch.ts';
+import { canAddType, typeKeywords, typeOptions } from './pickerSearch.ts';
 import { t } from '../i18n/index.ts';
 
 interface TrackTypePickerProps {
@@ -23,7 +23,7 @@ function typeOption(type: string, count: number): PickerOption {
     value: type,
     label: formatTrackType(type) || type,
     detail: count > 0 ? String(count) : '',
-    keywords: [fold(type)],
+    keywords: typeKeywords(type),
   };
 }
 
@@ -41,7 +41,7 @@ export function TrackTypePicker({ value, onChange, known, labelledBy, maxLength,
 
   const createOption = useCallback(
     (text: string): PickerOption | null =>
-      codePoints(text) > maxLength ? null : { value: text, label: t('picker.add_type', { type: text }), detail: t('picker.new'), keywords: [] },
+      canAddType(text, maxLength) ? { value: text, label: t('picker.add_type', { type: text }), detail: t('picker.new'), keywords: [] } : null,
     [maxLength],
   );
 

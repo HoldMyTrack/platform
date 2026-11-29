@@ -400,7 +400,6 @@ let rules: [String: @Sendable (RuleJSON) throws -> RuleJSON] = [
         let base = input["base"]
         let route = WebRoute.of(
             scheme: link["scheme"].string, authority: link["authority"].string, path: link["path"].string,
-            track: link["track"].string, day: link["day"].string,
             baseScheme: base["scheme"].string, baseAuthority: base["authority"].string, page: input["page"].string!,
             leaving: input["leaving"].bool ?? false, onboarding: input["onboarding"].bool ?? false,
             post: input["post"].bool ?? false
@@ -411,7 +410,6 @@ let rules: [String: @Sendable (RuleJSON) throws -> RuleJSON] = [
         case .ignore: return "ignore"
         case .close: return "close"
         case .onboarded: return "onboarded"
-        case .viewOnMap(let track, let day): return ["viewOnMap": ["track": .string(track), "day": .string(day)]]
         }
     },
     "editRouteFold": { input in editJSON(EditRouteOps.fold(edit(input["base"]), try ops(input["ops"]))) },

@@ -67,8 +67,8 @@ import kotlinx.coroutines.launch
  * an unticked row never reaches the server. A row that covers the same time as another, or as an
  * track the account has, carries an ⓘ ([SimilarTracksSheet]) — a hint, never a choice made
  * for the user. A row swiped aside is hidden ([HiddenCandidates]) —
- * Show hidden brings it back. Under the list, Upload files and Sync history, each a screen of its
- * own, and the way to Health Connect access (`SyncActivity`), where Health Connect is switched on and
+ * Show hidden brings it back. Under the list, Upload files, a screen of its own, and the way to
+ * Health Connect access (`SyncActivity`), where Health Connect is switched on and
  * set up: it isn't read here until it is ([SyncSources]).
  *
  * Health Connect is read only when the user taps **Load** ([WaitingLoader]) — or once by
@@ -538,7 +538,7 @@ class SyncTab(
     }
 
     /** A row's ⓘ: what else covers its time. A waiting one is picked out here; one on the map
-     *  opens there, on its day, as Sync history's View on map does. */
+     *  opens there, on its day, as Library's View on map does. */
     private fun showSimilar(candidate: Candidate) {
         similarSheet?.dismiss()
         similarSheet = SimilarTracksSheet.show(

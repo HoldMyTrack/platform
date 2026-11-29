@@ -3,8 +3,7 @@
 # android/<versionCode> tag at or above the min_android_build that /healthz reports, and each
 # ios/<build> tag at or above its min_ios_build. Only breaks this change adds count; one already
 # on the base ref waits for the deploy that raises MIN_ANDROID_BUILD or MIN_IOS_BUILD
-# (docs/DEPLOY.md §10). A tag from while /v1 was served keeps the /v2 contract its build calls in
-# api/v2/, and that copy is the one compared.
+# (docs/DEPLOY.md §10).
 #
 # --needed-floor <commit> prints, per app, the minimum that deploying <commit> needs: the first
 # release tag above the newest one its contract breaks, every break counted, or the current
@@ -50,15 +49,11 @@ floor_of() { if [[ $1 == ios ]]; then echo "$ios_floor"; else echo "$android_flo
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-# contract_at <ref> <name>: the /v2 contract at <ref>, in $work/<name>.
+# contract_at <ref> <name>: the contract at <ref>, in $work/<name>.
 contract_at() {
   rm -rf "${work:?}/services" "${work:?}/$2"
   git archive "$1" services/server/api | tar -x -C "$work"
-  if [[ -d $work/services/server/api/v2 ]]; then
-    mv "$work/services/server/api/v2" "$work/$2"
-  else
-    mv "$work/services/server/api" "$work/$2"
-  fi
+  mv "$work/services/server/api" "$work/$2"
 }
 
 # breaks <old contract dir> <new contract dir>: one line per error-level break, without file

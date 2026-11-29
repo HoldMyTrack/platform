@@ -16,34 +16,7 @@ import (
 // The flows an email finishes: password reset by its link, and email verification and changing
 // the account's address by its code (verify_code.go).
 
-type forgotPasswordRequest struct {
-	Email string `json:"email"`
-}
-
-// handleForgotPassword serves `POST /v2/auth/forgot-password`. Always responds 200 with the
-// same generic body whether or not the email matches a real, claimed account — the same
-// "don't leak which emails are registered" reasoning handleLogin already applies; a failure
-// sending the actual email isn't surfaced to the caller either, for the same reason. Rate
-// limited per IP like handleDemoStart: the other endpoint reachable with no credentials at
-// all that has a real-world side effect (sending mail) a script could otherwise abuse.
-func (s *Server) handleForgotPassword(w http.ResponseWriter, r *http.Request) {
-	var req forgotPasswordRequest
-	if err := decodeJSON(r.Body, &req); err != nil {
-		writeAPIError(w, bodyError(err, "invalid request body"), http.StatusBadRequest)
-		return
-	}
-	send, err := s.requestPasswordReset(r, req.Email)
-	if err != nil {
-		s.writeAccountError(w, r, "forgot-password", err)
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]string{
-		"message": i18n.Get(requestLang(r)).T("message.reset_sent"),
-	})
-	s.afterResponse(send)
-}
-
-// requestPasswordReset is the forgot-password core (the JSON endpoint and the /forgot page).
+// requestPasswordReset is the /forgot page's core.
 // It only ever fails on the rate limit or a malformed address. Everything that depends on
 // whether the address has an account, the lookup, the link and the mail, is in send, which the
 // caller hands to afterResponse: an unknown email, and a failure sending, both look like
@@ -68,7 +41,7 @@ func (s *Server) requestPasswordReset(r *http.Request, rawEmail string) (send fu
 // identity (a Google- or Facebook-only account sets its first password this way, docs/SPEC.md FR-1.5);
 // excludes the unclaimed placeholder row and demo accounts, whose email is an internal
 // placeholder nobody can type in anyway — and, if one exists, creates a token and emails the reset link. A no-op
-// for an unmatched email: handleForgotPassword responds the same way either way, so there is
+// for an unmatched email: handleForgotForm responds the same way either way, so there is
 // nothing to report back here except a genuine infrastructure failure. The email is in the
 // account's own language, or, when it has none set, the language of the request asking.
 func (s *Server) sendPasswordReset(r *http.Request, email string) error {
@@ -99,33 +72,7 @@ func (s *Server) sendPasswordReset(r *http.Request, email string) error {
 	return s.mailer.Send(ctx, email, l.T("email.reset.subject"), l.T("email.reset.body", "link", link))
 }
 
-type resetPasswordRequest struct {
-	Token    string `json:"token"`
-	Password string `json:"password"`
-}
-
-// handleResetPassword serves `POST /v2/auth/reset-password`. A generic error for a missing or
-// expired token, same reasoning as everywhere else here — distinguishing "no such token" from
-// "expired" would tell a caller more than it needs to know. On success: sets the new password,
-// retires every outstanding reset token for the account (not just the one used — a reset
-// should close every other still-live link too), ends every existing session (this is exactly
-// the moment an already-compromised one should stop working), and starts a fresh one for the
-// browser completing the reset, same as signup/login already do.
-func (s *Server) handleResetPassword(w http.ResponseWriter, r *http.Request) {
-	var req resetPasswordRequest
-	if err := decodeJSON(r.Body, &req); err != nil {
-		writeAPIError(w, bodyError(err, "invalid request body"), http.StatusBadRequest)
-		return
-	}
-	userID, err := s.resetPassword(r.Context(), req.Token, req.Password)
-	if err != nil {
-		s.writeAccountError(w, r, "reset-password", err)
-		return
-	}
-	s.writeSession(w, r, userID, sessionTTL, http.StatusOK)
-}
-
-// resetPassword is the reset core (the JSON endpoint and the /reset page): sets the new
+// resetPassword is the /reset page's core: sets the new
 // password and returns the account id, for the caller to start the fresh session. One
 // transaction, so a reset that can't end the old ways in changes nothing.
 func (s *Server) resetPassword(ctx context.Context, token, password string) (string, error) {
@@ -275,36 +222,7 @@ func (s *Server) resendVerification(ctx context.Context, info authInfo, lang str
 // own id rather than an IP — see handleResendVerification's own doc comment for why.
 var resendVerificationLimiter = newFixedWindowLimiter(5, time.Hour)
 
-type changeEmailRequest struct {
-	Email string `json:"email"`
-}
-
-// handleChangeEmail serves `PATCH /v2/auth/email` — plain requireAuth like
-// handleResendVerification, reachable before verification specifically so a mistyped signup
-// email can be corrected: resending alone doesn't help someone who typed the address wrong.
-// The change is pending until the code sent to the new address is typed (changeEmail); the
-// response is the account as it stands meanwhile.
-func (s *Server) handleChangeEmail(w http.ResponseWriter, r *http.Request) {
-	info := authInfoFromContext(r.Context())
-	var req changeEmailRequest
-	if err := decodeJSON(r.Body, &req); err != nil {
-		writeAPIError(w, bodyError(err, "invalid request body"), http.StatusBadRequest)
-		return
-	}
-	if err := s.changeEmail(r.Context(), info, req.Email, requestLang(r)); err != nil {
-		s.writeAccountError(w, r, "change-email", err)
-		return
-	}
-	resp, err := s.loadAuthResponse(r.Context(), info.userID)
-	if err != nil {
-		s.log.Error("change-email response lookup failed", "err", err)
-		writeAPIError(w, "internal error", http.StatusInternalServerError)
-		return
-	}
-	writeJSON(w, http.StatusOK, resp)
-}
-
-// changeEmail is the change-email core (the JSON endpoint and the /verify-pending page). lang
+// changeEmail is the /verify-pending page's change-email core. lang
 // is the verification email's language.
 //
 // The new address is not the account's until the code sent there is typed (verifyCode applies

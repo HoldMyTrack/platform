@@ -151,11 +151,6 @@ final class WebPageViewController: UIViewController, WKNavigationDelegate {
         case .close:
             leaving = true
             close()
-        // Only the web's Sync page links a track to the map, and the app shows it no more: such a
-        // link closes the page, as the plain map does.
-        case .viewOnMap:
-            leaving = true
-            close()
         // The map gates on a Country only the server has heard of: the session is read first.
         case .onboarded:
             leaving = true
