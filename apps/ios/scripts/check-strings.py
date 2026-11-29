@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Fails the build when a string the app shows has no Russian, or a Russian that drops or changes
-a placeholder (apps/ios/docs/ROADMAP.md, 3.3). Xcode itself only marks such a string as needing
+a placeholder (apps/ios/docs/IMPLEMENTATION.md §6). Xcode itself only marks such a string as needing
 work, and only its editor adds a new string to the catalog, so a string the compiler found in the
 code but the catalog lacks fails too, at the line that uses it. Run by the app target's "Check
 translations" build phase after the sources compile; messages use Xcode's `file:line: error:` form.
