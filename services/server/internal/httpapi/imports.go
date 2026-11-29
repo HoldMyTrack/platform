@@ -20,9 +20,8 @@ type activeImport struct {
 	SubmittedAt time.Time `json:"submitted_at"`
 }
 
-// importFailure is an import that failed unseen: after the account last opened /sync
-// (users.imports_seen_at), and not dismissed (jobs.seen_at). The Upload menu lists it with its
-// reason until dismissed (POST /v2/uploads/seen).
+// importFailure is an import that failed and hasn't been dismissed (jobs.seen_at). The Upload
+// menu lists it with its reason until dismissed (POST /v2/uploads/seen).
 type importFailure struct {
 	ID         int64     `json:"id"`
 	Title      string    `json:"title"`
@@ -63,21 +62,19 @@ GROUP BY grp
 ORDER BY MIN(created_at) DESC`
 
 const unseenImportFailuresQuery = `
-SELECT COUNT(*) FROM jobs j JOIN users u ON u.id = j.user_id
-WHERE j.kind = 'ingest' AND j.user_id = $1 AND j.state = 'failed' AND j.finished_at > u.imports_seen_at
-  AND j.seen_at IS NULL`
+SELECT COUNT(*) FROM jobs
+WHERE kind = 'ingest' AND user_id = $1 AND state = 'failed' AND seen_at IS NULL`
 
 const unseenImportFailuresListQuery = `
-SELECT j.id, j.payload->>'source', COALESCE(j.payload->>'source_detail', ''), j.error_code, j.finished_at
-FROM jobs j JOIN users u ON u.id = j.user_id
-WHERE j.kind = 'ingest' AND j.user_id = $1 AND j.state = 'failed' AND j.finished_at > u.imports_seen_at
-  AND j.seen_at IS NULL
-ORDER BY j.finished_at DESC, j.id DESC
+SELECT id, payload->>'source', COALESCE(payload->>'source_detail', ''), error_code, finished_at
+FROM jobs
+WHERE kind = 'ingest' AND user_id = $1 AND state = 'failed' AND seen_at IS NULL
+ORDER BY finished_at DESC, id DESC
 LIMIT $2`
 
-// importTitle is what an import is called wherever a person sees it — the Upload menu and the
-// /sync page Android's Sync history opens: an uploaded file's name, or, for a phone sync, its source, since the job's own
-// file name there is a platform id never meant to be read.
+// importTitle is what an import is called in the Upload menu: an uploaded file's name, or, for a
+// phone sync, its source, since the job's own file name there is a platform id never meant to be
+// read.
 func importTitle(l *i18n.Localizer, source, filename string) string {
 	switch {
 	case source == "upload" || source == "takeout":
@@ -198,13 +195,6 @@ func (s *Server) handleUploadsSeen(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
-}
-
-// markImportsSeen moves the account's imports_seen_at to now: every failure so far has been
-// seen. Opening /sync does it.
-func (s *Server) markImportsSeen(r *http.Request, userID string) error {
-	_, err := s.pool.Exec(r.Context(), `UPDATE users SET imports_seen_at = NOW() WHERE id = $1`, userID)
-	return err
 }
 
 // newBatchID names one request's jobs as a batch (ingest.Job.Batch). An empty id — random bytes

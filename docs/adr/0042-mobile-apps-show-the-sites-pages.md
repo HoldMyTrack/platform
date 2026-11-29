@@ -29,7 +29,7 @@ The parts that have to be native are few and known. Health Connect and HealthKit
 
 ## Consequences
 
-- **One implementation of each page.** A change to Settings, Profile or the Sync page reaches the web and every installed app with a server deploy, with no app release and no copy to carry it to.
+- **One implementation of each page.** A change to Settings or Profile reaches the web and every installed app with a server deploy, with no app release and no copy to carry it to.
 - **Installed apps depend on the server.** They rely on the page paths, the `hmt_app` cookie and the session cookie's name staying as they are; changing any of them breaks apps already on phones. And a page change ships into the apps without an app review, which matters for what Play's payments policy allows (`apps/android/docs/ROADMAP.md`).
 - **These screens need the network**, where a native screen could show what it last loaded; without it they show an error with Try again. Nothing on them worked offline before either, since every one read the server.
 - **They look and feel like the web**: the browser's own file input and pickers, the page's own typography. Acceptable for secondary screens, not for the map.

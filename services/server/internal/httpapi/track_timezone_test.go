@@ -1,6 +1,6 @@
 package httpapi
 
-// Covers docs/SPEC.md FR-3.8 (a track's own timezone).
+// Covers docs/SPEC.md FR-3.7 (a track's own timezone).
 
 import (
 	"context"

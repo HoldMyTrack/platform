@@ -224,7 +224,6 @@ func New(pool *pgxpool.Pool, store *storage.Store, log *slog.Logger, mailer mail
 	s.mux.HandleFunc(route("GET", "/photos/{id}/thumb"), s.requireVerified(s.budgeted(budget.ReadsPaused, s.handleGetPhotoThumb)))
 	s.mux.HandleFunc(route("PATCH", "/photos/{id}"), s.requireNotDemo(s.handleUpdatePhoto))
 	s.mux.HandleFunc(route("DELETE", "/photos/{id}"), s.requireNotDemo(s.handleDeletePhoto))
-	s.mux.HandleFunc(route("GET", "/uploads"), s.requireVerified(s.handleListUploads))
 	s.mux.HandleFunc(route("GET", "/uploads/active"), s.requireVerified(s.handleActiveUploads))
 	s.mux.HandleFunc(route("POST", "/uploads/seen"), s.requireNotDemo(s.handleUploadsSeen))
 	s.mux.HandleFunc(route("GET", "/uploads/{external_id}"), s.requireVerified(s.handleUploadStatus))
@@ -302,7 +301,6 @@ func (s *Server) registerPages() {
 	s.mux.HandleFunc("POST /settings/export", s.sameOrigin(s.handleSettingsExportForm))
 	s.mux.HandleFunc("POST /settings/delete", s.sameOrigin(s.handleSettingsDeleteForm))
 	s.mux.HandleFunc("GET /profile", s.handleProfilePage)   // profile_page.go
-	s.mux.HandleFunc("GET /sync", s.handleSyncPage)         // sync_page.go
 	s.mux.HandleFunc("GET /library", s.handleLibraryPage)   // library_page.go
 	s.mux.HandleFunc("GET /admin", s.handleAdminStatsPage)  // admin_stats_page.go
 	s.mux.HandleFunc("GET /admin/users", s.handleAdminPage) // admin_pages.go

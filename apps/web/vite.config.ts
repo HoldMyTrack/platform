@@ -26,7 +26,6 @@ const pagesTarget = process.env.API_PROXY_TARGET ?? 'http://localhost:8080';
 const pageRoutes = [
   '^/(\\?|$)',
   '^/profile(\\?|$)',
-  '^/sync(\\?|$)',
   '^/library(\\?|$)',
   '^/admin(/|\\?|$)',
   '^/settings(/|\\?|$)',

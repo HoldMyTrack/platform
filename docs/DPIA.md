@@ -1,6 +1,6 @@
 # HoldMyTrack: Data Protection Impact Assessment
 
-Last updated: 2026-11-22.
+Last updated: 2026-11-29.
 
 ## Summary
 
@@ -57,7 +57,7 @@ HoldMyTrack keeps the outdoor tracks a user chooses to bring in and draws them a
 | Trips, names, descriptions | User | Database | Until deleted |
 | Photos, resized and stripped of EXIF | User | Cloudflare R2 | Until deleted |
 | Spot captures (place and time, not position) | The apps | Database | Until deleted |
-| Import records | System | Database | 90 days after the import finishes |
+| Import records | System | Database | 30 days after the import finishes |
 | Sessions, data download links, and emailed links with a pending address | System | Database | Until expiry: 30 days, links 1 day |
 | The day an account last used the service, the website and each app, and the app's version | System | Database | Until the account is deleted |
 | Server logs with account ids, no routes or emails | System | Server, then Grafana Cloud (US) | Rotated on the server; 14 days at Grafana |
