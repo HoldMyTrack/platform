@@ -307,10 +307,16 @@ final class YouViewController: UITableViewController {
         let chevron = UIImageView(image: Controls.icon(UIImage(resource: .chevronRight), size: 16))
         chevron.tintColor = UIColor(resource: .accent)
         chevron.setContentHuggingPriority(.required, for: .horizontal)
+        // With large text the row runs out of room: the › and the weeks keep their size, so the
+        // words are what gives way, wrapping flush against the › as Android's.
+        chevron.setContentCompressionResistancePriority(.required, for: .horizontal)
+        link.textAlignment = .right
         let linkRow = UIStackView(arrangedSubviews: [link, chevron])
         linkRow.alignment = .center
         linkRow.spacing = DesignTokens.Space.s4
-        let bottom = UIStackView(arrangedSubviews: [RecentWeeksView(levels: weeks), UIView(), linkRow])
+        let grid = RecentWeeksView(levels: weeks)
+        grid.setContentCompressionResistancePriority(.required, for: .horizontal)
+        let bottom = UIStackView(arrangedSubviews: [grid, UIView(), linkRow])
         bottom.alignment = .center
         bottom.spacing = DesignTokens.Space.s12
         return Controls.column([numbers, bottom], spacing: DesignTokens.Space.s12)

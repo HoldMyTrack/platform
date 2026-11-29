@@ -94,7 +94,7 @@
     {"id": "export-large", "setup": "large", "title": "Export, large text",
      "expect": "The bar over the window, clear of the screen's sides; where it has no room for Show stats in words, its chart icon alone, filled while on."},
     {"id": "you-large", "setup": "large", "title": "You, large text",
-     "expect": "The four stats stack two by two, Theme's control sits under its label spanning the row, Language's value sits under its label, and About, Help and Contacts stack full width: at this size always, and below it in a language whose words don't fit side by side; no label breaks mid-word."},
+     "expect": "The four stats stack two by two, Theme's control sits under its label spanning the row, Language's value sits under its label, and About, Help and Contacts stack full width: at this size always, and below it in a language whose words don't fit side by side; no label breaks mid-word. Where Track graph & trends has no room beside the weeks it wraps between words, flush against its ›, which stays whole."},
 
     {"id": "edit-window", "setup": "default", "title": "Edit window", "capture": "The demo account has no Edit window."},
     {"id": "photos-tab", "setup": "default", "title": "Edit window's Photos tab", "capture": "The demo account has no Edit window."},
