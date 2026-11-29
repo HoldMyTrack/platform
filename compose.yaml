@@ -86,6 +86,8 @@ services:
     # A new tag changes the OS or glibc under the data: docs/DEPLOY.md §9, which a dev volume
     # needs too.
     image: postgis/postgis:16-3.7@sha256:c493152a135059753aef4d8db20c9c55a11aaeae0768e8d7710c23df47be89f2
+    # postgis/postgis publishes amd64 only; an Apple Silicon Mac runs it emulated.
+    platform: linux/amd64
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-holdmytrack}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-holdmytrack}
