@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A track's kind as a tile (a row): the tinted surface, the
-     large radius, the kind's icon in it. -->
+<!-- A checked row's type tile (panel/TrackRows, SyncRows): the large radius, filled and tinted
+     with the accent by the binder; unchecked it's bg_type_tile_outline. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
     <solid android:color="@color/hmt_surface_tint" />

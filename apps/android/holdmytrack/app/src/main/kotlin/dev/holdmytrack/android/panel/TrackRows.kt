@@ -57,6 +57,8 @@ class TrackRowHolder(view: View) : RecyclerView.ViewHolder(view) {
     private val res = view.resources
     private val tileTarget: View = view.findViewById(R.id.track_tile_target)
     private val kindTile: ImageView = view.findViewById(R.id.track_type_icon)
+    /** Whether [kindTile] is drawn checked: its background changes only when this does. */
+    private var tileChecked = false
     private val text: View = view.findViewById(R.id.track_text)
     private val title: TextView = view.findViewById(R.id.track_title)
     private val meta: TextView = view.findViewById(R.id.track_meta)
@@ -164,6 +166,11 @@ class TrackRowHolder(view: View) : RecyclerView.ViewHolder(view) {
         val context = itemView.context
         val ticked = isChecked && onCheck != null
         kindTile.setImageResource(if (ticked) R.drawable.ic_check else typeIcon(track.trackType))
+        // Unchecked, a thin outline; checked, filled with the accent.
+        if (ticked != tileChecked) {
+            kindTile.setBackgroundResource(if (ticked) R.drawable.bg_type_tile else R.drawable.bg_type_tile_outline)
+            tileChecked = ticked
+        }
         kindTile.backgroundTintList = if (ticked) ColorStateList.valueOf(context.getColor(R.color.hmt_accent)) else null
         kindTile.imageTintList = ColorStateList.valueOf(context.getColor(if (ticked) R.color.hmt_on_accent else R.color.hmt_ink_secondary))
         val checkLabel = res.getString(if (isChecked) R.string.panel_row_uncheck else R.string.panel_row_check, label)

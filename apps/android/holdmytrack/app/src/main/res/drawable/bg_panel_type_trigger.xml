@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Type dropdown's trigger, the web's .tracks-panel__type-trigger: tinted fill, the
-     panel border, small radius. -->
+<!-- A filter chip's outline (bg_filter_chip): the panel border, no fill, small radius, as iOS's
+     chips and the rows' type tiles (bg_type_tile_outline). -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="@color/hmt_surface_tint" />
     <stroke
         android:width="1dp"
         android:color="@color/hmt_border_panel" />
