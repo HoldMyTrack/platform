@@ -30,6 +30,12 @@ final class ExportViewfinderView: UIView {
     /// The image's pixel size under the window, for the stats card's preview.
     var imageSize = (width: 0, height: 0) { didSet { placeStats() } }
     var statsCard: UIImage? { didSet { placeStats() } }
+    /// Whether Show stats shows its words, or its icon alone where the toolbar with them doesn't
+    /// fit (Viewfinder.statsInWords); onStatsShape hears it change, to draw the button again.
+    private(set) var statsInWords = true
+    var onStatsShape: (() -> Void)?
+    /// The toolbar's width last measured with Show stats in words.
+    private var barInWords = 0.0
     /// While capturing: the handles don't crop.
     var locked = false
 
@@ -184,7 +190,7 @@ final class ExportViewfinderView: UIView {
         for (corner, point) in points { handles[corner]?.frame = CGRect(x: point.x - half, y: point.y - half, width: 2 * half, height: 2 * half) }
         // The toolbar centred over the window, clear of the sides; the lines centred under it.
         let side = DesignTokens.Space.s8
-        let size = toolbar.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize)
+        let size = fitStats(room: bounds.width - 2 * side)
         let width = min(size.width, bounds.width - 2 * side)
         toolbar.frame = CGRect(x: min(max(side, rect.midX - width / 2), bounds.width - width - side), y: rect.minY - size.height - Self.gap, width: width, height: size.height)
         for label in [sizeLabel, errorLabel] {
@@ -193,6 +199,19 @@ final class ExportViewfinderView: UIView {
             label.frame = CGRect(x: max(side, rect.midX - w / 2), y: rect.maxY + Self.gap, width: w, height: fit.height + DesignTokens.Space.s4)
         }
         placeStats()
+    }
+
+    /// Show stats in words or its icon for the room, and the toolbar's size as it then is: measured
+    /// once, and again only when the button changed.
+    private func fitStats(room: Double) -> CGSize {
+        let size = toolbar.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize)
+        guard room > 0 else { return size }
+        if statsInWords { barInWords = size.width }
+        let words = Viewfinder.statsInWords(barInWords: barInWords, room: room)
+        guard words != statsInWords else { return size }
+        statsInWords = words
+        onStatsShape?()
+        return toolbar.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize)
     }
 
     /// The card at the image's placement, scaled from the image's pixels to the window's points.

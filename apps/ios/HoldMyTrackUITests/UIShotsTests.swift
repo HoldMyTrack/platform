@@ -118,6 +118,13 @@ final class UIShotsTests: XCTestCase {
         let app = try launch(extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL"])
         demo(app)
         halves(app, "large")
+        app.tabBars.buttons["tabTracks"].tap()
+        settle()
+        app.buttons["export"].tap()
+        XCTAssertTrue(app.otherElements["exportViewfinder"].waitForExistence(timeout: 10))
+        settle()
+        shot("export-large")
+        if app.buttons["exportClose"].exists { app.buttons["exportClose"].tap() }
     }
 
     /// What the demo can't change, on a throwaway account that Android's UiShotsTest fills the same

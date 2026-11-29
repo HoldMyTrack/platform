@@ -57,6 +57,16 @@ struct ExportTests {
         #expect(Viewfinder.moved(area, box(area.x, area.y, area.w - 10, area.h)))
     }
 
+    @Test func showStatsIsInWordsWhereTheBarFits() {
+        #expect(Viewfinder.statsInWords(barInWords: 900, room: 1000))
+        #expect(Viewfinder.statsInWords(barInWords: 1000, room: 1000))
+        #expect(Viewfinder.statsInWords(barInWords: 0, room: 400))
+    }
+
+    @Test func showStatsIsAnIconWhereTheBarInWordsDoesNot() {
+        #expect(!Viewfinder.statsInWords(barInWords: 1001, room: 1000))
+    }
+
     @Test func theMapEasesToThePointThatPutsTheCropsMiddleInTheWindows() {
         // A window centred 20 points above the map's middle; a crop that doubles to fill it.
         let at = Viewfinder.settledCenter(Viewfinder.Settled(window: box(0, 0, 400, 360), zoomDelta: 1, focusX: 100, focusY: 100), mapW: 400, mapH: 400)

@@ -142,10 +142,19 @@ class UiShotsTest {
     @Test
     fun c_large() {
         device.executeShellCommand("settings put system font_scale 1.3")
-        signedOut()
-        demo()
-        halves("large")
-        device.executeShellCommand("settings put system font_scale 1.0")
+        // Back to the default size whatever fails, for the tests after.
+        try {
+            signedOut()
+            demo()
+            halves("large")
+            tab("nav_tracks")
+            need(id("export_button")).click()
+            need(id("export_viewfinder")); settle()
+            shot("export-large")
+            device.pressBack(); settle()
+        } finally {
+            device.executeShellCommand("settings put system font_scale 1.0")
+        }
     }
 
     /** What the demo can't change, on a throwaway account that iOS's UIShotsTests fills the same

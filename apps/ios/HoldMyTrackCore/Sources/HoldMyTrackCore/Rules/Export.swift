@@ -124,6 +124,12 @@ public enum Viewfinder {
     public static func moved(_ a: ViewfinderBox, _ b: ViewfinderBox) -> Bool {
         abs(a.x - b.x) > 0.5 || abs(a.y - b.y) > 0.5 || abs(a.w - b.w) > 0.5 || abs(a.h - b.h) > 0.5
     }
+
+    /// Whether Show stats is in words: the toolbar with them, barInWords wide (0 before it's
+    /// measured), fits the room beside the window; otherwise its icon alone, as Android's.
+    public static func statsInWords(barInWords: Double, room: Double) -> Bool {
+        barInWords == 0 || barInWords <= room
+    }
 }
 
 /// A Custom image's sizes, by its long side; the short side follows the window's shape.
