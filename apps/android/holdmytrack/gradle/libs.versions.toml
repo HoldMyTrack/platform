@@ -1,9 +1,9 @@
 [versions]
-agp = "9.5.2"
+agp = "9.5.3"
 # MapLibre Native for Android. 11.8.0 is where built-in `pmtiles://` support landed and
 # 13.3.0 added its ambient cache, so anything in the 13.x line already speaks the same URL
 # scheme the style document carries (docs/ARCHITECTURE.md §3).
-maplibre = "13.7.1"
+maplibre = "13.8.0"
 appcompat = "1.8.0"
 # Material Components for Android — the Material 3 theme and widgets the Views UI is styled
 # with (docs/ARCHITECTURE.md §3). The theme was built against 1.13.0; 1.14.0 passed the
