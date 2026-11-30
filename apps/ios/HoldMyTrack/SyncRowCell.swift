@@ -54,6 +54,7 @@ final class SyncRowCell: UITableViewCell {
         super.init(style: style, reuseIdentifier: reuseIdentifier)
         backgroundColor = .clear
         selectionStyle = .none
+        Controls.rowLine(self)
         accessibilityIdentifier = "recordingRow"
         tile.layer.cornerRadius = DesignTokens.Radius.lg
         tile.contentMode = .center

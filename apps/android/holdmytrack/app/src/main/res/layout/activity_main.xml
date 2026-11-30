@@ -39,11 +39,15 @@
             android:layout_marginTop="14dp"
             app:menu="@menu/bottom_nav" />
 
+        <!-- Above the bar's 3 dp elevation, which otherwise draws the bar over it, and under the
+             record button's 6 dp. No outline, so no shadow. -->
         <View
             android:layout_width="match_parent"
             android:layout_height="1dp"
             android:layout_marginTop="14dp"
-            android:background="@color/hmt_border" />
+            android:background="@color/hmt_border"
+            android:elevation="4dp"
+            android:outlineProvider="none" />
 
         <dev.holdmytrack.android.recording.RecordButton
             android:id="@+id/record_button"

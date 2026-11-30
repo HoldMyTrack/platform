@@ -28,6 +28,8 @@ final class TracksPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
     private let note = Controls.body()
     private let progress = ListProgressView()
     private var progressTask: Task<Void, Never>?
+    /// Sets the footer apart from the rows.
+    private let footerLine = Hairline()
     private let footer = Controls.label("", font: Typeface.sans(DesignTokens.Text.sm, relativeTo: .footnote), color: UIColor(resource: .inkSecondary))
     private let typeButton = UIButton(type: .system)
     private let distanceButton = UIButton(type: .system)
@@ -117,7 +119,6 @@ final class TracksPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
         table.delegate = self
         table.register(TrackRowCell.self, forCellReuseIdentifier: TrackRowCell.reuse)
         table.backgroundColor = .clear
-        table.separatorInset = .init(top: 0, left: 64, bottom: 0, right: 0)
         table.accessibilityIdentifier = "trackList"
         table.estimatedRowHeight = 64
         let tapEmpty = UITapGestureRecognizer(target: self, action: #selector(tappedList(_:)))
@@ -126,7 +127,7 @@ final class TracksPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
         note.textAlignment = .center
         note.accessibilityIdentifier = "panelNote"
 
-        for v in [scroll, progress, table, footer, note] as [UIView] {
+        for v in [scroll, progress, table, footerLine, footer, note] as [UIView] {
             v.translatesAutoresizingMaskIntoConstraints = false
             content.addSubview(v)
         }
@@ -143,7 +144,10 @@ final class TracksPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
             table.topAnchor.constraint(equalTo: progress.bottomAnchor),
             table.leadingAnchor.constraint(equalTo: content.leadingAnchor),
             table.trailingAnchor.constraint(equalTo: content.trailingAnchor),
-            footer.topAnchor.constraint(equalTo: table.bottomAnchor, constant: DesignTokens.Space.s4),
+            footerLine.topAnchor.constraint(equalTo: table.bottomAnchor),
+            footerLine.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+            footerLine.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            footer.topAnchor.constraint(equalTo: footerLine.bottomAnchor, constant: DesignTokens.Space.s4),
             footer.leadingAnchor.constraint(equalTo: content.safeAreaLayoutGuide.leadingAnchor, constant: m),
             footer.trailingAnchor.constraint(equalTo: content.safeAreaLayoutGuide.trailingAnchor, constant: -m),
             footer.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -DesignTokens.Space.s8),
@@ -398,12 +402,6 @@ final class TracksPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
                   onOpenTrip: { [weak self] in self?.onEvent?(.openTrip($0)) },
                   onRemove: nil)
         return cell
-    }
-
-    /// The rule under the text, past the tile: the cells' content moves in by the safe area on a
-    /// landscape phone's notch side, and the inset counts from the cell's edge.
-    func tableView(_ tableView: UITableView, willDisplay cell: UITableViewCell, forRowAt indexPath: IndexPath) {
-        cell.separatorInset.left = tableView.separatorInset.left + tableView.safeAreaInsets.left
     }
 
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
