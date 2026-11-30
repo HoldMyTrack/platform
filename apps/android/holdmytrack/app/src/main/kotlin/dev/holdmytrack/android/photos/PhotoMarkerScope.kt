@@ -27,11 +27,11 @@ object PhotoMarkerScope {
         else -> null
     }
 
-    /** Whether markers show: a scope, no recording, the Route tab not open, and a track
+    /** Whether markers show: a scope, the Route tab not open, and a track
      *  scope's route not hidden. */
-    fun shown(scope: String?, recording: Boolean, showingRoute: Boolean, mapHidden: Set<String>): Boolean {
+    fun shown(scope: String?, showingRoute: Boolean, mapHidden: Set<String>): Boolean {
         val trackScope = scope?.removePrefix("track:")?.takeIf { scope.startsWith("track:") }
-        return scope != null && !recording && !showingRoute && trackScope !in mapHidden
+        return scope != null && !showingRoute && trackScope !in mapHidden
     }
 
     /** The scope's located photos on visible routes, with the Photos tab's unsaved changes merged in. */

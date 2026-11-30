@@ -1,5 +1,5 @@
 {
-  "styleBuild": "cdcd8940b59c",
+  "styleBuild": "76888028f43e",
   "flavor": "white",
   "tileVersion": "__HOLDMYTRACK_TILE_VERSION__",
   "tiers": [
@@ -4255,6 +4255,81 @@
                 "ink": "#ffffff"
               }
             }
+          }
+        }
+      ]
+    },
+    {
+      "id": "live",
+      "placement": "top",
+      "sources": {
+        "live-recording": {
+          "type": "geojson"
+        }
+      },
+      "layers": [
+        {
+          "id": "live-recording-casing",
+          "type": "line",
+          "source": "live-recording",
+          "filter": [
+            "==",
+            [
+              "geometry-type"
+            ],
+            "LineString"
+          ],
+          "metadata": {
+            "holdmytrack:role": "live-casing"
+          },
+          "layout": {
+            "line-cap": "round",
+            "line-join": "round"
+          },
+          "paint": {
+            "line-color": "#ffffff",
+            "line-width": 7
+          }
+        },
+        {
+          "id": "live-recording-line",
+          "type": "line",
+          "source": "live-recording",
+          "filter": [
+            "==",
+            [
+              "geometry-type"
+            ],
+            "LineString"
+          ],
+          "metadata": {
+            "holdmytrack:role": "live"
+          },
+          "layout": {
+            "line-cap": "round",
+            "line-join": "round"
+          },
+          "paint": {
+            "line-color": "#e53935",
+            "line-width": 4
+          }
+        },
+        {
+          "id": "live-recording-position",
+          "type": "circle",
+          "source": "live-recording",
+          "filter": [
+            "==",
+            [
+              "geometry-type"
+            ],
+            "Point"
+          ],
+          "paint": {
+            "circle-color": "#e53935",
+            "circle-radius": 6,
+            "circle-stroke-color": "#ffffff",
+            "circle-stroke-width": 2
           }
         }
       ]

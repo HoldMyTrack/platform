@@ -3777,6 +3777,60 @@
         }
       }
     },
+    "locate.follow" : {
+      "comment" : "Find my location while recording: follow the recording again.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Follow the recording"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Следовать за записью"
+          }
+        }
+      }
+    },
+    "locate.following" : {
+      "comment" : "Find my location while recording: the camera follows the recording.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Following"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Следует"
+          }
+        }
+      }
+    },
+    "locate.free" : {
+      "comment" : "Find my location while recording: the camera doesn't follow the recording.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not following"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не следует"
+          }
+        }
+      }
+    },
     "map.fog.count.allotments" : {
       "comment" : "Fog's place popup: of the places of a kind in this one, how many the account has explored: the explored count, the total, and the total again to pick the plural.",
       "extractionState" : "manual",

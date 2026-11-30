@@ -51,7 +51,7 @@ final class RecordingTests: XCTestCase {
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow While Using App"]
         if allow.waitForExistence(timeout: 5) { allow.tap() }
         XCTAssertTrue(record.waitForLabel("Pause recording", timeout: 10))
-        XCTAssertFalse(app.otherElements["modes"].exists, "the map shows only the recording")
+        XCTAssertTrue(app.otherElements["modes"].exists, "the mode toggle stays")
 
         let status = app.staticTexts["recordStatus"]
         XCTAssertTrue(walkToAFix(status), "a fix: the clock and the distance")
@@ -69,7 +69,7 @@ final class RecordingTests: XCTestCase {
         record.press(forDuration: 2.6)
         XCTAssertTrue(record.waitForLabel("Start recording", timeout: 5))
         XCTAssertTrue(app.staticTexts["Too short — not saved."].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.otherElements["modes"].waitForExistence(timeout: 5), "the map comes back")
+        XCTAssertTrue(app.otherElements["modes"].exists, "the mode toggle stays")
 
         record.tap()
         XCTAssertTrue(record.waitForLabel("Pause recording", timeout: 10))
@@ -223,6 +223,40 @@ final class RecordingTests: XCTestCase {
         tapStop()
         XCTAssertTrue(ask.waitForExistence(timeout: 10))
         ask.buttons["Stop"].tap()
+        XCTAssertTrue(record.waitForLabel("Start recording", timeout: 5), "stopped")
+    }
+
+    /// While recording, the Tracks tab keeps its sheet and mode toggle and the camera follows,
+    /// Find my location saying so; a drag frees it and a tap on Find my location follows again
+    /// (apps/docs/SPEC.md FR-5.1). Stopped under a minute, the walk is dropped.
+    @MainActor
+    func testTheCameraFollowsARecordingUntilDragged() throws {
+        let base = try LaunchTests.requireDevStack(self)
+        let account = try TestAccount(base: base, samples: [])
+        defer { account.delete() }
+        let app = XCUIApplication()
+        app.launchArguments = ["-hmtSignedOut", "-hmtTourSeen"]
+        app.launch()
+        account.signIn(app)
+        let map = app.otherElements["map"]
+        XCTAssertTrue(map.waitForExistence(timeout: 15))
+        let record = app.buttons["record"]
+        record.tap()
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow While Using App"]
+        if allow.waitForExistence(timeout: 3) { allow.tap() }
+        XCTAssertTrue(record.waitForLabel("Pause recording", timeout: 10))
+        XCTAssertTrue(app.otherElements["modes"].exists, "the mode toggle stays")
+        XCTAssertTrue(walkToAFix(app.staticTexts["recordStatus"]), "a fix")
+
+        let locate = app.buttons["locate"]
+        XCTAssertTrue(locate.wait(for: NSPredicate(format: "value == 'Following'"), timeout: 5), "the camera follows")
+        map.swipeLeft()
+        XCTAssertTrue(locate.wait(for: NSPredicate(format: "value == 'Not following'"), timeout: 5), "a drag frees it")
+        attach("Recording, free")
+        locate.tap()
+        XCTAssertTrue(locate.wait(for: NSPredicate(format: "value == 'Following'"), timeout: 5), "Find my location follows again")
+
+        record.press(forDuration: 2.6)
         XCTAssertTrue(record.waitForLabel("Start recording", timeout: 5), "stopped")
     }
 

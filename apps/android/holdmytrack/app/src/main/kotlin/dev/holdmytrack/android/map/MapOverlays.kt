@@ -9,10 +9,6 @@ import dev.holdmytrack.android.recording.RecordedPoint
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import org.maplibre.android.maps.Style
-import org.maplibre.android.style.layers.CircleLayer
-import org.maplibre.android.style.layers.LineLayer
-import org.maplibre.android.style.layers.Property
-import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
@@ -28,7 +24,8 @@ enum class MapMode { NORMAL, FOG }
 /**
  * The user layers on top of the served basemap, as the layers document draws them ([MapLayers]),
  * and what the app decides about them: the tracks' range or Trip, which tracks are hidden and
- * selected, and when the tracks step aside. Also the live recording, drawn from the device.
+ * selected, and when the tracks step aside. Also the live recording, the document's `live` group
+ * filled from the device.
  *
  * Every tile is behind `requireAuth` (`services/server/internal/httpapi/server.go`), which is
  * why they are attached only once the stored session is verified rather than at style load —
@@ -82,25 +79,21 @@ object MapOverlays {
      *  what's on offer (`SyncCandidatesOverlay`), not a slice of what's already synced. */
     private var syncing = false
 
-    /** A recording is in progress ([setRecording]). */
-    private var recording = false
-
     init {
         // The next account's map sets each again as it attaches.
         Session.onClear { _ ->
             trackTrip = null
             editingRoute = false
             syncing = false
-            recording = false
         }
     }
 
-    private const val LIVE_TRACK_SOURCE_ID = "live-track"
-    private const val LIVE_TRACK_LAYER_ID = "live-track-line"
-    private const val LIVE_POSITION_SOURCE_ID = "live-position"
-    private const val LIVE_POSITION_LAYER_ID = "live-position-dot"
-    private const val LIVE_TRACK_WIDTH = 4f
-    private const val LIVE_POSITION_RADIUS = 6f
+    /** The recording under way, the document's `live` group (`apps/web/src/map/liveGroup.ts`). */
+    private const val LIVE_SOURCE_ID = "live-recording"
+    private const val LIVE_GROUP = "live"
+
+    /** Groups the image export leaves out (`apps/docs/SPEC.md` FR-2.11): Spots, as on the web, and the recording. */
+    val EXPORT_EXCLUDED = setOf("spots", LIVE_GROUP)
 
     /**
      * Applies [doc] to [style] without the groups [excluded], the tracks narrowed to [range]
@@ -129,11 +122,6 @@ object MapOverlays {
         MapLayers.update(null) { it.copy(mode = mode, satellite = satellite, queries = it.queries + (TRACKS_SOURCE_ID to trackQuery(dates))) }
         MapLayers.attach(style, doc, excluded)
         setMode(style, mode)
-        // The live line in the tracks' own color.
-        MapLayers.color(style, "track")?.let { color ->
-            style.getLayer(LIVE_TRACK_LAYER_ID)?.setProperties(PropertyFactory.lineColor(color))
-            style.getLayer(LIVE_POSITION_LAYER_ID)?.setProperties(PropertyFactory.circleColor(color))
-        }
     }
 
     /**
@@ -228,66 +216,28 @@ object MapOverlays {
     }
 
     /** [mode]'s view, labels included ([MapLayers]), the tracks stepping aside while a track is
-     *  edited, the Sync tab shows or a recording runs. */
+     *  edited or the Sync tab shows. */
     fun setMode(style: Style, mode: MapMode) {
-        val aside = editingRoute || syncing || recording
-        MapLayers.update(style) { it.copy(mode = if (recording) MapMode.NORMAL else mode, hiddenGroups = it.hiddenGroups + ("tracksAside" to if (aside) TRACK_GROUPS else emptySet())) }
+        val aside = editingRoute || syncing
+        MapLayers.update(style) { it.copy(mode = mode, hiddenGroups = it.hiddenGroups + ("tracksAside" to if (aside) TRACK_GROUPS else emptySet())) }
     }
 
-    /**
-     * While a recording is in progress the map shows that recording and nothing else — no
-     * history tracks, no fog, whichever [mode] was selected. Ending it restores
-     * [mode]. The live track ([attachLiveTrack]) is always on and simply empty when nothing is
-     * recording.
-     */
-    fun setRecording(style: Style, recording: Boolean, mode: MapMode) {
-        this.recording = recording
-        setMode(style, mode)
+    /** [doc]'s `live` group alone on [style], before the session allows the rest: it needs no
+     *  tile, so a recording is drawn with no signal too. [attach] adds the others later. */
+    fun attachLive(style: Style, doc: MapLayersDoc.Doc) {
+        MapLayers.attach(style, doc, doc.groups.map { it.id }.toSet() - LIVE_GROUP)
     }
 
-    /**
-     * The in-progress recording's line and a dot at its latest fix, drawn from the points
-     * `RecordingService` holds on the device — not from the server, which has never seen them.
-     * Added on top of everything, labels included: it's the one thing on the map that
-     * matters while recording. Unlike [attach] this needs no session, so it goes on at style
-     * load, in the tracks' color once the layers document is on ([attach]). Re-runnable, like
-     * [attach].
-     */
-    fun attachLiveTrack(style: Style) {
-        if (style.getSource(LIVE_TRACK_SOURCE_ID) == null) style.addSource(GeoJsonSource(LIVE_TRACK_SOURCE_ID))
-        if (style.getSource(LIVE_POSITION_SOURCE_ID) == null) style.addSource(GeoJsonSource(LIVE_POSITION_SOURCE_ID))
-        val color = MapLayers.color(style, "track")
-        if (style.getLayer(LIVE_TRACK_LAYER_ID) == null) {
-            style.addLayer(
-                LineLayer(LIVE_TRACK_LAYER_ID, LIVE_TRACK_SOURCE_ID).withProperties(
-                    PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
-                    PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
-                    PropertyFactory.lineWidth(LIVE_TRACK_WIDTH),
-                ).apply { color?.let { setProperties(PropertyFactory.lineColor(it)) } },
-            )
-        }
-        if (style.getLayer(LIVE_POSITION_LAYER_ID) == null) {
-            style.addLayer(
-                CircleLayer(LIVE_POSITION_LAYER_ID, LIVE_POSITION_SOURCE_ID).withProperties(
-                    PropertyFactory.circleRadius(LIVE_POSITION_RADIUS),
-                    PropertyFactory.circleStrokeColor("#ffffff"),
-                    PropertyFactory.circleStrokeWidth(2f),
-                ).apply { color?.let { setProperties(PropertyFactory.circleColor(it)) } },
-            )
-        }
-    }
-
-    /** Redraws the live track from scratch — an empty list clears it. */
+    /** Draws the recording under way from [points], the line from two on and a point at the
+     *  latest; an empty list clears it. Before the document is on there's no source, and the
+     *  caller draws again once it is. */
     fun updateLiveTrack(style: Style, points: List<RecordedPoint>) {
         val coordinates = points.map { Point.fromLngLat(it.lon, it.lat) }
-        val empty = FeatureCollection.fromFeatures(emptyList())
-        style.getSourceAs<GeoJsonSource>(LIVE_TRACK_SOURCE_ID)?.let { source ->
-            if (coordinates.size < 2) source.setGeoJson(empty) else source.setGeoJson(LineString.fromLngLats(coordinates))
-        }
-        style.getSourceAs<GeoJsonSource>(LIVE_POSITION_SOURCE_ID)?.let { source ->
-            val last = coordinates.lastOrNull()
-            if (last == null) source.setGeoJson(empty) else source.setGeoJson(last)
-        }
+        val features = listOfNotNull(
+            coordinates.takeIf { it.size >= 2 }?.let { Feature.fromGeometry(LineString.fromLngLats(it)) },
+            coordinates.lastOrNull()?.let { Feature.fromGeometry(it) },
+        )
+        style.getSourceAs<GeoJsonSource>(LIVE_SOURCE_ID)?.setGeoJson(FeatureCollection.fromFeatures(features))
     }
 
     /** The query the app appends to the tracks tiles: an open Trip whole, whatever Dates

@@ -99,7 +99,6 @@ Apple Health takes Health Connect's place (`apps/android/docs/SPEC.md` FR-3.1), 
 ### FR-4.1 Library
 
 - Download hands the file to the share sheet, whose Save to Files keeps it.
-- Library's sheet stays while recording, so Sync can be reached mid-walk.
 
 ## 7. FR-5 — In-App GPS Recording
 

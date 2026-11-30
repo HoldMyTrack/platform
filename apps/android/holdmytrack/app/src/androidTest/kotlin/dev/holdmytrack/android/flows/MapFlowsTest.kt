@@ -35,7 +35,7 @@ import java.util.regex.Pattern
  * reaching the Sync sheet, the keyboard covering the map without shortening it, and a Trip
  * renamed and sent from its sheets, the Private location editor keeping Save above the keyboard,
  * the Type picker adding a type from its sheet, and the open Trip's totals on screen after a
- * rotation, and the notification's Stop asking first. One fresh
+ * rotation, the notification's Stop asking first, and the camera following a recording. One fresh
  * account ([TestAccount]) serves the class, in method-name order.
  */
 @RunWith(AndroidJUnit4::class)
@@ -321,6 +321,36 @@ class MapFlowsTest {
                 fail("the walk ran past a minute and was kept; discarded")
             }
         }
+    }
+
+    /** While recording, the Tracks tab keeps its sheet and mode toggle and the camera follows,
+     *  Find my location saying so; a drag frees it and a tap on Find my location follows again
+     *  (`apps/docs/SPEC.md` FR-5.1). Stopped under a minute of moving time, the walk is dropped. */
+    @Test
+    fun j_theCameraFollowsARecordingUntilDragged() {
+        signIn()
+        walking {
+            need(id("record_button")).click()
+            need(id("recording_status"))
+            val following = context.getString(R.string.locate_following)
+            expect("the sheet and the mode toggle stay", device.hasObject(id("panel_handle")) && device.hasObject(id("mode_bar")))
+            expect("the camera follows", waitUntil { locateState() == following })
+            retrying { need(id("map_view")).swipe(Direction.LEFT, 0.4f) }
+            expect("a drag frees it", waitUntil { locateState() == context.getString(R.string.locate_free) })
+            retrying { still(id("locate_button")).click() }
+            expect("Find my location follows again", waitUntil { locateState() == following })
+            retrying { need(id("recording_status_stop")).click() }
+            need(By.res("android", "button1")).click()
+            assertTrue("Stop ends it", device.wait(Until.gone(id("recording_status")), TIMEOUT_MS))
+        }
+    }
+
+    /** What Find my location tells a screen reader while it's the follow toggle. */
+    private fun locateState(): String? {
+        val activity = resumedActivity() ?: return null
+        var state: CharSequence? = null
+        instrumentation.runOnMainSync { state = activity.findViewById<View>(R.id.locate_button)?.let(ViewCompat::getStateDescription) }
+        return state?.toString()
     }
 
     /** From the home screen, as a person does: the shade, then the recording notification's Stop. */

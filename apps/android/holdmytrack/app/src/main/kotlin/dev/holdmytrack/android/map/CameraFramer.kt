@@ -20,7 +20,8 @@ class CameraFramer(
     view: View,
     private val panel: TracksPanel,
     private val map: () -> MapLibreMap?,
-    private val recording: () -> Boolean,
+    /** Whether the camera follows a recording ([dev.holdmytrack.android.recording.FollowRules.follows]). */
+    private val following: () -> Boolean,
     private val tripOpen: () -> Boolean,
     /** Whether the empty map's pointer shows. */
     private val emptyShown: () -> Boolean,
@@ -29,6 +30,8 @@ class CameraFramer(
     private val sheetTop: () -> Int?,
     /** What [open] found: whether the account has no track yet. */
     private val onEmpty: (Boolean) -> Unit,
+    /** [flyTo] moves the camera for the user, which ends following a recording. */
+    private val onFlight: () -> Unit,
 ) {
     private val root: View = view.findViewById(R.id.map_root)
     private val topBar: View = view.findViewById(R.id.top_bar)
@@ -101,7 +104,7 @@ class CameraFramer(
                 return@areaTracks again(onOpened)
             }
             askedAgain = false
-            when (OpeningView.move(view != null, recording(), tripOpen(), flightAsked = false, moved = moves != asked)) {
+            when (OpeningView.move(view != null, following(), tripOpen(), flightAsked = false, moved = moves != asked)) {
                 OpeningView.Move.MOVE -> if (view != null && instance != null) {
                     appFlight = true
                     instance.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(view.lat, view.lon), view.zoom))
@@ -186,6 +189,7 @@ class CameraFramer(
             minSpanPx = (MIN_SPAN_DP * density).toInt(),
         )
         val fitted = instance.getCameraForLatLngBounds(bounds, padding) ?: return
+        onFlight()
         val target = CameraPosition.Builder(fitted)
             .zoom(minOf(fitted.zoom, maxZoom))
             .build()

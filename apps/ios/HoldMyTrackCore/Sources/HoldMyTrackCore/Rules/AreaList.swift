@@ -38,8 +38,8 @@ public enum OpeningView {
     public enum Move: String, Sendable { case move, hold, stay }
 
     /// Decided as the answer lands: found tracks to frame, moved since the read went out.
-    public static func move(found: Bool, recording: Bool, tripOpen: Bool, flightAsked: Bool, moved: Bool) -> Move {
-        if !found || recording || flightAsked || moved { return .stay }
+    public static func move(found: Bool, following: Bool, tripOpen: Bool, flightAsked: Bool, moved: Bool) -> Move {
+        if !found || following || flightAsked || moved { return .stay }
         return tripOpen ? .hold : .move
     }
 

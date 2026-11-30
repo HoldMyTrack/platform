@@ -24,7 +24,7 @@ import java.text.NumberFormat
  * Native has no feature-state to set), and a popup over the tap names it ([FogPlaceLabel]): what
  * it is, where, whether it's explored, and of each level below it how many of its places are
  * (`docs/SPEC.md` FR-4.2). Its close button, a tap off every outline, a change of level, leaving
- * Fog, another popup, the export, a recording or a new style closes it; it follows the map while
+ * Fog, another popup, the export or a new style closes it; it follows the map while
  * open, as a spot's popup does.
  *
  * The outline is the app's [MapLayers.State], which outlives this screen, while the popup is this

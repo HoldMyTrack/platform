@@ -96,6 +96,8 @@ extension MapViewController {
         // Once the sheet is up at half height, so the first framing clears it.
         if next == .sync { syncPanel?.start() }
         if next == .library { libraryPanel.start() }
+        // Following is the Tracks tab's: back there the camera returns to the recording.
+        followTabChanged()
     }
 
     private func open(_ trip: String) {
@@ -112,8 +114,12 @@ extension MapViewController {
     /// to its day, which flies the camera there.
     func viewOnMap(track: String, day: String) {
         loadViewIfNeeded()
-        // The track's route is Normal mode's.
+        // The track's route is Normal mode's, on the Tracks tab.
         if pickedMode != .normal { pickMode(.normal) }
+        if panelTab != .tracks { show(.tracks) }
+        // The track is the camera's next place, so a recording isn't followed: its Dates flight
+        // and list are the track's.
+        followEvent(.flown)
         focusWhenListed = track
         if session.tripID == nil && tracks.contains(where: { $0.id == track }) {
             loadList()
@@ -185,14 +191,14 @@ extension MapViewController {
         listError = nil
         session.panel.setTracks(next.map(\.summary))
         renderCap()
-        if MapChrome.flies(asked: session.consumeFly(), recording: recordingLive) {
+        if MapChrome.flies(asked: session.consumeFly(), following: followsRecording) {
             let hidden = session.panel.mapHidden
             if let box = MapFraming.union(FitBoxes.of(next.filter { !hidden.contains($0.id) })) { fit(box, animated: true) }
         }
         if let id = focusWhenListed, next.contains(where: { $0.id == id }) {
             focusWhenListed = nil
             session.panel.focus(id)
-            if MapChrome.flies(asked: true, recording: recordingLive) { fly([id]) }
+            fly([id])
         }
         panelChanged()
         if change.finished { reprocessFinished(change.landed.union(change.left)) }
@@ -301,10 +307,9 @@ extension MapViewController {
         libraryPanel.content.isHidden = panelTab != .library
         syncPanel?.content.isHidden = panelTab != .sync
         let onLibrary = panelTab == .library || panelTab == .sync
-        notices.aside = MapChrome.areaNoticesShown(recording: recordingLive, onLibrary: onLibrary) ? [] : [Notice.empty.rawValue, Notice.capped.rawValue]
+        notices.aside = MapChrome.areaNoticesShown(onLibrary: onLibrary) ? [] : [Notice.empty.rawValue, Notice.capped.rawValue]
         // Normal mode only (apps/docs/SPEC.md FR-2.7).
-        sheet.isHidden = !MapChrome.sheetShown(normal: state.mode == .normal, recording: recordingLive, onLibrary: onLibrary,
-                                               editing: editWindow != nil || privateLocations.open)
+        sheet.isHidden = !MapChrome.sheetShown(normal: state.mode == .normal, editing: editWindow != nil || privateLocations.open)
         sheet.setNeedsLayout()
         // The map's credit sits above the sheet (placeAttribution), and the row's controls follow it.
         view.setNeedsLayout()

@@ -14,7 +14,6 @@ import dev.holdmytrack.android.R
 data class ModeBarState(
     val mode: MapMode,
     val sessionReady: Boolean,
-    val recording: Boolean,
     val editOpen: Boolean,
     /** Fog is still being re-rendered (`CoverageWatch`). */
     val coverageRendering: Boolean,
@@ -80,12 +79,11 @@ class ModeBar(
         }
     }
 
-    /** The toggle shows once the session allows, on the Tracks tab, hidden while recording, editing or checking rows.
-     *  Layers and Places stay while recording: the base map, paths and places are about where the recording goes. */
+    /** The toggle shows once the session allows, on the Tracks tab, hidden while editing or checking rows. */
     fun render() {
         val s = state()
         if (!s.sessionReady) return
-        bar.isVisible = MapChromeRules.modeBarShown(s.recording, s.editOpen, s.tab)
+        bar.isVisible = MapChromeRules.modeBarShown(s.editOpen, s.tab)
         layersPanel.visibility = View.VISIBLE
         placesPanel.visibility = View.VISIBLE
         renderNotices()
@@ -100,7 +98,7 @@ class ModeBar(
     /** "Your map is still being updated…" (`docs/SPEC.md` FR-4.2), in Fog while coverage renders. */
     fun renderCoverage() {
         val s = state()
-        coverageNotice.isVisible = MapChromeRules.coverageNoticeShown(s.coverageRendering, s.mode, s.sessionReady, s.recording)
+        coverageNotice.isVisible = MapChromeRules.coverageNoticeShown(s.coverageRendering, s.mode, s.sessionReady)
     }
 
     /** Fog's button names the level in view while Fog is on: called as the zoom or the lock moves,

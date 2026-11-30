@@ -109,11 +109,11 @@ The style is `GET /v2/map/style/{flavor}?lang=`, unmodified, fetched beside `GET
 
 **A style reload discards every custom layer and image**, so everything that adds to the style is idempotent and re-adds on each load: `MapLayers`, `MapOverlays`, `MapSatellite`, `MapRoads`, `MapSpots` with its badge bitmaps, the Sync candidates and the Private location circles. `syncSession()` attaches them once the session is verified.
 
-**Order, bottom to top, matches the web's layer by layer**: Fog's coverage, the trails and dirt tracks lifted out of the basemap's roads, the bike paths, the account's routes, all under the basemap's first symbol layer; Spots over everything. MapLibre Native has no `moveLayer`, so lifting a layer is remove and re-add, as is a coverage refresh.
+**Order, bottom to top, matches the web's layer by layer**: Fog's coverage, the trails and dirt tracks lifted out of the basemap's roads, the bike paths, the account's routes, all under the basemap's first symbol layer; Spots, then a recording under way, over everything. MapLibre Native has no `moveLayer`, so lifting a layer is remove and re-add, as is a coverage refresh.
 
 - **`setMode` applies the document's view**, properties only, so a switch is instant and a reload re-applies it.
 - **Only the tracks URL carries a filter**: Dates or the open Trip, appended to the document's path. `VectorSource` can't change its URL, so a Dates change replaces the source and its layers. The area is the list's alone: past its cap the tracks layer's `capped` and `listed` vars draw only the listed routes (`MapOverlays.setTrackCap`).
-- **The hidden, focused and checked ids are vars** the document's filters bind. The live recording and the Sync candidates draw like the layers whose role they share.
+- **The hidden, focused and checked ids are vars** the document's filters bind. The Sync candidates draw like the layers whose role they share; a recording under way fills the document's `live` group (root `docs/IMPLEMENTATION.md` §4.3).
 - **An unreachable basemap is caught by the clock** (`BasemapWatch`, root `docs/IMPLEMENTATION.md` §5.4): a failed PMTiles header fails the source, not a tile, so no tile `Error` arrives.
 
 ### 3.2 Tile versions
@@ -183,6 +183,8 @@ The flow is the sequence diagram in `apps/android/docs/SPEC.md` FR-3. Health Con
 ## 5. Recording and crash recovery
 
 The lifecycle is the state diagram in `apps/docs/SPEC.md` FR-5, and the wire contract root `docs/IMPLEMENTATION.md` §4.0.4. `recording/RecordingService`, a foreground location service, holds the recording, whose moving time, distance, pauses and owner are `RecordingSession`, plain values under unit test; the map binds to it only to watch, which is also how reopening the app mid-recording redraws the route so far. The record button and the notification send intents. Every fix the GPS gives is recorded, whatever its accuracy: the phone decides what a fix is, and a stray point is fixed in the route editor, never dropped by a rule on the user's behalf (ADR-0039).
+
+**Whether the camera follows is `RecordingController`'s** (`FollowRules`), kept across tabs and through a recreation; while it follows, the list and the opening view leave the camera alone. MapLibre reports a pinch's two fingers as a move too, so only a one-finger move frees it.
 
 ### 5.1 Stop
 

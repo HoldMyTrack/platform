@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
+import android.os.Bundle
 import android.os.IBinder
 import android.os.SystemClock
 import android.view.HapticFeedbackConstants
@@ -21,24 +22,32 @@ import androidx.fragment.app.Fragment
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import dev.holdmytrack.android.R
+import dev.holdmytrack.android.panel.PanelTab
 import dev.holdmytrack.android.recording.db.LiveRecordingJournal
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.gestures.MoveGestureDetector
+import org.maplibre.android.gestures.RotateGestureDetector
+import org.maplibre.android.gestures.StandardScaleGestureDetector
 import org.maplibre.android.location.modes.CameraMode
 import org.maplibre.android.maps.MapLibreMap
 
 /**
  * GPS recording on the map (`apps/docs/SPEC.md` FR-5.1): the record button in
  * `MainActivity`'s bottom bar, the status pill, the binding to `RecordingService`, the Stop and
- * leftover prompts, and the camera following the latest fix. The button taps to start, pause and
- * resume; a two-second hold stops ([RecordTapRules]). The service does the recording itself.
+ * leftover prompts, and the camera following the latest fix on the Tracks tab ([FollowRules]).
+ * The button taps to start, pause and resume; a two-second hold stops ([RecordTapRules]). The
+ * service does the recording itself.
  *
  * Create it as a field of [fragment], so its permission request is registered before the fragment starts.
  */
 class RecordingController(
     private val fragment: Fragment,
-    /** The map's history layers and chrome follow the recording: [active] and its [points] so far. */
+    /** The map draws the recording, [active], and its [points] so far, and the chrome follows
+     *  whether the camera does: on every change, fix and follow change. */
     private val onChanged: (active: Boolean, points: List<RecordedPoint>) -> Unit,
+    /** The panel's tab: the camera follows on Tracks only. */
+    private val tab: () -> PanelTab,
     /** Whether the live track and the camera can be drawn yet: the style has loaded. */
     private val styleLoaded: () -> Boolean,
     private val map: () -> MapLibreMap?,
@@ -67,9 +76,39 @@ class RecordingController(
     /** Whether a hold on the button is counting down, which the pill shows in place of its detail line. */
     private var holdingToStop = false
 
-    /** Whether the camera has flown in to this recording's first fix; later fixes only pan, so the
-     *  user's chosen zoom sticks. */
-    private var following = false
+    /** Whether the camera follows this recording on the Tracks tab ([FollowRules.next]), kept
+     *  while another tab shows. */
+    var following = false
+        private set
+
+    /** Whether the camera has flown in to this recording's first fix since it last followed;
+     *  later fixes only pan, so the user's chosen zoom sticks. */
+    private var flown = false
+
+    /** What last freed the camera, for the list to tell the app's own flights apart: they have
+     *  their own target, so the list isn't asked about the view they leave. */
+    var freedBy: FollowRules.Event? = null
+        private set
+
+    /** Whether this gesture freed the camera as a one-finger drag ([watchGestures]). */
+    private var freedByMove = false
+
+    /** Whether the last [render] saw a recording, so a start is told from a fix. */
+    private var wasActive = false
+
+    /** [following] as a recreation (rotation, theme, language) left it, for the first render to
+     *  take in place of a start's. */
+    private var restoredFollowing: Boolean? = null
+
+    /** Carries [following] through a recreation. */
+    fun save(out: Bundle) {
+        // The last render's, not isRecording: by onSaveInstanceState onStop has unbound the service.
+        if (wasActive) out.putBoolean(STATE_FOLLOWING, following)
+    }
+
+    fun restore(saved: Bundle?) {
+        restoredFollowing = saved?.takeIf { it.containsKey(STATE_FOLLOWING) }?.getBoolean(STATE_FOLLOWING)
+    }
 
     /** The prompt for a recording a process death left behind, while it's up: every bind asks
      *  again, and returning to the map mustn't stack a second one. */
@@ -185,24 +224,87 @@ class RecordingController(
         button.pulsing = state == RecordingState.RECORDING
         sizeButton(active)
         if (!active) stopDialog?.dismiss()
+        if (active != wasActive) {
+            wasActive = active
+            freedBy = null
+            following = active && (restoredFollowing ?: FollowRules.next(following, FollowRules.Event.STARTED, tab()))
+            flown = false
+        }
+        // Once bound, the recording a recreation saved has shown or is gone: a later start follows.
+        if (recorder != null) restoredFollowing = null
         val points = if (active) recorder?.points().orEmpty() else emptyList()
         renderStatus(state, hasFix = points.isNotEmpty())
         onChanged(active, points)
+        moveCamera(points)
+    }
 
-        if (!styleLoaded()) return
-        if (!active) {
-            following = false
-            return
-        }
+    /** Whether the camera follows now ([FollowRules.follows]). */
+    val follows: Boolean get() = FollowRules.follows(isRecording, following, tab())
+
+    /** [event] on the tab showing ([FollowRules.next]): the chrome follows, and following again,
+     *  or Find my location while it follows, goes back to the latest position. */
+    fun onEvent(event: FollowRules.Event) {
+        val next = FollowRules.next(following, event, tab())
+        if (next == following && event != FollowRules.Event.LOCATE) return
+        freedBy = event.takeIf { !next }
+        following = next
+        flown = false
+        render()
+    }
+
+    /** A drag or rotation of [instance] frees the camera from the recording; a pinch keeps following ([FollowRules.gestureFrees]). */
+    fun watchGestures(instance: MapLibreMap) {
+        instance.addOnMoveListener(object : MapLibreMap.OnMoveListener {
+            override fun onMoveBegin(detector: MoveGestureDetector) {
+                if (!FollowRules.gestureFrees(FollowRules.Gesture.MOVE, detector.pointersCount)) return
+                val was = following
+                onEvent(FollowRules.Event.GESTURE)
+                freedByMove = was && !following
+            }
+            override fun onMove(detector: MoveGestureDetector) = Unit
+            override fun onMoveEnd(detector: MoveGestureDetector) {
+                freedByMove = false
+            }
+        })
+        // A pinch whose second finger landed after the first had moved began as a drag: it
+        // follows again, at the new zoom and with no flight.
+        instance.addOnScaleListener(object : MapLibreMap.OnScaleListener {
+            override fun onScaleBegin(detector: StandardScaleGestureDetector) {
+                if (!freedByMove) return
+                freedByMove = false
+                following = true
+                freedBy = null
+                flown = true
+                render()
+            }
+            override fun onScale(detector: StandardScaleGestureDetector) = Unit
+            override fun onScaleEnd(detector: StandardScaleGestureDetector) = Unit
+        })
+        instance.addOnRotateListener(object : MapLibreMap.OnRotateListener {
+            override fun onRotateBegin(detector: RotateGestureDetector) = onEvent(FollowRules.Event.GESTURE)
+            override fun onRotate(detector: RotateGestureDetector) = Unit
+            override fun onRotateEnd(detector: RotateGestureDetector) = Unit
+        })
+    }
+
+    /** The Tracks tab came back: a camera following the recording returns to its latest position. */
+    fun onTabChanged() {
+        flown = false
+        render()
+    }
+
+    /** Flies in to the latest position the first time, then pans to each new one, while [follows]. */
+    private fun moveCamera(points: List<RecordedPoint>) {
+        if (!styleLoaded() || !follows) return
         val instance = map() ?: return
         val last = points.lastOrNull() ?: return
         val target = LatLng(last.lat, last.lon)
-        if (!following) {
-            following = true
-            // The recording's follow owns the camera now, not Find my location's.
-            if (instance.locationComponent.isLocationComponentActivated) {
-                instance.locationComponent.cameraMode = CameraMode.NONE
-            }
+        // The recording's follow has the camera, not Find my location's.
+        if (instance.locationComponent.isLocationComponentActivated) {
+            instance.locationComponent.cameraMode = CameraMode.NONE
+        }
+        if (!flown) {
+            flown = true
             val zoom = maxOf(instance.cameraPosition.zoom, RECORDING_ZOOM)
             instance.animateCamera(CameraUpdateFactory.newLatLngZoom(target, zoom), FOLLOW_DURATION_MS)
         } else {
@@ -378,5 +480,6 @@ class RecordingController(
         /** The zoom on a recording's first fix: street level, so the line visibly grows. */
         private const val RECORDING_ZOOM = 16.0
         private const val FOLLOW_DURATION_MS = 900
+        private const val STATE_FOLLOWING = "recordingFollowing"
     }
 }

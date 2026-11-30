@@ -29,7 +29,7 @@ interface TourHost {
     /** Holds a map menu open for looking at, or lets it go. */
     fun setMenuOpen(menu: TourMenu, open: Boolean)
     val map: MapLibreMap?
-    /** The Edit window, the Private location editor or a recording has the map. */
+    /** The Edit window or the Private location editor has the map, or a recording runs, whose camera the tour would fight. */
     val blocked: Boolean
     fun targets(target: TourTarget): List<View>
     /** Scrolls [target] into view where its screen scrolls. */

@@ -10,18 +10,17 @@ import org.junit.Test
 class MapChromeRulesTest {
 
     @Test
-    fun `Normal mode needs the session and no recording`() {
-        assertTrue(MapChromeRules.normalMode(sessionReady = true, MapMode.NORMAL, recording = false))
-        assertFalse(MapChromeRules.normalMode(sessionReady = false, MapMode.NORMAL, recording = false))
-        assertFalse(MapChromeRules.normalMode(sessionReady = true, MapMode.FOG, recording = false))
-        assertFalse(MapChromeRules.normalMode(sessionReady = true, MapMode.NORMAL, recording = true))
+    fun `Normal mode needs the session`() {
+        assertTrue(MapChromeRules.normalMode(sessionReady = true, MapMode.NORMAL))
+        assertFalse(MapChromeRules.normalMode(sessionReady = false, MapMode.NORMAL))
+        assertFalse(MapChromeRules.normalMode(sessionReady = true, MapMode.FOG))
     }
 
     @Test
     fun `the coverage notice shows in Fog while rendering`() {
-        assertTrue(MapChromeRules.coverageNoticeShown(rendering = true, MapMode.FOG, sessionReady = true, recording = false))
-        assertFalse(MapChromeRules.coverageNoticeShown(rendering = true, MapMode.NORMAL, sessionReady = true, recording = false))
-        assertFalse(MapChromeRules.coverageNoticeShown(rendering = false, MapMode.FOG, sessionReady = true, recording = false))
+        assertTrue(MapChromeRules.coverageNoticeShown(rendering = true, MapMode.FOG, sessionReady = true))
+        assertFalse(MapChromeRules.coverageNoticeShown(rendering = true, MapMode.NORMAL, sessionReady = true))
+        assertFalse(MapChromeRules.coverageNoticeShown(rendering = false, MapMode.FOG, sessionReady = true))
     }
 
     @Test
@@ -36,10 +35,11 @@ class MapChromeRulesTest {
     fun `Trips and Sync show Normal with no toggle, and the Tracks tab gets its pick back`() {
         for (tab in listOf(PanelTab.TRIPS, PanelTab.SYNC)) {
             assertEquals(MapMode.NORMAL, MapChromeRules.tabMode(MapMode.FOG, tab))
-            assertFalse(MapChromeRules.modeBarShown(recording = false, editOpen = false, tab))
+            assertFalse(MapChromeRules.modeBarShown(editOpen = false, tab))
         }
         assertEquals(MapMode.FOG, MapChromeRules.tabMode(MapMode.FOG, PanelTab.TRACKS))
-        assertTrue(MapChromeRules.modeBarShown(recording = false, editOpen = false, PanelTab.TRACKS))
+        assertTrue(MapChromeRules.modeBarShown(editOpen = false, PanelTab.TRACKS))
+        assertFalse(MapChromeRules.modeBarShown(editOpen = true, PanelTab.TRACKS))
     }
 
     @Test
@@ -68,10 +68,10 @@ class MapChromeRulesTest {
     }
 
     @Test
-    fun `the Sync tab keeps the sheet while recording, an editor hides it`() {
-        assertTrue(MapChromeRules.sheetShown(normal = false, sessionReady = true, MapMode.NORMAL, PanelTab.SYNC, editing = false))
-        assertFalse(MapChromeRules.sheetShown(normal = false, sessionReady = true, MapMode.NORMAL, PanelTab.TRACKS, editing = false))
-        assertFalse(MapChromeRules.sheetShown(normal = true, sessionReady = true, MapMode.NORMAL, PanelTab.TRACKS, editing = true))
+    fun `the sheet is Normal mode's, and an editor hides it`() {
+        assertTrue(MapChromeRules.sheetShown(normal = true, editing = false))
+        assertFalse(MapChromeRules.sheetShown(normal = false, editing = false))
+        assertFalse(MapChromeRules.sheetShown(normal = true, editing = true))
     }
 
     @Test
@@ -84,9 +84,8 @@ class MapChromeRulesTest {
 
     @Test
     fun `the capped notice steps aside where the list isn't the area's`() {
-        assertTrue(MapChromeRules.noticeShown(MapNotice.CAPPED, recording = false, onSync = false))
-        assertFalse(MapChromeRules.noticeShown(MapNotice.CAPPED, recording = true, onSync = false))
-        assertFalse(MapChromeRules.noticeShown(MapNotice.CAPPED, recording = false, onSync = true))
+        assertTrue(MapChromeRules.noticeShown(MapNotice.CAPPED, onSync = false))
+        assertFalse(MapChromeRules.noticeShown(MapNotice.CAPPED, onSync = true))
     }
 
     @Test
@@ -100,11 +99,11 @@ class MapChromeRulesTest {
     }
 
     @Test
-    fun `the empty notice steps aside while recording and on Sync, failures stay`() {
-        assertFalse(MapChromeRules.noticeShown(MapNotice.EMPTY, recording = true, onSync = false))
-        assertFalse(MapChromeRules.noticeShown(MapNotice.EMPTY, recording = false, onSync = true))
-        assertTrue(MapChromeRules.noticeShown(MapNotice.MAP_FAILED, recording = true, onSync = true))
-        assertFalse(MapChromeRules.noticeShown(null, recording = false, onSync = false))
+    fun `the empty notice steps aside on Sync, failures stay`() {
+        assertTrue(MapChromeRules.noticeShown(MapNotice.EMPTY, onSync = false))
+        assertFalse(MapChromeRules.noticeShown(MapNotice.EMPTY, onSync = true))
+        assertTrue(MapChromeRules.noticeShown(MapNotice.MAP_FAILED, onSync = true))
+        assertFalse(MapChromeRules.noticeShown(null, onSync = false))
     }
 
     @Test

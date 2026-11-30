@@ -18,11 +18,12 @@ extension MapViewController {
 
     // MARK: Opening and closing
 
-    /// Opens the editor on a saved location's id, or on a new one (nil). Not while recording, which
-    /// has the map, as on Android.
+    /// Opens the editor on a saved location's id, or on a new one (nil).
     func editPrivateLocation(_ id: String?) {
         loadViewIfNeeded()
-        guard !account.isDemo, !recordingLive else { return }
+        guard !account.isDemo else { return }
+        // The editor brings its place into view, which ends following a recording.
+        followEvent(.flown)
         if pickedMode != .normal { pickMode(.normal) }
         closeFogPlace()
         spotViews.popup.close()

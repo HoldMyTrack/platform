@@ -15,8 +15,6 @@ import dev.holdmytrack.android.R
 class NoticePanel(
     /** The panel itself. */
     val view: View,
-    /** Whether a recording has the map, and whether the Sync tab shows: the empty notice steps aside for both. */
-    private val recording: () -> Boolean,
     private val onSync: () -> Boolean,
 ) {
     private val text: TextView = view.findViewById(R.id.map_notice_text)
@@ -66,6 +64,6 @@ class NoticePanel(
     }
 
     fun render() {
-        view.isVisible = MapChromeRules.noticeShown(shown, recording(), onSync())
+        view.isVisible = MapChromeRules.noticeShown(shown, onSync())
     }
 }

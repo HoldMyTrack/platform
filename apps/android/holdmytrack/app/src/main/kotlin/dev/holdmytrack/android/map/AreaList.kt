@@ -63,8 +63,8 @@ object OpeningView {
     enum class Move { MOVE, HOLD, STAY }
 
     /** Decided as the answer lands: [found] tracks to frame, [moved] since the read went out. */
-    fun move(found: Boolean, recording: Boolean, tripOpen: Boolean, flightAsked: Boolean, moved: Boolean): Move = when {
-        !found || recording || flightAsked || moved -> Move.STAY
+    fun move(found: Boolean, following: Boolean, tripOpen: Boolean, flightAsked: Boolean, moved: Boolean): Move = when {
+        !found || following || flightAsked || moved -> Move.STAY
         tripOpen -> Move.HOLD
         else -> Move.MOVE
     }

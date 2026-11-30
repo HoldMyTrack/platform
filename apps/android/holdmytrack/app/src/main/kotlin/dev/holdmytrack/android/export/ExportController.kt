@@ -61,12 +61,6 @@ class ExportController(
 
     fun close() = viewfinder.close()
 
-    /** A recording has the map to itself; the export would draw what it hides. */
-    fun setAvailable(available: Boolean) {
-        panel.visibility = if (available) View.VISIBLE else View.GONE
-        if (!available) viewfinder.close()
-    }
-
     private fun render(shown: Boolean) {
         backCallback.isEnabled = shown
         val visibility = if (shown) View.INVISIBLE else View.VISIBLE

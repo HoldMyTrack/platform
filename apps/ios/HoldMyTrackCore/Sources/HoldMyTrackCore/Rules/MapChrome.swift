@@ -30,9 +30,9 @@ public enum MapChrome {
     /// recordings (testdata/client-rules/map-tap-focuses-track.json).
     public static func tapFocusesTrack(onLibrary: Bool) -> Bool { !onLibrary }
 
-    /// Whether the empty and capped notices show: they step aside while recording and on Library
-    /// and its Sync, whose lists aren't the area's; failures stay up.
-    public static func areaNoticesShown(recording: Bool, onLibrary: Bool) -> Bool { !recording && !onLibrary }
+    /// Whether the empty and capped notices show: they step aside on Library and its Sync, whose
+    /// lists aren't the area's; failures stay up.
+    public static func areaNoticesShown(onLibrary: Bool) -> Bool { !onLibrary }
 
     /// The Layers button: Roads and each path picked; places have their own button.
     public static func layers(_ state: MapState) -> RailLook {
@@ -40,27 +40,23 @@ public enum MapChrome {
         return .of(picked: picked, shown: state.showLayers)
     }
 
-    /// The mode toggle: the Tracks tab's, hidden while recording or editing; the recording's
-    /// status takes its place.
-    public static func modeBarShown(recording: Bool, editOpen: Bool, onTracksTab: Bool) -> Bool {
-        onTracksTab && !recording && !editOpen
+    /// The mode toggle: the Tracks tab's, hidden while editing.
+    public static func modeBarShown(editOpen: Bool, onTracksTab: Bool) -> Bool {
+        onTracksTab && !editOpen
     }
 
-    /// The sheet: Normal mode's, and Library's and its Sync's even while recording, so what's on
-    /// the phone can be sent mid-walk; hidden while the Edit window or the Private location editor
-    /// is open, so the map above the Edit sheet stays clear.
-    public static func sheetShown(normal: Bool, recording: Bool, onLibrary: Bool, editing: Bool) -> Bool {
-        normal && (!recording || onLibrary) && !editing
-    }
+    /// The sheet: Normal mode's, hidden while the Edit window or the Private location editor is
+    /// open, so the map above the Edit sheet stays clear.
+    public static func sheetShown(normal: Bool, editing: Bool) -> Bool { normal && !editing }
 
-    /// A flight a list or Dates asked for, taken unless a recording is live: the recording owns the
-    /// camera, and its next fix would pan straight back. The caller consumes the ask either way,
-    /// so Stop doesn't fly to it later.
-    public static func flies(asked: Bool, recording: Bool) -> Bool { asked && !recording }
+    /// A flight a list or Dates asked for, taken unless the camera follows a recording
+    /// (FollowRules.follows), whose next fix would pan straight back. The caller consumes the ask
+    /// either way, so Stop doesn't fly to it later.
+    public static func flies(asked: Bool, following: Bool) -> Bool { asked && !following }
 
-    /// The list follows a settled camera unless the app moved it (a focused row, a Trip) or a
-    /// recording is live, whose camera moves with every fix.
-    public static func listFollows(appFlight: Bool, recording: Bool) -> Bool { !appFlight && !recording }
+    /// The list follows a settled camera unless the app moved it (a focused row, a Trip) or it
+    /// follows a recording, moving with every fix.
+    public static func listFollows(appFlight: Bool, following: Bool) -> Bool { !appFlight && !following }
 
     /// The rail, hidden while an editor has the map.
     public static func railShown(editing: Bool) -> Bool { !editing }

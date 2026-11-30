@@ -70,18 +70,15 @@ public struct LayersDocument: Equatable, Sendable {
 /// The mode the map shows for the tab bar's tab (apps/docs/SPEC.md FR-2.2): the one picked
 /// on the Tracks tab there, Normal on Trips, whose sheet and tracks are Normal mode's. The toggle is
 /// the Tracks tab's, so back there the pick comes back.
-/// While a recording runs the map shows only it (apps/docs/SPEC.md FR-5.1): Normal, with
-/// the toggle gone and the tracks' groups hidden.
 public enum TabMode {
-    public static func shown(picked: MapMode, onTracksTab: Bool, recording: Bool = false) -> MapMode {
-        onTracksTab && !recording ? picked : .normal
+    public static func shown(picked: MapMode, onTracksTab: Bool) -> MapMode {
+        onTracksTab ? picked : .normal
     }
 
-    /// The groups a recording or the Sync tab hides: every track and the focused one's pace bands,
-    /// the Sync tab's own lines (SyncLines) being drawn instead. A route being edited hides the
-    /// places.
-    public static func hiddenGroups(recording: Bool, syncing: Bool = false, editingRoute: Bool = false) -> Set<String> {
-        Set(recording || syncing ? ["tracks", "route-bands"] : []).union(editingRoute ? [Spots.group] : [])
+    /// The groups the Sync tab hides: every track and the focused one's pace bands, the Sync
+    /// tab's own lines (SyncLines) being drawn instead. A route being edited hides the places.
+    public static func hiddenGroups(syncing: Bool = false, editingRoute: Bool = false) -> Set<String> {
+        Set(syncing ? ["tracks", "route-bands"] : []).union(editingRoute ? [Spots.group] : [])
     }
 }
 

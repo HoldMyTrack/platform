@@ -30,6 +30,7 @@ import dev.holdmytrack.android.panel.DownloadRules
 import dev.holdmytrack.android.panel.LibraryRules
 import dev.holdmytrack.android.panel.TripFold
 import dev.holdmytrack.android.panel.TripsList
+import dev.holdmytrack.android.recording.FollowRules
 import dev.holdmytrack.android.panel.TripForms
 import dev.holdmytrack.android.panel.TrackFacets
 import dev.holdmytrack.android.recording.RecordingTypes
@@ -370,7 +371,7 @@ class ClientRulesTest {
             })
         },
         "openingMove" to { input ->
-            JsonPrimitive(OpeningView.move(input.bool("found"), input.bool("recording"), input.bool("tripOpen"), input.bool("flightAsked"), input.bool("moved")).name.lowercase())
+            JsonPrimitive(OpeningView.move(input.bool("found"), input.bool("following"), input.bool("tripOpen"), input.bool("flightAsked"), input.bool("moved")).name.lowercase())
         },
         "tripListAnswer" to { input ->
             val failed = input.bool("failed")
@@ -570,6 +571,16 @@ class ClientRulesTest {
             JsonPrimitive(RowStacks.stacks(widths, input.number("gap").toFloat(), input.number("available").toFloat(), RowShares.valueOf(input.string("shares")!!.uppercase())))
         },
         "mapTracksFilters" to { input -> JsonPrimitive(MapChromeRules.tracksFiltersApply(PanelTab.valueOf(input.string("tab")!!.uppercase()))) },
+        "recordingFollow" to { input ->
+            val tab = PanelTab.valueOf(input.string("tab")!!.uppercase())
+            val recording = input.bool("recording")
+            val following = FollowRules.next(input.bool("following"), FollowRules.Event.valueOf(input.string("event")!!.uppercase()), tab)
+            buildJsonObject {
+                put("following", following)
+                put("follows", FollowRules.follows(recording, following, tab))
+                put("locateIsToggle", FollowRules.locateIsToggle(recording, tab))
+            }
+        },
         "mapTapFocusesTrack" to { input -> JsonPrimitive(MapChromeRules.tapFocusesTrack(PanelTab.valueOf(input.string("tab")!!.uppercase()))) },
         "photoMarkerSize" to { input -> JsonPrimitive(PhotoClusters.markerSize(input.number("zoom")).name.lowercase()) },
         "photoMarkerLayout" to { input ->

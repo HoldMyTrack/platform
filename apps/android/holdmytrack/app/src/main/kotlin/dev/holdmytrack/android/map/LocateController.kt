@@ -7,7 +7,9 @@ import android.view.View
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
 import androidx.fragment.app.Fragment
+import com.google.android.material.button.MaterialButton
 import dev.holdmytrack.android.R
 import org.maplibre.android.location.LocationComponentActivationOptions
 import org.maplibre.android.location.modes.CameraMode
@@ -18,6 +20,7 @@ import org.maplibre.android.maps.Style
  * Find my location: MapLibre's position dot and tracking camera, which flies to the first fix and
  * follows until the user pans, like the web's geolocate control. Activated on the first tap, so a
  * user who never asks is never located. Approximate location is enough, so either grant counts.
+ * On the Tracks tab while recording it is the follow toggle instead ([setToggle]).
  *
  * Create it as a field of [fragment], so its permission request is registered before the fragment starts.
  */
@@ -27,9 +30,13 @@ class LocateController(
     private val style: () -> Style?,
     /** The camera is about to follow the user: a move the opening view leaves alone. */
     private val onMoved: () -> Unit,
+    /** A tap while it's the follow toggle: the camera follows the recording again. */
+    private val onFollow: () -> Unit,
 ) {
-    /** The button's panel, hidden whole while recording so no empty panel is left. */
-    private lateinit var panel: View
+    private lateinit var button: MaterialButton
+
+    /** Whether it's the follow toggle ([dev.holdmytrack.android.recording.FollowRules.locateIsToggle]). */
+    private var toggle = false
 
     private val permissionLauncher = fragment.registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         if (granted()) {
@@ -40,15 +47,23 @@ class LocateController(
     }
 
     fun bind(root: View) {
-        panel = root.findViewById(R.id.locate_panel)
-        root.findViewById<View>(R.id.locate_button).setOnClickListener { onTap() }
+        button = root.findViewById(R.id.locate_button)
+        button.setOnClickListener { onTap() }
     }
 
-    fun setShown(shown: Boolean) {
-        panel.visibility = if (shown) View.VISIBLE else View.GONE
+    /** Whether it's the follow toggle, [toggle], and whether the camera follows, [following]:
+     *  a filled dot while it does, the plain icon otherwise. */
+    fun setToggle(toggle: Boolean, following: Boolean) {
+        this.toggle = toggle
+        val on = toggle && following
+        button.setIconResource(if (on) R.drawable.ic_locate_following else R.drawable.ic_locate_fixed)
+        val context = button.context
+        button.contentDescription = context.getString(if (toggle) R.string.locate_follow_button else R.string.locate_button)
+        ViewCompat.setStateDescription(button, if (toggle) context.getString(if (on) R.string.locate_following else R.string.locate_free) else null)
     }
 
     private fun onTap() {
+        if (toggle) return onFollow()
         if (granted()) {
             show()
         } else {

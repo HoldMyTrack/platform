@@ -154,7 +154,7 @@ let rules: [String: @Sendable (RuleJSON) throws -> RuleJSON] = [
         return .array(writes.map { ["id": .string($0.id), "trackType": .string($0.trackType), "name": .string($0.name), "description": .string($0.description)] })
     },
     "openingMove": { input in
-        .string(OpeningView.move(found: input["found"].bool!, recording: input["recording"].bool!, tripOpen: input["tripOpen"].bool!,
+        .string(OpeningView.move(found: input["found"].bool!, following: input["following"].bool!, tripOpen: input["tripOpen"].bool!,
                                  flightAsked: input["flightAsked"].bool!, moved: input["moved"].bool!).rawValue)
     },
     "tripListAnswer": { input in
@@ -266,6 +266,13 @@ let rules: [String: @Sendable (RuleJSON) throws -> RuleJSON] = [
         return .bool(RowStacks.stacks(widths: widths, gap: input.number("gap"), available: input.number("available"), shares: RowShares(rawValue: input["shares"].string ?? "")!))
     },
     "mapTracksFilters": { input in .bool(MapChrome.tracksFiltersApply(onLibrary: ["library", "sync"].contains(input["tab"].string ?? ""))) },
+    "recordingFollow": { input in
+        let onTracks = input["tab"].string == "tracks"
+        let recording = input["recording"].bool!
+        let following = FollowRules.next(following: input["following"].bool!, event: FollowRules.Event(rawValue: input["event"].string!)!, onTracksTab: onTracks)
+        return ["following": .bool(following), "follows": .bool(FollowRules.follows(recording: recording, following: following, onTracksTab: onTracks)),
+                "locateIsToggle": .bool(FollowRules.locateIsToggle(recording: recording, onTracksTab: onTracks))]
+    },
     "mapTapFocusesTrack": { input in .bool(MapChrome.tapFocusesTrack(onLibrary: ["library", "sync"].contains(input["tab"].string ?? ""))) },
     "basemapStatus": { input in
         .string(BasemapStatus.of(loaded: input["loaded"].bool!, failed: input["failed"].bool!, waitedMs: input.int("waitedMs")).rawValue)

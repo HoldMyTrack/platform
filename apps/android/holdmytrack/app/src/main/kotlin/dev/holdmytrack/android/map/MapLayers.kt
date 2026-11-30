@@ -85,7 +85,8 @@ object MapLayers {
      * drops everything.
      */
     fun attach(style: Style, doc: MapLayersDoc.Doc, excluded: Set<String> = emptySet()) {
-        val entry = applied[style]?.takeIf { it.doc === doc } ?: Applied(doc, excluded).also { applied[style] = it }
+        // A wider attach replaces a narrower one (the live group alone, before the session).
+        val entry = applied[style]?.takeIf { it.doc === doc && it.excluded == excluded } ?: Applied(doc, excluded).also { applied[style] = it }
         add(style, entry)
         apply(style, entry)
     }

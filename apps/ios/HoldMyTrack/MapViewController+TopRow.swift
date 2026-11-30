@@ -1,9 +1,9 @@
 import HoldMyTrackCore
 import UIKit
 
-/// The map's top row (apps/docs/SPEC.md FR-2.2): the mode toggle at its start, or in its
-/// place the recording's status while one runs; the rail at its end, stepping aside for an
-/// editor. The tab bar goes while an editor or the export has the screen. The decisions are
+/// The map's top row (apps/docs/SPEC.md FR-2.2): the mode toggle at its start, with the
+/// recording's status under it while one runs, as on Android; the rail at its end, stepping aside
+/// for an editor. The tab bar goes while an editor or the export has the screen. The decisions are
 /// HoldMyTrackCore's MapChrome.
 extension MapViewController {
     /// Shows what the top row holds now.
@@ -11,13 +11,9 @@ extension MapViewController {
         // The panel comes after the chrome (viewDidLoad), and renders the row once it's there.
         guard isViewLoaded, tracksPanel != nil else { return }
         let editing = editOpen || privateLocations.open
-        modes.isHidden = !MapChrome.modeBarShown(recording: recordingLive, editOpen: editOpen, onTracksTab: panelTab == .tracks)
+        modes.isHidden = !MapChrome.modeBarShown(editOpen: editOpen, onTracksTab: panelTab == .tracks)
         recordingCard.isHidden = !recordingLive
-        // Room after the toggle, or the row's while it's empty; the status takes it all.
-        modesSpacer.isHidden = recordingLive
         rail.view.isHidden = !MapChrome.railShown(editing: editing)
-        rail.locate.isHidden = recordingLive
-        rail.export.isHidden = recordingLive
         // The sheet's room and the credit follow the row's height (viewDidLayoutSubviews).
         view.setNeedsLayout()
         if rail.view.isHidden { dismissMenus() }
@@ -37,7 +33,7 @@ extension MapViewController {
     }
 }
 
-/// While recording, the status in the mode toggle's place, Android's: a dot, red or amber when
+/// While recording, the status under the mode toggle, Android's: a dot, red or amber when
 /// paused, the moving time large, the distance or why there's none, and Stop, which asks first.
 /// During a hold on the record button it shows the countdown too, where the finger can't hide it.
 final class RecordingCard: UIView {
