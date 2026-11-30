@@ -129,7 +129,7 @@ Each client's flows run against the dev stack, which `make e2e-stack` rebuilds f
 
 ### Comparing the apps
 
-`make ui-compare` runs Android's `UiShotsTest` on the emulator and iOS's `UIShotsTests` on `IOS_DESTINATION`, each capturing every `apps/docs/ui-states.json` entry it can reach on the demo account, or on a test account it makes on the dev stack where the demo can't change what a state needs, then writes `ui-compare/index.html`: one page with both apps side by side per entry, what to expect, what may differ and why, and what is decided or open. It needs what `make e2e-android` and `make e2e-ios` need, and takes about ten minutes. An entry either app didn't capture is listed at the top. Both shot tests skip in the end-to-end suites.
+`make ui-compare` runs Android's `UiShotsTest` on the emulator and iOS's `UIShotsTests` on `IOS_DESTINATION`, each capturing every `apps/docs/ui-states.json` entry it can reach on the demo account, or on a test account it makes on the dev stack where the demo can't change what a state needs, then writes `ui-compare/index.html`: one page with both apps side by side per entry, what to expect, what may differ and why, and what is decided or open. It needs what `make e2e-android` and `make e2e-ios` need, and takes about ten minutes. It starts the stack with `RATE_LIMITS=off`, since the shot tests pass the demo sign-in and upload limits; the stack keeps that until the next `docker compose up`. An entry either app didn't capture is listed at the top. Both shot tests skip in the end-to-end suites.
 
 ### CI
 

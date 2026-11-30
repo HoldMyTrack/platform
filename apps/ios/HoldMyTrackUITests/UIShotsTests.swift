@@ -1,7 +1,7 @@
 import XCTest
 
 /// A screenshot of every `apps/docs/ui-states.json` entry this app can reach on the demo account, or
-/// on a test account where the demo can't change what a state needs (testD_Account),
+/// on a test account where the demo can't change what a state needs (testD_Account, testE_Pager),
 /// attached under its id for `make ui-compare` to put beside Android's. Runs only when asked
 /// (`TEST_RUNNER_HMT_UI_SHOTS=1`), so `make e2e-ios` skips it.
 final class UIShotsTests: XCTestCase {
@@ -158,6 +158,38 @@ final class UIShotsTests: XCTestCase {
         XCTAssertTrue(app.cells.matching(identifier: "tripPickerRow").element(boundBy: 1).waitForExistence(timeout: 10))
         settle()
         shot("add-to-trip")
+    }
+
+    /// Library past one page, which the demo has too few tracks for: a throwaway account with 101
+    /// tracks, one more than a page holds, the same files as Android's UiShotsTest makes.
+    @MainActor
+    func testE_Pager() throws {
+        let base = try LaunchTests.requireDevStack(self)
+        let account = try TestAccount(base: base, samples: [])
+        defer { account.delete() }
+        try account.addAll((0..<101).map { (name: "paged-\($0).gpx", data: pagedTrack($0)) })
+        let app = try launch()
+        account.signIn(app)
+        XCTAssertTrue(app.otherElements["map"].waitForExistence(timeout: 20))
+        settle(4)
+        app.tabBars.buttons["tabLibrary"].tap()
+        XCTAssertTrue(app.staticTexts["libraryRange"].waitForExistence(timeout: 15))
+        settle()
+        shot("library-pager")
+    }
+
+    /// A short walk near Cleveland, on a day and a line of its own for each n.
+    private func pagedTrack(_ n: Int) -> Data {
+        let first = Date(timeIntervalSince1970: 1_780_322_400) // 2026-06-01T14:00:00Z
+        let start = first.addingTimeInterval(Double(n) * 86_400)
+        let lat = 41.30 + Double(n % 10) * 0.012
+        let lon = -81.75 + Double(n / 10) * 0.016
+        let points = (0..<30).map { i in
+            let time = ISO8601DateFormatter().string(from: start.addingTimeInterval(Double(i) * 20))
+            return "<trkpt lat=\"\(lat + Double(i) * 0.0004)\" lon=\"\(lon)\"><time>\(time)</time></trkpt>"
+        }.joined()
+        return Data(("<gpx version=\"1.1\" creator=\"ui-shots\" xmlns=\"http://www.topografix.com/GPX/1/1\">"
+            + "<trk><type>walking</type><trkseg>\(points)</trkseg></trk></gpx>").utf8)
     }
 
     // MARK: Steps

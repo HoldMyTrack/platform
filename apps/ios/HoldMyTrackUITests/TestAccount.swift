@@ -33,6 +33,12 @@ final class TestAccount {
         try settle(count: ids.count + 1)
     }
 
+    /// As add, for many files, waiting once for them all.
+    func addAll(_ files: [(name: String, data: Data)]) throws {
+        for file in files { try upload(file.name, data: file.data) }
+        try settle(count: ids.count + files.count)
+    }
+
     /// How many tracks the account has, Pending ones included; throws when the server doesn't
     /// answer with a list.
     func trackCount() throws -> Int {
