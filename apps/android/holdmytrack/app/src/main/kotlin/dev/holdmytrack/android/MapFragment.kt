@@ -16,6 +16,7 @@ import dev.holdmytrack.android.map.BasemapStatus
 import dev.holdmytrack.android.map.BasemapWatch
 import dev.holdmytrack.android.map.BoxUnion
 import dev.holdmytrack.android.map.CameraFramer
+import dev.holdmytrack.android.map.CameraMoves
 import dev.holdmytrack.android.map.ChromeInsets
 import dev.holdmytrack.android.map.CoverageController
 import dev.holdmytrack.android.map.DataRefresh
@@ -588,11 +589,9 @@ class MapFragment : Fragment(R.layout.fragment_map) {
             instance.addOnCameraIdleListener { spots.onCameraIdle() }
             // The list follows the map (AreaController).
             instance.addOnCameraIdleListener { area.onCameraIdle() }
-            // The user's moves; MapLibre reports Find my location's as the app's, so it counts them
-            // itself (LocateController.onMoved).
-            instance.addOnCameraMoveStartedListener { reason ->
-                if (reason != MapLibreMap.OnCameraMoveStartedListener.REASON_DEVELOPER_ANIMATION) camera.moved()
-            }
+            // The user's moves (CameraMoves); MapLibre reports Find my location's as the app's, so
+            // it counts them itself (LocateController.onMoved).
+            instance.addOnCameraMoveStartedListener { reason -> if (CameraMoves.byUser(reason)) camera.moved() }
             // Fog's button names the level in view as the zoom changes; a picked place's popup follows.
             instance.addOnCameraMoveListener {
                 modes.renderFogLevel()
