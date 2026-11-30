@@ -2,6 +2,7 @@ package dev.holdmytrack.android.panel
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.view.Gravity
 import android.view.LayoutInflater
@@ -9,6 +10,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.view.isVisible
@@ -31,7 +33,8 @@ import dev.holdmytrack.android.R
  * picked. With a [Search] it has a search field over the list, which decides the rows
  * shown for what's typed (the Type picker's adds an Add "…" row); the field isn't focused at first,
  * so the keyboard doesn't hide the list, and its Done picks the top row ([doneValue]). The current
- * entry is bold, and the list opens scrolled to it.
+ * entry is bold, and the list opens scrolled to it. A hairline under every row makes it read as a
+ * list, as the Tracks and Library rows do.
  *
  * A `BottomSheetDialog`, not the `BottomSheetDialogFragment` around one, as [FormSheet] is: the
  * callers hand it a callback into the screen that opened it.
@@ -39,8 +42,16 @@ import dev.holdmytrack.android.R
 object PickerSheet {
 
     /** A row: [detail] at its end, such as how many tracks use a type. One not [enabled] is shown
-     *  dimmed and can't be picked, its [detail] saying why. */
-    data class Item(val value: String, val label: String, val detail: String = "", val enabled: Boolean = true)
+     *  dimmed and can't be picked, its [detail] saying why. An [action], such as New trip…, does
+     *  something instead of naming an entry: a plus before it, semibold in the accent, as the web's
+     *  .trip-menu__item--new. */
+    data class Item(
+        val value: String,
+        val label: String,
+        val detail: String = "",
+        val enabled: Boolean = true,
+        val action: Boolean = false,
+    )
 
     /** A pick that sends a request ([run]): the sheet stays open with the row's detail at [busy]
      *  until it answers; done(null) closes it, a failure is shown over the list and any row can be
@@ -223,9 +234,19 @@ object PickerSheet {
                 layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
                 isClickable = true
                 isFocusable = true
-                setBackgroundResource(context.obtainStyledAttributes(intArrayOf(android.R.attr.selectableItemBackground)).run {
-                    getResourceId(0, 0).also { recycle() }
-                })
+                setBackgroundResource(R.drawable.bg_row_divider)
+                foreground = context.obtainStyledAttributes(intArrayOf(android.R.attr.selectableItemBackground)).run {
+                    getDrawable(0).also { recycle() }
+                }
+                val icon = res.getDimensionPixelSize(R.dimen.hmt_space_16)
+                addView(
+                    ImageView(context).apply {
+                        setImageResource(R.drawable.ic_plus)
+                        imageTintList = ColorStateList.valueOf(context.getColor(R.color.hmt_accent_strong))
+                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    },
+                    LinearLayout.LayoutParams(icon, icon).apply { marginEnd = res.getDimensionPixelSize(R.dimen.hmt_space_8) },
+                )
                 addView(
                     TextView(context).apply { setTextAppearance(R.style.TextAppearance_HoldMyTrack_BodyLarge) },
                     LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
@@ -243,14 +264,16 @@ object PickerSheet {
         override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
             val item = shown[position]
             val row = holder.itemView as LinearLayout
-            (row.getChildAt(0) as TextView).apply {
+            row.getChildAt(0).isVisible = item.action
+            (row.getChildAt(1) as TextView).apply {
                 text = item.label
                 // By weight within the theme's own family: setTypeface(null, BOLD) would drop back
                 // to the system font.
-                typeface = Typeface.create(typeface, if (item.value == current) 700 else 400, false)
+                typeface = Typeface.create(typeface, if (item.value == current) 700 else if (item.action) 600 else 400, false)
+                setTextColor(context.getColor(if (item.action) R.color.hmt_accent_strong else R.color.hmt_ink))
             }
             val sending = busy
-            (row.getChildAt(1) as TextView).text = if (sending?.first == item.value) sending.second else item.detail
+            (row.getChildAt(2) as TextView).text = if (sending?.first == item.value) sending.second else item.detail
             row.isSelected = item.value == current
             row.isEnabled = item.enabled && sending == null
             row.alpha = if (item.enabled) 1f else DISABLED_ROW_ALPHA

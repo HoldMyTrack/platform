@@ -738,10 +738,10 @@
     <string name="trip_stats">%1$s\u00A0· %2$s\u00A0· %3$s в движении</string>
     <string name="trip_by_type">По типам треков</string>
     <plurals name="trip_track_count">
-        <item quantity="one">%1$d трек</item>
-        <item quantity="few">%1$d трека</item>
-        <item quantity="many">%1$d треков</item>
-        <item quantity="other">%1$d трека</item>
+        <item quantity="one">%1$s трек</item>
+        <item quantity="few">%1$s трека</item>
+        <item quantity="many">%1$s треков</item>
+        <item quantity="other">%1$s трека</item>
     </plurals>
     <string name="panel_trip_badge_one">Путешествие</string>
     <plurals name="panel_trip_badge">

@@ -529,7 +529,7 @@ class TracksPanel(
 
     /** "6 tracks · 74.8 km · 9h 6m", what's listed in the area. */
     private fun summaryOf(listed: List<Track>): String = listOf(
-        res.getQuantityString(R.plurals.trip_track_count, listed.size, listed.size),
+        PanelFormat.trackCount(res, listed.size),
         PanelFormat.totalDistance(res, listed.sumOf { it.distanceMeters ?: 0.0 }),
         PanelFormat.duration(res, listed.sumOf { it.movingSeconds ?: 0L }),
     ).joinToString(" · ")
