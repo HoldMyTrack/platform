@@ -93,6 +93,24 @@
         }
       }
     },
+    "NSHealthUpdateUsageDescription" : {
+      "comment" : "Apple Health's write purpose: App Store Connect requires it beside HealthKit's entitlement, though the app never asks to write, so iOS never shows it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HoldMyTrack never writes to Apple Health. It only reads your workouts and their routes."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HoldMyTrack ничего не записывает в «Здоровье». Он только читает ваши тренировки и их маршруты."
+          }
+        }
+      }
+    },
     "NSLocationWhenInUseUsageDescription" : {
       "comment" : "The location permission prompt, shown on the first Find my location or capture.",
       "extractionState" : "manual",
