@@ -345,8 +345,8 @@
         <item name="android:textColor">@color/hmt_ink</item>
     </style>
 
-    <!-- The floating panel every piece of map chrome sits on, after the web's .map-mode-toggle:
-         near-white, medium radius, a small shadow (fm-shadow-sm). -->
+    <!-- The floating panel every piece of map chrome sits on: the solid surface, as on iOS,
+         medium radius, a small shadow (fm-shadow-sm). -->
     <style name="Widget.HoldMyTrack.MapPanel" parent="">
         <item name="android:background">@drawable/bg_map_chrome</item>
         <item name="android:elevation">2dp</item>

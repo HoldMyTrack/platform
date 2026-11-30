@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The floating map chrome's panel, after the web's .map-mode-toggle: near-white, 8px corners. -->
+<!-- The floating map chrome's panel: the solid surface, as on iOS, with 8px corners. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="@color/hmt_map_chrome" />
+    <solid android:color="@color/hmt_surface" />
     <corners android:radius="@dimen/hmt_radius_md" />
 </shape>

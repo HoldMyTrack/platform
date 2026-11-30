@@ -33,32 +33,10 @@ final class PrivacyViewController: UITableViewController {
         super.viewDidLoad()
         tableView.backgroundColor = UIColor(resource: .bg)
         tableView.register(UITableViewCell.self, forCellReuseIdentifier: "row")
+        tableView.register(UITableViewHeaderFooterView.self, forHeaderFooterViewReuseIdentifier: "header")
         tableView.accessibilityIdentifier = "privacy"
-        let subtitle = Controls.body(String(localized: "privacy.subtitle", defaultValue: "Tracks never start or end inside these circles — the part inside is clipped off every track, so nobody can trace a track back to your door.",
-                                            comment: "Privacy: what a Private location does."))
-        subtitle.numberOfLines = 0
-        let box = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 80))
-        subtitle.translatesAutoresizingMaskIntoConstraints = false
-        box.addSubview(subtitle)
-        NSLayoutConstraint.activate([
-            subtitle.topAnchor.constraint(equalTo: box.topAnchor, constant: DesignTokens.Space.s8),
-            subtitle.bottomAnchor.constraint(equalTo: box.bottomAnchor, constant: -DesignTokens.Space.s4),
-            subtitle.leadingAnchor.constraint(equalTo: box.layoutMarginsGuide.leadingAnchor, constant: DesignTokens.Space.s8),
-            subtitle.trailingAnchor.constraint(equalTo: box.layoutMarginsGuide.trailingAnchor, constant: -DesignTokens.Space.s8),
-        ])
-        tableView.tableHeaderView = box
         // The circle previews are drawn in this appearance's colours: drawn again on a change.
         registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (self: Self, _) in self.tableView.reloadData() }
-    }
-
-    override func viewDidLayoutSubviews() {
-        super.viewDidLayoutSubviews()
-        guard let header = tableView.tableHeaderView else { return }
-        let size = header.systemLayoutSizeFitting(CGSize(width: tableView.bounds.width, height: 0), withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel)
-        if abs(header.frame.height - size.height) > 0.5 {
-            header.frame.size.height = size.height
-            tableView.tableHeaderView = header
-        }
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -108,10 +86,17 @@ final class PrivacyViewController: UITableViewController {
         }
     }
 
-    /// Small bold capitals, as You's.
-    override func tableView(_ tableView: UITableView, willDisplayHeaderView view: UIView, forSection section: Int) {
-        guard let header = view as? UITableViewHeaderFooterView, let title = self.tableView(tableView, titleForHeaderInSection: section) else { return }
-        Controls.styleSectionHeader(header, title: title)
+    /// Small bold capitals, as You's; under Private locations' what a Private location does. Built
+    /// here, not in willDisplayHeaderView, so the table sizes the header with its paragraph.
+    override func tableView(_ tableView: UITableView, viewForHeaderInSection section: Int) -> UIView? {
+        guard let title = self.tableView(tableView, titleForHeaderInSection: section),
+              let header = tableView.dequeueReusableHeaderFooterView(withIdentifier: "header") else { return nil }
+        let subtitle = Section(rawValue: section) == .locations
+            ? String(localized: "privacy.subtitle", defaultValue: "Tracks never start or end inside these circles — the part inside is clipped off every track, so nobody can trace a track back to your door.",
+                     comment: "Privacy: what a Private location does.")
+            : nil
+        Controls.styleSectionHeader(header, title: title, subtitle: subtitle)
+        return header
     }
 
     /// Under the locations: how many tracks they hide entirely, and that a change reprocesses.
@@ -140,8 +125,10 @@ final class PrivacyViewController: UITableViewController {
         config.imageProperties.tintColor = UIColor(resource: .inkSecondary)
         cell.backgroundColor = UIColor(resource: .surface)
         cell.accessoryType = .none
+        cell.accessoryView = nil
         cell.selectionStyle = .default
         cell.accessibilityIdentifier = nil
+        cell.accessibilityHint = nil
         switch rows(Section(rawValue: indexPath.section)!)[indexPath.row] {
         case .location(let location):
             config.text = location.name.isEmpty ? String(localized: "Unnamed") : location.name
@@ -181,8 +168,13 @@ final class PrivacyViewController: UITableViewController {
             cell.accessibilityIdentifier = "downloadData"
         case .policy:
             config.text = String(localized: "Privacy policy")
-            config.image = UIImage(resource: .shield)
+            config.image = UIImage(resource: .lock)
+            // Android's mark for a page that opens in the browser.
+            let mark = UIImageView(image: Controls.icon(UIImage(resource: .externalLink), size: 18))
+            mark.tintColor = UIColor(resource: .inkMuted)
+            cell.accessoryView = mark
             cell.accessibilityIdentifier = "privacyPolicy"
+            cell.accessibilityHint = String(localized: "privacy.opensBrowser", defaultValue: "Opens in the browser", comment: "Privacy: the policy row's mark, read aloud: the page opens in the browser.")
         }
         cell.contentConfiguration = config
         return cell

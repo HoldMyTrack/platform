@@ -107,6 +107,12 @@ public enum AccountCard {
         return head.split(whereSeparator: { " ._-".contains($0) }).prefix(2).compactMap(\.first).map { String($0).uppercased() }.joined()
     }
 
+    /// Whether the email shows under the name: without a display name the email is the name, and
+    /// the demo has none of its own (testdata/client-rules/account-email.json).
+    public static func showsEmail(displayName: String, email: String, demo: Bool) -> Bool {
+        !displayName.isEmpty && !email.isEmpty && !demo
+    }
+
     /// "United States · America/New_York · mi", or nil with no Country yet.
     public static func place(country: String?, timezone: String, unit: String) -> String? {
         guard let country, !country.isEmpty else { return nil }

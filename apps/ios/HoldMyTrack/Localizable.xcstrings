@@ -9562,6 +9562,24 @@
         }
       }
     },
+    "privacy.opensBrowser" : {
+      "comment" : "Privacy: the policy row's mark, read aloud: the page opens in the browser.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens in the browser"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Откроется в браузере"
+          }
+        }
+      }
+    },
     "privacy.reprocess" : {
       "comment" : "Privacy: what a change to a location does.",
       "extractionState" : "manual",

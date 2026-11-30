@@ -47,9 +47,6 @@
     <!-- Facebook's brand blue, for its sign-in button only (Meta's login-button guidelines). -->
     <color name="hmt_facebook">#1877F2</color>
 
-    <!-- The floating map chrome's background: the web's rgb(255 255 255 / 92%). -->
-    <color name="hmt_map_chrome">#EBFFFFFF</color>
-
     <!-- The record button's recording red and paused amber (bg_record_button_*.xml), for the
          status pill beside it — the same in both themes, as the button's are. -->
     <color name="hmt_record">#FFE53935</color>

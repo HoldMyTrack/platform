@@ -254,6 +254,9 @@ let rules: [String: @Sendable (RuleJSON) throws -> RuleJSON] = [
         }
         return ["send": .array(plan.send.map { .number(Double($0)) }), "refusals": .array(refusals)]
     },
+    "accountEmail": { input in
+        .bool(AccountCard.showsEmail(displayName: input["displayName"].string ?? "", email: input["email"].string ?? "", demo: input["demo"].bool ?? false))
+    },
     "largeText": { input in .bool(LargeText.isOn(scale: input.number("scale"))) },
     "rowStacks": { input in
         let widths = (input["widths"].list ?? []).compactMap(\.double)

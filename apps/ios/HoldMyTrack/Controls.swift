@@ -36,7 +36,8 @@ enum Controls {
         config.background.strokeColor = UIColor(resource: .borderStrong)
         config.background.strokeWidth = 1
         config.contentInsets = .init(top: DesignTokens.Space.s12, leading: DesignTokens.Space.s16, bottom: DesignTokens.Space.s12, trailing: DesignTokens.Space.s16)
-        config.titleTextAttributesTransformer = font(Typeface.sans(DesignTokens.Text.xl))
+        // Semibold, as Android's outlined buttons.
+        config.titleTextAttributesTransformer = font(Typeface.sans(DesignTokens.Text.xl, weight: DesignTokens.Weight.semibold))
         config.title = title
         config.image = icon
         config.imagePadding = DesignTokens.Space.s8
@@ -150,16 +151,23 @@ enum Controls {
 
     /// A table's section head in small bold capitals, spaced, as Android's section labels (You,
     /// Privacy).
-    static func styleSectionHeader(_ header: UITableViewHeaderFooterView, title: String) {
+    /// subtitle: a paragraph under the title, as Android's under a section's heading.
+    static func styleSectionHeader(_ header: UITableViewHeaderFooterView, title: String, subtitle: String? = nil) {
         var config = UIListContentConfiguration.groupedHeader()
         config.attributedText = NSAttributedString(string: title.localizedUppercase, attributes: [
             .font: Typeface.sans(DesignTokens.Text.xs, weight: DesignTokens.Weight.bold, relativeTo: .caption2),
             .foregroundColor: UIColor(resource: .inkSecondary),
             .kern: 0.7,
         ])
+        if let subtitle {
+            config.secondaryText = subtitle
+            config.secondaryTextProperties.font = Typeface.sans(DesignTokens.Text.md, relativeTo: .subheadline)
+            config.secondaryTextProperties.color = UIColor(resource: .inkSecondary)
+            config.textToSecondaryTextVerticalPadding = DesignTokens.Space.s8
+        }
         header.contentConfiguration = config
-        // Read as the word, not spelled out as capitals.
-        header.accessibilityLabel = title
+        // Read as the word, not spelled out as capitals, with the paragraph after it.
+        header.accessibilityLabel = [title, subtitle].compactMap { $0 }.joined(separator: ". ")
     }
 
     /// A filter's capsule with a ▾ after its title, as the Tracks tab's and Library's filters are:

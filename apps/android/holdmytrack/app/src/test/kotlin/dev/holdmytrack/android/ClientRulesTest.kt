@@ -42,6 +42,7 @@ import dev.holdmytrack.android.net.SyncResult
 import dev.holdmytrack.android.sync.Similar
 import kotlinx.serialization.json.longOrNull
 import java.time.LocalDate
+import dev.holdmytrack.android.profile.AccountCard
 import dev.holdmytrack.android.profile.YouRefresh
 import dev.holdmytrack.android.profile.ProfileStats
 import dev.holdmytrack.android.net.TrackDay
@@ -561,6 +562,7 @@ class ClientRulesTest {
             } ?: JsonNull
         },
         "basemapStatus" to { input -> JsonPrimitive(BasemapStatus.of(input.bool("loaded"), input.bool("failed"), input.number("waitedMs").toLong()).name.lowercase()) },
+        "accountEmail" to { input -> JsonPrimitive(AccountCard.showsEmail(input.string("displayName")!!, input.string("email")!!, input.bool("demo"))) },
         "largeText" to { input -> JsonPrimitive(LargeText.isOn(input.number("scale").toFloat())) },
         "rowStacks" to { input ->
             val widths = input["widths"]!!.jsonArray.map { it.jsonPrimitive.content.toFloat() }
