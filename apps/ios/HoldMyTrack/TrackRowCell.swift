@@ -18,8 +18,8 @@ final class TrackRowCell: UITableViewCell {
     }
 
     private let tile = UIButton(type: .custom)
-    private let title = Controls.label("", font: Typeface.sans(DesignTokens.Text.lg, weight: DesignTokens.Weight.semibold), color: UIColor(resource: .ink))
-    private let meta = Controls.label("", font: Typeface.sans(DesignTokens.Text.sm, relativeTo: .footnote), color: UIColor(resource: .inkSecondary))
+    private let title = Controls.label("", font: Typeface.sans(DesignTokens.Text.md, weight: DesignTokens.Weight.semibold), color: UIColor(resource: .ink))
+    private let meta = Controls.label("", font: Typeface.sans(DesignTokens.Text.xs, relativeTo: .footnote), color: UIColor(resource: .inkSecondary))
     private let badges = UIStackView()
     private let remove = UIButton(type: .system)
     private var onCheck: (() -> Void)?
