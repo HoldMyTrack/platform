@@ -32,7 +32,7 @@ extension MapViewController {
         guard let box = track.bbox else { return }
         let bounds = MLNCoordinateBounds(sw: CLLocationCoordinate2D(latitude: box[1], longitude: box[0]),
                                          ne: CLLocationCoordinate2D(latitude: box[3], longitude: box[2]))
-        let padding = UIEdgeInsets(top: chromeBottom + 16, left: 32, bottom: covered + 24, right: 32)
+        let padding = fitPadding(top: chromeBottom + 16, covered: covered, side: 32, pad: 24)
         mapView.setVisibleCoordinateBounds(bounds, edgePadding: padding, animated: true, completionHandler: nil)
     }
 

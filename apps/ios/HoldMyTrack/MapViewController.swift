@@ -441,10 +441,11 @@ final class MapViewController: UIViewController, @preconcurrency MLNMapViewDeleg
     func fit(_ box: [Double], animated: Bool, maxZoom: Double = MapFraming.maxZoom, completion: (() -> Void)? = nil) {
         let bounds = MLNCoordinateBounds(sw: CLLocationCoordinate2D(latitude: box[1], longitude: box[0]),
                                          ne: CLLocationCoordinate2D(latitude: box[3], longitude: box[2]))
-        // The Edit sheet stands where the Tracks sheet was while it's up.
-        let covered = editWindow?.coveredHeight ?? (sheet.isHidden ? 0 : sheet.restingHeight)
-        let fit = MapFraming.padding(height: Double(mapView.bounds.height), top: 120, coveredBelow: Double(covered))
-        let padding = UIEdgeInsets(top: fit.top, left: 48, bottom: fit.bottom, right: 48)
+        // The Edit sheet stands where the Tracks sheet was while it's up, and the tab bar covers
+        // the map below the Tracks sheet.
+        let safe = view.safeAreaInsets
+        let covered = editWindow?.coveredHeight ?? ((sheet.isHidden ? 0 : sheet.restingHeight) + safe.bottom)
+        let padding = fitPadding(top: safe.top + 120, covered: covered, side: 48, pad: 48)
         // One move, so the list knows when the app's flight is over (cameraSettled): a box that
         // would zoom in past maxZoom is widened about its centre to what maxZoom shows instead.
         let camera = mapView.cameraThatFitsCoordinateBounds(bounds, edgePadding: padding)
@@ -465,6 +466,23 @@ final class MapViewController: UIViewController, @preconcurrency MLNMapViewDeleg
                 completion?()
             }
         }
+    }
+
+    /// The edge padding for a fit under top and above covered, both from the map's edges, side and
+    /// pad clear of the safe area: MapFraming's strip, never under the status bar or the notch.
+    func fitPadding(top: CGFloat, covered: CGFloat, side: CGFloat, pad: Double) -> UIEdgeInsets {
+        let safe = view.safeAreaInsets
+        let fit = MapFraming.padding(height: Double(mapView.bounds.height - safe.top), top: Double(top - safe.top),
+                                     coveredBelow: Double(covered), pad: pad)
+        return cameraPadding(.init(top: Double(safe.top) + fit.top, left: Double(safe.left + side),
+                                   bottom: fit.bottom, right: Double(safe.right + side)))
+    }
+
+    /// The edge padding to pass MapLibre for padding from the map's edges (MapFraming.lessInset).
+    func cameraPadding(_ edges: MapFraming.Edges) -> UIEdgeInsets {
+        let i = mapView.contentInset
+        let p = MapFraming.lessInset(edges, inset: .init(top: i.top, left: i.left, bottom: i.bottom, right: i.right))
+        return UIEdgeInsets(top: p.top, left: p.left, bottom: p.bottom, right: p.right)
     }
 
     // MARK: Find my location
