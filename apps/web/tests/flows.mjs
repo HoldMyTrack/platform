@@ -13,6 +13,7 @@ import { spawn } from 'node:child_process';
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
+import { signUpAndIn } from './signUp.mjs';
 
 const PORT = 5181;
 const BASE = `http://localhost:${PORT}`;
@@ -82,7 +83,7 @@ before(async () => {
   await waitForServer(BASE);
   browser = await chromium.launch({ args: process.env.PW_CHROMIUM_ARGS?.split(/\s+/) ?? [] });
   context = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
-  await call('POST', '/auth/signup', { email: EMAIL, password: PASSWORD });
+  await signUpAndIn(context.request, API_BASE, EMAIL, PASSWORD);
   // A fresh account opens on the first-run setup until it has a Country (FR-1.7).
   await call('PATCH', '/account/settings', { display_name: '', country: 'US', timezone: 'America/New_York' });
   page = await context.newPage();

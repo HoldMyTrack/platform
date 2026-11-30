@@ -13,8 +13,9 @@
 //
 // Subcommands:
 //
-//	signup N        create N accounts (the deployment must skip email verification meanwhile,
-//	                docs/PERFORMANCE.md "Test accounts"); their sessions go to -dir/tokens.json
+//	signup N        create N accounts on the /signup page (the deployment must skip email
+//	                verification and Turnstile meanwhile, docs/PERFORMANCE.md "Test accounts");
+//	                their sessions go to -dir/tokens.json
 //	seed            upload every demo track (internal/httpapi/demo_data) to every account
 //	gen K N         write K sets of N tracks each to -dir/set-1..K, demo tracks moved apart and
 //	                back in time so every file is new; -long keeps the three tracks of 200+ z14
@@ -46,6 +47,7 @@ import (
 	mrand "math/rand"
 	"mime/multipart"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -64,7 +66,9 @@ var (
 	emailFmt = flag.String("email", "loadtest+%02d@holdmytrack.com", "test account address, numbered from 1")
 	long     = flag.Bool("long", false, "gen: keep the long demo tracks (200+ z14 tiles each)")
 	client   = &http.Client{Timeout: 60 * time.Second, Transport: &http.Transport{MaxIdleConnsPerHost: 512}}
-	upload   = &http.Client{Timeout: 30 * time.Minute}
+	// noRedirect reads the /signup page's 303 itself: following it would load the page signed out.
+	noRedirect = &http.Client{Timeout: 60 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	upload     = &http.Client{Timeout: 30 * time.Minute}
 )
 
 type acct struct {
@@ -92,6 +96,8 @@ func must(err error) {
 
 func main() {
 	flag.Parse()
+	// Every request's URL is base plus a path that starts with "/".
+	*base = strings.TrimRight(*base, "/")
 	args := flag.Args()
 	if len(args) < 1 || *dir == "" || (*base == "" && args[0] != "gen") {
 		fmt.Fprintln(os.Stderr, "usage: loadtest -base URL -dir DIR signup N | seed | gen K N | import K | browse VUS DUR | probe | cleanup")
@@ -137,25 +143,37 @@ func signup(n int) {
 	_, err := rand.Read(secret)
 	must(err)
 	password := "lt-" + hex.EncodeToString(secret) // one per run, kept in tokens.json
+	// A form's Origin is the bare scheme://host the server compares with APP_BASE_URL.
+	u, err := url.Parse(*base)
+	must(err)
+	origin := u.Scheme + "://" + u.Host
 	for i := 1; i <= n; i++ {
 		email := fmt.Sprintf(*emailFmt, i)
-		body, _ := json.Marshal(map[string]string{"email": email, "password": password, "timezone": "UTC"})
-		resp, err := client.Post(*base+"/v2/auth/signup", "application/json", bytes.NewReader(body))
+		// The /signup page's form, the only way to make an account; its 303 sets the session
+		// cookie, whose token the other subcommands send as a bearer.
+		form := url.Values{"email": {email}, "password": {password}, "timezone": {"UTC"}}
+		req, _ := http.NewRequest("POST", origin+"/signup", strings.NewReader(form.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.Header.Set("Origin", origin)
+		resp, err := noRedirect.Do(req)
 		must(err)
 		rb, _ := io.ReadAll(resp.Body)
 		resp.Body.Close()
-		var r struct {
-			SessionToken  string `json:"session_token"`
-			EmailVerified bool   `json:"email_verified"`
+		var token string
+		for _, c := range resp.Cookies() {
+			if c.Name == "holdmytrack_session" {
+				token = c.Value
+			}
 		}
-		json.Unmarshal(rb, &r)
-		fmt.Printf("%s %d verified=%v %s\n", email, resp.StatusCode, r.EmailVerified, trunc(string(rb), 200))
-		if r.SessionToken != "" {
-			out = append(out, acct{email, password, r.SessionToken})
+		fmt.Printf("%s %d %s\n", email, resp.StatusCode, trunc(string(rb), 200))
+		if resp.StatusCode != http.StatusSeeOther || token == "" {
+			continue
 		}
+		out = append(out, acct{email, password, token})
+		// After every account, so a run cut short leaves cleanup every account it made.
+		b, _ := json.MarshalIndent(out, "", " ")
+		must(os.WriteFile(inDir("tokens.json"), b, 0o600))
 	}
-	b, _ := json.MarshalIndent(out, "", " ")
-	must(os.WriteFile(inDir("tokens.json"), b, 0o600))
 }
 
 func cleanup() {

@@ -75,8 +75,8 @@ func (s *Server) handleSignUpPage(w http.ResponseWriter, r *http.Request) {
 	s.renderAuth(w, r, acct, http.StatusOK, "signup", "signup.title", true, signupForm(appChallenge, acct != nil, s.signupProviders(), s.turnstile.siteKey))
 }
 
-// POST /signup. timezone comes from a hidden field the page's one-line script fills from the
-// browser; without it the account starts on UTC, as the JSON endpoint's would.
+// POST /signup, the only way an account is made with a password. timezone comes from a hidden
+// field the page's one-line script fills from the browser; without it the account starts on UTC.
 func (s *Server) handleSignUpForm(w http.ResponseWriter, r *http.Request) {
 	email := r.PostFormValue("email")
 	appChallenge := r.PostFormValue("app_challenge")

@@ -1,17 +1,3 @@
-auth_signup:
-  post:
-    summary: Create a password account and sign in to it
-    security: []
-    requestBody:
-      required: true
-      content:
-        application/json:
-          schema: { $ref: "../components/schemas.yaml#/Credentials" }
-    responses:
-      "201": { $ref: "../components/responses.yaml#/Session" }
-      "400": { $ref: "../components/responses.yaml#/Error" }
-      "409": { $ref: "../components/responses.yaml#/Error" }
-      "429": { $ref: "../components/responses.yaml#/Error" }
 auth_login:
   post:
     summary: Sign in with email and password

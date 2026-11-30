@@ -314,9 +314,6 @@ Credentials:
     password:
       type: string
       description: A password shorter than the minimum or longer than the maximum is a 400.
-    timezone:
-      type: string
-      description: The browser's IANA zone, for a new account; anything invalid falls back to UTC.
 Account:
   type: object
   required: [email, isDemo, email_verified, display_name, country, avatar_url, timezone, locale, unit_system, fog_words]

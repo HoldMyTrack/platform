@@ -17,7 +17,7 @@ final class TestAccount {
     /// country false leaves it unset, for the first run.
     init(base: String, samples: [String] = TestAccount.samples, country: Bool = true) throws {
         self.base = base
-        try call("POST", "/v2/auth/signup", ["email": email, "password": password])
+        try signUp()
         if country { try call("PATCH", "/v2/account/settings", ["display_name": "", "country": "US", "timezone": "America/New_York"]) }
         for name in samples { try upload(name, data: try sample(name)) }
         try settle(count: samples.count)
@@ -182,6 +182,21 @@ final class TestAccount {
 
     private func get(_ path: String) throws -> Data {
         try send(URLRequest(url: URL(string: base + path)!))
+    }
+
+    /// The account made on the /signup page's form, the only way to make one (docs/SPEC.md
+    /// FR-1.1), with the app's origin a form needs. Its 303 sets the session cookie the ephemeral
+    /// session keeps and is followed to a page that answers 200; a refusal answers 4xx, which send
+    /// throws on.
+    private func signUp() throws {
+        var form = URLComponents()
+        form.queryItems = [URLQueryItem(name: "email", value: email), URLQueryItem(name: "password", value: password)]
+        var request = URLRequest(url: URL(string: base + "/signup")!)
+        request.httpMethod = "POST"
+        request.httpBody = Data((form.percentEncodedQuery ?? "").replacingOccurrences(of: "+", with: "%2B").utf8)
+        request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        request.setValue(base, forHTTPHeaderField: "Origin")
+        _ = try send(request)
     }
 
     @discardableResult

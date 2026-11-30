@@ -133,7 +133,6 @@ func New(pool *pgxpool.Pool, store *storage.Store, log *slog.Logger, mailer mail
 		s.visitors = &visitorCounter{pool: pool, log: log}
 	}
 	s.registerPages()
-	s.mux.HandleFunc(route("POST", "/auth/signup"), s.handleSignup)
 	s.mux.HandleFunc(route("POST", "/auth/login"), s.handleLogin)
 	s.mux.HandleFunc(route("POST", "/auth/logout"), s.handleLogout)
 	s.mux.HandleFunc(route("GET", "/auth/me"), s.handleMe)

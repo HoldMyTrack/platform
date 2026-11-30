@@ -79,7 +79,7 @@ func (s *Server) handleAuthProviders(w http.ResponseWriter, r *http.Request) {
 
 // handleGoogleStart serves `GET /v2/auth/google/start?tz=<IANA name>` — a full-page navigation,
 // not a fetch(). tz is the browser's own timezone, carried through the round trip so a brand
-// new account gets it the same way handleSignup's caller sends it; anything invalid is dropped
+// new account gets it the same way the /signup form sends it; anything invalid is dropped
 // here and falls back to UTC at account creation.
 func (s *Server) handleGoogleStart(w http.ResponseWriter, r *http.Request) {
 	if !s.google.enabled() {

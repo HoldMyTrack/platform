@@ -10,13 +10,27 @@ import (
 	"image/png"
 	"mime/multipart"
 	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
 	"testing"
 	"time"
 )
 
-// An account's life through the JSON API, end to end: signing up, verifying the address,
-// saving Settings and an avatar, signing out and in, and resetting the password. Each step's
-// exchange is also checked against the API contract (dbTest.do).
+// signUp posts the /signup page's form, as a browser on the app's origin does, and returns its
+// status: 303 once the account is made.
+func (d *dbTest) signUp(t *testing.T, email, password, timezone string) int {
+	t.Helper()
+	form := url.Values{"email": {email}, "password": {password}, "timezone": {timezone}}
+	req := httptest.NewRequest("POST", "/signup", strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Origin", "https://app.example")
+	return serveChecked(t, d.srv.ServeHTTP, req).Code
+}
+
+// An account's life, end to end: signing up on the page, then through the JSON API verifying
+// the address, saving Settings and an avatar, signing out and in, and resetting the password.
+// Each JSON step's exchange is also checked against the API contract (dbTest.do).
 func TestAccountFlow(t *testing.T) {
 	d := newDBTestWithS3(t, newMemS3())
 	ctx := context.Background()
@@ -28,10 +42,11 @@ func TestAccountFlow(t *testing.T) {
 	})
 	const password = "a long enough password"
 
+	if code := d.signUp(t, email, password, "Europe/Berlin"); code != http.StatusSeeOther {
+		t.Fatalf("signup: %d", code)
+	}
 	var signedUp authResponseWithSession
-	d.decode(d.do(account{}, "POST", "/v2/auth/signup", map[string]any{
-		"email": email, "password": password, "timezone": "Europe/Berlin",
-	}), http.StatusCreated, &signedUp)
+	d.decode(d.do(account{}, "POST", "/v2/auth/login", map[string]any{"email": email, "password": password}), http.StatusOK, &signedUp)
 	if signedUp.EmailVerified || signedUp.Timezone != "Europe/Berlin" || signedUp.SessionToken == "" || signedUp.UnitSystem != "metric" {
 		t.Fatalf("signup: %+v", signedUp)
 	}

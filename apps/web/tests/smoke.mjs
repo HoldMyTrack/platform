@@ -15,6 +15,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
+import { signUpAndIn } from './signUp.mjs';
 
 const PORT = 5180;
 const BASE = `http://localhost:${PORT}`;
@@ -25,28 +26,14 @@ const STUB_TILE = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAAD
 
 // App.tsx sends a signed-out visit to the sign-in page (services/server/internal/httpapi/
 // auth_pages.go) — a fresh browser context has no session cookie, so MapView (and window.__holdmytrack) would
-// never mount without signing in first. A dedicated test account, not the real one: `signup`
-// only *claims* the seeded placeholder user on the very first signup ever, so reusing this
-// fixed email is safe to call every run — after the first, the email is taken and this just
-// logs in instead.
+// never mount without signing in first. A dedicated test account, made on the first run and
+// signed in to on every later one (signUp.mjs).
 const API_BASE = process.env.VITE_API_BASE_URL ?? 'http://localhost:8080';
 const TEST_EMAIL = 'smoke-test@holdmytrack.local';
 const TEST_PASSWORD = 'smoke-test-password';
 
 async function ensureSignedIn(context) {
-  const signup = await context.request.post(`${API_BASE}/v2/auth/signup`, {
-    data: { email: TEST_EMAIL, password: TEST_PASSWORD },
-  });
-  if (signup.status() === 409) {
-    const login = await context.request.post(`${API_BASE}/v2/auth/login`, {
-      data: { email: TEST_EMAIL, password: TEST_PASSWORD },
-    });
-    if (!login.ok()) {
-      throw new Error(`smoke test login failed: ${login.status()} ${await login.text()}`);
-    }
-  } else if (!signup.ok()) {
-    throw new Error(`smoke test signup failed: ${signup.status()} ${await signup.text()}`);
-  }
+  await signUpAndIn(context.request, API_BASE, TEST_EMAIL, TEST_PASSWORD);
   // A fresh account opens on the first-run setup screen, not the map, until it has a Country
   // (App.tsx, FR-1.7). Saving the same settings on every run is a no-op after the first, and
   // makes a run against an empty database (CI's) reach the map like a long-used one does.
