@@ -140,7 +140,7 @@ class CameraFramer(
         if (held == moves) again(onOpened)
     }
 
-    /** The user moved the camera, or something other than the app's own fits did. */
+    /** The user moved the camera: a gesture ([CameraMoves]) or Find my location. */
     fun moved() {
         moves++
     }
