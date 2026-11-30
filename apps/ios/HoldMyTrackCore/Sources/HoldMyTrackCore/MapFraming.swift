@@ -15,6 +15,21 @@ public enum MapFraming {
         return (fitTop, fitBottom)
     }
 
+    /// A fit's padding on each side of the map.
+    public struct Edges: Equatable, Sendable {
+        public var top, left, bottom, right: Double
+        public init(top: Double, left: Double, bottom: Double, right: Double) {
+            (self.top, self.left, self.bottom, self.right) = (top, left, bottom, right)
+        }
+    }
+
+    /// The edge padding to pass MapLibre for padding measured from the map's edges: MapLibre adds
+    /// its content inset, the safe area with the tab bar, to every camera's edge padding.
+    public static func lessInset(_ padding: Edges, inset: Edges) -> Edges {
+        Edges(top: max(0, padding.top - inset.top), left: max(0, padding.left - inset.left),
+              bottom: max(0, padding.bottom - inset.bottom), right: max(0, padding.right - inset.right))
+    }
+
     /// The smallest box `[west, south, east, north]` holding every box, the short way round:
     /// across the antimeridian east passes 180 (Android's BoxUnion).
     public static func union(_ boxes: [[Double]]) -> [Double]? {

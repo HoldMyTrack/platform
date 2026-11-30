@@ -89,13 +89,18 @@ extension MapViewController {
         UIEdgeInsets(top: chromeBottom, left: 0, bottom: view.bounds.height - privateLocations.editor.frame.minY, right: 0)
     }
 
+    private var privateOpenEdges: MapFraming.Edges {
+        let a = privateOpenArea
+        return .init(top: a.top, left: a.left, bottom: a.bottom, right: a.right)
+    }
+
     private func flyToDraft(zoom: Double) {
         guard let draft = privateLocations.draft else { return }
         view.layoutIfNeeded()
         let center = CLLocationCoordinate2D(latitude: draft.lat, longitude: draft.lon)
         let altitude = MLNAltitudeForZoomLevel(zoom, 0, draft.lat, mapView.bounds.size)
         let camera = MLNMapCamera(lookingAtCenter: center, altitude: altitude, pitch: 0, heading: mapView.direction)
-        mapView.setCamera(camera, withDuration: 0.6, animationTimingFunction: nil, edgePadding: privateOpenArea, completionHandler: nil)
+        mapView.setCamera(camera, withDuration: 0.6, animationTimingFunction: nil, edgePadding: cameraPadding(privateOpenEdges), completionHandler: nil)
     }
 
     // MARK: The sheet

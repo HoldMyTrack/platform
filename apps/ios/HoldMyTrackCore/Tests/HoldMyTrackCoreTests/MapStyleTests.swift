@@ -452,4 +452,11 @@ struct MapFramingTests {
         #expect(!OpeningView.retries(emptyShown: true, left: 0))
     }
 
+    @Test func theMapsOwnInsetComesOffTheFitsPaddingAndNoSideGoesBelowZero() {
+        let padding = MapFraming.Edges(top: 48, left: 107, bottom: 249, right: 107)
+        let inset = MapFraming.Edges(top: 0, left: 59, bottom: 53, right: 59)
+        #expect(MapFraming.lessInset(padding, inset: inset) == .init(top: 48, left: 48, bottom: 196, right: 48))
+        #expect(MapFraming.lessInset(.init(top: 20, left: 0, bottom: 0, right: 0), inset: .init(top: 59, left: 0, bottom: 0, right: 0)).top == 0)
+    }
+
 }
