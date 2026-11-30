@@ -9,12 +9,18 @@ import org.junit.Test
 /** The export viewfinder and its sizes (`apps/docs/SPEC.md` FR-2.11). */
 class ViewfinderTest {
 
-    private val margins = ViewfinderMargins(top = 64f, bottom = 44f, side = 16f, minWindow = 64f)
+    private val margins = ViewfinderMargins(top = 64f, bottom = 44f, left = 16f, right = 16f, minWindow = 64f)
     private val area = Viewfinder.area(1032f, 708f, margins)
 
     @Test
     fun `the area keeps room for the toolbar above and the size below`() {
         assertEquals(Box(16f, 64f, 1000f, 600f), area)
+    }
+
+    @Test
+    fun `the area keeps clear of a camera cutout at one side`() {
+        val cutout = margins.copy(left = 16f + 100f)
+        assertEquals(Box(116f, 64f, 900f, 600f), Viewfinder.area(1032f, 708f, cutout))
     }
 
     @Test

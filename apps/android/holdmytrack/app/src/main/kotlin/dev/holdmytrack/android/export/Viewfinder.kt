@@ -26,17 +26,17 @@ data class Box(val x: Float, val y: Float, val w: Float, val h: Float) {
 enum class Corner { NW, NE, SW, SE }
 
 /** The room the window keeps clear in a map view, in its pixels: [top] for the toolbar,
- *  [bottom] for the image's size under it, [side] at each side, and [minWindow], the smallest a
- *  corner can crop it to. */
-data class ViewfinderMargins(val top: Float, val bottom: Float, val side: Float, val minWindow: Float)
+ *  [bottom] for the image's size under it, [left] and [right] at the sides, and [minWindow], the
+ *  smallest a corner can crop it to. */
+data class ViewfinderMargins(val top: Float, val bottom: Float, val left: Float, val right: Float, val minWindow: Float)
 
 object Viewfinder {
 
     /** The part of a [width] × [height] map the window may take. */
     fun area(width: Float, height: Float, m: ViewfinderMargins): Box = Box(
-        m.side,
+        m.left,
         m.top,
-        max(m.minWindow, width - 2 * m.side),
+        max(m.minWindow, width - m.left - m.right),
         max(m.minWindow, height - m.top - m.bottom),
     )
 

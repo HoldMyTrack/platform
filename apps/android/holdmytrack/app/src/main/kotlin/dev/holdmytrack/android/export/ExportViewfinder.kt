@@ -25,6 +25,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.content.edit
+import androidx.core.graphics.Insets
 import androidx.core.graphics.scale
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -35,6 +36,8 @@ import dev.holdmytrack.android.map.PhotoMarkers
 import dev.holdmytrack.android.net.HoldMyTrackApi
 import dev.holdmytrack.android.photos.PhotoClusters
 import dev.holdmytrack.android.photos.ScreenPoint
+import dev.holdmytrack.android.ui.centredWithin
+import dev.holdmytrack.android.ui.sides
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.Executors
@@ -165,23 +168,29 @@ class ExportViewfinder(
     }
 
     /** The part of the map the window may take: clear of the status bar and the toolbar above,
-     *  the size line and the navigation bar below. */
+     *  the size line and the navigation bar below, and a landscape phone's navigation bar or
+     *  camera cutout at the side. */
     private fun area(): Box {
         val insets = ViewCompat.getRootWindowInsets(host)?.getInsets(WindowInsetsCompat.Type.systemBars())
         val location = IntArray(2).also(host::getLocationOnScreen)
         val screenH = host.rootView.height
         val topInset = ((insets?.top ?: 0) - location[1]).coerceAtLeast(0)
         val bottomInset = (location[1] + host.height - (screenH - (insets?.bottom ?: 0))).coerceAtLeast(0)
+        val sides = sides()
         val margins = ViewfinderMargins(
             top = topInset + TOOLBAR_ROOM_DP * density,
             bottom = bottomInset + SIZE_ROOM_DP * density,
-            side = SIDE_DP * density,
+            left = sides.left + SIDE_DP * density,
+            right = sides.right + SIDE_DP * density,
             minWindow = minWindow(),
         )
         return Viewfinder.area(host.width.toFloat(), host.height.toFloat(), margins)
     }
 
     private fun minWindow() = MIN_WINDOW_DP * density
+
+    /** A landscape phone's navigation bar or camera cutout, which the map runs under. */
+    private fun sides(): Insets = ViewCompat.getRootWindowInsets(host)?.sides() ?: Insets.NONE
 
     private fun setWindow(box: Box) {
         if (!isOpen) return
@@ -296,13 +305,16 @@ class ExportViewfinder(
     private fun placeAround() {
         val box = frame.window
         val gap = 8 * density
-        val side = 8 * density
-        fitStats((host.width - 2 * side).toInt())
-        toolbar.x = (box.centerX - toolbar.width / 2f).coerceIn(side, (host.width - toolbar.width - side).coerceAtLeast(side))
+        val edge = 8 * density
+        val sides = sides()
+        val start = sides.left + edge
+        val end = host.width - sides.right - edge
+        fitStats((end - start).toInt())
+        toolbar.x = centredWithin(box.centerX, toolbar.width.toFloat(), start, end)
         toolbar.y = box.y - toolbar.height - gap
         sizeLine.x = box.centerX - sizeLine.width / 2f
         sizeLine.y = box.y + box.h + gap
-        errorLine.x = (box.centerX - errorLine.width / 2f).coerceAtLeast(side)
+        errorLine.x = (box.centerX - errorLine.width / 2f).coerceAtLeast(start)
         errorLine.y = box.y + box.h + gap
     }
 

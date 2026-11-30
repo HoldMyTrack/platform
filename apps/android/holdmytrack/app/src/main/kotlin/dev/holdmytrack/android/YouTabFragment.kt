@@ -3,8 +3,11 @@ package dev.holdmytrack.android
 import android.os.Bundle
 import android.view.View
 import androidx.activity.OnBackPressedCallback
+import androidx.core.view.ViewCompat
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentManager
+import dev.holdmytrack.android.ui.sides
+import dev.holdmytrack.android.ui.withoutSides
 
 /**
  * The You tab: [YouFragment] at the root of a stack of its own, with Privacy, Download your data
@@ -28,6 +31,13 @@ class YouTabFragment : Fragment(R.layout.fragment_you_tab) {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        // Clear of a landscape phone's navigation bar or camera cutout, so its pages see no
+        // side inset of their own.
+        ViewCompat.setOnApplyWindowInsetsListener(view) { tab, insets ->
+            val sides = insets.sides()
+            tab.setPadding(sides.left, 0, sides.right, 0)
+            insets.withoutSides()
+        }
         if (savedInstanceState == null) {
             childFragmentManager.beginTransaction().add(R.id.you_tab_content, YouFragment(), TAG_ROOT).commitNow()
         }

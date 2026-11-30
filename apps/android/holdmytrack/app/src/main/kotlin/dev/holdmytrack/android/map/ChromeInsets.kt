@@ -3,20 +3,23 @@ package dev.holdmytrack.android.map
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup.MarginLayoutParams
-import android.view.WindowInsets
+import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import dev.holdmytrack.android.R
 import dev.holdmytrack.android.panel.MaxHeightScrollView
 import dev.holdmytrack.android.panel.TracksPanel
+import dev.holdmytrack.android.ui.sides
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 
 /**
  * Keeps the map's floating chrome and MapLibre's own controls clear of the system bars, the top
  * row, the sheet and the editors along the bottom. `MainActivity`'s bottom bar takes the gesture
- * inset, so the only bottom inset here is the keyboard's, which the editors rise over.
+ * inset, so the only bottom inset here is the keyboard's, which the editors rise over. On a
+ * landscape phone the map, the sheet and the editors run under the navigation bar or camera
+ * cutout at the side, their content padded clear of it (#957).
  *
  * Required from API 35, which draws every app edge to edge: the top row's `LinearLayout` has no
  * `fitsSystemWindows`, so without this it sits under the status bar's icons. The map itself fills
@@ -50,35 +53,40 @@ class ChromeInsets(
      *  paths call [applyCompassMargin]. */
     private var systemBarInsetTop = 0
 
-    /** The compass's default top margin, captured once so repeated inset callbacks don't
-     *  compound the status bar height. */
-    private var compassBaseMarginTop = 0
-    private var compassBaseMarginCaptured = false
+    /** A landscape phone's navigation bar or camera cutout, at the left and right. */
+    private var sides = Insets.NONE
 
-    /** The logo's and attribution's default bottom margins, captured once. Trap: MapLibre
-     *  restores its UI settings with the lift applied, so these are carried through [save]
-     *  rather than captured again, which would lift twice. */
-    private var logoBaseMarginBottom = 0
-    private var attributionBaseMarginBottom = 0
-    private var attributionBaseCaptured = false
+    /** The compass's, logo's and attribution's own margins, the moves below added to them. */
+    private val base = BaseMargins()
 
     /** Starts following the insets and the layout of what the chrome must clear. */
     fun install() {
         val barTopMargin = (topBar.layoutParams as MarginLayoutParams).topMargin
-        val noticeTopMargin = (notice.layoutParams as MarginLayoutParams).topMargin
-        root.setOnApplyWindowInsetsListener { _, insets ->
-            val bars = insets.getInsets(WindowInsets.Type.systemBars())
+        val edgePadding = (editors + sheet).associateWith { Insets.of(it.paddingLeft, 0, it.paddingRight, 0) }
+        val noticeMargins = (notice.layoutParams as MarginLayoutParams).let { Insets.of(it.leftMargin, it.topMargin, it.rightMargin, 0) }
+        root.setOnApplyWindowInsetsListener { _, platformInsets ->
+            val insets = WindowInsetsCompat.toWindowInsetsCompat(platformInsets, root)
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            sides = insets.sides()
             (topBar.layoutParams as MarginLayoutParams).topMargin = barTopMargin + bars.top
             topBar.requestLayout()
-            (notice.layoutParams as MarginLayoutParams).topMargin = noticeTopMargin + bars.top
+            topChrome.setPadding(sides.left, topChrome.paddingTop, sides.right, topChrome.paddingBottom)
+            (notice.layoutParams as MarginLayoutParams).apply {
+                topMargin = noticeMargins.top + bars.top
+                leftMargin = noticeMargins.left + sides.left
+                rightMargin = noticeMargins.right + sides.right
+            }
             notice.requestLayout()
+            // Their backgrounds run under the sides, their content clear of them.
+            for ((edge, own) in edgePadding) edge.setPadding(own.left + sides.left, edge.paddingTop, own.right + sides.right, edge.paddingBottom)
             systemBarInsetTop = bars.top
             fitSheet(root.height)
             applyCompassMargin()
+            applyAttributionMargin()
             // The keyboard rising or falling moves the editors with it.
-            keyboard = WindowInsetsCompat.toWindowInsetsCompat(insets, root).getInsets(WindowInsetsCompat.Type.ime()).bottom
+            keyboard = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
             placeEditors()
-            insets
+            platformInsets
         }
         // The attribution sits above an editor, whose height is only known once it's laid out.
         for (editor in editors) {
@@ -117,16 +125,12 @@ class ChromeInsets(
     fun applyCompassMargin() {
         val instance = map() ?: return
         val settings = instance.uiSettings
-        if (!compassBaseMarginCaptured) {
-            compassBaseMarginTop = settings.compassMarginTop
-            compassBaseMarginCaptured = true
-        }
         // Below the top row, the notice in it; before the row is laid out, below the status bar.
         val belowTopBar = topBar.bottom
         settings.setCompassMargins(
-            settings.compassMarginLeft,
-            compassBaseMarginTop + maxOf(systemBarInsetTop, belowTopBar),
-            settings.compassMarginRight,
+            base.of(COMPASS_LEFT, settings.compassMarginLeft) + sides.left,
+            base.of(COMPASS_TOP, settings.compassMarginTop) + maxOf(systemBarInsetTop, belowTopBar),
+            base.of(COMPASS_RIGHT, settings.compassMarginRight) + sides.right,
             settings.compassMarginBottom,
         )
     }
@@ -139,23 +143,23 @@ class ChromeInsets(
     fun applyAttributionMargin() {
         val instance = map() ?: return
         val settings = instance.uiSettings
-        if (!attributionBaseCaptured) {
-            logoBaseMarginBottom = settings.logoMarginBottom
-            attributionBaseMarginBottom = settings.attributionMarginBottom
-            attributionBaseCaptured = true
-        }
         val editor = editors.firstOrNull { it.isVisible }
         val above = when {
             editor != null -> root.height - editor.top
             sheet.isVisible -> panel.peekHeight
             else -> 0
         }
-        settings.setLogoMargins(settings.logoMarginLeft, settings.logoMarginTop, settings.logoMarginRight, logoBaseMarginBottom + above)
+        settings.setLogoMargins(
+            base.of(LOGO_LEFT, settings.logoMarginLeft) + sides.left,
+            settings.logoMarginTop,
+            settings.logoMarginRight,
+            base.of(LOGO_BOTTOM, settings.logoMarginBottom) + above,
+        )
         settings.setAttributionMargins(
-            settings.attributionMarginLeft,
+            base.of(ATTRIBUTION_LEFT, settings.attributionMarginLeft) + sides.left,
             settings.attributionMarginTop,
             settings.attributionMarginRight,
-            attributionBaseMarginBottom + above,
+            base.of(ATTRIBUTION_BOTTOM, settings.attributionMarginBottom) + above,
         )
     }
 
@@ -241,24 +245,27 @@ class ChromeInsets(
     }
 
     fun save(out: Bundle) {
-        if (!attributionBaseCaptured) return
-        out.putInt(STATE_LOGO_MARGIN, logoBaseMarginBottom)
-        out.putInt(STATE_ATTRIBUTION_MARGIN, attributionBaseMarginBottom)
+        for ((key, margin) in base.saved()) out.putInt(key, margin)
     }
 
     fun restore(saved: Bundle?) {
-        if (saved?.containsKey(STATE_LOGO_MARGIN) != true) return
-        logoBaseMarginBottom = saved.getInt(STATE_LOGO_MARGIN)
-        attributionBaseMarginBottom = saved.getInt(STATE_ATTRIBUTION_MARGIN)
-        attributionBaseCaptured = true
+        if (saved == null) return
+        base.restore(MARGINS.filter(saved::containsKey).associateWith(saved::getInt))
     }
 
     companion object {
         /** Material's and the platform's minimum touch target. */
         private const val MIN_TOUCH_TARGET_DP = 48
 
-        private const val STATE_LOGO_MARGIN = "logo_margin"
-        private const val STATE_ATTRIBUTION_MARGIN = "attribution_margin"
+        // The saved state's keys; the bottom ones keep the names older releases saved them under.
+        private const val LOGO_BOTTOM = "logo_margin"
+        private const val ATTRIBUTION_BOTTOM = "attribution_margin"
+        private const val LOGO_LEFT = "logo_margin_left"
+        private const val ATTRIBUTION_LEFT = "attribution_margin_left"
+        private const val COMPASS_TOP = "compass_margin_top"
+        private const val COMPASS_LEFT = "compass_margin_left"
+        private const val COMPASS_RIGHT = "compass_margin_right"
+        private val MARGINS = listOf(LOGO_BOTTOM, ATTRIBUTION_BOTTOM, LOGO_LEFT, ATTRIBUTION_LEFT, COMPASS_TOP, COMPASS_LEFT, COMPASS_RIGHT)
 
         /** The minimum touch target in pixels, rounded up. */
         fun minTouchTargetPx(view: View): Int = kotlin.math.ceil(MIN_TOUCH_TARGET_DP * view.resources.displayMetrics.density).toInt()

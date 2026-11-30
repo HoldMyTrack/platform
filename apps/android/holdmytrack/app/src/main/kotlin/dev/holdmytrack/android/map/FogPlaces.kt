@@ -2,11 +2,15 @@ package dev.holdmytrack.android.map
 
 import android.view.View
 import android.widget.TextView
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
 import androidx.core.view.isVisible
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonPrimitive as GsonPrimitive
 import dev.holdmytrack.android.R
+import dev.holdmytrack.android.ui.centredWithin
+import dev.holdmytrack.android.ui.sides
 import kotlinx.serialization.json.JsonPrimitive
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
@@ -121,7 +125,9 @@ class FogPlaces(
         val gutter = GUTTER_DP * density
         val offset = OFFSET_DP * density
         val width = view.width
-        view.translationX = (point.x - width / 2f).coerceIn(gutter, (parent.width - width - gutter).coerceAtLeast(gutter))
+        // Clear of a landscape phone's navigation bar or camera cutout, which the map runs under.
+        val sides = ViewCompat.getRootWindowInsets(view)?.sides() ?: Insets.NONE
+        view.translationX = centredWithin(point.x, width.toFloat(), gutter + sides.left, parent.width - gutter - sides.right)
         val above = point.y - offset - view.height
         view.translationY = if (above >= top()) above else point.y + offset
     }
