@@ -1,0 +1,12 @@
+{
+  "rule": "libraryTripChip",
+  "clients": ["android", "ios"],
+  "description": "Whether Library's Trip filter chip can be used: until the account's Trips have been read, since a slow or failed read says nothing about them; then while there is a Trip to pick, or a Trip filter is set and can still be cleared. Otherwise it is dimmed and does nothing.",
+  "cases": [
+    { "name": "Trips to pick", "input": { "loaded": true, "hasTrips": true, "tripSet": false }, "expected": true },
+    { "name": "no Trips and no filter", "input": { "loaded": true, "hasTrips": false, "tripSet": false }, "expected": false },
+    { "name": "the filtered Trip gone: still clearable", "input": { "loaded": true, "hasTrips": false, "tripSet": true }, "expected": true },
+    { "name": "Trips and a filter set", "input": { "loaded": true, "hasTrips": true, "tripSet": true }, "expected": true },
+    { "name": "the Trips not read yet, or the read failed", "input": { "loaded": false, "hasTrips": false, "tripSet": false }, "expected": true }
+  ]
+}

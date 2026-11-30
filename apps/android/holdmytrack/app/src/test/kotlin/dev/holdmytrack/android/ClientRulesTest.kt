@@ -284,6 +284,7 @@ class ClientRulesTest {
                 put("folded", TripFold.isFolded(click.foldedId, if (click.open) clicked else open))
             }
         },
+        "libraryTripChip" to { input -> JsonPrimitive(LibraryRules.tripChipEnabled(input.bool("loaded"), input.bool("hasTrips"), input.bool("tripSet"))) },
         "libraryPager" to { input ->
             LibraryRules.pager(input.int("page"), input.int("total"), input.int("pageSize"))?.let {
                 buildJsonObject { put("from", it.from); put("to", it.to); put("prev", it.prev); put("next", it.next) }

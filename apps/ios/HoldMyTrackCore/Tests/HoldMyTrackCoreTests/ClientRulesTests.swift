@@ -180,6 +180,9 @@ let rules: [String: @Sendable (RuleJSON) throws -> RuleJSON] = [
                 "minDistance": query.minDistance.map { .num($0) } ?? .null, "maxDistance": query.maxDistance.map { .num($0) } ?? .null,
                 "from": .opt(query.from), "to": .opt(query.to), "trip": .opt(query.trip)]
     },
+    "libraryTripChip": { input in
+        .bool(LibraryRules.tripChipEnabled(loaded: input["loaded"].bool ?? false, hasTrips: input["hasTrips"].bool ?? false, tripSet: input["tripSet"].bool ?? false))
+    },
     "libraryPager": { input in
         guard let pager = LibraryRules.pager(page: input.int("page"), total: input.int("total"), pageSize: input.int("pageSize")) else { return .null }
         return ["from": .num(pager.from), "to": .num(pager.to), "prev": .bool(pager.prev), "next": .bool(pager.next)]
