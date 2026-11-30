@@ -181,7 +181,7 @@ let rules: [String: @Sendable (RuleJSON) throws -> RuleJSON] = [
                 "from": .opt(query.from), "to": .opt(query.to), "trip": .opt(query.trip)]
     },
     "libraryTripChip": { input in
-        .bool(LibraryRules.tripChipEnabled(hasTrips: input["hasTrips"].bool ?? false, tripSet: input["tripSet"].bool ?? false))
+        .bool(LibraryRules.tripChipEnabled(loaded: input["loaded"].bool ?? false, hasTrips: input["hasTrips"].bool ?? false, tripSet: input["tripSet"].bool ?? false))
     },
     "libraryPager": { input in
         guard let pager = LibraryRules.pager(page: input.int("page"), total: input.int("total"), pageSize: input.int("pageSize")) else { return .null }

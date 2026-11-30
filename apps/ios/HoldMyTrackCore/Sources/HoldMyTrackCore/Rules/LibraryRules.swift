@@ -89,9 +89,9 @@ public enum LibraryRules {
         public let next: Bool
     }
 
-    /// Whether the Trip chip can be used: a Trip to pick, or a filter set to clear
-    /// (testdata/client-rules/library-trip-chip.json).
-    public static func tripChipEnabled(hasTrips: Bool, tripSet: Bool) -> Bool { hasTrips || tripSet }
+    /// Whether the Trip chip can be used: until the Trips are loaded, then with a Trip to pick or a
+    /// filter set to clear (testdata/client-rules/library-trip-chip.json).
+    public static func tripChipEnabled(loaded: Bool, hasTrips: Bool, tripSet: Bool) -> Bool { !loaded || hasTrips || tripSet }
 
     /// The rows page shows, 1-based, and whether there is a page before and after; nil when it
     /// shows no row.

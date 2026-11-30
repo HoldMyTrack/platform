@@ -65,6 +65,8 @@ final class LibraryPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
     private var page: TrackPage?
     private var checked: Set<String> = []
     private var trips: [Trip] = []
+    /// Whether trips has been read once: until then the Trip chip stays usable.
+    private var tripsLoaded = false
     private var failed: String?
     private var reading: Task<Void, Never>?
     /// The search's and the Distance slider's waits, apart, so one never drops the other's change.
@@ -91,6 +93,7 @@ final class LibraryPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
         Task {
             guard let read = try? await api.trips() else { return }
             trips = read.map(\.trip)
+            tripsLoaded = true
             render()
         }
     }
@@ -388,7 +391,7 @@ final class LibraryPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
 
         let tripName = state.trip.flatMap { id in trips.first { $0.id == id }?.name }
         tripButton.configuration?.title = tripName.map { "\($0) •" } ?? String(localized: "library.trip", defaultValue: "Trip", comment: "Library: the Trip filter.")
-        tripButton.isEnabled = LibraryRules.tripChipEnabled(hasTrips: !trips.isEmpty, tripSet: state.trip != nil)
+        tripButton.isEnabled = LibraryRules.tripChipEnabled(loaded: tripsLoaded, hasTrips: !trips.isEmpty, tripSet: state.trip != nil)
         tripButton.menu = UIMenu(children: [UIAction(title: String(localized: "library.anyTrip", defaultValue: "Any trip", comment: "Library: the Trip filter's no-filter choice."),
                                                      state: state.trip == nil ? .on : .off) { [weak self] _ in self?.change { $0.trip = nil } }]
             + trips.map { trip in

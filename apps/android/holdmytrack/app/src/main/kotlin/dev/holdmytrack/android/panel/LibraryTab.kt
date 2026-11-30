@@ -97,6 +97,8 @@ class LibraryTab(
     private var page: TrackPage? = null
     private var checked: Set<String> = emptySet()
     private var trips: List<Trip> = emptyList()
+    /** Whether [trips] has been read once: until then the Trip chip stays usable. */
+    private var tripsLoaded = false
     private var failed: String? = null
     private var reading: Job? = null
     private var showing = false
@@ -143,7 +145,7 @@ class LibraryTab(
         showing = true
         read()
         onShown()
-        HoldMyTrackApi.trips { result -> result.onSuccess { trips = it; render() } }
+        HoldMyTrackApi.trips { result -> result.onSuccess { trips = it; tripsLoaded = true; render() } }
     }
 
     /** Tracks came: the page is read again while it shows, unless rows are checked, which a read
@@ -252,7 +254,7 @@ class LibraryTab(
         tripLabel.text = tripName ?: res.getString(R.string.library_trip)
         tripChip.contentDescription = listOfNotNull(res.getString(R.string.library_trip), tripName).joinToString(", ")
         // Dimmed, as iOS's disabled chip, with no Trip to pick and none to clear.
-        tripChip.isEnabled = LibraryRules.tripChipEnabled(trips.isNotEmpty(), state.trip != null)
+        tripChip.isEnabled = LibraryRules.tripChipEnabled(tripsLoaded, trips.isNotEmpty(), state.trip != null)
         tripChip.alpha = if (tripChip.isEnabled) 1f else DISABLED_CHIP_ALPHA
         distanceChip.visibility = if (page?.distance?.let { it.first < it.second } == true) View.VISIBLE else View.GONE
         resetChip.visibility = if (state.anyFilter) View.VISIBLE else View.GONE

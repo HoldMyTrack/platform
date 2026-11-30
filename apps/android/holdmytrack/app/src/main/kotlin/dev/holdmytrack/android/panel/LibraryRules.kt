@@ -59,9 +59,9 @@ object LibraryRules {
 
     data class Pager(val from: Int, val to: Int, val prev: Boolean, val next: Boolean)
 
-    /** Whether the Trip chip can be used: a Trip to pick, or a filter set to clear
-     *  (`testdata/client-rules/library-trip-chip.json`). */
-    fun tripChipEnabled(hasTrips: Boolean, tripSet: Boolean): Boolean = hasTrips || tripSet
+    /** Whether the Trip chip can be used: until the Trips are [loaded], then with a Trip to pick
+     *  or a filter set to clear (`testdata/client-rules/library-trip-chip.json`). */
+    fun tripChipEnabled(loaded: Boolean, hasTrips: Boolean, tripSet: Boolean): Boolean = !loaded || hasTrips || tripSet
 
     /** The rows [page] shows, 1-based, and whether there is a page before and after; null when
      *  it shows no row. */
