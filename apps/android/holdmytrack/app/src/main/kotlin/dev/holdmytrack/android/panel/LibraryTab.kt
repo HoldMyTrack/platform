@@ -251,6 +251,9 @@ class LibraryTab(
         val tripName = state.trip?.let { id -> trips.firstOrNull { it.id == id }?.name }
         tripLabel.text = tripName ?: res.getString(R.string.library_trip)
         tripChip.contentDescription = listOfNotNull(res.getString(R.string.library_trip), tripName).joinToString(", ")
+        // Dimmed, as iOS's disabled chip, with no Trip to pick and none to clear.
+        tripChip.isEnabled = LibraryRules.tripChipEnabled(trips.isNotEmpty(), state.trip != null)
+        tripChip.alpha = if (tripChip.isEnabled) 1f else DISABLED_CHIP_ALPHA
         distanceChip.visibility = if (page?.distance?.let { it.first < it.second } == true) View.VISIBLE else View.GONE
         resetChip.visibility = if (state.anyFilter) View.VISIBLE else View.GONE
 
@@ -479,6 +482,9 @@ class LibraryTab(
 
     companion object {
         private const val SEARCH_DELAY_MS = 300L
+
+        /** A chip that can't be used, about as faint as iOS's disabled one. */
+        private const val DISABLED_CHIP_ALPHA = 0.4f
 
         /** A Distance filter's knobs on the account's [bounds], which may have shrunk under it since
          *  it was set: each inside them, the lower never past the upper, as the slider demands. */

@@ -217,9 +217,16 @@ final class LibraryPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
         prevButton.addAction(UIAction { [weak self] _ in self?.goTo((self?.state.page ?? 2) - 1) }, for: .primaryActionTriggered)
         nextButton.addAction(UIAction { [weak self] _ in self?.goTo((self?.state.page ?? 0) + 1) }, for: .primaryActionTriggered)
         range.accessibilityIdentifier = "libraryRange"
-        for v in [UIView(), prevButton, range, nextButton, UIView()] { pagerRow.addArrangedSubview(v) }
-        pagerRow.alignment = .center
-        pagerRow.spacing = DesignTokens.Space.s8
+        // A line over it, as over the Tracks footer; the arrows at the sheet's edges, inside the
+        // safe area, and the count between them, as Android's.
+        range.textAlignment = .center
+        let arrows = UIStackView(arrangedSubviews: [prevButton, range, nextButton])
+        arrows.alignment = .center
+        arrows.isLayoutMarginsRelativeArrangement = true
+        arrows.directionalLayoutMargins = .init(top: 0, leading: DesignTokens.Space.s8, bottom: 0, trailing: DesignTokens.Space.s8)
+        for button in [prevButton, nextButton] { button.setContentHuggingPriority(.required, for: .horizontal) }
+        for v in [Hairline(), arrows] { pagerRow.addArrangedSubview(v) }
+        pagerRow.axis = .vertical
         pagerRow.isHidden = true
 
         table.dataSource = self
@@ -381,7 +388,7 @@ final class LibraryPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
 
         let tripName = state.trip.flatMap { id in trips.first { $0.id == id }?.name }
         tripButton.configuration?.title = tripName.map { "\($0) •" } ?? String(localized: "library.trip", defaultValue: "Trip", comment: "Library: the Trip filter.")
-        tripButton.isEnabled = !trips.isEmpty || state.trip != nil
+        tripButton.isEnabled = LibraryRules.tripChipEnabled(hasTrips: !trips.isEmpty, tripSet: state.trip != nil)
         tripButton.menu = UIMenu(children: [UIAction(title: String(localized: "library.anyTrip", defaultValue: "Any trip", comment: "Library: the Trip filter's no-filter choice."),
                                                      state: state.trip == nil ? .on : .off) { [weak self] _ in self?.change { $0.trip = nil } }]
             + trips.map { trip in

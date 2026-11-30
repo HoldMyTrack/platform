@@ -1,0 +1,11 @@
+{
+  "rule": "libraryTripChip",
+  "clients": ["android", "ios"],
+  "description": "Whether Library's Trip filter chip can be used: while the account has a Trip to pick, or a Trip filter is set and can still be cleared. Otherwise it is dimmed and does nothing.",
+  "cases": [
+    { "name": "Trips to pick", "input": { "hasTrips": true, "tripSet": false }, "expected": true },
+    { "name": "no Trips and no filter", "input": { "hasTrips": false, "tripSet": false }, "expected": false },
+    { "name": "the filtered Trip gone: still clearable", "input": { "hasTrips": false, "tripSet": true }, "expected": true },
+    { "name": "Trips and a filter set", "input": { "hasTrips": true, "tripSet": true }, "expected": true }
+  ]
+}

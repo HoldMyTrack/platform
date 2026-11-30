@@ -355,7 +355,8 @@
         android:overScrollMode="never"
         android:scrollbars="vertical" />
 
-    <!-- Previous, which rows these are, Next. -->
+    <!-- Previous, which rows these are, Next, the count clear of the record button over the
+         bottom bar's edge. -->
     <LinearLayout
         android:id="@+id/library_pager"
         android:layout_width="match_parent"
@@ -365,6 +366,7 @@
         android:orientation="horizontal"
         android:paddingStart="@dimen/hmt_space_8"
         android:paddingEnd="@dimen/hmt_space_8"
+        android:paddingBottom="@dimen/hmt_space_8"
         android:visibility="gone">
 
         <ImageButton
@@ -374,7 +376,7 @@
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/library_prev"
             android:src="@drawable/ic_chevron_left"
-            app:tint="@color/hmt_ink" />
+            app:tint="@color/toolbar_action_icon" />
 
         <TextView
             android:id="@+id/library_range"
@@ -393,6 +395,6 @@
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/library_next"
             android:src="@drawable/ic_chevron_right"
-            app:tint="@color/hmt_ink" />
+            app:tint="@color/toolbar_action_icon" />
     </LinearLayout>
 </LinearLayout>
