@@ -102,7 +102,7 @@ The web's design (root `docs/IMPLEMENTATION.md` §4.3.3), drawn by MapLibre's sn
 
 ### 4.1 Permissions
 
-- **Two HealthKit types are asked for, read only**: workouts and workout routes (`HealthKitAccess.readTypes`). `NSHealthUpdateUsageDescription` is absent, so asking to write would crash; the simulator's test workouts come from a separate app (`scripts/seed-health.sh`).
+- **Two HealthKit types are asked for, read only**: workouts and workout routes (`HealthKitAccess.readTypes`). `NSHealthUpdateUsageDescription` says the app never writes: App Store Connect refuses an upload with HealthKit's entitlement and no write purpose, though iOS shows it only to an app that asks to write. The simulator's test workouts come from a separate app (`scripts/seed-health.sh`).
 - **"Asked" is all the app can know**: the request status says whether Health's sheet was answered, never what was chosen, so readiness has three states where Android has six (`HealthAccess`).
 - **iOS 27's sheet has a second page** after Allow, how far back to share. A test that taps Allow must answer it; `HealthTests` picks all recorded data. Health's sheet runs in another process, but its elements are in the app's hierarchy with stable `UIA.Health.*` ids.
 - **The switch is the app's** (`HealthSource`, ADR-0039), in the account's recordings folder, so Delete account's wipe of that folder takes it too.

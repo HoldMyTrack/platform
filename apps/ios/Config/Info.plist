@@ -120,6 +120,8 @@
 	<array>
 		<string>location</string>
 	</array>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>HoldMyTrack never writes to Apple Health. It only reads your workouts and their routes.</string>
 	<key>NSHealthShareUsageDescription</key>
 	<string>HoldMyTrack reads your workouts and their routes to add the outdoor ones to your map. It reads no heart rate or other health data, and writes nothing.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
