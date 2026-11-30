@@ -31,12 +31,11 @@ class PhotoMarkerScopeTest {
     }
 
     @Test
-    fun `markers hide while recording, on the Track tab and for a hidden route`() {
-        assertTrue(PhotoMarkerScope.shown("track:a", recording = false, showingRoute = false, mapHidden = emptySet()))
-        assertFalse(PhotoMarkerScope.shown("track:a", recording = true, showingRoute = false, mapHidden = emptySet()))
-        assertFalse(PhotoMarkerScope.shown("track:a", recording = false, showingRoute = true, mapHidden = emptySet()))
-        assertFalse(PhotoMarkerScope.shown("track:a", recording = false, showingRoute = false, mapHidden = setOf("a")))
-        assertTrue(PhotoMarkerScope.shown("trip:a", recording = false, showingRoute = false, mapHidden = setOf("a")))
-        assertFalse(PhotoMarkerScope.shown(null, recording = false, showingRoute = false, mapHidden = emptySet()))
+    fun `markers hide on the Route tab and for a hidden route`() {
+        assertTrue(PhotoMarkerScope.shown("track:a", showingRoute = false, mapHidden = emptySet()))
+        assertFalse(PhotoMarkerScope.shown("track:a", showingRoute = true, mapHidden = emptySet()))
+        assertFalse(PhotoMarkerScope.shown("track:a", showingRoute = false, mapHidden = setOf("a")))
+        assertTrue(PhotoMarkerScope.shown("trip:a", showingRoute = false, mapHidden = setOf("a")))
+        assertFalse(PhotoMarkerScope.shown(null, showingRoute = false, mapHidden = emptySet()))
     }
 }

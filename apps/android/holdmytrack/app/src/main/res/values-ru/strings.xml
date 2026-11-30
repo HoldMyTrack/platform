@@ -119,6 +119,9 @@
     </plurals>
 
     <string name="locate_button">Моё местоположение</string>
+    <string name="locate_follow_button">Следовать за записью</string>
+    <string name="locate_following">Следует</string>
+    <string name="locate_free">Не следует</string>
     <string name="export_open">Экспорт карты в картинку</string>
     <string name="export_shape">Форма и размер снимка</string>
     <string name="export_close">Закрыть</string>

@@ -10,13 +10,13 @@ enum class MapNotice { MAP_FAILED, UNREACHABLE, BASEMAP_UNREACHABLE, SATELLITE_F
  * `sessionReady` is the session confirmed and the mode toggle shown once (`syncSession`).
  */
 object MapChromeRules {
-    /** Normal mode, session ready, not recording: when the sheet and its editors have the map. */
-    fun normalMode(sessionReady: Boolean, mode: MapMode, recording: Boolean): Boolean =
-        sessionReady && mode == MapMode.NORMAL && !recording
+    /** Normal mode, session ready: when the sheet and its editors have the map. */
+    fun normalMode(sessionReady: Boolean, mode: MapMode): Boolean =
+        sessionReady && mode == MapMode.NORMAL
 
-    /** The mode toggle: the Tracks tab's, hidden while recording or editing. */
-    fun modeBarShown(recording: Boolean, editOpen: Boolean, tab: PanelTab): Boolean =
-        tab == PanelTab.TRACKS && !recording && !editOpen
+    /** The mode toggle: the Tracks tab's, hidden while editing. */
+    fun modeBarShown(editOpen: Boolean, tab: PanelTab): Boolean =
+        tab == PanelTab.TRACKS && !editOpen
 
     /** The mode the map shows: the one picked on the Tracks tab there, Normal on Trips and Sync,
      *  whose sheet and tracks are Normal mode's; back on Tracks, the pick comes back. */
@@ -36,8 +36,8 @@ object MapChromeRules {
 
     /** "Your map is still being updated…" (`docs/SPEC.md` FR-4.2), in Fog while coverage
      *  is rendering. */
-    fun coverageNoticeShown(rendering: Boolean, mode: MapMode, sessionReady: Boolean, recording: Boolean): Boolean =
-        rendering && mode != MapMode.NORMAL && sessionReady && !recording
+    fun coverageNoticeShown(rendering: Boolean, mode: MapMode, sessionReady: Boolean): Boolean =
+        rendering && mode != MapMode.NORMAL && sessionReady
 
     /** The rail (Layers, Find my location), hidden while an editor is open. */
     fun railShown(editing: Boolean): Boolean = !editing
@@ -58,12 +58,8 @@ object MapChromeRules {
     fun summaryShown(normal: Boolean, tab: PanelTab, showsActions: Boolean): Boolean =
         normal && tab == PanelTab.TRACKS && !showsActions
 
-    /** The sheet: Normal mode's, and the Sync tab's even while recording, so what's on the phone
-     *  can be sent mid-walk; hidden while an editor has the screen. */
-    fun sheetShown(normal: Boolean, sessionReady: Boolean, mode: MapMode, tab: PanelTab, editing: Boolean): Boolean {
-        val syncing = sessionReady && mode == MapMode.NORMAL && tab == PanelTab.SYNC
-        return (normal || syncing) && !editing
-    }
+    /** The sheet: Normal mode's, hidden while an editor has the screen. */
+    fun sheetShown(normal: Boolean, editing: Boolean): Boolean = normal && !editing
 
     /** Whether [next] may replace the notice up: a less important one never replaces a more important one. */
     fun noticeReplaces(current: MapNotice?, next: MapNotice): Boolean = current == null || current.ordinal >= next.ordinal
@@ -81,8 +77,8 @@ object MapChromeRules {
      *  taps pick recordings (`testdata/client-rules/map-tap-focuses-track.json`). */
     fun tapFocusesTrack(tab: PanelTab): Boolean = tab == PanelTab.TRACKS || tab == PanelTab.TRIPS
 
-    /** The empty and capped notices step aside while recording and on the Sync tab, whose lists
-     *  aren't the area's; failures stay up. */
-    fun noticeShown(kind: MapNotice?, recording: Boolean, onSync: Boolean): Boolean =
-        kind != null && !((kind == MapNotice.EMPTY || kind == MapNotice.CAPPED) && (recording || onSync))
+    /** The empty and capped notices step aside on the Sync tab, whose list isn't the area's;
+     *  failures stay up. */
+    fun noticeShown(kind: MapNotice?, onSync: Boolean): Boolean =
+        kind != null && !((kind == MapNotice.EMPTY || kind == MapNotice.CAPPED) && onSync)
 }

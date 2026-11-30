@@ -20,7 +20,8 @@ class CameraFramer(
     view: View,
     private val panel: TracksPanel,
     private val map: () -> MapLibreMap?,
-    private val recording: () -> Boolean,
+    /** Whether the camera follows a recording ([dev.holdmytrack.android.recording.FollowRules.follows]). */
+    private val following: () -> Boolean,
     private val tripOpen: () -> Boolean,
     /** Whether the empty map's pointer shows. */
     private val emptyShown: () -> Boolean,
@@ -101,7 +102,7 @@ class CameraFramer(
                 return@areaTracks again(onOpened)
             }
             askedAgain = false
-            when (OpeningView.move(view != null, recording(), tripOpen(), flightAsked = false, moved = moves != asked)) {
+            when (OpeningView.move(view != null, following(), tripOpen(), flightAsked = false, moved = moves != asked)) {
                 OpeningView.Move.MOVE -> if (view != null && instance != null) {
                     appFlight = true
                     instance.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(view.lat, view.lon), view.zoom))

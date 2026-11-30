@@ -1,0 +1,55 @@
+package dev.holdmytrack.android.recording
+
+import dev.holdmytrack.android.panel.PanelTab
+
+/**
+ * Whether the camera follows a recording (`apps/docs/SPEC.md` FR-5.1), as plain values
+ * `RecordingController` keeps. Following belongs to the Tracks tab: another tab moves the camera as
+ * it does when not recording and leaves the choice as it was for the way back.
+ */
+object FollowRules {
+    /** What starts or ends following. */
+    enum class Event {
+        /** A recording started, or one left by a process death resumed. */
+        STARTED,
+
+        /** A drag or rotation of the map ([gestureFrees]). */
+        GESTURE,
+
+        /** A track focused, from the list, the map or Library. */
+        FOCUSED,
+
+        /** The image export opened. */
+        EXPORT,
+
+        /** Find my location, while it's the follow toggle ([locateIsToggle]). */
+        LOCATE,
+    }
+
+    /** Following after [event] on [tab]: a start follows on any tab; on Tracks, Find my location
+     *  follows again and the rest free the camera; on another tab nothing else changes it. */
+    fun next(following: Boolean, event: Event, tab: PanelTab): Boolean = when {
+        event == Event.STARTED -> true
+        tab != PanelTab.TRACKS -> following
+        else -> event == Event.LOCATE
+    }
+
+    /** Whether the camera moves to each new position: a recording runs, it follows, and the Tracks tab shows. */
+    fun follows(recording: Boolean, following: Boolean, tab: PanelTab): Boolean =
+        recording && following && tab == PanelTab.TRACKS
+
+    /** Whether Find my location is the follow toggle: on the Tracks tab while recording. Elsewhere it locates as always. */
+    fun locateIsToggle(recording: Boolean, tab: PanelTab): Boolean = recording && tab == PanelTab.TRACKS
+
+    /** The gestures MapLibre reports a camera move by. */
+    enum class Gesture { MOVE, ROTATE, SCALE, SHOVE }
+
+    /** Whether [gesture] with [pointers] fingers down frees the camera: a one-finger drag or a
+     *  rotation. A pinch zooms around where it follows, and MapLibre reports the two fingers'
+     *  drift as a move too; a tilt leaves the position. */
+    fun gestureFrees(gesture: Gesture, pointers: Int): Boolean = when (gesture) {
+        Gesture.MOVE -> pointers == 1
+        Gesture.ROTATE -> true
+        Gesture.SCALE, Gesture.SHOVE -> false
+    }
+}

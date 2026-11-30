@@ -33,7 +33,8 @@ class AreaController(
     private val framer: () -> CameraFramer?,
     private val bands: PaceBands,
     private val coverage: CoverageController,
-    private val recording: () -> Boolean,
+    /** Whether the camera follows a recording ([dev.holdmytrack.android.recording.FollowRules.follows]). */
+    private val following: () -> Boolean,
     /** The panel's selection was reset: the map, the bands and the sheet's head follow. */
     private val onSelectionReset: () -> Unit,
     /** Shows or hides the capped notice, its text or null. */
@@ -67,15 +68,15 @@ class AreaController(
     // The camera.
 
     /** The camera settled: from zoom 4 the list follows it, unless the app moved it (a focused
-     *  row, a Trip), or a recording, whose live line has the camera, or it already holds that
-     *  view. An open Trip keeps the view for when it closes. */
+     *  row, a Trip), or it follows a recording, or it already holds that view. An open Trip
+     *  keeps the view for when it closes. */
     fun onCameraIdle() {
-        if (framer()?.consumeAppFlight() == true || recording()) return
+        if (framer()?.consumeAppFlight() == true || following()) return
         followArea()
     }
 
     /** The list asked about the view as it is, unless it already was; [always] on closing a Trip
-     *  and on a recording's end. */
+     *  and once the camera stops following a recording. */
     fun followArea(always: Boolean = false) {
         val instance = map() ?: return
         val b = instance.projection.visibleRegion.latLngBounds
@@ -143,8 +144,8 @@ class AreaController(
             pendingFocusId = null
             panel.focusFromMap(id)
         }
-        // A recording started since owns the camera.
-        if (session.consumeFly() && !recording()) BoxUnion.of(FitBoxes.of(tracks))?.let { framer()?.flyTo(it) }
+        // A recording followed since has the camera.
+        if (session.consumeFly() && !following()) BoxUnion.of(FitBoxes.of(tracks))?.let { framer()?.flyTo(it) }
     }
 
     /** Past the cap the map draws only the listed tracks and says how many the area holds. */
@@ -219,7 +220,7 @@ class AreaController(
         datesSheet.update(session.dates)
         renderDates()
         style()?.let { MapOverlays.setTrackDates(it, session.dates) }
-        if (session.consumeFly() && !recording()) datesFlight() else reloadList()
+        if (session.consumeFly() && !following()) datesFlight() else reloadList()
     }
 
     private fun renderDates() {

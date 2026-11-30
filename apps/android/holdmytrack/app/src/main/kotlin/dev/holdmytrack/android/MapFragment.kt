@@ -56,6 +56,7 @@ import dev.holdmytrack.android.panel.LibraryTab
 import dev.holdmytrack.android.panel.PrivateLocationEditor
 import dev.holdmytrack.android.panel.SyncTab
 import dev.holdmytrack.android.photos.PhotosController
+import dev.holdmytrack.android.recording.FollowRules
 import dev.holdmytrack.android.recording.RecordedPoint
 import dev.holdmytrack.android.recording.RecordingController
 import dev.holdmytrack.android.recording.RecordingService
@@ -82,8 +83,9 @@ import org.maplibre.android.maps.Style
  *
  * GPS recording is controlled from here: the record button in `MainActivity`'s bottom bar taps
  * to start, pause and resume, and a two-second hold stops (`RecordingService` does the rest; its
- * notification's Stop is confirmed here). While recording, the map shows only the live track
- * (`MapOverlays.setRecording`) and the camera follows the latest fix.
+ * notification's Stop is confirmed here). The live track is drawn over every mode
+ * (`MapOverlays.updateLiveTrack`), and on the Tracks tab the camera follows the latest fix until
+ * the user moves it (`recording/FollowRules`).
  *
  * `MainActivity` adds it only with a session. MapLibre's `MapView` lifecycle is forwarded from
  * this fragment's callbacks.
@@ -204,6 +206,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
     private val recording = RecordingController(
         this,
         onChanged = ::onRecordingChanged,
+        tab = { tab },
         styleLoaded = { style != null },
         map = { map },
         showMap = { host?.showMap() },
@@ -224,7 +227,6 @@ class MapFragment : Fragment(R.layout.fragment_map) {
         editWindow = { views?.editWindow },
         mode = { mode },
         tripId = { tripId },
-        recording = ::isRecording,
         mapHidden = { panelState.mapHidden(filtersApply) },
         frame = { box, maxZoom -> views?.camera?.flyTo(box, maxZoom) },
         onPopupOpening = {
@@ -234,7 +236,13 @@ class MapFragment : Fragment(R.layout.fragment_map) {
     )
 
     /** Find my location's dot and tracking camera. */
-    private val locate = LocateController(this, map = { map }, style = { style }, onMoved = { views?.camera?.moved() })
+    private val locate = LocateController(
+        this,
+        map = { map },
+        style = { style },
+        onMoved = { views?.camera?.moved() },
+        onFollow = { recording.onEvent(FollowRules.Event.LOCATE) },
+    )
 
     /** Points of interest: the shown places, their badges and popup, and capture mode. */
     private val spots = SpotsController(this, map = { map }, style = { style?.takeIf { overlaysAttached } }, frame = { views?.camera?.flyTo(it) })
@@ -265,11 +273,10 @@ class MapFragment : Fragment(R.layout.fragment_map) {
 
     /**
      * The Privacy screen's Add a location ([PrivateLocationEditor.NEW]) or one of its rows: the
-     * editor on the map, in Normal mode. Not while recording, which has the map.
+     * editor on the map, in Normal mode.
      */
     fun editPrivateLocation(id: String) {
         val edit = views?.edit ?: return
-        if (isRecording()) return
         if (pickedMode != MapMode.NORMAL) pickMode(MapMode.NORMAL)
         edit.privacy.start(id)
         edit.privacy.onStyleReady()
@@ -340,7 +347,6 @@ class MapFragment : Fragment(R.layout.fragment_map) {
         val topChrome = findViewById<View>(R.id.top_chrome)
         val notices = NoticePanel(
             findViewById(R.id.map_notice),
-            recording = ::isRecording,
             onSync = { tab == PanelTab.SYNC },
         )
         val gate = SessionGate(this, notices, onChecked = ::syncSession)
@@ -364,7 +370,6 @@ class MapFragment : Fragment(R.layout.fragment_map) {
             ModeBarState(
                 mode = mode,
                 sessionReady = modeBarReady,
-                recording = isRecording(),
                 editOpen = editOpen(),
                 coverageRendering = coverage.rendering,
                 tab = tab,
@@ -393,6 +398,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
                 // In sight, as they're in the image, but a tap on one goes to the map.
                 photos.setMarkersInteractive(!shown)
                 if (shown) {
+                    recording.onEvent(FollowRules.Event.EXPORT)
                     spots.closePopup()
                     photos.closePopup()
                     fogPlaces.close()
@@ -426,7 +432,11 @@ class MapFragment : Fragment(R.layout.fragment_map) {
             sheet,
             panelState,
             onMapChanged = ::applyTrackFilter,
-            onFly = { views?.camera?.flyTo(it) },
+            onFly = {
+                // A focused or checked track is flown to, which ends following the recording.
+                recording.onEvent(FollowRules.Event.FOCUSED)
+                views?.camera?.flyTo(it)
+            },
             onEdit = ::openEditWindow,
             onDeleted = { views?.refresh?.afterDelete(it) },
             onTabChanged = { tab ->
@@ -445,6 +455,8 @@ class MapFragment : Fragment(R.layout.fragment_map) {
                 style?.takeIf { overlaysAttached }?.let { MapOverlays.setSyncing(it, tab == PanelTab.SYNC, mode) }
                 // The bottom bar's Trips is this tab, so the bar follows it.
                 host?.onPanelTabChanged(tab)
+                // Following is the Tracks tab's: back there the camera returns to the recording.
+                recording.onTabChanged()
             },
             onOpenTrip = { views?.area?.enterTrip(it) },
             onCloseTrip = { views?.area?.exitTrip() },
@@ -467,7 +479,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
             libraryTab = libraryTab,
             download = trackDownload,
         )
-        val camera = CameraFramer(view, panel, map = { map }, recording = ::isRecording, tripOpen = { tripId != null }, emptyShown = { views?.notices?.shown == MapNotice.EMPTY }, sheetTop = { views?.area?.datesSheetTop() }, onEmpty = ::onEmptyChecked)
+        val camera = CameraFramer(view, panel, map = { map }, following = { recording.follows }, tripOpen = { tripId != null }, emptyShown = { views?.notices?.shown == MapNotice.EMPTY }, sheetTop = { views?.area?.datesSheetTop() }, onEmpty = ::onEmptyChecked)
         val area = AreaController(
             this,
             sheet,
@@ -479,7 +491,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
             framer = { camera },
             bands = bands,
             coverage = coverage,
-            recording = ::isRecording,
+            following = { recording.follows },
             onSelectionReset = ::applyTrackFilter,
             onCapped = { text -> if (text == null) notices.hide(MapNotice.CAPPED) else notices.show(MapNotice.CAPPED, text) },
         )
@@ -548,6 +560,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
         // Carried through a recreation (a theme or language change), since the mode buttons
         // restore their own checked state and would otherwise show a mode the map isn't in.
         savedInstanceState?.let { pickedMode = MapChromeRules.restoredMode(it.getString(STATE_MODE)) }
+        recording.restore(savedInstanceState)
         setMode(MapChromeRules.tabMode(pickedMode, panel.tab))
 
         chrome.install()
@@ -592,6 +605,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
             // The user's moves (CameraMoves); MapLibre reports Find my location's as the app's, so
             // it counts them itself (LocateController.onMoved).
             instance.addOnCameraMoveStartedListener { reason -> if (CameraMoves.byUser(reason)) camera.moved() }
+            recording.watchGestures(instance)
             // Fog's button names the level in view as the zoom changes; a picked place's popup follows.
             instance.addOnCameraMoveListener {
                 modes.renderFogLevel()
@@ -620,7 +634,6 @@ class MapFragment : Fragment(R.layout.fragment_map) {
             style = loaded
             views?.notices?.hide(MapNotice.MAP_FAILED)
             layers.onStyleLoaded(loaded)
-            MapOverlays.attachLiveTrack(loaded)
             syncSession()
             recording.render()
         }
@@ -715,7 +728,8 @@ class MapFragment : Fragment(R.layout.fragment_map) {
             // Nor the Sync tab's lines, which the account's tracks still step aside for.
             syncCandidates.draw()
             MapOverlays.setSyncing(loaded, v.panel.tab == PanelTab.SYNC, mode)
-            if (isRecording()) MapOverlays.setRecording(loaded, true, mode)
+            // The live group's source is new: the recording so far goes on it.
+            recording.render()
             v.camera.open { v.area.followArea() }
             coverage.checkTileVersion()
         }
@@ -773,8 +787,8 @@ class MapFragment : Fragment(R.layout.fragment_map) {
     /** Whether the Private location editor is open over the map. */
     private fun privacyEditing() = views?.edit?.privacyEditing == true
 
-    /** The Private location editor has the map in Normal mode only: another mode or a recording
-     *  closes it, unsaved draft and all. */
+    /** The Private location editor has the map in Normal mode only: another mode closes it,
+     *  unsaved draft and all. */
     private fun renderPrivacy() {
         val privacy = views?.edit?.privacy?.takeIf { it.isShowing } ?: return
         if (modeBarReady && !normalMode()) privacy.stop()
@@ -858,27 +872,21 @@ class MapFragment : Fragment(R.layout.fragment_map) {
 
     private fun isRecording() = recording.isRecording
 
-    /** Normal mode, session ready, not recording: when the sheet and its editors have the map. */
-    private fun normalMode() = MapChromeRules.normalMode(modeBarReady, mode, isRecording())
+    /** Normal mode, session ready: when the sheet and its editors have the map. */
+    private fun normalMode() = MapChromeRules.normalMode(modeBarReady, mode)
 
-    /** The map follows the recording: while one runs the live track has the map, and the mode
-     *  toggle, Find my location, the export and every history layer step aside. */
+    /** Whether the camera followed the recording at the last [onRecordingChanged]. */
+    private var wasFollowing = false
+
+    /** A recording started or stopped, a fix came or following changed: the live track is drawn,
+     *  Find my location shows whether the camera follows, and once it stops following on the
+     *  Tracks tab the list asks about wherever the camera is. */
     private fun onRecordingChanged(active: Boolean, points: List<RecordedPoint>) {
-        locate.setShown(!active)
-        // Like every history layer, the photos give the map to the live track.
-        photos.render()
-        val v = views ?: return
-        // The recording has the map: Fog's layers step aside, and its place popup with them.
-        if (active) v.fogPlaces.close()
-        renderModeBar()
-        v.export.setAvailable(!active)
-        renderSheet()
-        v.notices.render()
-        // The live line had the camera: the list asks about wherever it's left.
-        if (!active) v.area.followArea(always = true)
-
+        locate.setToggle(FollowRules.locateIsToggle(active, tab), recording.following)
+        val follows = recording.follows
+        if (wasFollowing && !follows && tab == PanelTab.TRACKS) views?.area?.followArea(always = true)
+        wasFollowing = follows
         val loaded = style ?: return
-        if (overlaysAttached) MapOverlays.setRecording(loaded, active, mode)
         MapOverlays.updateLiveTrack(loaded, points)
     }
 
@@ -914,7 +922,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
         layers.applyPaths(loaded)
         layers.applyBasemap(loaded)
         val doc = layersDoc ?: return
-        MapOverlays.attach(loaded, doc, mode, session.dates, layers.satelliteDrawn(loaded), tripId, EXPORT_EXCLUDED)
+        MapOverlays.attach(loaded, doc, mode, session.dates, layers.satelliteDrawn(loaded), tripId, MapOverlays.EXPORT_EXCLUDED)
         layers.applyPaths(loaded)
         MapOverlays.setTrackFilter(loaded, panelState.mapHidden(filtersApply), panelState.highlighted)
         bands.drawn?.let { MapOverlays.setRouteBands(loaded, it) }
@@ -1054,6 +1062,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString(STATE_MODE, pickedMode.name)
+        recording.save(outState)
         AreaController.save(outState, session.dates)
         val v = views ?: return
         v.mapView.onSaveInstanceState(outState)
@@ -1100,6 +1109,5 @@ class MapFragment : Fragment(R.layout.fragment_map) {
         private const val STATE_FRAMED = "framed"
 
         /** What the export leaves out, as on the web: the places. */
-        private val EXPORT_EXCLUDED = setOf("spots")
     }
 }

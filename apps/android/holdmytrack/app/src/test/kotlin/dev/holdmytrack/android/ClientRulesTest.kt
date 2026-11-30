@@ -370,7 +370,7 @@ class ClientRulesTest {
             })
         },
         "openingMove" to { input ->
-            JsonPrimitive(OpeningView.move(input.bool("found"), input.bool("recording"), input.bool("tripOpen"), input.bool("flightAsked"), input.bool("moved")).name.lowercase())
+            JsonPrimitive(OpeningView.move(input.bool("found"), input.bool("following"), input.bool("tripOpen"), input.bool("flightAsked"), input.bool("moved")).name.lowercase())
         },
         "tripListAnswer" to { input ->
             val failed = input.bool("failed")

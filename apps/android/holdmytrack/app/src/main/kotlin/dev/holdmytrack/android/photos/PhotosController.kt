@@ -32,7 +32,6 @@ class PhotosController(
     private val editWindow: () -> EditTrackWindow?,
     private val mode: () -> MapMode,
     private val tripId: () -> String?,
-    private val recording: () -> Boolean,
     /** What the map leaves out on the tab showing (PanelState.mapHidden). */
     private val mapHidden: () -> Set<String>,
     /** Flies to a group's bounds, at most to the zoom given. */
@@ -151,10 +150,10 @@ class PhotosController(
     }
 
     /** The markers: the scope's photos on their tracks, with the Photos tab's unsaved changes
-     *  merged in. Not while recording, while the Route tab has the map, nor for a hidden route. */
+     *  merged in. Not while the Route tab has the map, nor for a hidden route. */
     fun render() {
         if (!::markers.isInitialized) return
-        val shown = PhotoMarkerScope.shown(scope, recording(), editWindow()?.showingRoute == true, mapHidden())
+        val shown = PhotoMarkerScope.shown(scope, editWindow()?.showingRoute == true, mapHidden())
         val overlay = overlay
         val items = if (shown) PhotoMarkerScope.markers(photos, mapHidden(), overlay) else emptyList()
         if (!shown) popup.close()

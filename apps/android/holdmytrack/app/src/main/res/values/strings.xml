@@ -116,6 +116,9 @@
     </plurals>
 
     <string name="locate_button">Find my location</string>
+    <string name="locate_follow_button">Follow the recording</string>
+    <string name="locate_following">Following</string>
+    <string name="locate_free">Not following</string>
     <string name="export_open">Export map image</string>
     <string name="export_shape">Image shape and size</string>
     <string name="export_close">Close</string>

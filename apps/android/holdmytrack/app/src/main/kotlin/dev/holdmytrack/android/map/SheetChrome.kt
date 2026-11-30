@@ -13,7 +13,7 @@ import dev.holdmytrack.android.panel.TracksPanel
 class SheetChrome(
     view: View,
     private val panel: TracksPanel,
-    /** Normal mode, session ready, not recording ([MapChromeRules.normalMode]). */
+    /** Normal mode, session ready ([MapChromeRules.normalMode]). */
     private val normalMode: () -> Boolean,
     private val sessionReady: () -> Boolean,
     private val mode: () -> MapMode,
@@ -39,15 +39,14 @@ class SheetChrome(
         override fun handleOnBackPressed() = panel.endSelecting()
     }
 
-    /** The sheet is Normal mode's only (`docs/SPEC.md` FR-4.2), hidden while recording, and waits
-     *  for the session. The summary at its head is the Tracks tab's. */
+    /** The sheet is Normal mode's only (`docs/SPEC.md` FR-4.2), and waits for the session. The
+     *  summary at its head is the Tracks tab's. */
     fun render() {
         val normal = normalMode()
         // The toolbar takes the summary's place at the head.
         summaryHead.isVisible = MapChromeRules.summaryShown(normal, panel.tab, panel.showsActions)
-        // An editor over the map hides the sheet. The Sync tab stays while recording: what's on
-        // the phone can be sent mid-walk.
-        sheet.isVisible = MapChromeRules.sheetShown(normal, sessionReady(), mode(), panel.tab, editOpen() || privacyEditing())
+        // An editor over the map hides the sheet.
+        sheet.isVisible = MapChromeRules.sheetShown(normal, editOpen() || privacyEditing())
         if (!normal) panel.dismissPopups()
         onSheetChanged()
         renderSelecting()
