@@ -243,7 +243,7 @@ test('arrows ride the route line over the bands, never a band run, as translucen
 test('the spots go on top, behind one switch, their badges named with the colors to draw them in', () => {
   const spots = groupOf(doc, 'spots');
   assert.equal(spots.placement, 'top');
-  assert.equal(doc.groups.at(-1), spots);
+  assert.equal(doc.groups.at(-2), spots, 'under only the live recording');
   assert.deepEqual(spots.layers.map((l) => l.id), ['spots-area-fill', 'spots-area-line', 'spots-circle-line', 'spots-in-area-icons', 'spots-icons']);
   for (const layer of spots.layers) assert.equal(layer.metadata['holdmytrack:toggle'], 'spots');
   assert.deepEqual(spots.sources['spots-in-area'], { type: 'geojson' });
@@ -276,4 +276,15 @@ test("over satellite imagery the places' borders are drawn stronger, still under
   assert.ok(resting(border(true)['line-opacity']) > resting(border(false)['line-opacity']));
   assert.ok(resting(border(true)['line-width']) > resting(border(false)['line-width']));
   assert.ok(border(true)['line-opacity'][2] > resting(border(true)['line-opacity']));
+});
+
+test("an app's recording goes over everything, the same in every mode, its line and position from one source", () => {
+  const live = groupOf(doc, 'live');
+  assert.equal(live.placement, 'top');
+  assert.equal(doc.groups.at(-1), live);
+  assert.deepEqual(live.sources, { 'live-track': { type: 'geojson' } });
+  assert.deepEqual(live.layers.map((l) => [l.id, l.metadata?.['holdmytrack:role']]), [['live-track-casing', 'live-casing'], ['live-track-line', 'live'], ['live-track-position', undefined]]);
+  const [casing, line] = live.layers;
+  assert.ok(casing.paint['line-width'] > line.paint['line-width'], 'the casing shows on each side');
+  for (const base of ['plain', 'satellite']) for (const mode of MODES) for (const l of live.layers) assert.equal(doc.views[base][mode].layout[l.id], undefined, `${base} ${mode} ${l.id}`);
 });

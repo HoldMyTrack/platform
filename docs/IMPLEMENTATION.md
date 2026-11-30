@@ -313,6 +313,8 @@ On the wire the version is prefixed with the start of the account id, so two acc
 
 A route has four looks (normal, Checked, Focused, hovered), each with and without imagery, so eight in all; a change to one is a decision about the other seven. The look is the layers document's, in both of its views, and a property one view sets the other sets too, or it stays on the map after a switch.
 
+An app's recording under way is the `live` group (`liveGroup.ts`), a GeoJSON source the app fills from the phone with the line and its latest position, drawn over every mode and label; the web leaves it empty.
+
 #### 4.3.1 Pace-colored segments
 
 A GeoJSON layer over the routes for the focused track, since a vector tile can't carry per-vertex colour; `GET /v2/tracks/{id}/route-metrics` computes speeds from `trajectory`'s vertices and their M times, and the runs of points by band (`paceBands`), which clients slice the points by. Each client adds the whole line in recording order, marked `route`, for the direction chevrons; on the runs they would bunch wherever the pace changes. The chevrons are text in the layers document, in a one-glyph font beside the basemap's (`apps/web/scripts/chevronFont.mjs`), since only text placed along a line honours `text-max-angle`: an icon or a line pattern piles up into a blot on a wiggle, and a pattern also stretches up to 2× within a zoom level. **The font must be on the basemap's origin before a document naming it ships**, or no client draws chevrons. Android bands the Sync tab's candidates, not yet uploaded, by the same rule; both run `testdata/pace-bands.json`. A Cut's join (`RouteEdit.JoinsCut`) keeps the speed before it, since its own would be a line across time spent elsewhere; the stored route has no mark for it, so `track-metrics` reads it from `route_edit`. Douglas-Peucker keeps vertices by shape, not speed, so a straight stretch shows coarse bands; the fix is re-parsing the focused track's raw payload, as Edit route does.
@@ -321,7 +323,7 @@ A GeoJSON layer over the routes for the focused track, since a vector tile can't
 
 Client-side (§5.5); Android and iOS follow the same design (`apps/android/docs/IMPLEMENTATION.md` §3.5, `apps/ios/docs/IMPLEMENTATION.md` §3.5). The largest size offered is the smaller of the GPU's render-buffer limit and MapLibre's 4096 px canvas cap (`maxExportSide`), since past either MapLibre silently draws smaller.
 
-**Capture renders a second, hidden map** at the window's CSS size and the live camera, with the resolution from `pixelRatio`, so labels and lines keep their on-screen proportions. It applies the same layers document without Spots, with the live map's hidden and bold ids and bands, so **a change to how the live map attaches layers reaches the export too**.
+**Capture renders a second, hidden map** at the window's CSS size and the live camera, with the resolution from `pixelRatio`, so labels and lines keep their on-screen proportions. It applies the same layers document without Spots, with the live map's hidden and bold ids and bands, so **a change to how the live map attaches layers reaches the export too**. The apps leave the `live` group's source empty there, so a recording under way stays out of the image (`apps/docs/SPEC.md` FR-2.11).
 
 **Photo markers are drawn onto the final canvas**, beside attribution (§5.6) and the watermark, by the shared `photoMarkerLayout` cases and the live markers' constants (`photoMarkerLook.ts`, `PhotoMarkerLook`); a symbol layer would put every thumbnail in the style.
 

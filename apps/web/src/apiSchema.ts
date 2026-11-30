@@ -4043,7 +4043,7 @@ export interface components {
              * @description What the layer is for, so a client can draw something of its own to match it.
              * @enum {string}
              */
-            "holdmytrack:role"?: "casing" | "focused" | "pace-bands" | "spot-area" | "track";
+            "holdmytrack:role"?: "casing" | "focused" | "live" | "live-casing" | "pace-bands" | "spot-area" | "track";
             /** @description By image name, the badge a symbol layer draws. */
             "holdmytrack:images"?: {
                 [key: string]: {
