@@ -606,7 +606,7 @@ LayerMetadata:
       type: object
       description: "By property, or `filter`, the vars it reads."
       additionalProperties: { type: array, items: { type: string } }
-    "holdmytrack:role": { type: string, enum: [casing, focused, live, live-casing, pace-bands, spot-area, track], description: "What the layer is for, so a client can draw something of its own to match it." }
+    "holdmytrack:role": { type: string, x-extensible-enum: [casing, focused, live, live-casing, pace-bands, spot-area, track], description: "What the layer is for, so a client can draw something of its own to match it; a client ignores a role it does not know." }
     "holdmytrack:images":
       type: object
       description: By image name, the badge a symbol layer draws.

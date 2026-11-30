@@ -4039,11 +4039,8 @@ export interface components {
             "holdmytrack:vars"?: {
                 [key: string]: string[];
             };
-            /**
-             * @description What the layer is for, so a client can draw something of its own to match it.
-             * @enum {string}
-             */
-            "holdmytrack:role"?: "casing" | "focused" | "live" | "live-casing" | "pace-bands" | "spot-area" | "track";
+            /** @description What the layer is for, so a client can draw something of its own to match it; a client ignores a role it does not know. */
+            "holdmytrack:role"?: string;
             /** @description By image name, the badge a symbol layer draws. */
             "holdmytrack:images"?: {
                 [key: string]: {
