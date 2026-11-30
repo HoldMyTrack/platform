@@ -63,7 +63,8 @@
      "differences": [
        {"what": "iOS has \"‹ Library\" at the top; Android goes back with the system Back.", "why": "Each platform's back navigation."},
        {"what": "Android's empty note names Health Connect sessions for every account; iOS's names Apple Health's workouts only once Apple Health can be read, so the demo's names only recordings.", "why": "iOS offers Apple Health only to an account that can sync, once its sheet was answered (apps/ios/docs/SPEC.md FR-3.1)."},
-       {"what": "A workout's tick is iOS's selection circle; Android's is a checkbox.", "why": "Each platform's standard selection control."}]},
+       {"what": "A workout's tick is iOS's selection circle; Android's is a checkbox.", "why": "Each platform's standard selection control."},
+       {"what": "The type chips and Select all stay in iOS's head above the list; Android's scroll away with it.", "why": "iOS's head is a fixed bar over the table, so a redraw of the list keeps the chips' scroll and VoiceOver's place."}]},
     {"id": "sync-expanded", "setup": "default", "title": "Sync, sheet open all the way",
      "expect": "As half open, up to the status bar."},
 
