@@ -453,7 +453,8 @@ final class YouViewController: UITableViewController {
             if largeText || !fits { config.prefersSideBySideTextAndSecondaryText = false }
         case .tour: (config.text, config.image, cell.accessibilityIdentifier) = (String(localized: "you.tour", defaultValue: "Take a tour", comment: "The You tab: start the tour again."), UIImage(resource: .circleHelp), "youTour")
         case .web:
-            host(webTiles(width: rowWidth(cell)), in: cell)
+            // Edge to edge, so each tile lines up with the cards above it.
+            host(webTiles(width: tableView.bounds.width - tableView.layoutMargins.left - tableView.layoutMargins.right), in: cell, edgeToEdge: true)
             cell.accessoryType = .none
             cell.selectionStyle = .none
             // Each tile its own card on the page, as Android's.
@@ -535,16 +536,16 @@ final class YouViewController: UITableViewController {
         DispatchQueue.main.async { [weak self] in self?.tableView.reloadData() }
     }
 
-    /// A custom row's content inside its cell's margins.
-    private func host(_ content: UIView, in cell: UITableViewCell) {
+    /// A custom row's content inside its cell's margins, or across the whole cell with none.
+    private func host(_ content: UIView, in cell: UITableViewCell, edgeToEdge: Bool = false) {
         content.tag = Self.customTag
         content.translatesAutoresizingMaskIntoConstraints = false
         cell.contentView.addSubview(content)
         NSLayoutConstraint.activate([
-            content.topAnchor.constraint(equalTo: cell.contentView.topAnchor, constant: DesignTokens.Space.s12),
-            content.bottomAnchor.constraint(equalTo: cell.contentView.bottomAnchor, constant: -DesignTokens.Space.s12),
-            content.leadingAnchor.constraint(equalTo: cell.contentView.layoutMarginsGuide.leadingAnchor),
-            content.trailingAnchor.constraint(equalTo: cell.contentView.layoutMarginsGuide.trailingAnchor),
+            content.topAnchor.constraint(equalTo: cell.contentView.topAnchor, constant: edgeToEdge ? 0 : DesignTokens.Space.s12),
+            content.bottomAnchor.constraint(equalTo: cell.contentView.bottomAnchor, constant: edgeToEdge ? 0 : -DesignTokens.Space.s12),
+            content.leadingAnchor.constraint(equalTo: edgeToEdge ? cell.contentView.leadingAnchor : cell.contentView.layoutMarginsGuide.leadingAnchor),
+            content.trailingAnchor.constraint(equalTo: edgeToEdge ? cell.contentView.trailingAnchor : cell.contentView.layoutMarginsGuide.trailingAnchor),
         ])
     }
 
