@@ -163,8 +163,8 @@ func TestSyncTracksPastTheHourlyLimitAreRefused(t *testing.T) {
 	}
 }
 
-// One address creates at most the signup limit's accounts an hour, by the JSON endpoint and
-// the page alike; a signup that fails (a taken address) doesn't count.
+// One address creates at most the signup limit's accounts an hour; a signup that fails (a
+// taken address) doesn't count.
 func TestSignupsPastTheHourlyLimitAreRefused(t *testing.T) {
 	d := newDBTest(t)
 	d.srv.SetSignupsPerHour(2)
@@ -173,35 +173,18 @@ func TestSignupsPastTheHourlyLimitAreRefused(t *testing.T) {
 	t.Cleanup(func() {
 		d.pool.Exec(context.Background(), `DELETE FROM users WHERE email LIKE $1`, prefix+"%")
 	})
-	signup := func(email string) int {
-		body := strings.NewReader(fmt.Sprintf(`{"email": %q, "password": "a long enough password"}`, email))
-		req := httptest.NewRequest("POST", "/v2/auth/signup", body)
-		req.Header.Set("Content-Type", "application/json")
-		rec := serveChecked(t, d.srv.ServeHTTP, req)
-		return rec.Code
-	}
-	page := func(email string) int {
-		form := url.Values{"email": {email}, "password": {"a long enough password"}}
-		req := httptest.NewRequest("POST", "/signup", strings.NewReader(form.Encode()))
-		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		req.Header.Set("Origin", "https://app.example")
-		rec := serveChecked(t, d.srv.ServeHTTP, req)
-		return rec.Code
-	}
-	if code := signup(prefix + "1@holdmytrack.invalid"); code != http.StatusCreated {
+	signup := func(email string) int { return d.signUp(t, email, "a long enough password", "") }
+	if code := signup(prefix + "1@holdmytrack.invalid"); code != http.StatusSeeOther {
 		t.Fatalf("first signup: %d", code)
 	}
 	if code := signup(prefix + "1@holdmytrack.invalid"); code != http.StatusConflict {
 		t.Fatalf("taken address: %d, want 409", code)
 	}
-	if code := page(prefix + "2@holdmytrack.invalid"); code != http.StatusSeeOther {
-		t.Fatalf("second signup, by the page: %d", code)
+	if code := signup(prefix + "2@holdmytrack.invalid"); code != http.StatusSeeOther {
+		t.Fatalf("second signup: %d", code)
 	}
 	if code := signup(prefix + "3@holdmytrack.invalid"); code != http.StatusTooManyRequests {
 		t.Fatalf("third signup: %d, want 429", code)
-	}
-	if code := page(prefix + "3@holdmytrack.invalid"); code != http.StatusTooManyRequests {
-		t.Fatalf("third signup, by the page: %d, want 429", code)
 	}
 	var n int
 	if err := d.pool.QueryRow(ctx, `SELECT count(*) FROM users WHERE email LIKE $1`, prefix+"%").Scan(&n); err != nil || n != 2 {
@@ -223,9 +206,10 @@ func TestParallelSignupsStayWithinTheLimit(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			body := strings.NewReader(fmt.Sprintf(`{"email": "%s%d@holdmytrack.invalid", "password": "a long enough password"}`, prefix, i))
-			req := httptest.NewRequest("POST", "/v2/auth/signup", body)
-			req.Header.Set("Content-Type", "application/json")
+			form := url.Values{"email": {fmt.Sprintf("%s%d@holdmytrack.invalid", prefix, i)}, "password": {"a long enough password"}}
+			req := httptest.NewRequest("POST", "/signup", strings.NewReader(form.Encode()))
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			req.Header.Set("Origin", "https://app.example")
 			d.srv.ServeHTTP(httptest.NewRecorder(), req)
 		}()
 	}

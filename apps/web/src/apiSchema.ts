@@ -4,41 +4,6 @@
  */
 
 export interface paths {
-    "/auth/signup": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Create a password account and sign in to it */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["Credentials"];
-                };
-            };
-            responses: {
-                201: components["responses"]["Session"];
-                400: components["responses"]["Error"];
-                409: components["responses"]["Error"];
-                429: components["responses"]["Error"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/auth/login": {
         parameters: {
             query?: never;
@@ -3796,8 +3761,6 @@ export interface components {
             email: string;
             /** @description A password shorter than the minimum or longer than the maximum is a 400. */
             password: string;
-            /** @description The browser's IANA zone, for a new account; anything invalid falls back to UTC. */
-            timezone?: string;
         };
         /** @description What country calls its regions and counties, as Overture's local_type (state, department), which Fog's level control is worded with; empty for the generic name (IMPLEMENTATION.md §4.2.4). */
         FogWords: {

@@ -50,12 +50,6 @@ const minPasswordLength = 8
 type authRequest struct {
 	Email    string `json:"email"`
 	Password string `json:"password"`
-	// Optional — the browser's own Intl.DateTimeFormat().resolvedOptions().timeZone, sent
-	// only by handleSignup's caller (decodeAuthRequest itself is shared with login, which
-	// ignores this field). Invalid or absent falls back to "UTC" rather than rejecting the
-	// signup over it — auto-detection is a convenience default, not something worth blocking
-	// account creation over (users.timezone is always editable in Settings).
-	Timezone string `json:"timezone"`
 }
 
 // normalizeTimezone validates raw against the IANA tz database via zoneinfo.Load, and
@@ -292,30 +286,12 @@ func normalizeEmail(raw string) (string, error) {
 	return email, nil
 }
 
-// handleSignup serves `POST /v2/auth/signup`. Always a plain new account, whether or not the
-// caller holds a demo session: every demo session shares the one DemoCustomerUserID
-// (demo_presets.go), so there is nothing per-session to keep (docs/SPEC.md FR-2.3). The new
-// account starts unverified and gets a verification email; requireVerified gates on that.
-func (s *Server) handleSignup(w http.ResponseWriter, r *http.Request) {
-	req, err := decodeAuthRequest(r)
-	if err != nil {
-		writeAPIError(w, err.Error(), http.StatusBadRequest)
-		return
-	}
-	userID, err := s.createAccountLimited(r, req.Email, req.Password, req.Timezone, requestLang(r), nil)
-	if err != nil {
-		s.writeAccountError(w, r, "signup", err)
-		return
-	}
-	s.writeSession(w, r, userID, sessionTTL, http.StatusCreated)
-}
-
 // createAccountLimited is createAccount within the address's signup limit
 // (defaultSignupsPerHour), which only an account created counts. The slot is taken before the
 // account is made and given back if none is: counting afterwards let a burst of parallel
-// signups all pass the check before any was counted. check, when not nil, runs before the slot
-// is taken, so a slow one (checkTurnstile's call to Cloudflare) holds none, and an address
-// already at its limit is refused before it runs.
+// signups all pass the check before any was counted. check (checkTurnstile) runs before the
+// slot is taken, so a slow call to Cloudflare holds none, and an address already at its limit is
+// refused before it runs.
 func (s *Server) createAccountLimited(r *http.Request, email, password, timezone, lang string, check func(*http.Request) error) (string, error) {
 	// Input refused without a database round trip takes no slot from a real signup.
 	if _, err := validateCredentials(email, password); err != nil {
@@ -323,13 +299,11 @@ func (s *Server) createAccountLimited(r *http.Request, email, password, timezone
 	}
 	addr := rateLimitAddress(r)
 	limited := accountFailure(http.StatusTooManyRequests, "error.signup_rate_limited")
-	if check != nil {
-		if s.signupLimiter.full(addr) {
-			return "", limited
-		}
-		if err := check(r); err != nil {
-			return "", err
-		}
+	if s.signupLimiter.full(addr) {
+		return "", limited
+	}
+	if err := check(r); err != nil {
+		return "", err
 	}
 	if !s.signupLimiter.allow(addr) {
 		return "", limited
@@ -341,8 +315,10 @@ func (s *Server) createAccountLimited(r *http.Request, email, password, timezone
 	return userID, err
 }
 
-// createAccount is signup's shared core — handleSignup (JSON) and the /signup page
-// (signup_page.go) both call it. email and password are validated here, not by the caller.
+// createAccount makes the /signup page's account (signup_page.go): always a plain new one,
+// also from a demo session, since every demo session shares the one DemoCustomerUserID
+// (docs/SPEC.md FR-2.3). It starts unverified and gets a verification email; requireVerified
+// gates on that. email and password are validated here, not by the caller.
 // timezone is the browser's own guess and falls back to "UTC" when absent or unknown, rather
 // than failing the signup over a convenience default.
 func (s *Server) createAccount(ctx context.Context, rawEmail, password, timezone, lang string) (string, error) {
@@ -380,7 +356,7 @@ func (s *Server) createAccount(ctx context.Context, rawEmail, password, timezone
 }
 
 // sendVerificationEmail creates a fresh row and emails its code — called from
-// handleSignup, changeEmail and resendVerification, the three places a real
+// createAccount, changeEmail and resendVerification, the three places a real
 // account needs one (re)sent. lang is the language the email is written in.
 func (s *Server) sendVerificationEmail(ctx context.Context, userID, email, lang string) error {
 	now := time.Now()
@@ -540,7 +516,7 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 // handleDemoStart serves `POST /v2/auth/demo`, VISION.md §8.2's no-signup look around: a
 // session on the one shared, pre-seeded DemoCustomerUserID (demo_presets.go), read-only
 // (requireNotDemo). One shared row rather than one per visitor, which would re-ingest the demo's
-// whole history each time; handleSignup never reuses it, so a demo account can't become a real
+// whole history each time; signing up never reuses it, so a demo account can't become a real
 // one in place. Rate-limited per address, being reachable with no credentials at all.
 func (s *Server) handleDemoStart(w http.ResponseWriter, r *http.Request) {
 	if err := allowDemo(r); err != nil {

@@ -14,6 +14,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import okhttp3.Cookie
 import okhttp3.CookieJar
+import okhttp3.FormBody
 import okhttp3.HttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
@@ -139,6 +140,17 @@ class TestAccount private constructor(val email: String, val password: String, p
         runCatching { call("DELETE", "/v2/account", buildJsonObject { put("email", email) }) }
     }
 
+    /** Makes the account on the /signup page's form, the only way to make one (`docs/SPEC.md`
+     *  FR-1.1), with the app's origin a form needs. Its 303 sets the session cookie, which the
+     *  client's jar keeps for every later call. */
+    private fun signUp() {
+        val form = FormBody.Builder().add("email", email).add("password", password).build()
+        val request = Request.Builder().url("$BASE/signup").header("Origin", BASE).post(form).build()
+        client.newBuilder().followRedirects(false).build().newCall(request).execute().use { response ->
+            check(response.code == 303) { "POST /signup: ${response.code} ${response.body.string()}" }
+        }
+    }
+
     private fun upload(name: String, bytes: ByteArray) {
         val body = MultipartBody.Builder().setType(MultipartBody.FORM)
             .addFormDataPart("file", name, bytes.toRequestBody("application/octet-stream".toMediaType()))
@@ -227,10 +239,7 @@ class TestAccount private constructor(val email: String, val password: String, p
                 })
                 .build()
             val account = TestAccount("flows-${System.currentTimeMillis()}@holdmytrack.local", "flows-test-password", client)
-            account.call("POST", "/v2/auth/signup", buildJsonObject {
-                put("email", account.email)
-                put("password", account.password)
-            })
+            account.signUp()
             // Signed up: an account a later step fails on is deleted, not left on the stack.
             try {
                 account.fill(tracks, country)

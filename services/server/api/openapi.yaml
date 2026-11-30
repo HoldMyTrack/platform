@@ -15,8 +15,6 @@ servers:
 security:
   - session: []
 paths:
-  /auth/signup:
-    $ref: "paths/auth.yaml#/auth_signup"
   /auth/login:
     $ref: "paths/auth.yaml#/auth_login"
   /auth/logout:

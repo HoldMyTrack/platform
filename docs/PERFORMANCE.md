@@ -13,9 +13,9 @@ How to run a load test or benchmark, then the latest result per area and the fin
 
 ### Test accounts
 
-Production requires a verified email (`SPEC.md` FR-1.8), so test accounts are created while `api` runs with `SKIP_EMAIL_VERIFICATION=true` from a throwaway Compose override; `compose.prod.yml` doesn't pass that variable through.
+Production requires a verified email (`SPEC.md` FR-1.8) and Turnstile's pass on the sign-up page (`SPEC.md` FR-1.1), where `loadtest signup` makes its accounts, so test accounts are created while `api` runs with `SKIP_EMAIL_VERIFICATION=true` and Turnstile off from a throwaway Compose override; `compose.prod.yml` doesn't pass the first variable through.
 
-1. On the server, write `/tmp/lt-override.yml` adding `SKIP_EMAIL_VERIFICATION: "true"` and `SIGNUPS_PER_HOUR: "100"` to `api`'s environment, and recreate `api` with `-f compose.prod.yml -f /tmp/lt-override.yml … up -d --no-deps api`.
+1. On the server, write `/tmp/lt-override.yml` adding `SKIP_EMAIL_VERIFICATION: "true"`, `SIGNUPS_PER_HOUR: "100"` and an empty `TURNSTILE_SITE_KEY` to `api`'s environment, and recreate `api` with `-f compose.prod.yml -f /tmp/lt-override.yml … up -d --no-deps api`.
 2. `loadtest signup 21` (20 load accounts, the last one for `probe`) into a fresh `-dir`. Its `tokens.json` is the only copy of the accounts' sessions until `cleanup`, so `signup` refuses to run over one.
 3. Recreate `api` without the override straight away and delete the file. Check that no account other than the test ones was created while the bypass was on.
 
