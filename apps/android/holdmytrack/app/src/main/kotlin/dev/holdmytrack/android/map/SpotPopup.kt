@@ -7,10 +7,14 @@ import android.content.Intent
 import android.text.method.ScrollingMovementMethod
 import android.view.View
 import android.widget.TextView
+import androidx.core.graphics.Insets
 import androidx.core.net.toUri
+import androidx.core.view.ViewCompat
 import androidx.core.view.isVisible
 import com.google.android.material.button.MaterialButton
 import dev.holdmytrack.android.R
+import dev.holdmytrack.android.ui.centredWithin
+import dev.holdmytrack.android.ui.sides
 import dev.holdmytrack.android.net.Session
 import dev.holdmytrack.android.panel.TrackZone
 import dev.holdmytrack.android.net.Spot
@@ -126,7 +130,9 @@ class SpotPopup(private val view: View, private val top: () -> Int, private val 
         val offset = OFFSET_DP * density
         val width = view.width.takeIf { it > 0 } ?: (WIDTH_DP * density).toInt()
         val height = view.height
-        view.translationX = (point.x - width / 2f).coerceIn(gutter, (parent.width - width - gutter).coerceAtLeast(gutter))
+        // Clear of a landscape phone's navigation bar or camera cutout, which the map runs under.
+        val sides = ViewCompat.getRootWindowInsets(view)?.sides() ?: Insets.NONE
+        view.translationX = centredWithin(point.x, width.toFloat(), gutter + sides.left, parent.width - gutter - sides.right)
         val above = point.y - offset - height
         view.translationY = if (above >= top()) above else point.y + offset
     }
