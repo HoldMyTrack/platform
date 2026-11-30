@@ -1,0 +1,11 @@
+{
+  "rule": "accountEmail",
+  "clients": ["android", "ios"],
+  "description": "Whether the You tab's account card shows the email under the name: only when the account has a display name, since without one the email is the name, and never for the demo account, which has no email of its own.",
+  "cases": [
+    { "name": "a display name and an email", "input": { "displayName": "Sam Taylor", "email": "sam@example.com", "demo": false }, "expected": true },
+    { "name": "no display name: the email is the name", "input": { "displayName": "", "email": "sam@example.com", "demo": false }, "expected": false },
+    { "name": "the demo account", "input": { "displayName": "Demo User", "email": "", "demo": true }, "expected": false },
+    { "name": "no email read yet", "input": { "displayName": "Sam Taylor", "email": "", "demo": false }, "expected": false }
+  ]
+}

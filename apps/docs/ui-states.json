@@ -7,10 +7,10 @@
   },
   "states": [
     {"id": "sign-in", "setup": "default", "title": "Sign in",
-     "expect": "Email and password, Sign in, Forgot password and Create one, then Try the demo under a rule. No map behind it."},
+     "expect": "The introduction in the lighter hint ink, email and password, Sign in, Forgot password and Create one, then Try the demo, semibold, under a rule. No map behind it."},
 
     {"id": "tracks-collapsed", "setup": "default", "title": "Tracks, sheet closed",
-     "expect": "The map, with the mode toggle (Normal, Fog) at the top left and the rail (Layers, Places, Find my location, Export) at the top right. The closed sheet shows its grip and the summary line: tracks, distance, time. A white bottom bar with a thin line above it.",
+     "expect": "The map, with the mode toggle (Normal, Fog) at the top left and the rail (Layers, Places, Find my location, Export) at the top right, each on a solid panel. The closed sheet shows its grip and the summary line: tracks, distance, time. A white bottom bar with a thin line above it.",
      "differences": [{"what": "The selected tab on Android has an accent-tinted pill, behind the icon alone in portrait, and its label in ink; on iOS a grey capsule around the icon and label, both in the accent.", "why": "Each platform's standard tab bar."}]},
     {"id": "tracks-half", "setup": "default", "title": "Tracks, sheet half open",
      "expect": "The summary line, the master checkbox with its ▾, the Type and Dates chips and the distance chip, each outlined with no fill (\"Any distance\" or the band picked, in whole units, \"2 – 21 mi\"), the visible area's rows, each with its type icon in a thin outline and its round-ended Trip badges and a line under it across the sheet, and the checked count at the bottom between two lines: one under the list, the bottom bar's above the bar.",
@@ -72,12 +72,15 @@
      "expect": "As half open, up to the status bar."},
 
     {"id": "you", "setup": "default", "title": "You",
-     "expect": "The account card (initials in sans, the name in serif, country, timezone, units, the four stats in sans and the recent weeks' grid, Track graph & trends with a ›), Privacy, App (Theme, Language, Take a tour with the ?), HoldMyTrack (About, Help, Contacts), the version, Sign out. The rows' icons bare, no tinted squares.",
+     "expect": "A large serif You over the account card (initials in the accent on its tint, the name in serif with no email under it for the demo, country, timezone, units, the four stats in sans and the recent weeks' grid, Track graph & trends with a ›), Privacy, App (Theme, Language, Take a tour with the ?), HoldMyTrack (About, Help and Contacts, each its own card of equal width), the version, Sign out. The rows' icons bare, no tinted squares.",
      "differences": [
        {"what": "Theme is a segmented control on iOS and a toggle button group on Android.", "why": "Each platform's standard three-way choice."},
-       {"what": "Language opens the app's page in iOS Settings; Android picks it in the app.", "why": "iOS keeps an app's language in its Settings page."}]},
+       {"what": "Language opens the app's page in iOS Settings; Android picks it in the app.", "why": "iOS keeps an app's language in its Settings page."},
+       {"what": "The rows' › is light grey on iOS and darker on Android.", "why": "iOS's standard disclosure indicator."},
+       {"what": "Section heads sit further in from the card's edge on iOS.", "why": "iOS's standard grouped table header."}]},
     {"id": "privacy", "setup": "default", "title": "Privacy",
-     "expect": "The Private locations, read-only for the demo, What HoldMyTrack keeps with green checks, and the Privacy policy link; no Download your data for the demo. Section heads in small capitals, as You's. The bottom bar stays under it."},
+     "expect": "Private locations' heading with what they do under it, then the locations, read-only for the demo, What HoldMyTrack keeps with green checks, and the Privacy policy row with a lock and the external-link mark; no Download your data for the demo. Section heads in small capitals, as You's. The bottom bar stays under it.",
+     "differences": [{"what": "Section heads sit further in from the card's edge on iOS.", "why": "iOS's standard grouped table header."}]},
     {"id": "settings", "setup": "default", "title": "Settings",
      "expect": "The web's Settings page in the app, read-only for the demo, the bottom bar under it.",
      "differences": [{"what": "The avatar's picker is iOS's photo picker, camera or Files on iOS, and Android's photo picker on Android.", "why": "Each platform's file input."}]},

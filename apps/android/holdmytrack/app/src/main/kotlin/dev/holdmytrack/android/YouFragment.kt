@@ -14,6 +14,7 @@ import dev.holdmytrack.android.net.Session
 import dev.holdmytrack.android.net.SettingsOptions
 import dev.holdmytrack.android.panel.PanelFormat
 import dev.holdmytrack.android.privacy.PrivacyFragment
+import dev.holdmytrack.android.profile.AccountCard
 import dev.holdmytrack.android.profile.ProfileStats
 import dev.holdmytrack.android.profile.RecentWeeksView
 import dev.holdmytrack.android.profile.YouRefresh
@@ -173,7 +174,7 @@ class YouFragment : Fragment(R.layout.fragment_you), YouPage {
         val displayName = loaded?.displayName.orEmpty()
         name.text = displayName.ifEmpty { Session.email }
         email.text = Session.email
-        email.visibility = if (displayName.isEmpty()) View.GONE else View.VISIBLE
+        email.visibility = if (AccountCard.showsEmail(displayName, Session.email, Session.isDemo)) View.VISIBLE else View.GONE
         initials.text = initialsOf(displayName.ifEmpty { Session.email })
         val parts = listOfNotNull(
             Session.country.takeIf { it.isNotEmpty() }?.let { Locale("", it).getDisplayCountry(locale()) },

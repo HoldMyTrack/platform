@@ -388,8 +388,8 @@
                 android:layout_marginBottom="@dimen/hmt_space_8"
                 android:text="@string/app_name" />
 
-            <!-- About and Help beside Contacts, or one above the other at a large font size or
-                 when a title doesn't fit its share (LargeText.stack). -->
+            <!-- About, Help and Contacts in equal thirds, or one above another at a large font
+                 size or when a title doesn't fit its third (LargeText.stack). -->
             <LinearLayout
                 android:id="@+id/you_web_row"
                 android:layout_width="match_parent"
@@ -399,32 +399,23 @@
                 android:orientation="horizontal"
                 android:showDividers="middle">
 
-                <LinearLayout
+                <TextView
+                    android:id="@+id/you_about"
+                    style="@style/Widget.HoldMyTrack.WebTile"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:baselineAligned="false"
-                    android:orientation="horizontal">
+                    app:drawableTopCompat="@drawable/ic_info"
+                    android:text="@string/menu_about" />
 
-                    <TextView
-                        android:id="@+id/you_about"
-                        style="@style/Widget.HoldMyTrack.WebTile"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        app:drawableTopCompat="@drawable/ic_info"
-                        android:text="@string/menu_about" />
-
-                    <TextView
-                        android:id="@+id/you_help"
-                        style="@style/Widget.HoldMyTrack.WebTile"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="@dimen/hmt_space_8"
-                        android:layout_weight="1"
-                        app:drawableTopCompat="@drawable/ic_circle_help"
-                        android:text="@string/menu_help" />
-                </LinearLayout>
+                <TextView
+                    android:id="@+id/you_help"
+                    style="@style/Widget.HoldMyTrack.WebTile"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    app:drawableTopCompat="@drawable/ic_circle_help"
+                    android:text="@string/menu_help" />
 
                 <TextView
                     android:id="@+id/you_contacts"

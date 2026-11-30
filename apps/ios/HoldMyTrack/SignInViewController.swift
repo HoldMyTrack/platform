@@ -18,7 +18,9 @@ final class SignInViewController: UIViewController, ASWebAuthenticationPresentat
     private var browserSession: ASWebAuthenticationSession?
 
     private let titleLabel = Controls.title(String(localized: "Sign in to HoldMyTrack"))
-    private let intro = Controls.body(String(localized: "Sign in to see your tracks and fog of war on the map. The demo needs no signup: a shared, ready-made account you can look around but not change."))
+    /// Android's hint: smaller, the ink at 65%.
+    private let intro = Controls.label(String(localized: "Sign in to see your tracks and fog of war on the map. The demo needs no signup: a shared, ready-made account you can look around but not change."),
+                                       font: Typeface.sans(DesignTokens.Text.md, relativeTo: .subheadline), color: UIColor(resource: .ink).withAlphaComponent(0.65))
     private let email = Controls.field(String(localized: "Email"), id: "email")
     private let password = Controls.field(String(localized: "Password"), id: "password")
     private let errorLabel = Controls.error(id: "signInError")

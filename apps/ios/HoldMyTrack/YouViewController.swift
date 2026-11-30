@@ -77,6 +77,10 @@ final class YouViewController: UITableViewController {
     private var privateCount: Int?
     /// About four months: as many weeks as fit beside the link on a phone.
     private static let recentWeeks = 16
+    /// The tab's title, Android's ScreenTitle.
+    private static let titleSize: CGFloat = 30
+    /// The web tiles' corners, Android's card radius.
+    private static let tileRadius: CGFloat = 20
 
     init(flow: AppFlow, account: Account) {
         self.flow = flow
@@ -93,7 +97,7 @@ final class YouViewController: UITableViewController {
         tableView.register(UITableViewCell.self, forCellReuseIdentifier: "row")
         tableView.accessibilityIdentifier = "you"
         // The tab's title over the card, as Android's.
-        let title = Controls.label(String(localized: "You"), font: Typeface.serif(DesignTokens.Text.xxl), color: UIColor(resource: .ink))
+        let title = Controls.label(String(localized: "You"), font: Typeface.serif(Self.titleSize, weight: 500), color: UIColor(resource: .ink))
         title.accessibilityTraits = .header
         tableView.tableHeaderView = wrap(title, top: DesignTokens.Space.s8)
         tableView.tableFooterView = footer()
@@ -221,13 +225,14 @@ final class YouViewController: UITableViewController {
     /// The account's half of the card: avatar, name, email and "country · timezone · units".
     private func accountView() -> UIView {
         avatarView.tintColor = UIColor(resource: .inkSecondary)
-        avatarView.backgroundColor = UIColor(resource: .surfaceTint)
+        // The initials in the accent on its tint, as Android's.
+        avatarView.backgroundColor = UIColor(resource: .accent).withAlphaComponent(0.2)
         avatarView.contentMode = .scaleAspectFill
         avatarView.layer.cornerRadius = 28
         avatarView.clipsToBounds = true
         avatarView.isAccessibilityElement = false
         let initials = Controls.label(AccountCard.initials(account.displayName.isEmpty ? account.email : account.displayName),
-                                      font: Typeface.sans(DesignTokens.Text.lg, weight: DesignTokens.Weight.semibold), color: UIColor(resource: .inkSecondary))
+                                      font: Typeface.sans(DesignTokens.Text.xl, weight: DesignTokens.Weight.semibold), color: UIColor(resource: .accentStrong))
         initials.textAlignment = .center
         initials.isHidden = avatarView.image != nil
         let face = UIView()
@@ -243,7 +248,7 @@ final class YouViewController: UITableViewController {
                                   font: Typeface.serif(DesignTokens.Text.xxl), color: UIColor(resource: .ink))
         name.accessibilityIdentifier = "account"
         var lines: [UIView] = [name]
-        if !account.isDemo && !account.displayName.isEmpty { lines.append(Controls.body(account.email)) }
+        if AccountCard.showsEmail(displayName: account.displayName, email: account.email, demo: account.isDemo) { lines.append(Controls.body(account.email)) }
         let country = account.country.isEmpty ? nil : Locale.current.localizedString(forRegionCode: account.country) ?? account.country
         if let text = AccountCard.place(country: country, timezone: account.timezone, unit: PanelFormat(account: account).unit) {
             let place = Controls.label(text, font: Typeface.sans(DesignTokens.Text.sm, relativeTo: .footnote), color: UIColor(resource: .inkSecondary))
@@ -451,6 +456,8 @@ final class YouViewController: UITableViewController {
             host(webTiles(width: rowWidth(cell)), in: cell)
             cell.accessoryType = .none
             cell.selectionStyle = .none
+            // Each tile its own card on the page, as Android's.
+            cell.backgroundColor = .clear
             cell.accessibilityIdentifier = "youWeb"
             return cell
         case .delete:
@@ -558,14 +565,16 @@ final class YouViewController: UITableViewController {
     /// the widest title doesn't fit its third of [width].
     private func webTiles(width: CGFloat) -> UIView {
         func tile(_ title: String, _ icon: ImageResource, id: String, _ run: @escaping () -> Void) -> UIButton {
-            var config = UIButton.Configuration.tinted()
+            var config = UIButton.Configuration.filled()
             config.image = Controls.icon(UIImage(resource: icon), size: 20)
             config.imagePlacement = .top
             config.imagePadding = DesignTokens.Space.s6
             config.title = title
             config.baseForegroundColor = UIColor(resource: .ink)
-            config.baseBackgroundColor = UIColor(resource: .surfaceTint)
-            config.cornerStyle = .medium
+            config.baseBackgroundColor = UIColor(resource: .surface)
+            config.background.cornerRadius = Self.tileRadius
+            config.contentInsets = .init(top: DesignTokens.Space.s12, leading: DesignTokens.Space.s8, bottom: DesignTokens.Space.s12, trailing: DesignTokens.Space.s8)
+            config.imageColorTransformer = UIConfigurationColorTransformer { _ in UIColor(resource: .inkSecondary) }
             // One line, cut short with "…" where it can't fit, as Android's tiles are.
             config.titleLineBreakMode = .byTruncatingTail
             let button = UIButton(configuration: config, primaryAction: UIAction { _ in run() })
