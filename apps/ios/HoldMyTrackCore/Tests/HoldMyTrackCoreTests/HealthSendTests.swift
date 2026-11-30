@@ -31,6 +31,16 @@ struct HealthSendTests {
         #expect(HealthSend.toggledAll([], tickable: []) == [])
     }
 
+    @Test func selectAllShowsOnlyWhereAddTickedDoesAndStaysWhileSending() {
+        let rows = [workout("a"), workout("b")]
+        #expect(HealthSend.selectAll(tickable: rows, ticked: [], readable: false, sending: false) == nil, "no Add ticked, no Select all")
+        #expect(HealthSend.selectAll(tickable: [], ticked: [], readable: true, sending: false) == nil)
+        #expect(HealthSend.selectAll(tickable: rows, ticked: ["a"], readable: true, sending: false) == .init(none: false, enabled: true))
+        #expect(HealthSend.selectAll(tickable: rows, ticked: ["a", "b"], readable: true, sending: false) == .init(none: true, enabled: true))
+        #expect(HealthSend.selectAll(tickable: [], ticked: [], readable: true, sending: true) == .init(none: false, enabled: false),
+                "kept, disabled, while the sent rows are on their way")
+    }
+
     @Test func twoTickedCopiesOfOneWalkAreCounted() {
         let a = workout("a"), b = workout("b"), c = workout("c")
         let similar = ["a": [b], "b": [a], "c": [workout("z")]]

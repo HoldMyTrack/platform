@@ -26,6 +26,19 @@ public enum HealthSend {
         return ids.isSubset(of: ticked) && !ids.isEmpty ? ticked.subtracting(ids) : ticked.union(ids)
     }
 
+    /// Select all beside the type chips: hidden (nil) where nothing could be sent, Add ticked
+    /// being hidden too; shown, disabled, while a send runs, so the row doesn't come and go.
+    public struct SelectAll: Equatable, Sendable {
+        /// "Select none": every tickable row is ticked.
+        public let none: Bool
+        public let enabled: Bool
+    }
+
+    public static func selectAll(tickable: [RecordedTrack], ticked: Set<String>, readable: Bool, sending: Bool) -> SelectAll? {
+        guard readable, sending || !tickable.isEmpty else { return nil }
+        return SelectAll(none: !tickable.isEmpty && tickable.allSatisfy { ticked.contains($0.id) }, enabled: !sending && !tickable.isEmpty)
+    }
+
     /// How many of the ticked cover the same time as another ticked one: said beside the count,
     /// and still sent if the user goes on.
     public static func doubled(_ sending: [RecordedTrack], similar: [String: [RecordedTrack]]) -> Int {

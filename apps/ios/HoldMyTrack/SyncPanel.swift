@@ -40,6 +40,8 @@ final class SyncPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
     /// The workouts ticked to add; none when the tab opens (ADR-0039).
     private var ticked: Set<String> = []
     private let sendBar = WorkoutSendBar()
+    /// The type chips and Select all, in the head as Android's.
+    private let filters = SyncFilters()
     /// Where Apple Health stood when last asked; nil until then, or where it isn't offered.
     private var healthReadiness: HealthAccess.Readiness?
     private let healthRefresh = Controls.iconButton(UIImage(resource: .refreshCw), label: String(localized: "sync.healthRefresh", defaultValue: "Read Apple Health again",
@@ -81,7 +83,6 @@ final class SyncPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
 
     private enum Item {
         case notice(String, id: String, failed: Bool)
-        case filters
         case row(RecordedTrack)
         case note(String)
         case showHidden
@@ -142,7 +143,11 @@ final class SyncPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
         head.addArrangedSubview(title)
         head.addArrangedSubview(healthRow)
         head.addArrangedSubview(sendBar)
+        head.addArrangedSubview(filters)
         sendBar.isHidden = true
+        filters.isHidden = true
+        filters.onType = { [weak self] type in self?.toggleType(type) }
+        filters.onSelectAll = { [weak self] in self?.selectAll() }
         sendBar.onAdd = { [weak self] in self?.add() }
         head.addArrangedSubview(bar)
         healthAccess.addAction(UIAction { [weak self] _ in self?.onEvent?(.healthAccess) }, for: .primaryActionTriggered)
@@ -153,7 +158,6 @@ final class SyncPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
         table.delegate = self
         table.register(SyncRowCell.self, forCellReuseIdentifier: SyncRowCell.reuse)
         table.register(UITableViewCell.self, forCellReuseIdentifier: "plain")
-        table.register(UITableViewCell.self, forCellReuseIdentifier: "filters")
         table.backgroundColor = .clear
         table.accessibilityIdentifier = "sync"
         for v in [head, table] as [UIView] {
@@ -300,7 +304,6 @@ final class SyncPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
         if let summary = sendSummary { items.append(.notice(summary, id: "syncResults", failed: false)) }
         let problems = failedLines + sendProblems
         if !problems.isEmpty { items.append(.notice(problems.joined(separator: "\n"), id: "syncProblems", failed: true)) }
-        if list.types.count > 1 || offersSelectAll { items.append(.filters) }
         items += list.shown.map(Item.row)
         let healthReadable = healthReadiness.map(HealthAccess.readable) ?? false
         if list.everything.isEmpty {
@@ -318,6 +321,8 @@ final class SyncPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
         table.reloadData()
         renderBar()
         renderSendBar(healthReadable: healthReadable)
+        filters.show(types: list.types, picked: types,
+                     selectAll: HealthSend.selectAll(tickable: tickable, ticked: ticked, readable: healthReadable, sending: workouts.sending))
         let drawn = list.drawn
         onEvent?(.lines(drawn, highlight: highlight))
         if !framed, let box = SyncLines.box(drawn) {
@@ -615,15 +620,6 @@ final class SyncPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
             cell.onTick = { [weak self] in self?.toggleTick(track.id) }
             return cell
         }
-        if case .filters = item {
-            // Its own cell, rebuilt each time: a plain row's configuration owns its content view.
-            let cell = tableView.dequeueReusableCell(withIdentifier: "filters", for: indexPath)
-            cell.backgroundColor = .clear
-            cell.selectionStyle = .none
-            cell.contentView.subviews.forEach { $0.removeFromSuperview() }
-            filters(in: cell.contentView)
-            return cell
-        }
         let cell = tableView.dequeueReusableCell(withIdentifier: "plain", for: indexPath)
         // The configuration first: clearing it afterwards would drop the clear color.
         cell.backgroundConfiguration = nil
@@ -658,71 +654,11 @@ final class SyncPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
             config.textProperties.color = UIColor(resource: .accent)
             cell.selectionStyle = .default
             cell.accessibilityIdentifier = "syncShowHidden"
-        case .row, .filters: break
+        case .row: break
         }
         config.imageProperties.tintColor = UIColor(resource: .inkSecondary)
         cell.contentConfiguration = config
         return cell
-    }
-
-    /// One chip per type listed; a list with one type has no filters.
-    /// Select all beside the chips, as Android's: while there's a workout to tick and no send runs.
-    private var offersSelectAll: Bool { !tickable.isEmpty && !workouts.sending }
-
-    private func filters(in container: UIView) {
-        let labels = list.types.sorted { TrackTypes.shared.label($0) < TrackTypes.shared.label($1) }
-        let chips = UIStackView(arrangedSubviews: labels.map { type in
-            var config = types.contains(type) ? UIButton.Configuration.filled() : UIButton.Configuration.tinted()
-            config.title = TrackTypes.shared.label(type)
-            config.cornerStyle = .capsule
-            config.baseBackgroundColor = UIColor(resource: .accent)
-            config.baseForegroundColor = types.contains(type) ? UIColor(resource: .onAccent) : UIColor(resource: .ink)
-            let chip = UIButton(configuration: config, primaryAction: UIAction { [weak self] _ in self?.toggleType(type) })
-            chip.accessibilityTraits = types.contains(type) ? [.button, .selected] : .button
-            chip.accessibilityIdentifier = "syncType"
-            return chip
-        })
-        chips.spacing = DesignTokens.Space.s8
-        let scroll = UIScrollView()
-        scroll.showsHorizontalScrollIndicator = false
-        scroll.accessibilityLabel = String(localized: "sync.types", defaultValue: "Track types", comment: "Sync: the type chips, read out.")
-        chips.translatesAutoresizingMaskIntoConstraints = false
-        scroll.addSubview(chips)
-        NSLayoutConstraint.activate([
-            chips.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor),
-            chips.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor),
-            chips.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor),
-            chips.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor),
-            chips.heightAnchor.constraint(equalTo: scroll.frameLayoutGuide.heightAnchor),
-        ])
-        scroll.heightAnchor.constraint(equalToConstant: 36).isActive = true
-        scroll.isHidden = list.types.count < 2
-        // The chips scroll; Select all stays at the row's end.
-        let selectAll = Controls.textButton(tickable.allSatisfy { ticked.contains($0.id) }
-            ? String(localized: "sync.selectNone", defaultValue: "Select none", comment: "Sync: untick every workout shown.")
-            : String(localized: "sync.selectAll", defaultValue: "Select all", comment: "Sync: tick every workout shown."), id: "syncSelectAll")
-        selectAll.configuration?.titleTextAttributesTransformer = Controls.font(Typeface.sans(DesignTokens.Text.lg, weight: DesignTokens.Weight.semibold))
-        selectAll.setContentHuggingPriority(.required, for: .horizontal)
-        selectAll.setContentCompressionResistancePriority(.required, for: .horizontal)
-        selectAll.isHidden = !offersSelectAll
-        selectAll.addAction(UIAction { [weak self] _ in self?.selectAll() }, for: .primaryActionTriggered)
-        // The chips take the width Select all leaves; with no chips, a spacer keeps it at the end.
-        scroll.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        scroll.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        let spacer = UIView()
-        spacer.isHidden = !scroll.isHidden
-        let row = UIStackView(arrangedSubviews: [scroll, spacer, selectAll])
-        row.alignment = .center
-        row.spacing = DesignTokens.Space.s8
-        row.translatesAutoresizingMaskIntoConstraints = false
-        container.addSubview(row)
-        NSLayoutConstraint.activate([
-            row.topAnchor.constraint(equalTo: container.topAnchor, constant: DesignTokens.Space.s4),
-            row.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -DesignTokens.Space.s4),
-            row.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: DesignTokens.Space.s16),
-            row.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -DesignTokens.Space.s8),
-            row.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
-        ])
     }
 
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
@@ -732,7 +668,7 @@ final class SyncPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
         case .showHidden:
             showHidden.toggle()
             render()
-        case .notice, .note, .filters: break
+        case .notice, .note: break
         }
     }
 
