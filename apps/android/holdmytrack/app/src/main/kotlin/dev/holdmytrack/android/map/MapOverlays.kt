@@ -89,7 +89,7 @@ object MapOverlays {
     }
 
     /** The recording under way, the document's `live` group (`apps/web/src/map/liveGroup.ts`). */
-    private const val LIVE_SOURCE_ID = "live-track"
+    private const val LIVE_SOURCE_ID = "live-recording"
     private const val LIVE_GROUP = "live"
 
     /** Groups the image export leaves out (`apps/docs/SPEC.md` FR-2.11): Spots, as on the web, and the recording. */

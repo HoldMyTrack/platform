@@ -1,5 +1,5 @@
 {
-  "styleBuild": "c7257313319a",
+  "styleBuild": "76888028f43e",
   "flavor": "dark",
   "tileVersion": "__HOLDMYTRACK_TILE_VERSION__",
   "tiers": [
@@ -4241,15 +4241,15 @@
       "id": "live",
       "placement": "top",
       "sources": {
-        "live-track": {
+        "live-recording": {
           "type": "geojson"
         }
       },
       "layers": [
         {
-          "id": "live-track-casing",
+          "id": "live-recording-casing",
           "type": "line",
-          "source": "live-track",
+          "source": "live-recording",
           "filter": [
             "==",
             [
@@ -4270,9 +4270,9 @@
           }
         },
         {
-          "id": "live-track-line",
+          "id": "live-recording-line",
           "type": "line",
-          "source": "live-track",
+          "source": "live-recording",
           "filter": [
             "==",
             [
@@ -4293,9 +4293,9 @@
           }
         },
         {
-          "id": "live-track-position",
+          "id": "live-recording-position",
           "type": "circle",
-          "source": "live-track",
+          "source": "live-recording",
           "filter": [
             "==",
             [

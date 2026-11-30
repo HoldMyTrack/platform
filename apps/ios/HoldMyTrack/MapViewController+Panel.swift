@@ -114,8 +114,12 @@ extension MapViewController {
     /// to its day, which flies the camera there.
     func viewOnMap(track: String, day: String) {
         loadViewIfNeeded()
-        // The track's route is Normal mode's.
+        // The track's route is Normal mode's, on the Tracks tab.
         if pickedMode != .normal { pickMode(.normal) }
+        if panelTab != .tracks { show(.tracks) }
+        // The track is the camera's next place, so a recording isn't followed: its Dates flight
+        // and list are the track's.
+        followEvent(.flown)
         focusWhenListed = track
         if session.tripID == nil && tracks.contains(where: { $0.id == track }) {
             loadList()

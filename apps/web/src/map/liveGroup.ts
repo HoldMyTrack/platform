@@ -8,11 +8,13 @@ import { ROLE_METADATA, type GroupPart } from './mapLayers.ts';
  * white casing sets it apart.
  */
 
-export const LIVE_SOURCE = 'live-track';
+// Ids no released app uses for its own live line (Android's live-track, iOS's recording-live),
+// so a build from before this group draws only its own.
+export const LIVE_SOURCE = 'live-recording';
 
-const CASING_LAYER_ID = 'live-track-casing';
-const LINE_LAYER_ID = 'live-track-line';
-const POSITION_LAYER_ID = 'live-track-position';
+const CASING_LAYER_ID = 'live-recording-casing';
+const LINE_LAYER_ID = 'live-recording-line';
+const POSITION_LAYER_ID = 'live-recording-position';
 
 const LIVE_COLOR = '#e53935'; // the apps' record button
 const CASING_COLOR = '#ffffff';

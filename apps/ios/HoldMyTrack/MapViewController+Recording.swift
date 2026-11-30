@@ -11,7 +11,7 @@ import UIKit
 /// follows again.
 extension MapViewController {
     /// The document's `live` group's source (apps/web/src/map/liveGroup.ts).
-    private static let liveSource = "live-track"
+    private static let liveSource = "live-recording"
 
     /// The recording's state and fixes, from RecordingController.
     func showRecording(active: Bool, points: [RecordedPoint]) {
@@ -46,7 +46,8 @@ extension MapViewController {
         recordingFollowed = false
         renderFollow()
         followRecording()
-        if !next, panelTab == .tracks { followArea(always: true) }
+        // An app's flight has its own target and leaves the list to it, as when not recording.
+        if !next, panelTab == .tracks, event != .flown { followArea(always: true) }
     }
 
     /// The Tracks tab came back, or left: a camera following the recording returns to its latest fix.

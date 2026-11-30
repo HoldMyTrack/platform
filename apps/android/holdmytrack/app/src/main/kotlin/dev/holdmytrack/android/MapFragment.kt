@@ -758,6 +758,9 @@ class MapFragment : Fragment(R.layout.fragment_map) {
         // tab the bar asked for before the panel was built would replace it.
         pendingTab = null
         v.panel.showTracks()
+        // The track is the camera's next place, so a recording isn't followed: its Dates flight
+        // and list are the track's.
+        recording.onEvent(FollowRules.Event.FLOWN)
         v.area.viewTrack(trackId, day)
     }
 
@@ -898,7 +901,8 @@ class MapFragment : Fragment(R.layout.fragment_map) {
     private fun onRecordingChanged(active: Boolean, points: List<RecordedPoint>) {
         locate.setToggle(FollowRules.locateIsToggle(active, tab), recording.following)
         val follows = recording.follows
-        if (wasFollowing && !follows && tab == PanelTab.TRACKS) views?.area?.followArea(always = true)
+        // An app's flight has its own target and leaves the list to it, as when not recording.
+        if (wasFollowing && !follows && tab == PanelTab.TRACKS && recording.freedBy != FollowRules.Event.FLOWN) views?.area?.followArea(always = true)
         wasFollowing = follows
         val loaded = style ?: return
         MapOverlays.updateLiveTrack(loaded, points)

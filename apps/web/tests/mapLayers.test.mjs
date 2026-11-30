@@ -282,8 +282,8 @@ test("an app's recording goes over everything, the same in every mode, its line 
   const live = groupOf(doc, 'live');
   assert.equal(live.placement, 'top');
   assert.equal(doc.groups.at(-1), live);
-  assert.deepEqual(live.sources, { 'live-track': { type: 'geojson' } });
-  assert.deepEqual(live.layers.map((l) => [l.id, l.metadata?.['holdmytrack:role']]), [['live-track-casing', 'live-casing'], ['live-track-line', 'live'], ['live-track-position', undefined]]);
+  assert.deepEqual(live.sources, { 'live-recording': { type: 'geojson' } });
+  assert.deepEqual(live.layers.map((l) => [l.id, l.metadata?.['holdmytrack:role']]), [['live-recording-casing', 'live-casing'], ['live-recording-line', 'live'], ['live-recording-position', undefined]]);
   const [casing, line] = live.layers;
   assert.ok(casing.paint['line-width'] > line.paint['line-width'], 'the casing shows on each side');
   for (const base of ['plain', 'satellite']) for (const mode of MODES) for (const l of live.layers) assert.equal(doc.views[base][mode].layout[l.id], undefined, `${base} ${mode} ${l.id}`);

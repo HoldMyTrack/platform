@@ -28,6 +28,7 @@ import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.gestures.MoveGestureDetector
 import org.maplibre.android.gestures.RotateGestureDetector
+import org.maplibre.android.gestures.StandardScaleGestureDetector
 import org.maplibre.android.location.modes.CameraMode
 import org.maplibre.android.maps.MapLibreMap
 
@@ -84,6 +85,14 @@ class RecordingController(
      *  later fixes only pan, so the user's chosen zoom sticks. */
     private var flown = false
 
+    /** What last freed the camera, for the list to tell the app's own flights apart: they have
+     *  their own target, so the list isn't asked about the view they leave. */
+    var freedBy: FollowRules.Event? = null
+        private set
+
+    /** Whether this gesture freed the camera as a one-finger drag ([watchGestures]). */
+    private var freedByMove = false
+
     /** Whether the last [render] saw a recording, so a start is told from a fix. */
     private var wasActive = false
 
@@ -93,7 +102,8 @@ class RecordingController(
 
     /** Carries [following] through a recreation. */
     fun save(out: Bundle) {
-        if (isRecording) out.putBoolean(STATE_FOLLOWING, following)
+        // The last render's, not isRecording: by onSaveInstanceState onStop has unbound the service.
+        if (wasActive) out.putBoolean(STATE_FOLLOWING, following)
     }
 
     fun restore(saved: Bundle?) {
@@ -216,6 +226,7 @@ class RecordingController(
         if (!active) stopDialog?.dismiss()
         if (active != wasActive) {
             wasActive = active
+            freedBy = null
             following = active && (restoredFollowing ?: FollowRules.next(following, FollowRules.Event.STARTED, tab()))
             flown = false
         }
@@ -235,6 +246,7 @@ class RecordingController(
     fun onEvent(event: FollowRules.Event) {
         val next = FollowRules.next(following, event, tab())
         if (next == following && event != FollowRules.Event.LOCATE) return
+        freedBy = event.takeIf { !next }
         following = next
         flown = false
         render()
@@ -244,10 +256,29 @@ class RecordingController(
     fun watchGestures(instance: MapLibreMap) {
         instance.addOnMoveListener(object : MapLibreMap.OnMoveListener {
             override fun onMoveBegin(detector: MoveGestureDetector) {
-                if (FollowRules.gestureFrees(FollowRules.Gesture.MOVE, detector.pointersCount)) onEvent(FollowRules.Event.GESTURE)
+                if (!FollowRules.gestureFrees(FollowRules.Gesture.MOVE, detector.pointersCount)) return
+                val was = following
+                onEvent(FollowRules.Event.GESTURE)
+                freedByMove = was && !following
             }
             override fun onMove(detector: MoveGestureDetector) = Unit
-            override fun onMoveEnd(detector: MoveGestureDetector) = Unit
+            override fun onMoveEnd(detector: MoveGestureDetector) {
+                freedByMove = false
+            }
+        })
+        // A pinch whose second finger landed after the first had moved began as a drag: it
+        // follows again, at the new zoom and with no flight.
+        instance.addOnScaleListener(object : MapLibreMap.OnScaleListener {
+            override fun onScaleBegin(detector: StandardScaleGestureDetector) {
+                if (!freedByMove) return
+                freedByMove = false
+                following = true
+                freedBy = null
+                flown = true
+                render()
+            }
+            override fun onScale(detector: StandardScaleGestureDetector) = Unit
+            override fun onScaleEnd(detector: StandardScaleGestureDetector) = Unit
         })
         instance.addOnRotateListener(object : MapLibreMap.OnRotateListener {
             override fun onRotateBegin(detector: RotateGestureDetector) = onEvent(FollowRules.Event.GESTURE)
