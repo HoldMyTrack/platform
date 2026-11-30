@@ -6,7 +6,7 @@ Last updated: 2026-11-29.
 
 HoldMyTrack launches outside the EU. Its website is open to EU users; the app is promoted in the EU only once the actions in section 7 are done and this DPIA is signed off. No risk stays high after the measures in place, so prior consultation with a supervisory authority (GDPR Art. 36) is not needed. Three stay medium (section 6).
 
-**Status:** draft for the controller's review, written from the product's documents and its published privacy policy (`/privacy`), without an audit of the running system.
+**Status:** signed off by the controller on 2026-11-29, with the actions in section 7 open. Written from the product's documents and its published privacy policy (`/privacy`), without an audit of the running system.
 
 **Controller:** Nikolai Poriadin, the operator, personally, named in the privacy policy with hello@holdmytrack.com. HoldMyTrack runs at holdmytrack.com. The operator lives outside the EU; GDPR applies to a non-EU controller serving EU users (Art. 3(2)), who appoints an EU representative (Art. 27) (section 7).
 
@@ -172,7 +172,7 @@ R8 stays medium until the actions in section 7 are done. R2 and R9 stay medium b
 
 | Role | Name | Decision | Date |
 | --- | --- | --- | --- |
-| Controller | Nikolai Poriadin | | |
+| Controller | Nikolai Poriadin | Approved; section 7's "Before promoting in the EU" actions still open | 2026-11-29 |
 | Reviewer with GDPR experience (recommended) | | | |
 
 ## 8. Transfers to the United States
