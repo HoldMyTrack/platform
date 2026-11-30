@@ -278,16 +278,19 @@ class MapFlowsTest {
         retrying { need(id("library_search")).text = walk }
         // The row's title: the search field holds the same text.
         val row = id("track_title").text(walk)
+        // Listed once the count reads "1 of …" too: the newest walk heads the list before the
+        // search applies, and the search's page read would clear a check made there.
+        val searched = id("library_count").textStartsWith("1 of ")
         val deadline = SystemClock.uptimeMillis() + INGEST_MS
-        while (!device.wait(Until.hasObject(row), SHORT_MS)) {
+        while (!waitUntil(SHORT_MS) { device.hasObject(searched) && device.hasObject(row) }) {
             if (SystemClock.uptimeMillis() > deadline) fail("the saved walk never reached Library")
             retrying { need(id("nav_tracks")).click() }
             retrying { need(id("nav_library")).click() }
         }
         // Gone again, so the test account doesn't fill up with walks: checked by its tile, the
-        // search leaving it the only row, then Delete. A page read that lands mid-tap redraws the
-        // row, so the tile is tapped until it's checked.
-        tapUntil({ need(id("track_tile_target")) }) { device.hasObject(id("library_delete")) }
+        // search leaving it the only row, then Delete. The sheet may still be sliding up, which
+        // loses a tap.
+        tapUntil({ still(id("track_tile_target")) }) { device.hasObject(id("library_delete")) }
         retrying { need(id("library_delete")).click() }
         retrying { need(By.res("android", "button1")).click() }
         assertTrue("the walk was deleted", device.wait(Until.gone(row), TIMEOUT_MS))
