@@ -34,7 +34,7 @@ class AddToTripSheet(
     fun show(ids: List<String>, summary: String) {
         // A second tap while one is open, or still opening, leaves that one be.
         if (sheet != null) return
-        val newTrip = PickerSheet.Item(NEW_TRIP, res.getString(R.string.trip_new))
+        val newTrip = PickerSheet.Item(NEW_TRIP, res.getString(R.string.trip_new), action = true)
         var trips: List<Trip> = emptyList()
         fun entries() = trips.map { TripPicker.Entry(it.id, it.name, it.trackIds) }
         fun items(query: String): List<PickerSheet.Item> {
@@ -45,7 +45,7 @@ class AddToTripSheet(
                 PickerSheet.Item(
                     value = row.id,
                     label = trip.name,
-                    detail = if (row.holdsAll) res.getString(R.string.trip_holds_all) else PanelFormat.count(res, trip.trackIds.size),
+                    detail = if (row.holdsAll) res.getString(R.string.trip_holds_all) else PanelFormat.trackCount(res, trip.trackIds.size),
                     enabled = !row.holdsAll,
                 )
             }

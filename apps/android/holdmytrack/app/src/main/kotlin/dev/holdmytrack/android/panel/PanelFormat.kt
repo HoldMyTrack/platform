@@ -44,6 +44,9 @@ object PanelFormat {
     /** A count, grouped in the app's language, as the web's `toLocaleString`. */
     fun count(res: Resources, n: Int): String = NumberFormat.getIntegerInstance(locale(res)).format(n)
 
+    /** "1,234 tracks": the plural for [n], with [n] grouped as [count] does, as iOS's trackCount. */
+    fun trackCount(res: Resources, n: Int): String = res.getQuantityString(R.plurals.trip_track_count, n, count(res, n))
+
     fun unit(res: Resources): String = unit(res, if (RecordingFormat.imperial()) DistanceUnit.MI else DistanceUnit.KM)
 
     private fun unit(res: Resources, unit: DistanceUnit): String =

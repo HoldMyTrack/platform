@@ -319,7 +319,7 @@ class TripsTab(
      *  whole, so large text wraps the line between them, never inside "3h 26m". */
     private fun statsLine(totals: TripTotals): String = res.getString(
         R.string.trip_stats,
-        FormatParts.whole(res.getQuantityString(R.plurals.trip_track_count, totals.count, totals.count)),
+        FormatParts.whole(PanelFormat.trackCount(res, totals.count)),
         FormatParts.whole(PanelFormat.totalDistance(res, totals.distanceMeters)),
         FormatParts.whole(PanelFormat.duration(res, totals.movingSeconds)),
     )
@@ -493,7 +493,7 @@ class TripsTab(
                 R.string.trip_inbox_sent,
                 send.from,
                 send.tripName,
-                res.getQuantityString(R.plurals.trip_track_count, send.trackCount, send.trackCount),
+                PanelFormat.trackCount(res, send.trackCount),
             )
             text.setTextColor(context.getColor(R.color.hmt_ink))
             actions.visibility = View.VISIBLE

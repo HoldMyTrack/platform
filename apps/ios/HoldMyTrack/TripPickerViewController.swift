@@ -1,9 +1,10 @@
 import HoldMyTrackCore
 import UIKit
 
-/// Add to trip (root docs/SPEC.md FR-13) as a sheet, as Android's AddToTripSheet: New trip…, then
-/// the account's Trips newest first, read as it opens, with their track counts, and a search field
-/// once there are many (TripPicker). A Trip that already holds every target track can't be picked.
+/// Add to trip (root docs/SPEC.md FR-13) as a sheet, as Android's AddToTripSheet: New trip…, an
+/// action with a plus, semibold in the accent, then the account's Trips newest first, read as it
+/// opens, with their track counts, and a search field once there are many (TripPicker). A line
+/// spans the sheet under every row. A Trip that already holds every target track can't be picked.
 /// Picking a Trip adds the targets in one request; the sheet closes once it lands, and a failure
 /// stays in it.
 final class TripPickerViewController: UIViewController, UITableViewDataSource, UITableViewDelegate, UISearchBarDelegate {
@@ -19,6 +20,9 @@ final class TripPickerViewController: UIViewController, UITableViewDataSource, U
     private let search = UISearchBar()
     private let table = UITableView(frame: .zero, style: .plain)
     private let note = Controls.body()
+    /// The list's top: the head's bottom, with a gap only while the search or the note shows.
+    private lazy var listTop = table.topAnchor.constraint(equalTo: head.bottomAnchor)
+    private lazy var head = UIStackView(arrangedSubviews: [search, note])
 
     /// onNewTrip runs once the sheet has closed; added hears the Trip the targets went into.
     init(api: APIClient, targets: [String], format: PanelFormat, onNewTrip: @escaping () -> Void, added: @escaping (Trip) -> Void) {
@@ -58,22 +62,29 @@ final class TripPickerViewController: UIViewController, UITableViewDataSource, U
         table.delegate = self
         table.keyboardDismissMode = .onDrag
         table.backgroundColor = .clear
-        table.separatorStyle = .none
+        // No lines under the empty space past the last Trip.
+        table.tableFooterView = UIView()
         table.accessibilityIdentifier = "tripPickerList"
         note.numberOfLines = 0
         note.textAlignment = .center
         note.accessibilityIdentifier = "tripPickerNote"
-        let stack = UIStackView(arrangedSubviews: [search, note, table])
-        stack.axis = .vertical
-        stack.spacing = DesignTokens.Space.s8
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(stack)
+        // The list runs edge to edge, so its lines span the sheet; the search and the note keep
+        // their inset.
+        head.axis = .vertical
+        head.spacing = DesignTokens.Space.s8
+        for v in [head, table] as [UIView] {
+            v.translatesAutoresizingMaskIntoConstraints = false
+            view.addSubview(v)
+        }
         let guide = view.safeAreaLayoutGuide
         NSLayoutConstraint.activate([
-            stack.topAnchor.constraint(equalTo: guide.topAnchor),
-            stack.leadingAnchor.constraint(equalTo: guide.leadingAnchor, constant: DesignTokens.Space.s8),
-            stack.trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -DesignTokens.Space.s8),
-            stack.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
+            head.topAnchor.constraint(equalTo: guide.topAnchor),
+            head.leadingAnchor.constraint(equalTo: guide.leadingAnchor, constant: DesignTokens.Space.s8),
+            head.trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -DesignTokens.Space.s8),
+            listTop,
+            table.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            table.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            table.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
         ])
         show(note: String(localized: "Loading…"), failed: false)
         Task { await load() }
@@ -93,6 +104,7 @@ final class TripPickerViewController: UIViewController, UITableViewDataSource, U
         let entries = trips.map { TripPicker.Entry(id: $0.id, name: $0.name, trackIDs: $0.trackIDs) }
         let next = TripPicker.shown(entries, target: targets, query: search.text ?? "")
         search.isHidden = !next.search
+        fitGap()
         shown = next
         table.reloadData()
     }
@@ -101,6 +113,11 @@ final class TripPickerViewController: UIViewController, UITableViewDataSource, U
         note.text = text
         note.textColor = UIColor(resource: failed ? .danger : .inkSecondary)
         note.isHidden = text == nil
+        fitGap()
+    }
+
+    private func fitGap() {
+        listTop.constant = search.isHidden && note.isHidden ? 0 : DesignTokens.Space.s8
     }
 
     func searchBar(_ searchBar: UISearchBar, textDidChange text: String) {
@@ -123,13 +140,20 @@ final class TripPickerViewController: UIViewController, UITableViewDataSource, U
 
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let cell = tableView.dequeueReusableCell(withIdentifier: "trip") ?? UITableViewCell(style: .default, reuseIdentifier: "trip")
+        Controls.rowLine(cell)
         var content = UIListContentConfiguration.valueCell()
         content.textProperties.font = Typeface.sans(DesignTokens.Text.xl)
         content.textProperties.adjustsFontForContentSizeCategory = true
         // Dimmed in the configuration: an alpha on contentView doesn't survive setting it.
         var alpha: CGFloat = 1
+        var ink = UIColor(resource: .ink)
         if indexPath.section == 0 {
             content.text = String(localized: "New trip…")
+            content.image = UIImage(resource: .plus)
+            ink = UIColor(resource: .accentStrong)
+            content.imageProperties.tintColor = ink.withAlphaComponent(sending == nil ? 1 : 0.5)
+            content.imageProperties.maximumSize = CGSize(width: 18, height: 18)
+            content.textProperties.font = Typeface.sans(DesignTokens.Text.xl, weight: DesignTokens.Weight.semibold)
             cell.accessibilityIdentifier = "tripPickerNew"
             cell.accessibilityTraits = .button
             alpha = sending == nil ? 1 : 0.5
@@ -139,12 +163,12 @@ final class TripPickerViewController: UIViewController, UITableViewDataSource, U
                 ? String(localized: "tripPicker.adding", defaultValue: "Adding…", comment: "Add to trip: the picked Trip while the tracks are added.")
                 : row.holdsAll
                 ? String(localized: "tripPicker.holdsAll", defaultValue: "Already in this trip", comment: "Add to trip: a Trip that has every target track, which can't be picked.")
-                : format.count(trip.trackIDs.count)
+                : format.trackCount(trip.trackIDs.count)
             alpha = row.holdsAll ? 0.5 : 1
             cell.accessibilityIdentifier = "tripPickerRow"
             cell.accessibilityTraits = row.holdsAll ? [.button, .notEnabled] : .button
         }
-        content.textProperties.color = UIColor(resource: .ink).withAlphaComponent(alpha)
+        content.textProperties.color = ink.withAlphaComponent(alpha)
         content.secondaryTextProperties.color = UIColor(resource: .inkSecondary).withAlphaComponent(alpha)
         cell.contentConfiguration = content
         cell.backgroundColor = .clear
