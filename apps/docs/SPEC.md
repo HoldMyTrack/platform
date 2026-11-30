@@ -112,8 +112,7 @@ The web's two exclusive modes (`docs/SPEC.md` FR-4.1–FR-4.3), from the same ti
 - The map reads only the server: a track appears only once sent and ingested.
 - The mode survives a theme or language change.
 - The mode toggle is the Tracks tab's. Trips and Sync show the map in Normal, since their sheets and routes are Normal mode's, and back on Tracks the mode picked there returns. Unlike the web, whose panel stays beside Fog (`docs/SPEC.md` FR-13.6).
-- While recording (FR-5.1) the mode toggle goes and no mode's layers are drawn, only the recording; the mode comes back when it stops.
-- The Layers menu (`docs/SPEC.md` FR-4.9) holds Show layers, Satellite only when the style carries imagery (`docs/SPEC.md` FR-4.10), Roads (`docs/SPEC.md` FR-4.13) and the bike, shared and mountain-bike paths; the Places menu holds Show places and the Spot categories (FR-2.8). Each switch hides its own picks and keeps them. Every choice is kept on the phone, not the account, and all picks but Roads start off. Both menus stay while recording.
+- The Layers menu (`docs/SPEC.md` FR-4.9) holds Show layers, Satellite only when the style carries imagery (`docs/SPEC.md` FR-4.10), Roads (`docs/SPEC.md` FR-4.13) and the bike, shared and mountain-bike paths; the Places menu holds Show places and the Spot categories (FR-2.8). Each switch hides its own picks and keeps them. Every choice is kept on the phone, not the account, and all picks but Roads start off.
 - Fog says when coverage is still being updated (`docs/SPEC.md` FR-4.2), checked on every opening of the map, and refresh when the server is done.
 - Fog's button names the level in view, and a tap on it while Fog is on opens the level menu (`docs/SPEC.md` FR-4.2), its counts read on each opening. A picked level holds through a trip out of Fog and until the app restarts. A tap on a place outlines it and names it, as the web's tooltip does, until it's closed or a tap lands off every place.
 
@@ -132,19 +131,19 @@ The web's one-shot locate (`docs/SPEC.md` FR-4.5).
 
 - Nothing is located before the first tap, which asks for location, Precise or Approximate.
 - It flies to at least zoom 14 and follows the position until the map is panned.
-- Hidden while recording, which follows its own fixes.
+- On the Tracks tab while recording it is the follow toggle instead (FR-5.1).
 
 ### FR-2.6 Dates
 
 The Tracks tab lists the visible area under Dates, as the web's does (`docs/SPEC.md` FR-5.11, FR-5.12), in Normal mode only.
 
 - Dates is a chip in the filter row. Each end is picked in a calendar and applies at once; Clear dates clears both.
-- The list doesn't follow the camera while recording, and asks about the view once it stops.
+- The list doesn't follow the camera while the camera follows a recording (FR-5.1), and asks about the view once the camera is free or the recording stops.
 - Dates survive rotation and a return from another tab.
 
 ### FR-2.7 Tracks panel
 
-The web's Tracks panel (`docs/SPEC.md` FR-5) as a sheet over the map, with Tracks and Trips tabs. Normal mode only, not while recording. Every tab's sheet, Sync's too, opens up to the status bar, over the map's top row.
+The web's Tracks panel (`docs/SPEC.md` FR-5) as a sheet over the map, with Tracks and Trips tabs. Normal mode only. Every tab's sheet, Sync's too, opens up to the status bar, over the map's top row.
 
 - Rows, badges, the Type and Distance filters and Pending follow `docs/SPEC.md` FR-5.1–FR-5.3 and FR-5.8. The Distance filter is offered only with two or more distinct distances.
 - A tap on a row, or on a route within 14 points of the screen, focuses that track and fits the camera to it; one at a time.
@@ -156,7 +155,7 @@ The web's Tracks panel (`docs/SPEC.md` FR-5) as a sheet over the map, with Track
 - Download (`docs/SPEC.md` FR-17.2) acts on the toolbar's target. Past 100 tracks, or with a Pending track or one entirely inside Private locations among them, it says why instead. It saves as Library's does (FR-4.1).
 - The focused track is drawn in pace bands (`docs/SPEC.md` FR-4.6), unless hidden, filtered out or Pending.
 - Route editing (`docs/SPEC.md` FR-5.7, FR-5.9), for one track with a finished route, has Chop, Cut, Split, Move point, Delete point, Undo and Reset. A split leaving a part inside a Private location asks first.
-- The Private location editor (`docs/SPEC.md` FR-7.1) switches the map to Normal and draws every circle. A new one is 200 m at the map's centre; the radius moves in 10 m steps. Cancel, a mode change or a recording starting drops the draft.
+- The Private location editor (`docs/SPEC.md` FR-7.1) switches the map to Normal and draws every circle. A new one is 200 m at the map's centre; the radius moves in 10 m steps. Cancel or a mode change drops the draft.
 - The Trips tab (`docs/SPEC.md` FR-13.6) opens the newest Trip. Taking a track out needs no confirmation; deleting a Trip asks first. Leaving the tab restores the Tracks range. Copies others sent wait at its top to be accepted or declined (`docs/SPEC.md` FR-13.7, FR-13.8).
 - Add to trip (`docs/SPEC.md` FR-13.2, FR-13.3) adds the toolbar's target to a Trip, or a new one, in one request.
 - The demo account can't edit, delete or change a Trip.
@@ -188,7 +187,7 @@ Tracks, Trips, the record button (FR-5.1), Library (FR-4.1) and You.
 
 The web's photos (`docs/SPEC.md` FR-15, ADR-0024) on the map and in the Edit window's Photos tab, against the same endpoints.
 
-- The map shows, in Normal mode, the photos of the track being edited, else the focused one, else the open Trip's. None in Fog, on a hidden route, on the Route tab or while recording. Smaller below zoom 10, none below 4 (`docs/SPEC.md` FR-4.11).
+- The map shows, in Normal mode, the photos of the track being edited, else the focused one, else the open Trip's. None in Fog, on a hidden route or on the Route tab. Smaller below zoom 10, none below 4 (`docs/SPEC.md` FR-4.11).
 - Photos that would overlap share a marker; a tap zooms in to separate them (up to zoom 19) when they lie more than 15 m apart, else steps through them.
 - The Photos tab is for one track with a route. Added photos come from the phone's photo picker, are redrawn upright at most 2,048 px with a 320 px thumbnail and placed by the server's placement check. One it can't place waits for the user to place it on the route, and Save is refused while any waits.
 - Nothing is written until Save, which writes the fields, then uploads, changes and deletes one at a time, then a route edit. A failure keeps the window open, and Save again carries on from the first unwritten change. Cancel asks before throwing unsaved changes away.
@@ -196,10 +195,10 @@ The web's photos (`docs/SPEC.md` FR-15, ADR-0024) on the map and in the Edit win
 
 ### FR-2.11 Map image export
 
-The web's export (`docs/SPEC.md` FR-4.7) as a viewfinder over the map, not offered while recording.
+The web's export (`docs/SPEC.md` FR-4.7) as a viewfinder over the map.
 
 - A platform preset keeps its shape when cropped; Custom fixes the long side at 1,920, 2,560 or 3,840 px.
-- The image is exactly the window at the current zoom and rotation, with what `docs/SPEC.md` FR-4.7 draws, paths, Satellite and Roads included, and the map's credit and the HoldMyTrack mark.
+- The image is exactly the window at the current zoom and rotation, with what `docs/SPEC.md` FR-4.7 draws, paths, Satellite and Roads included, and the map's credit and the HoldMyTrack mark. A recording under way isn't in it.
 - Its stats card (`docs/SPEC.md` FR-4.7) can be added while tracks are checked, and the choice is kept by the phone.
 - A failure keeps the viewfinder as it was.
 
@@ -295,7 +294,10 @@ The record button, on every tab, records a casual GPS track in one tap and asks 
 - Recording goes on with the screen off and the app in the background.
 - A tap pauses and resumes. No point is recorded while paused, and the first fix after a pause starts afresh, so a stop adds no distance. There is no automatic pause.
 - Holding the button 2 seconds stops; letting go sooner stops nothing.
-- While recording the map shows only the recording. An unsynced recording is never drawn after it stops.
+- Recording locks nothing: every tab, mode, sheet and editor works as when not recording.
+- The recording is drawn over every mode's layers, Fog's coverage included, in a color no other line on the map uses. An unsent recording is never drawn after it stops.
+- On the Tracks tab the camera follows the recording: it flies to the first position at zoom 14 or closer, then to each new one, paused or not. A camera move the user makes frees it: dragging or rotating the map, focusing a track, or Export. A pinch zoom keeps following at the new zoom. Find my location (FR-2.5) shows whether it follows, and a tap centres on the last position and follows again.
+- Following or free is kept across tabs. Trips, Library and Sync move the camera as they do when not recording and never follow; back on Tracks, a following camera returns to the last position and a free one does what it does when not recording.
 - Stop saves the recording on the phone with no name and the type last set in Edit on this account (`unknown` at first), then opens it for naming; Discard asks and deletes it. Leaving it any other way sends it (FR-5.2).
 - **Crash recovery**: every fix is written to disk as it arrives. If the process dies while recording or paused, everything up to the last fix is kept, and the next time the map opens under that account it asks to Resume (paused, the gap adding no time or distance), Save (as Stop) or Discard. Nothing restarts on its own. Without location access, Resume is refused until the next prompt. A leftover from another account waits for that account; starting a new recording first saves it under its own account.
 
