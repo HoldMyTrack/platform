@@ -143,7 +143,6 @@ final class SyncPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
         head.addArrangedSubview(healthRow)
         head.addArrangedSubview(sendBar)
         sendBar.isHidden = true
-        sendBar.onSelectAll = { [weak self] in self?.selectAll() }
         sendBar.onAdd = { [weak self] in self?.add() }
         head.addArrangedSubview(bar)
         healthAccess.addAction(UIAction { [weak self] _ in self?.onEvent?(.healthAccess) }, for: .primaryActionTriggered)
@@ -301,7 +300,7 @@ final class SyncPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
         if let summary = sendSummary { items.append(.notice(summary, id: "syncResults", failed: false)) }
         let problems = failedLines + sendProblems
         if !problems.isEmpty { items.append(.notice(problems.joined(separator: "\n"), id: "syncProblems", failed: true)) }
-        if list.types.count > 1 { items.append(.filters) }
+        if list.types.count > 1 || offersSelectAll { items.append(.filters) }
         items += list.shown.map(Item.row)
         let healthReadable = healthReadiness.map(HealthAccess.readable) ?? false
         if list.everything.isEmpty {
@@ -421,8 +420,7 @@ final class SyncPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
         let sending = offered.filter { ticked.contains($0.id) }
         sendBar.show(ticked: sending.count, tickable: offered.count,
                      meters: PanelFormat(account: account).totalDistance(sending.reduce(0) { $0 + $1.meters }),
-                     doubled: HealthSend.doubled(sending, similar: similar),
-                     allTicked: !offered.isEmpty && offered.allSatisfy { ticked.contains($0.id) }, progress: workouts.progress)
+                     doubled: HealthSend.doubled(sending, similar: similar), progress: workouts.progress)
     }
 
     private func toggleTick(_ id: String) {
@@ -668,6 +666,9 @@ final class SyncPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
     }
 
     /// One chip per type listed; a list with one type has no filters.
+    /// Select all beside the chips, as Android's: while there's a workout to tick and no send runs.
+    private var offersSelectAll: Bool { !tickable.isEmpty && !workouts.sending }
+
     private func filters(in container: UIView) {
         let labels = list.types.sorted { TrackTypes.shared.label($0) < TrackTypes.shared.label($1) }
         let chips = UIStackView(arrangedSubviews: labels.map { type in
@@ -695,13 +696,32 @@ final class SyncPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
             chips.heightAnchor.constraint(equalTo: scroll.frameLayoutGuide.heightAnchor),
         ])
         scroll.heightAnchor.constraint(equalToConstant: 36).isActive = true
-        scroll.translatesAutoresizingMaskIntoConstraints = false
-        container.addSubview(scroll)
+        scroll.isHidden = list.types.count < 2
+        // The chips scroll; Select all stays at the row's end.
+        let selectAll = Controls.textButton(tickable.allSatisfy { ticked.contains($0.id) }
+            ? String(localized: "sync.selectNone", defaultValue: "Select none", comment: "Sync: untick every workout shown.")
+            : String(localized: "sync.selectAll", defaultValue: "Select all", comment: "Sync: tick every workout shown."), id: "syncSelectAll")
+        selectAll.configuration?.titleTextAttributesTransformer = Controls.font(Typeface.sans(DesignTokens.Text.lg, weight: DesignTokens.Weight.semibold))
+        selectAll.setContentHuggingPriority(.required, for: .horizontal)
+        selectAll.setContentCompressionResistancePriority(.required, for: .horizontal)
+        selectAll.isHidden = !offersSelectAll
+        selectAll.addAction(UIAction { [weak self] _ in self?.selectAll() }, for: .primaryActionTriggered)
+        // The chips take the width Select all leaves; with no chips, a spacer keeps it at the end.
+        scroll.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        scroll.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        let spacer = UIView()
+        spacer.isHidden = !scroll.isHidden
+        let row = UIStackView(arrangedSubviews: [scroll, spacer, selectAll])
+        row.alignment = .center
+        row.spacing = DesignTokens.Space.s8
+        row.translatesAutoresizingMaskIntoConstraints = false
+        container.addSubview(row)
         NSLayoutConstraint.activate([
-            scroll.topAnchor.constraint(equalTo: container.topAnchor, constant: DesignTokens.Space.s4),
-            scroll.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -DesignTokens.Space.s4),
-            scroll.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: DesignTokens.Space.s16),
-            scroll.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -DesignTokens.Space.s16),
+            row.topAnchor.constraint(equalTo: container.topAnchor, constant: DesignTokens.Space.s4),
+            row.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -DesignTokens.Space.s4),
+            row.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: DesignTokens.Space.s16),
+            row.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -DesignTokens.Space.s8),
+            row.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
         ])
     }
 
