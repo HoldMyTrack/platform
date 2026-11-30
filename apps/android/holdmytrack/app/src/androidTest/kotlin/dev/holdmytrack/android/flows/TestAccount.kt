@@ -66,6 +66,12 @@ class TestAccount private constructor(val email: String, val password: String, p
         settle(ids.size + 1)
     }
 
+    /** As [add], for many files, waiting once for them all. */
+    fun addAll(files: List<Pair<String, ByteArray>>) {
+        files.forEach { (name, bytes) -> upload(name, bytes) }
+        settle(ids.size + files.size)
+    }
+
     /** A place to capture: its id, a point inside its area, and one north of the area's bounds. */
     data class Place(val id: Long, val inside: Pair<Double, Double>, val outside: Pair<Double, Double>)
 

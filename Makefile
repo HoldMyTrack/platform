@@ -137,6 +137,8 @@ e2e-ios: e2e-stack ## iOS end-to-end: the UI tests on a simulator (IOS_DESTINATI
 # unless asked (uiShots, HMT_UI_SHOTS). The Android shots are pulled from the app's files folder
 # before the emulator script stops an emulator it started.
 UI_SHOTS := ui-compare
+# The shots sign in to the demo, and upload to one account, more often than the request limits allow.
+ui-compare: export RATE_LIMITS := off
 ui-compare: e2e-stack ## Android and iOS side by side, one static page: ui-compare/index.html (IOS_DESTINATION picks the iPhone)
 	rm -rf $(UI_SHOTS) && mkdir -p $(UI_SHOTS)/android
 	cd apps/android/holdmytrack && ../../../scripts/with-android-emulator.sh sh -c '\

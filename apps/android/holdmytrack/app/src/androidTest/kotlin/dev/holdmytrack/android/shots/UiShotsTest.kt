@@ -30,10 +30,12 @@ import org.junit.runners.MethodSorters
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.time.Instant
+import java.time.temporal.ChronoUnit
 
 /**
  * A screenshot of every `apps/docs/ui-states.json` entry this app can reach on the demo account, or
- * on a test account where the demo can't change what a state needs ([d_account]),
+ * on a test account where the demo can't change what a state needs ([d_account], [e_pager]),
  * saved as `<id>.png` in the app's files folder (`ui-shots/`), for `make ui-compare` to put beside
  * iOS's. Runs only when asked (`-e uiShots true`), so `make e2e-android` skips it.
  */
@@ -181,6 +183,37 @@ class UiShotsTest {
         }
     }
 
+    /** Library past one page, which the demo has too few tracks for: a throwaway account with
+     *  [PAGED_TRACKS] tracks, the same files as iOS's UIShotsTests makes. */
+    @Test
+    fun e_pager() {
+        assumeTrue("the dev stack answers /healthz", devStack())
+        val account = TestAccount.create(tracks = false)
+        try {
+            account.addAll(List(PAGED_TRACKS) { "paged-$it.gpx" to pagedTrack(it) })
+            signedOut()
+            signIn(account)
+            tab("nav_library")
+            half()
+            need(id("library_range")); settle()
+            shot("library-pager")
+        } finally {
+            account.delete()
+        }
+    }
+
+    /** A short walk near Cleveland, on a day and a line of its own for each [n]. */
+    private fun pagedTrack(n: Int): ByteArray {
+        val start = Instant.parse("2026-06-01T14:00:00Z").plus(n.toLong(), ChronoUnit.DAYS)
+        val lat = 41.30 + (n % 10) * 0.012
+        val lon = -81.75 + (n / 10) * 0.016
+        val points = (0 until 30).joinToString("") { i ->
+            "<trkpt lat=\"${lat + i * 0.0004}\" lon=\"$lon\"><time>${start.plusSeconds(i * 20L)}</time></trkpt>"
+        }
+        return ("<gpx version=\"1.1\" creator=\"ui-shots\" xmlns=\"http://www.topografix.com/GPX/1/1\">" +
+            "<trk><type>walking</type><trkseg>$points</trkseg></trk></gpx>").toByteArray()
+    }
+
     private val failed = mutableListOf<String>()
 
     /** Whether the stack the app was built against answers, as iOS's LaunchTests.requireDevStack asks. */
@@ -301,6 +334,8 @@ class UiShotsTest {
         const val PACKAGE = "dev.holdmytrack.android"
         const val TIMEOUT_MS = 30_000L
         const val SHORT_MS = 5_000L
+        /** One more than a Library page holds. */
+        const val PAGED_TRACKS = 101
         val instrumentation get() = InstrumentationRegistry.getInstrumentation()
         val context: Context get() = instrumentation.targetContext
         val device: UiDevice get() = UiDevice.getInstance(instrumentation)
