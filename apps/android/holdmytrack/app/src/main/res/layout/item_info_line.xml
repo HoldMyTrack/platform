@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One of Info's lines (panel/TrackInfoSheet.kt): the label, and the value at the end. -->
+<!-- One of Info's lines (panel/TrackInfoSheet.kt): the label, and the value at the end. No rule
+     under it and shorter than a tappable row, as on iOS: nothing in Info is tapped. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@drawable/bg_row_divider"
-    android:minHeight="44dp"
+    android:minHeight="36dp"
     android:gravity="center_vertical"
     android:orientation="horizontal"
     android:paddingTop="@dimen/hmt_space_8"

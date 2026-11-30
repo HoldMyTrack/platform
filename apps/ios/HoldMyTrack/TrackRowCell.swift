@@ -29,6 +29,7 @@ final class TrackRowCell: UITableViewCell {
         super.init(style: style, reuseIdentifier: reuseIdentifier)
         backgroundColor = .clear
         selectionStyle = .none
+        Controls.rowLine(self)
 
         // Plain, with its own background: a disabled filled button (a Pending row's) would draw
         // UIKit's grey fill over the outline.

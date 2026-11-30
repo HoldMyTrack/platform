@@ -7,6 +7,12 @@ enum Controls {
     /// A notice box's fill, as Android's hmt_notice_bg: the accent at 10%.
     static var noticeFill: UIColor { UIColor(resource: .accent).withAlphaComponent(0.1) }
 
+    /// The line under a list row, across the whole sheet as on Android, or none. Set on the cell,
+    /// since a table aligns an unset cell's line with its text.
+    static func rowLine(_ cell: UITableViewCell, shown: Bool = true) {
+        cell.separatorInset = shown ? .zero : .init(top: 0, left: 0, bottom: 0, right: .greatestFiniteMagnitude)
+    }
+
     /// The screen's one main action: filled with the accent.
     static func primaryButton(_ title: String, id: String) -> UIButton {
         var config = UIButton.Configuration.filled()
@@ -179,5 +185,22 @@ enum Controls {
             attributes.font = font
             return attributes
         }
+    }
+}
+
+/// A one-pixel line in the table's separator colour, as thin as a list row's line on any screen:
+/// its height follows the screen it is on, known only once it is in a window.
+final class Hairline: UIView {
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = .separator
+        registerForTraitChanges([UITraitDisplayScale.self]) { (self: Self, _) in self.invalidateIntrinsicContentSize() }
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    override var intrinsicContentSize: CGSize {
+        CGSize(width: UIView.noIntrinsicMetric, height: 1 / max(traitCollection.displayScale, 1))
     }
 }

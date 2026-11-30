@@ -68,18 +68,20 @@ final class TypePickerViewController: UIViewController, UITableViewDataSource, U
         empty.numberOfLines = 0
         empty.textAlignment = .center
         empty.isHidden = true
-        let stack = UIStackView(arrangedSubviews: [search, table])
-        stack.axis = .vertical
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        empty.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(stack)
-        view.addSubview(empty)
+        // The list runs edge to edge, so its lines span the sheet; the search keeps its inset.
+        for v in [search, table, empty] as [UIView] {
+            v.translatesAutoresizingMaskIntoConstraints = false
+            view.addSubview(v)
+        }
         let guide = view.safeAreaLayoutGuide
         NSLayoutConstraint.activate([
-            stack.topAnchor.constraint(equalTo: guide.topAnchor),
-            stack.leadingAnchor.constraint(equalTo: guide.leadingAnchor, constant: DesignTokens.Space.s8),
-            stack.trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -DesignTokens.Space.s8),
-            stack.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
+            search.topAnchor.constraint(equalTo: guide.topAnchor),
+            search.leadingAnchor.constraint(equalTo: guide.leadingAnchor, constant: DesignTokens.Space.s8),
+            search.trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -DesignTokens.Space.s8),
+            table.topAnchor.constraint(equalTo: search.bottomAnchor),
+            table.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            table.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            table.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
             empty.topAnchor.constraint(equalTo: search.bottomAnchor, constant: DesignTokens.Space.s16),
             empty.leadingAnchor.constraint(equalTo: guide.leadingAnchor, constant: DesignTokens.Space.s16),
             empty.trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -DesignTokens.Space.s16),
@@ -111,6 +113,7 @@ final class TypePickerViewController: UIViewController, UITableViewDataSource, U
 
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let cell = tableView.dequeueReusableCell(withIdentifier: "type") ?? UITableViewCell(style: .default, reuseIdentifier: "type")
+        Controls.rowLine(cell)
         var content = UIListContentConfiguration.valueCell()
         if indexPath.row < result.shown.count {
             let option = result.shown[indexPath.row]

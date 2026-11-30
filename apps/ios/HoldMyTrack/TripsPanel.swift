@@ -359,7 +359,22 @@ final class TripsPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int { items.count }
 
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        switch items[indexPath.row] {
+        let cell = cell(items[indexPath.row], in: tableView, at: indexPath)
+        let next = items.indices.contains(indexPath.row + 1) ? Self.lineKind(items[indexPath.row + 1]) : nil
+        Controls.rowLine(cell, shown: TripLines.under(Self.lineKind(items[indexPath.row]), next: next))
+        return cell
+    }
+
+    private static func lineKind(_ item: Item) -> TripLines.Kind {
+        switch item {
+        case .folder: .folder
+        case .row: .row
+        default: .other
+        }
+    }
+
+    private func cell(_ item: Item, in tableView: UITableView, at indexPath: IndexPath) -> UITableViewCell {
+        switch item {
         case .row(let row, let tripID):
             let cell = tableView.dequeueReusableCell(withIdentifier: TrackRowCell.reuse, for: indexPath) as! TrackRowCell
             let id = row.track.id
