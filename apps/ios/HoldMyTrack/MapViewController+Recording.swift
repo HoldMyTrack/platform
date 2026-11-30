@@ -3,47 +3,81 @@ import HoldMyTrackCore
 import MapLibre
 import UIKit
 
-/// The recording on the map (apps/docs/SPEC.md FR-5.1): while one runs the map shows it and
-/// nothing else, Normal with the tracks hidden and the sheet, the toggle, Find my location and the
-/// export put away;
-/// its line and a dot at its latest fix are the app's own source and layers, drawn from the fixes
-/// the phone holds, since the server has never seen them. The camera flies to the first fix, then
-/// only pans, so a zoom picked meanwhile sticks.
+/// The recording on the map (apps/docs/SPEC.md FR-5.1): its line and a point at its latest fix
+/// fill the layers document's `live` group, drawn from the fixes the phone holds, since the server
+/// has never seen them. Everything else works as when not recording. On the Tracks tab the camera
+/// follows (FollowRules): it flies to the first fix, then only pans, so a zoom picked meanwhile
+/// sticks, until a drag, rotation, focus or the export frees it; Find my location follows again.
 extension MapViewController {
-    private static let recordingSource = "recording-live"
+    /// The document's `live` group's source (apps/web/src/map/liveGroup.ts).
+    private static let liveSource = "live-track"
 
     /// The recording's state and fixes, from RecordingController.
     func showRecording(active: Bool, points: [RecordedPoint]) {
         loadViewIfNeeded()
         if active != recordingLive {
             recordingLive = active
+            recordingFollowing = active && FollowRules.next(following: recordingFollowing, event: .started, onTracksTab: panelTab == .tracks)
             recordingFollowed = false
-            if active {
-                closeExport()
-                closeFogPlace()
-                closePrivateEditor()
-                spotViews.popup.close()
-                photoViews.popup.close()
-            }
-            // The track's photos step aside with the tracks (applyTabMode); Spots and paths stay,
-            // as on Android, being about where the recording goes.
             renderTopRow()
-            applyTabMode()
-            render()
-            renderPanel()
-            // The list didn't follow the camera while recording (MapChrome.listFollows): it asks
-            // about the view where the recording ended, as Android does.
-            if !active { followArea(always: true) }
+            renderFollow()
             if !active, !tourBlocked { onMapFreed?() }
         }
         drawRecording(points)
         followRecording()
     }
 
-    /// The camera on the latest fix: flown to at the first, panned after.
+    /// Whether the camera follows the recording now (FollowRules.follows).
+    var followsRecording: Bool {
+        FollowRules.follows(recording: recordingLive, following: recordingFollowing, onTracksTab: panelTab == .tracks)
+    }
+
+    /// event on the tab showing (FollowRules.next): Find my location shows it, following again
+    /// goes back to the latest fix, and once the camera is free the list asks about the view.
+    func followEvent(_ event: FollowRules.Event) {
+        let next = FollowRules.next(following: recordingFollowing, event: event, onTracksTab: panelTab == .tracks)
+        guard next != recordingFollowing else { return }
+        recordingFollowing = next
+        recordingFollowed = false
+        renderFollow()
+        followRecording()
+        if !next, panelTab == .tracks { followArea(always: true) }
+    }
+
+    /// The Tracks tab came back, or left: a camera following the recording returns to its latest fix.
+    func followTabChanged() {
+        recordingFollowed = false
+        renderFollow()
+        followRecording()
+    }
+
+    /// Find my location: the follow toggle on the Tracks tab while recording, filled while the
+    /// camera follows; the plain locate everywhere else.
+    func renderFollow() {
+        let toggle = FollowRules.locateIsToggle(recording: recordingLive, onTracksTab: panelTab == .tracks)
+        let on = toggle && recordingFollowing
+        locateButton.configuration?.image = UIImage(resource: on ? .locateFollowing : .locateFixed)
+        locateButton.accessibilityLabel = toggle
+            ? String(localized: "locate.follow", defaultValue: "Follow the recording", comment: "Find my location while recording: follow the recording again.")
+            : String(localized: "Find my location")
+        locateButton.accessibilityValue = toggle
+            ? (on ? String(localized: "locate.following", defaultValue: "Following", comment: "Find my location while recording: the camera follows the recording.")
+                : String(localized: "locate.free", defaultValue: "Not following", comment: "Find my location while recording: the camera doesn't follow the recording."))
+            : nil
+    }
+
+    /// A drag or rotation the user made frees the camera; a pinch keeps following (FollowRules.gestureFrees).
+    func followGesture(_ reason: MLNCameraChangeReason) {
+        guard FollowRules.gestureFrees(pan: reason.contains(.gesturePan), pinch: reason.contains(.gesturePinch), rotate: reason.contains(.gestureRotate)) else { return }
+        followEvent(.gesture)
+    }
+
+    /// The camera on the latest fix while it follows: flown to at the first, panned after.
     private func followRecording() {
-        guard recordingLive, let last = lastRecordingPoints.last else { return }
+        guard followsRecording, let last = lastRecordingPoints.last else { return }
         let at = CLLocationCoordinate2D(latitude: last.lat, longitude: last.lon)
+        // The recording's follow has the camera, not Find my location's.
+        if mapView.userTrackingMode != .none { mapView.setUserTrackingMode(.none, animated: false) }
         if recordingFollowed {
             mapView.setCenter(at, animated: true)
         } else {
@@ -60,58 +94,27 @@ extension MapViewController {
         Toast.show(text, action: action, over: tabs?.view ?? view, above: tabs?.tabBar)
     }
 
-    /// The source and layers, added on every style load and drawn from the fixes held.
+    /// A style just loaded: its `live` source starts empty, so the fixes held go on it.
     func addRecording(to style: MLNStyle) {
-        guard style.source(withIdentifier: Self.recordingSource) == nil else { return }
-        let source = MLNShapeSource(identifier: Self.recordingSource, shape: nil)
-        style.addSource(source)
-        // The tracks' own color, from the layers document; it's what the recording becomes.
-        let color = recordingColor()
-        let line = MLNLineStyleLayer(identifier: "recording-line", source: source)
-        line.predicate = NSPredicate(format: "role == 'line'")
-        line.lineColor = NSExpression(forConstantValue: color)
-        line.lineWidth = NSExpression(forConstantValue: 4)
-        line.lineCap = NSExpression(forConstantValue: "round")
-        line.lineJoin = NSExpression(forConstantValue: "round")
-        let dot = MLNCircleStyleLayer(identifier: "recording-position", source: source)
-        dot.predicate = NSPredicate(format: "role == 'position'")
-        dot.circleRadius = NSExpression(forConstantValue: 7)
-        dot.circleColor = NSExpression(forConstantValue: color)
-        dot.circleStrokeColor = NSExpression(forConstantValue: UIColor.white)
-        dot.circleStrokeWidth = NSExpression(forConstantValue: 2.5)
-        // Over everything, labels included: it's the one thing on the map that matters now.
-        style.addLayer(line)
-        style.addLayer(dot)
-        drawRecording(recordingPoints)
+        drawRecording(lastRecordingPoints)
     }
 
-    /// The fixes last drawn, for a style that loads mid-recording.
-    private var recordingPoints: [RecordedPoint] { recordingLive ? lastRecordingPoints : [] }
-
+    /// The line from two fixes on and a point at the latest, straight onto the source rather than
+    /// through MapState: a recording's points grow for hours, and the style's diff would compare
+    /// them all on every fix.
     private func drawRecording(_ points: [RecordedPoint]) {
         lastRecordingPoints = recordingLive ? points : []
-        guard let source = mapView.style?.source(withIdentifier: Self.recordingSource) as? MLNShapeSource else { return }
+        guard let source = mapView.style?.source(withIdentifier: Self.liveSource) as? MLNShapeSource else { return }
         var features: [MLNShape & MLNFeature] = []
         var coordinates = lastRecordingPoints.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon) }
         if coordinates.count >= 2 {
-            let line = MLNPolylineFeature(coordinates: &coordinates, count: UInt(coordinates.count))
-            line.attributes = ["role": "line"]
-            features.append(line)
+            features.append(MLNPolylineFeature(coordinates: &coordinates, count: UInt(coordinates.count)))
         }
         if let last = coordinates.last {
             let dot = MLNPointFeature()
             dot.coordinate = last
-            dot.attributes = ["role": "position"]
             features.append(dot)
         }
         source.shape = MLNShapeCollectionFeature(shapes: features)
-    }
-
-    /// The layers document's line color for the tracks, else the web's accent.
-    private func recordingColor() -> UIColor {
-        let layers = pair?.layers.groups.first { $0.id == "tracks" }?.layers ?? []
-        let text = layers.first { $0["id"]?.string == "tracks-line" }?["paint"]?["line-color"]?.string
-        guard let text, let c = CSSColor(text) else { return UIColor(red: 0xb0 / 255, green: 0x7e / 255, blue: 0x2e / 255, alpha: 1) }
-        return UIColor(red: c.red, green: c.green, blue: c.blue, alpha: c.alpha)
     }
 }

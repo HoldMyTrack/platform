@@ -96,6 +96,8 @@ extension MapViewController {
         // Once the sheet is up at half height, so the first framing clears it.
         if next == .sync { syncPanel?.start() }
         if next == .library { libraryPanel.start() }
+        // Following is the Tracks tab's: back there the camera returns to the recording.
+        followTabChanged()
     }
 
     private func open(_ trip: String) {
@@ -185,14 +187,14 @@ extension MapViewController {
         listError = nil
         session.panel.setTracks(next.map(\.summary))
         renderCap()
-        if MapChrome.flies(asked: session.consumeFly(), recording: recordingLive) {
+        if MapChrome.flies(asked: session.consumeFly(), following: followsRecording) {
             let hidden = session.panel.mapHidden
             if let box = MapFraming.union(FitBoxes.of(next.filter { !hidden.contains($0.id) })) { fit(box, animated: true) }
         }
         if let id = focusWhenListed, next.contains(where: { $0.id == id }) {
             focusWhenListed = nil
             session.panel.focus(id)
-            if MapChrome.flies(asked: true, recording: recordingLive) { fly([id]) }
+            fly([id])
         }
         panelChanged()
         if change.finished { reprocessFinished(change.landed.union(change.left)) }
@@ -301,10 +303,9 @@ extension MapViewController {
         libraryPanel.content.isHidden = panelTab != .library
         syncPanel?.content.isHidden = panelTab != .sync
         let onLibrary = panelTab == .library || panelTab == .sync
-        notices.aside = MapChrome.areaNoticesShown(recording: recordingLive, onLibrary: onLibrary) ? [] : [Notice.empty.rawValue, Notice.capped.rawValue]
+        notices.aside = MapChrome.areaNoticesShown(onLibrary: onLibrary) ? [] : [Notice.empty.rawValue, Notice.capped.rawValue]
         // Normal mode only (apps/docs/SPEC.md FR-2.7).
-        sheet.isHidden = !MapChrome.sheetShown(normal: state.mode == .normal, recording: recordingLive, onLibrary: onLibrary,
-                                               editing: editWindow != nil || privateLocations.open)
+        sheet.isHidden = !MapChrome.sheetShown(normal: state.mode == .normal, editing: editWindow != nil || privateLocations.open)
         sheet.setNeedsLayout()
         // The map's credit sits above the sheet (placeAttribution), and the row's controls follow it.
         view.setNeedsLayout()
@@ -437,6 +438,8 @@ extension MapViewController {
     /// The camera onto ids' tracks, leaving out what the map doesn't draw. It starts from the
     /// Tracks tab's rows or list (View on map moves there first), so the Tracks filters apply.
     func fly(_ ids: [String]) {
+        // A focused or checked track is flown to, which ends following the recording.
+        followEvent(.focused)
         let hidden = session.panel.mapHidden
         let wanted = Set(ids)
         let boxes = FitBoxes.selection(tracks.filter { wanted.contains($0.id) && !hidden.contains($0.id) })

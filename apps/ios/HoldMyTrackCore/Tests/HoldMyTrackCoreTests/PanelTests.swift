@@ -222,8 +222,8 @@ struct MapHiddenTests {
 struct TabModeTests {
     @Test func tripsShowNormalWithNoToggleAndTheTracksTabGetsItsPickBack() {
         #expect(TabMode.shown(picked: .fog, onTracksTab: false) == .normal)
-        #expect(!MapChrome.modeBarShown(recording: false, editOpen: false, onTracksTab: false))
+        #expect(!MapChrome.modeBarShown(editOpen: false, onTracksTab: false))
         #expect(TabMode.shown(picked: .fog, onTracksTab: true) == .fog)
-        #expect(MapChrome.modeBarShown(recording: false, editOpen: false, onTracksTab: true))
+        #expect(MapChrome.modeBarShown(editOpen: false, onTracksTab: true))
     }
 }

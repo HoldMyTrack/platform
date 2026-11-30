@@ -139,9 +139,11 @@ final class MapViewController: UIViewController, @preconcurrency MLNMapViewDeleg
     var onMapFreed: (() -> Void)?
     /// Whether the account has any track, as the first framing found; nil until then.
     var hasTracks: Bool?
-    /// A recording runs: the map shows only it (MapViewController+Recording).
+    /// A recording runs (MapViewController+Recording).
     var recordingLive = false
-    /// Whether the camera has flown to this recording's first fix; later fixes only pan.
+    /// Whether the camera follows the recording on the Tracks tab (FollowRules), kept while another tab shows.
+    var recordingFollowing = false
+    /// Whether the camera has flown to the latest fix since it last followed; later fixes only pan.
     var recordingFollowed = false
     var lastRecordingPoints: [RecordedPoint] = []
     /// Counts the tour's camera moves, so a move's end only continues the latest (MapViewController+Tour).
@@ -356,6 +358,7 @@ final class MapViewController: UIViewController, @preconcurrency MLNMapViewDeleg
     func mapView(_ mapView: MLNMapView, regionWillChangeWith reason: MLNCameraChangeReason, animated: Bool) {
         let gestures: MLNCameraChangeReason = [.gesturePan, .gesturePinch, .gestureRotate, .gestureZoomIn, .gestureZoomOut, .gestureOneFingerZoom, .gestureTilt]
         if !reason.isDisjoint(with: gestures) { cameraMoves += 1 }
+        followGesture(reason)
     }
 
     func mapView(_ mapView: MLNMapView, regionDidChangeAnimated animated: Bool) {
@@ -411,14 +414,13 @@ final class MapViewController: UIViewController, @preconcurrency MLNMapViewDeleg
         let onTracks = panelTab == .tracks
         // The editor is the Tracks tab's, in Normal.
         if !onTracks || pickedMode != .normal { closePrivateEditor() }
-        let shown = TabMode.shown(picked: pickedMode, onTracksTab: onTracks, recording: recordingLive)
+        let shown = TabMode.shown(picked: pickedMode, onTracksTab: onTracks)
         modes.select(pickedMode)
         renderTopRow()
         renderLevel()
-        // The account's tracks step aside for a recording and for the Sync tab's own lines, and
-        // their photos with them.
-        let hidden = TabMode.hiddenGroups(recording: recordingLive, syncing: panelTab == .sync, editingRoute: routeEdit.shape != nil)
-        photoViews.markers.isHidden = recordingLive || panelTab == .sync
+        // The account's tracks step aside for the Sync tab's own lines, and their photos with them.
+        let hidden = TabMode.hiddenGroups(syncing: panelTab == .sync, editingRoute: routeEdit.shape != nil)
+        photoViews.markers.isHidden = panelTab == .sync
         if photoViews.markers.isHidden { photoViews.popup.close() }
         let asideChanged = hidden != state.hiddenGroups
         state.hiddenGroups = hidden
@@ -653,14 +655,18 @@ final class MapViewController: UIViewController, @preconcurrency MLNMapViewDeleg
         modes.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         recordingCard.onStop = { [weak self] in self?.onStopAsked?() }
 
-        locateButton.addAction(UIAction { [weak self] _ in self?.locate() }, for: .primaryActionTriggered)
+        locateButton.addAction(UIAction { [weak self] _ in
+            guard let self else { return }
+            if FollowRules.locateIsToggle(recording: self.recordingLive, onTracksTab: self.panelTab == .tracks) { return self.followEvent(.locate) }
+            self.locate()
+        }, for: .primaryActionTriggered)
         layersButton.addAction(UIAction { [weak self] _ in self?.layersMenu.open() }, for: .primaryActionTriggered)
         placesButton.addAction(UIAction { [weak self] _ in self?.placesMenu.open() }, for: .primaryActionTriggered)
         updateRailMenus()
 
-        modesSpacer.isHidden = true
+        // Room after the toggle, or the row's while it's empty.
         modesSpacer.isUserInteractionEnabled = false
-        for v in [modes, recordingCard, modesSpacer] { modesRow.addArrangedSubview(v) }
+        for v in [modes, modesSpacer] { modesRow.addArrangedSubview(v) }
         modesRow.alignment = .center
         let inArea = PassThroughStackView(arrangedSubviews: [spotViews.inArea])
         inArea.axis = .vertical
@@ -670,8 +676,8 @@ final class MapViewController: UIViewController, @preconcurrency MLNMapViewDeleg
             self?.closeFogPlace()
             self?.capturing.start(spot)
         }
-        // The toggle and Show in this area at the start, the rail at the end.
-        let start = PassThroughStackView(arrangedSubviews: [modesRow, inArea])
+        // The toggle, the recording's status and Show in this area at the start, the rail at the end.
+        let start = PassThroughStackView(arrangedSubviews: [modesRow, recordingCard, inArea])
         start.axis = .vertical
         start.spacing = DesignTokens.Space.s8
         rail.layOut(landscape: view.bounds.width > view.bounds.height)

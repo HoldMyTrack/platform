@@ -209,6 +209,7 @@ The web's tour (`docs/SPEC.md` FR-4.14) over the app's own screens, with its sta
 - Its steps: the Tracks sheet, Dates, Trips, Layers, Places, export, Fog of War, Record (FR-5.1), Sync (FR-3.5), and Take a tour on the You tab, which starts it again. Fog's last step opens its level menu. Each step opens the tab, sheet or menu it explains; the user's tab, mode and sheet come back when it ends.
 - In a demo session Fog takes a step per level, from exact coverage out to countries, with the camera over the demo's history, and the camera comes back when the tour ends.
 - What has been shown is kept by the phone, not the account.
+- It doesn't start while a recording runs, whose camera it would fight.
 
 ## 5. FR-3 — Sync and Imports
 

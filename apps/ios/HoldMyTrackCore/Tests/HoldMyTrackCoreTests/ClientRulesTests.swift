@@ -154,7 +154,7 @@ let rules: [String: @Sendable (RuleJSON) throws -> RuleJSON] = [
         return .array(writes.map { ["id": .string($0.id), "trackType": .string($0.trackType), "name": .string($0.name), "description": .string($0.description)] })
     },
     "openingMove": { input in
-        .string(OpeningView.move(found: input["found"].bool!, recording: input["recording"].bool!, tripOpen: input["tripOpen"].bool!,
+        .string(OpeningView.move(found: input["found"].bool!, following: input["following"].bool!, tripOpen: input["tripOpen"].bool!,
                                  flightAsked: input["flightAsked"].bool!, moved: input["moved"].bool!).rawValue)
     },
     "tripListAnswer": { input in

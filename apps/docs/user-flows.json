@@ -161,7 +161,7 @@
        {"id": "stop-outside-app", "title": "Stop from outside the app asks first",
         "android": ["MapFlowsTest.i_theNotificationsStopAsksFirst"], "ios": ["RecordingTests.testTheLiveActivitysStopAsksFirst"]},
        {"id": "follow-and-free", "title": "While recording the camera follows on Tracks until dragged, and Find my location follows again", "states": ["recording"],
-        "android": ["MapFlowsTest.j_theCameraFollowsARecordingUntilDragged"], "ios": null}
+        "android": ["MapFlowsTest.j_theCameraFollowsARecordingUntilDragged"], "ios": ["RecordingTests.testTheCameraFollowsARecordingUntilDragged"]}
      ]}
   ]
 }

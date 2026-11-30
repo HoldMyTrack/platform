@@ -35,13 +35,8 @@ struct EditSheetTests {
     }
 
     @Test func theTracksSheetHidesWhileAnEditorIsOpen() {
-        #expect(MapChrome.sheetShown(normal: true, recording: false, onLibrary: false, editing: false))
-        #expect(!MapChrome.sheetShown(normal: true, recording: false, onLibrary: false, editing: true))
-        #expect(!MapChrome.sheetShown(normal: false, recording: false, onLibrary: false, editing: false))
-    }
-
-    @Test func whileRecordingOnlyLibraryAndSyncKeepTheSheet() {
-        #expect(!MapChrome.sheetShown(normal: true, recording: true, onLibrary: false, editing: false))
-        #expect(MapChrome.sheetShown(normal: true, recording: true, onLibrary: true, editing: false))
+        #expect(MapChrome.sheetShown(normal: true, editing: false))
+        #expect(!MapChrome.sheetShown(normal: true, editing: true))
+        #expect(!MapChrome.sheetShown(normal: false, editing: false))
     }
 }

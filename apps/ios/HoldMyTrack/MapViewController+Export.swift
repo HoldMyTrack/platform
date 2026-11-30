@@ -17,7 +17,8 @@ extension MapViewController {
     var exportOpen: Bool { export.view != nil }
 
     func openExport() {
-        guard export.view == nil, pair != nil, !tourBlocked else { return }
+        guard export.view == nil, pair != nil, !editOpen, !privateLocations.open else { return }
+        followEvent(.export)
         closeFogPlace()
         spotViews.popup.close()
         photoViews.popup.close()

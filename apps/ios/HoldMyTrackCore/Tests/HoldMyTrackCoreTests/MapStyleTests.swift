@@ -189,13 +189,13 @@ struct MapStyleTests {
         #expect(document.levels[1] == FogLevels.Level(level: "region", from: 4, below: 8, layers: ["region-fog-fill"], word: "state"))
     }
 
-    @Test func aRecordingKeepsTheCameraFromAskedFlights() {
-        #expect(MapChrome.flies(asked: true, recording: false))
-        #expect(!MapChrome.flies(asked: true, recording: true))
-        #expect(!MapChrome.flies(asked: false, recording: false))
-        #expect(MapChrome.listFollows(appFlight: false, recording: false))
-        #expect(!MapChrome.listFollows(appFlight: true, recording: false))
-        #expect(!MapChrome.listFollows(appFlight: false, recording: true))
+    @Test func aFollowedRecordingKeepsTheCameraFromAskedFlights() {
+        #expect(MapChrome.flies(asked: true, following: false))
+        #expect(!MapChrome.flies(asked: true, following: true))
+        #expect(!MapChrome.flies(asked: false, following: false))
+        #expect(MapChrome.listFollows(appFlight: false, following: false))
+        #expect(!MapChrome.listFollows(appFlight: true, following: false))
+        #expect(!MapChrome.listFollows(appFlight: false, following: true))
     }
 
     @Test func theEmptyNoticeShowsForARealAccountWithNothingOnTheMapUntilClosed() {
@@ -205,10 +205,9 @@ struct MapStyleTests {
         #expect(!MapChrome.emptyNoticeShown(empty: false, demo: false, closed: false))
     }
 
-    @Test func theAreasNoticesStepAsideWhileRecordingAndOnTheSyncTab() {
-        #expect(MapChrome.areaNoticesShown(recording: false, onLibrary: false))
-        #expect(!MapChrome.areaNoticesShown(recording: true, onLibrary: false))
-        #expect(!MapChrome.areaNoticesShown(recording: false, onLibrary: true))
+    @Test func theAreasNoticesStepAsideOnLibraryAndItsSync() {
+        #expect(MapChrome.areaNoticesShown(onLibrary: false))
+        #expect(!MapChrome.areaNoticesShown(onLibrary: true))
     }
 
     @Test func aLockedLevelDrawsAtEveryZoomAndTheOthersAtNone() throws {
@@ -274,10 +273,9 @@ struct MapStyleTests {
     }
 
     @Test func theTopRowHoldsTheToggleOrTheRecording() {
-        #expect(MapChrome.modeBarShown(recording: false, editOpen: false, onTracksTab: true))
-        #expect(!MapChrome.modeBarShown(recording: true, editOpen: false, onTracksTab: true))
-        #expect(!MapChrome.modeBarShown(recording: false, editOpen: true, onTracksTab: true))
-        #expect(!MapChrome.modeBarShown(recording: false, editOpen: false, onTracksTab: false))
+        #expect(MapChrome.modeBarShown(editOpen: false, onTracksTab: true))
+        #expect(!MapChrome.modeBarShown(editOpen: true, onTracksTab: true))
+        #expect(!MapChrome.modeBarShown(editOpen: false, onTracksTab: false))
     }
 
     @Test func theRailStepsAsideForAnEditor() {

@@ -137,14 +137,46 @@ struct RecordingTests {
         #expect(r.state == .recording && r.moving(at: t0.addingTimeInterval(10)) == 10)
     }
 
-    @Test func aRecordingShowsOnlyItselfInNormal() {
-        #expect(TabMode.shown(picked: .fog, onTracksTab: true, recording: true) == .normal)
-        #expect(!MapChrome.modeBarShown(recording: true, editOpen: false, onTracksTab: true))
-        #expect(TabMode.hiddenGroups(recording: true) == ["tracks", "route-bands"])
-        #expect(TabMode.hiddenGroups(recording: false).isEmpty)
-        #expect(TabMode.hiddenGroups(recording: false, editingRoute: true) == [Spots.group], "the places step aside for the route editor")
-        #expect(TabMode.hiddenGroups(recording: false, syncing: true) == ["tracks", "route-bands"], "the Sync tab's lines stand alone")
+    @Test func theTracksTabKeepsItsPickAndTheSyncTabHidesTheTracks() {
+        #expect(TabMode.hiddenGroups().isEmpty)
+        #expect(TabMode.hiddenGroups(editingRoute: true) == [Spots.group], "the places step aside for the route editor")
+        #expect(TabMode.hiddenGroups(syncing: true) == ["tracks", "route-bands"], "the Sync tab's lines stand alone")
         #expect(TabMode.shown(picked: .fog, onTracksTab: true) == .fog)
+        #expect(TabMode.shown(picked: .fog, onTracksTab: false) == .normal)
+    }
+
+    @Test func aRecordingStartingFollowsWhicheverTabShows() {
+        for onTracks in [true, false] { #expect(FollowRules.next(following: false, event: .started, onTracksTab: onTracks)) }
+    }
+
+    @Test func onTracksAGestureAFocusOrExportFreesAndFindMyLocationFollowsAgain() {
+        for event: FollowRules.Event in [.gesture, .focused, .export] { #expect(!FollowRules.next(following: true, event: event, onTracksTab: true)) }
+        #expect(FollowRules.next(following: false, event: .locate, onTracksTab: true))
+    }
+
+    @Test func anotherTabLeavesTheChoiceForTheWayBackToTracks() {
+        for event: FollowRules.Event in [.gesture, .focused, .export, .locate] {
+            #expect(FollowRules.next(following: true, event: event, onTracksTab: false))
+            #expect(!FollowRules.next(following: false, event: event, onTracksTab: false))
+        }
+    }
+
+    @Test func theCameraFollowsOnlyOnTracksWhileRecordingAndFollowing() {
+        #expect(FollowRules.follows(recording: true, following: true, onTracksTab: true))
+        #expect(!FollowRules.follows(recording: true, following: false, onTracksTab: true))
+        #expect(!FollowRules.follows(recording: false, following: true, onTracksTab: true))
+        #expect(!FollowRules.follows(recording: true, following: true, onTracksTab: false))
+        #expect(FollowRules.locateIsToggle(recording: true, onTracksTab: true))
+        #expect(!FollowRules.locateIsToggle(recording: false, onTracksTab: true))
+        #expect(!FollowRules.locateIsToggle(recording: true, onTracksTab: false))
+    }
+
+    @Test func aDragOrARotationFreesAndAPinchOrATiltDoesNot() {
+        #expect(FollowRules.gestureFrees(pan: true, pinch: false, rotate: false))
+        #expect(FollowRules.gestureFrees(pan: false, pinch: false, rotate: true))
+        #expect(!FollowRules.gestureFrees(pan: true, pinch: true, rotate: false), "a pinch's drift")
+        #expect(!FollowRules.gestureFrees(pan: false, pinch: true, rotate: false))
+        #expect(!FollowRules.gestureFrees(pan: false, pinch: false, rotate: false), "a tilt")
     }
 
     @Test func eachAccountKeepsItsOwnRecordings() throws {
