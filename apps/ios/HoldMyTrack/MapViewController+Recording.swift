@@ -7,7 +7,8 @@ import UIKit
 /// fill the layers document's `live` group, drawn from the fixes the phone holds, since the server
 /// has never seen them. Everything else works as when not recording. On the Tracks tab the camera
 /// follows (FollowRules): it flies to the first fix, then only pans, so a zoom picked meanwhile
-/// sticks, until a drag, rotation, focus or the export frees it; Find my location follows again.
+/// sticks, until a drag, rotation, a flight for the user or the export frees it; Find my location
+/// follows again.
 extension MapViewController {
     /// The document's `live` group's source (apps/web/src/map/liveGroup.ts).
     private static let liveSource = "live-track"
@@ -16,11 +17,14 @@ extension MapViewController {
     func showRecording(active: Bool, points: [RecordedPoint]) {
         loadViewIfNeeded()
         if active != recordingLive {
+            // While the camera followed, the list didn't follow it (MapChrome.listFollows).
+            let wasFollowing = followsRecording
             recordingLive = active
             recordingFollowing = active && FollowRules.next(following: recordingFollowing, event: .started, onTracksTab: panelTab == .tracks)
             recordingFollowed = false
             renderTopRow()
             renderFollow()
+            if wasFollowing, !active { followArea(always: true) }
             if !active, !tourBlocked { onMapFreed?() }
         }
         drawRecording(points)
@@ -32,11 +36,12 @@ extension MapViewController {
         FollowRules.follows(recording: recordingLive, following: recordingFollowing, onTracksTab: panelTab == .tracks)
     }
 
-    /// event on the tab showing (FollowRules.next): Find my location shows it, following again
-    /// goes back to the latest fix, and once the camera is free the list asks about the view.
+    /// event on the tab showing (FollowRules.next): Find my location shows it, following again,
+    /// or Find my location while it follows, goes back to the latest fix, and once the camera is
+    /// free the list asks about the view.
     func followEvent(_ event: FollowRules.Event) {
         let next = FollowRules.next(following: recordingFollowing, event: event, onTracksTab: panelTab == .tracks)
-        guard next != recordingFollowing else { return }
+        guard next != recordingFollowing || event == .locate else { return }
         recordingFollowing = next
         recordingFollowed = false
         renderFollow()

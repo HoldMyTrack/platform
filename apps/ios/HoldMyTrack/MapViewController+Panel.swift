@@ -438,8 +438,6 @@ extension MapViewController {
     /// The camera onto ids' tracks, leaving out what the map doesn't draw. It starts from the
     /// Tracks tab's rows or list (View on map moves there first), so the Tracks filters apply.
     func fly(_ ids: [String]) {
-        // A focused or checked track is flown to, which ends following the recording.
-        followEvent(.focused)
         let hidden = session.panel.mapHidden
         let wanted = Set(ids)
         let boxes = FitBoxes.selection(tracks.filter { wanted.contains($0.id) && !hidden.contains($0.id) })

@@ -277,6 +277,8 @@ class MapFragment : Fragment(R.layout.fragment_map) {
      */
     fun editPrivateLocation(id: String) {
         val edit = views?.edit ?: return
+        // The editor brings its place into view, which ends following a recording.
+        recording.onEvent(FollowRules.Event.FLOWN)
         if (pickedMode != MapMode.NORMAL) pickMode(MapMode.NORMAL)
         edit.privacy.start(id)
         edit.privacy.onStyleReady()
@@ -432,11 +434,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
             sheet,
             panelState,
             onMapChanged = ::applyTrackFilter,
-            onFly = {
-                // A focused or checked track is flown to, which ends following the recording.
-                recording.onEvent(FollowRules.Event.FOCUSED)
-                views?.camera?.flyTo(it)
-            },
+            onFly = { views?.camera?.flyTo(it) },
             onEdit = ::openEditWindow,
             onDeleted = { views?.refresh?.afterDelete(it) },
             onTabChanged = { tab ->
@@ -479,7 +477,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
             libraryTab = libraryTab,
             download = trackDownload,
         )
-        val camera = CameraFramer(view, panel, map = { map }, following = { recording.follows }, tripOpen = { tripId != null }, emptyShown = { views?.notices?.shown == MapNotice.EMPTY }, sheetTop = { views?.area?.datesSheetTop() }, onEmpty = ::onEmptyChecked)
+        val camera = CameraFramer(view, panel, map = { map }, following = { recording.follows }, tripOpen = { tripId != null }, emptyShown = { views?.notices?.shown == MapNotice.EMPTY }, sheetTop = { views?.area?.datesSheetTop() }, onEmpty = ::onEmptyChecked, onFlight = { recording.onEvent(FollowRules.Event.FLOWN) })
         val area = AreaController(
             this,
             sheet,
@@ -634,9 +632,20 @@ class MapFragment : Fragment(R.layout.fragment_map) {
             style = loaded
             views?.notices?.hide(MapNotice.MAP_FAILED)
             layers.onStyleLoaded(loaded)
+            attachLive()
             syncSession()
             recording.render()
         }
+    }
+
+    /** The recording's group before the session allows the rest ([MapOverlays.attachLive]),
+     *  with the recording so far on it. */
+    private fun attachLive() {
+        val loaded = style ?: return
+        val doc = layersDoc ?: return
+        if (overlaysAttached) return
+        MapOverlays.attachLive(loaded, doc)
+        recording.render()
     }
 
     /** Asks for the layers document again: at style load, and when the account's tile version
@@ -662,7 +671,12 @@ class MapFragment : Fragment(R.layout.fragment_map) {
             }
             return
         }
-        if (overlaysAttached) MapLayers.replace(loaded, doc) else syncSession()
+        if (overlaysAttached) {
+            MapLayers.replace(loaded, doc)
+        } else {
+            attachLive()
+            syncSession()
+        }
     }
 
     /** A new intent to the host (`MainActivity.onNewIntent`): the notification's Stop, or the
@@ -1107,7 +1121,5 @@ class MapFragment : Fragment(R.layout.fragment_map) {
 
         private const val STATE_MODE = "mode"
         private const val STATE_FRAMED = "framed"
-
-        /** What the export leaves out, as on the web: the places. */
     }
 }

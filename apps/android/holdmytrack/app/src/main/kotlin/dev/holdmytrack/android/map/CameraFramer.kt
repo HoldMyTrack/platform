@@ -30,6 +30,8 @@ class CameraFramer(
     private val sheetTop: () -> Int?,
     /** What [open] found: whether the account has no track yet. */
     private val onEmpty: (Boolean) -> Unit,
+    /** [flyTo] moves the camera for the user, which ends following a recording. */
+    private val onFlight: () -> Unit,
 ) {
     private val root: View = view.findViewById(R.id.map_root)
     private val topBar: View = view.findViewById(R.id.top_bar)
@@ -187,6 +189,7 @@ class CameraFramer(
             minSpanPx = (MIN_SPAN_DP * density).toInt(),
         )
         val fitted = instance.getCameraForLatLngBounds(bounds, padding) ?: return
+        onFlight()
         val target = CameraPosition.Builder(fitted)
             .zoom(minOf(fitted.zoom, maxZoom))
             .build()

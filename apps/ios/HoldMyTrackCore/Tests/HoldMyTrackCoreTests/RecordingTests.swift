@@ -149,13 +149,13 @@ struct RecordingTests {
         for onTracks in [true, false] { #expect(FollowRules.next(following: false, event: .started, onTracksTab: onTracks)) }
     }
 
-    @Test func onTracksAGestureAFocusOrExportFreesAndFindMyLocationFollowsAgain() {
-        for event: FollowRules.Event in [.gesture, .focused, .export] { #expect(!FollowRules.next(following: true, event: event, onTracksTab: true)) }
+    @Test func onTracksAGestureAFlightOrExportFreesAndFindMyLocationFollowsAgain() {
+        for event: FollowRules.Event in [.gesture, .flown, .export] { #expect(!FollowRules.next(following: true, event: event, onTracksTab: true)) }
         #expect(FollowRules.next(following: false, event: .locate, onTracksTab: true))
     }
 
     @Test func anotherTabLeavesTheChoiceForTheWayBackToTracks() {
-        for event: FollowRules.Event in [.gesture, .focused, .export, .locate] {
+        for event: FollowRules.Event in [.gesture, .flown, .export, .locate] {
             #expect(FollowRules.next(following: true, event: event, onTracksTab: false))
             #expect(!FollowRules.next(following: false, event: event, onTracksTab: false))
         }

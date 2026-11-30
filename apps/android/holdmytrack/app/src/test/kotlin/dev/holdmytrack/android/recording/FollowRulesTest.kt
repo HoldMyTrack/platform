@@ -16,15 +16,15 @@ class FollowRulesTest {
     }
 
     @Test
-    fun `on Tracks a gesture, a focus or Export frees the camera, and Find my location follows again`() {
-        for (event in listOf(Event.GESTURE, Event.FOCUSED, Event.EXPORT)) assertFalse(FollowRules.next(true, event, PanelTab.TRACKS))
+    fun `on Tracks a gesture, a flight or Export frees the camera, and Find my location follows again`() {
+        for (event in listOf(Event.GESTURE, Event.FLOWN, Event.EXPORT)) assertFalse(FollowRules.next(true, event, PanelTab.TRACKS))
         assertTrue(FollowRules.next(false, Event.LOCATE, PanelTab.TRACKS))
     }
 
     @Test
     fun `another tab leaves the choice for the way back to Tracks`() {
         for (tab in listOf(PanelTab.TRIPS, PanelTab.LIBRARY, PanelTab.SYNC)) {
-            for (event in listOf(Event.GESTURE, Event.FOCUSED, Event.EXPORT, Event.LOCATE)) {
+            for (event in listOf(Event.GESTURE, Event.FLOWN, Event.EXPORT, Event.LOCATE)) {
                 assertTrue(FollowRules.next(true, event, tab))
                 assertFalse(FollowRules.next(false, event, tab))
             }

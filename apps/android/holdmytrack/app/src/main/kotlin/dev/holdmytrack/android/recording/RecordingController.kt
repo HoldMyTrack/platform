@@ -217,9 +217,10 @@ class RecordingController(
         if (active != wasActive) {
             wasActive = active
             following = active && (restoredFollowing ?: FollowRules.next(following, FollowRules.Event.STARTED, tab()))
-            restoredFollowing = null
             flown = false
         }
+        // Once bound, the recording a recreation saved has shown or is gone: a later start follows.
+        if (recorder != null) restoredFollowing = null
         val points = if (active) recorder?.points().orEmpty() else emptyList()
         renderStatus(state, hasFix = points.isNotEmpty())
         onChanged(active, points)
@@ -229,11 +230,11 @@ class RecordingController(
     /** Whether the camera follows now ([FollowRules.follows]). */
     val follows: Boolean get() = FollowRules.follows(isRecording, following, tab())
 
-    /** [event] on the tab showing ([FollowRules.next]): the chrome follows, and following again
-     *  goes back to the latest position. */
+    /** [event] on the tab showing ([FollowRules.next]): the chrome follows, and following again,
+     *  or Find my location while it follows, goes back to the latest position. */
     fun onEvent(event: FollowRules.Event) {
         val next = FollowRules.next(following, event, tab())
-        if (next == following) return
+        if (next == following && event != FollowRules.Event.LOCATE) return
         following = next
         flown = false
         render()

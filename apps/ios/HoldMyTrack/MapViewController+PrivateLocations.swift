@@ -22,6 +22,8 @@ extension MapViewController {
     func editPrivateLocation(_ id: String?) {
         loadViewIfNeeded()
         guard !account.isDemo else { return }
+        // The editor brings its place into view, which ends following a recording.
+        followEvent(.flown)
         if pickedMode != .normal { pickMode(.normal) }
         closeFogPlace()
         spotViews.popup.close()

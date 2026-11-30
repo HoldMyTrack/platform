@@ -1,0 +1,18 @@
+{
+  "rule": "recordingFollow",
+  "clients": ["android", "ios"],
+  "description": "Whether the camera follows a recording (apps/docs/SPEC.md FR-5.1) after an event on the tab showing, whether it moves to each new position then, and whether Find my location is the follow toggle. A start follows on any tab; on Tracks a drag or rotation, a flight the app makes for the user and the export free the camera, and Find my location follows again, centring even when it already follows; another tab leaves the choice for the way back to Tracks.",
+  "cases": [
+    { "name": "a start on Tracks follows", "input": { "recording": true, "following": false, "event": "started", "tab": "tracks" }, "expected": { "following": true, "follows": true, "locateIsToggle": true } },
+    { "name": "a start on Trips follows once back on Tracks", "input": { "recording": true, "following": false, "event": "started", "tab": "trips" }, "expected": { "following": true, "follows": false, "locateIsToggle": false } },
+    { "name": "a drag on Tracks frees", "input": { "recording": true, "following": true, "event": "gesture", "tab": "tracks" }, "expected": { "following": false, "follows": false, "locateIsToggle": true } },
+    { "name": "a flight on Tracks frees", "input": { "recording": true, "following": true, "event": "flown", "tab": "tracks" }, "expected": { "following": false, "follows": false, "locateIsToggle": true } },
+    { "name": "the export on Tracks frees", "input": { "recording": true, "following": true, "event": "export", "tab": "tracks" }, "expected": { "following": false, "follows": false, "locateIsToggle": true } },
+    { "name": "Find my location on Tracks follows again", "input": { "recording": true, "following": false, "event": "locate", "tab": "tracks" }, "expected": { "following": true, "follows": true, "locateIsToggle": true } },
+    { "name": "Find my location on Tracks while following keeps following", "input": { "recording": true, "following": true, "event": "locate", "tab": "tracks" }, "expected": { "following": true, "follows": true, "locateIsToggle": true } },
+    { "name": "a drag on Trips leaves following for Tracks", "input": { "recording": true, "following": true, "event": "gesture", "tab": "trips" }, "expected": { "following": true, "follows": false, "locateIsToggle": false } },
+    { "name": "a flight on Library leaves a free camera free", "input": { "recording": true, "following": false, "event": "flown", "tab": "library" }, "expected": { "following": false, "follows": false, "locateIsToggle": false } },
+    { "name": "the export on Sync leaves following for Tracks", "input": { "recording": true, "following": true, "event": "export", "tab": "sync" }, "expected": { "following": true, "follows": false, "locateIsToggle": false } },
+    { "name": "nothing follows with no recording", "input": { "recording": false, "following": true, "event": "gesture", "tab": "trips" }, "expected": { "following": true, "follows": false, "locateIsToggle": false } }
+  ]
+}

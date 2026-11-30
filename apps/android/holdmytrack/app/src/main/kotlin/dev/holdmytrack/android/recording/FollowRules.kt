@@ -16,8 +16,9 @@ object FollowRules {
         /** A drag or rotation of the map ([gestureFrees]). */
         GESTURE,
 
-        /** A track focused, from the list, the map or Library. */
-        FOCUSED,
+        /** The app flew the camera for the user: a track focused or checked, a Spot or photos
+         *  framed, an editor opened on its place. */
+        FLOWN,
 
         /** The image export opened. */
         EXPORT,
@@ -26,7 +27,7 @@ object FollowRules {
         LOCATE,
     }
 
-    /** Following after [event] on [tab]: a start follows on any tab; on Tracks, Find my location
+    /** Following after [event] on [tab] (`testdata/client-rules/recording-follow.json`): a start follows on any tab; on Tracks, Find my location
      *  follows again and the rest free the camera; on another tab nothing else changes it. */
     fun next(following: Boolean, event: Event, tab: PanelTab): Boolean = when {
         event == Event.STARTED -> true

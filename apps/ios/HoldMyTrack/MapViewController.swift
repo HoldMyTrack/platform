@@ -441,6 +441,8 @@ final class MapViewController: UIViewController, @preconcurrency MLNMapViewDeleg
 
     /// The camera on box, clear of the controls over the map, at most maxZoom.
     func fit(_ box: [Double], animated: Bool, maxZoom: Double = MapFraming.maxZoom, completion: (() -> Void)? = nil) {
+        // A move for the user, which ends following a recording.
+        followEvent(.flown)
         let bounds = MLNCoordinateBounds(sw: CLLocationCoordinate2D(latitude: box[1], longitude: box[0]),
                                          ne: CLLocationCoordinate2D(latitude: box[3], longitude: box[2]))
         // The Edit sheet stands where the Tracks sheet was while it's up, and the tab bar covers

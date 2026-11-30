@@ -3,20 +3,21 @@
 /// recording and leaves the choice as it was for the way back.
 public enum FollowRules {
     /// What starts or ends following.
-    public enum Event: Sendable {
+    public enum Event: String, Sendable {
         /// A recording started, or one left unfinished resumed.
         case started
         /// A drag or rotation of the map (gestureFrees).
         case gesture
-        /// A track focused or checked, and flown to.
-        case focused
+        /// The app flew the camera for the user: a track focused or checked, a Spot or photos
+        /// framed, an editor opened on its place.
+        case flown
         /// The image export opened.
         case export
         /// Find my location, while it's the follow toggle (locateIsToggle).
         case locate
     }
 
-    /// Following after event: a start follows on any tab; on Tracks, Find my location follows
+    /// Following after event (testdata/client-rules/recording-follow.json): a start follows on any tab; on Tracks, Find my location follows
     /// again and the rest free the camera; on another tab nothing else changes it.
     public static func next(following: Bool, event: Event, onTracksTab: Bool) -> Bool {
         if event == .started { return true }

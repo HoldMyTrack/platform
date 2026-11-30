@@ -90,9 +90,10 @@ object MapOverlays {
 
     /** The recording under way, the document's `live` group (`apps/web/src/map/liveGroup.ts`). */
     private const val LIVE_SOURCE_ID = "live-track"
+    private const val LIVE_GROUP = "live"
 
     /** Groups the image export leaves out (`apps/docs/SPEC.md` FR-2.11): Spots, as on the web, and the recording. */
-    val EXPORT_EXCLUDED = setOf("spots", "live")
+    val EXPORT_EXCLUDED = setOf("spots", LIVE_GROUP)
 
     /**
      * Applies [doc] to [style] without the groups [excluded], the tracks narrowed to [range]
@@ -219,6 +220,12 @@ object MapOverlays {
     fun setMode(style: Style, mode: MapMode) {
         val aside = editingRoute || syncing
         MapLayers.update(style) { it.copy(mode = mode, hiddenGroups = it.hiddenGroups + ("tracksAside" to if (aside) TRACK_GROUPS else emptySet())) }
+    }
+
+    /** [doc]'s `live` group alone on [style], before the session allows the rest: it needs no
+     *  tile, so a recording is drawn with no signal too. [attach] adds the others later. */
+    fun attachLive(style: Style, doc: MapLayersDoc.Doc) {
+        MapLayers.attach(style, doc, doc.groups.map { it.id }.toSet() - LIVE_GROUP)
     }
 
     /** Draws the recording under way from [points], the line from two on and a point at the

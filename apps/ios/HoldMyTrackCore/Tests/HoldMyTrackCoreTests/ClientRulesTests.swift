@@ -266,6 +266,13 @@ let rules: [String: @Sendable (RuleJSON) throws -> RuleJSON] = [
         return .bool(RowStacks.stacks(widths: widths, gap: input.number("gap"), available: input.number("available"), shares: RowShares(rawValue: input["shares"].string ?? "")!))
     },
     "mapTracksFilters": { input in .bool(MapChrome.tracksFiltersApply(onLibrary: ["library", "sync"].contains(input["tab"].string ?? ""))) },
+    "recordingFollow": { input in
+        let onTracks = input["tab"].string == "tracks"
+        let recording = input["recording"].bool!
+        let following = FollowRules.next(following: input["following"].bool!, event: FollowRules.Event(rawValue: input["event"].string!)!, onTracksTab: onTracks)
+        return ["following": .bool(following), "follows": .bool(FollowRules.follows(recording: recording, following: following, onTracksTab: onTracks)),
+                "locateIsToggle": .bool(FollowRules.locateIsToggle(recording: recording, onTracksTab: onTracks))]
+    },
     "mapTapFocusesTrack": { input in .bool(MapChrome.tapFocusesTrack(onLibrary: ["library", "sync"].contains(input["tab"].string ?? ""))) },
     "basemapStatus": { input in
         .string(BasemapStatus.of(loaded: input["loaded"].bool!, failed: input["failed"].bool!, waitedMs: input.int("waitedMs")).rawValue)
