@@ -1960,6 +1960,7 @@ export interface paths {
                                 /** @description Its last point's index, inclusive. */
                                 end: number;
                             }[];
+                            stretches: components["schemas"]["Stretches"];
                         };
                     };
                 };
@@ -2010,6 +2011,7 @@ export interface paths {
                                 number,
                                 number
                             ][];
+                            stretches: components["schemas"]["Stretches"];
                             edit: components["schemas"]["RouteEdit"] | null;
                         };
                     };
@@ -3952,6 +3954,11 @@ export interface components {
                 name: string;
             }[];
         };
+        /** @description The index of each stretch's first point, 0 first and ascending. A route is drawn and measured one stretch at a time; the gap between two, a pause, is no part of it (ADR-0050). */
+        Stretches: [
+            number,
+            ...number[]
+        ];
         /** @description Points are addressed by their timestamp, in unix milliseconds. */
         RouteEdit: {
             /** @description [first, last]: only the points in this range are kept. */

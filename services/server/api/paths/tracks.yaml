@@ -472,7 +472,7 @@ tracks_id_route-metrics:
           application/json:
             schema:
               type: object
-              required: [track_id, points, bands]
+              required: [track_id, points, bands, stretches]
               additionalProperties: false
               properties:
                 track_id: { type: string, format: uuid }
@@ -500,6 +500,8 @@ tracks_id_route-metrics:
                       band: { type: integer, minimum: 0, maximum: 4 }
                       start: { type: integer, description: "The run's first point's index." }
                       end: { type: integer, description: "Its last point's index, inclusive." }
+                stretches:
+                  $ref: "../components/schemas.yaml#/Stretches"
       "401": { $ref: "../components/responses.yaml#/Unauthenticated" }
       "403": { $ref: "../components/responses.yaml#/NotVerified" }
       "404": { $ref: "../components/responses.yaml#/Error" }
@@ -515,7 +517,7 @@ tracks_id_route-points:
           application/json:
             schema:
               type: object
-              required: [points, edit]
+              required: [points, stretches, edit]
               additionalProperties: false
               properties:
                 points:
@@ -526,6 +528,8 @@ tracks_id_route-points:
                     minItems: 3
                     maxItems: 3
                     items: { type: number }
+                stretches:
+                  $ref: "../components/schemas.yaml#/Stretches"
                 edit:
                   allOf:
                     - { $ref: "../components/schemas.yaml#/RouteEdit" }

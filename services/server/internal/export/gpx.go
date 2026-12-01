@@ -13,8 +13,9 @@ import (
 	"github.com/HoldMyTrack/platform/services/server/internal/parse"
 )
 
-// WriteGPX writes points as a one-segment GPX 1.1 track with everything parse.ParseGPX reads
-// back — position, elevation and time — and the track's type, and nothing else: no creator
+// WriteGPX writes points as a GPX 1.1 track, one segment per stretch (ADR-0050), with
+// everything parse.ParseGPX reads back — position, elevation and time — and the track's type,
+// and nothing else: no creator
 // device, no author metadata. Coordinates and elevation keep their full precision, so a
 // re-ingest derives the same metrics and trajectory. The demo export (httpapi's
 // ExportDemoTracks) and a user's archive (Build) both write their tracks with it.
@@ -25,7 +26,10 @@ func WriteGPX(w io.Writer, trackType string, points []parse.Point) error {
 	b.WriteString("  <trk>\n    <type>")
 	xml.EscapeText(&b, []byte(trackType))
 	b.WriteString("</type>\n    <trkseg>\n")
-	for _, p := range points {
+	for i, p := range points {
+		if i > 0 && p.Break {
+			b.WriteString("    </trkseg>\n    <trkseg>\n")
+		}
 		fmt.Fprintf(&b, `      <trkpt lat="%s" lon="%s">`,
 			strconv.FormatFloat(p.Lat, 'f', -1, 64), strconv.FormatFloat(parse.WrapLon(p.Lon), 'f', -1, 64))
 		if p.Elevation != nil {

@@ -12,6 +12,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -196,7 +197,7 @@ func TestPhotoEditsAndTrackChanges(t *testing.T) {
 	// A track that loses its second half (Edit track, or a Private location over its end):
 	// the photo stays on what's left, at its end.
 	if _, err := d.pool.Exec(ctx, `
-		UPDATE tracks SET trajectory = ST_GeomFromText($2, 4326) WHERE id = $1
+		UPDATE tracks SET trajectory = ST_Multi(ST_GeomFromText($2, 4326)) WHERE id = $1
 	`, walk, fmt.Sprintf("LINESTRINGM(10 50 %d, 10.0002 50.0002 %d)", photoTrackStart.Unix(), photoTrackStart.Unix()+10)); err != nil {
 		t.Fatal(err)
 	}
@@ -228,6 +229,49 @@ func TestPhotoEditsAndTrackChanges(t *testing.T) {
 		t.Errorf("images left behind after delete")
 	}
 	d.decode(d.do(me, "GET", p.URL, nil), http.StatusNotFound, nil)
+}
+
+// A route of two stretches (ADR-0050): its metrics name where each starts, and a photo taken
+// during the pause sits at the nearer end of the gap, in time.
+func TestPhotosAndMetricsAcrossAGap(t *testing.T) {
+	d := newDBTestWithS3(t, newMemS3())
+	me := d.newAccount(false)
+	ctx := context.Background()
+	walk := d.newTrack(me, testTrack{trackType: "walking", durationSecs: 3600, startedAt: photoTrackStart, at: &[2]float64{10, 50}})
+	s := photoTrackStart.Unix()
+	if _, err := d.pool.Exec(ctx, `UPDATE tracks SET trajectory = ST_GeomFromText($2, 4326) WHERE id = $1`, walk,
+		fmt.Sprintf("MULTILINESTRING M((10 50 %d, 10.001 50 %d, 10.002 50 %d), (11 50 %d, 11.001 50 %d))", s, s+60, s+120, s+3000, s+3060)); err != nil {
+		t.Fatal(err)
+	}
+
+	var metrics routeMetricsResponse
+	d.decode(d.do(me, "GET", "/v2/tracks/"+walk+"/route-metrics", nil), http.StatusOK, &metrics)
+	if !reflect.DeepEqual(metrics.Stretches, []int{0, 3}) || len(metrics.Points) != 5 {
+		t.Fatalf("stretches %v of %d points, want [0 3] of 5", metrics.Stretches, len(metrics.Points))
+	}
+	for _, b := range metrics.Bands {
+		if b.Start < 3 && b.End >= 3 {
+			t.Errorf("band %+v crosses the gap", b)
+		}
+	}
+	if metrics.Points[3].SpeedMps != metrics.Points[4].SpeedMps {
+		t.Errorf("the second stretch starts at %.1f m/s, want its own pace %.1f", metrics.Points[3].SpeedMps, metrics.Points[4].SpeedMps)
+	}
+
+	at := func(offset int64) string { return time.Unix(s+offset, 0).UTC().Format(time.RFC3339) }
+	var p photoJSON
+	d.decode(d.uploadPhoto(me, testJPEG(t, 40, 30), testJPEG(t, 8, 6), map[string]string{"track_id": walk, "route_at": at(600)}), http.StatusCreated, &p)
+	if !near(p.Lon, 10.002) {
+		t.Errorf("early in the pause: at %v, want the first stretch's end", p.Lon)
+	}
+	d.decode(d.do(me, "PATCH", p.URL, map[string]any{"route_at": at(2900)}), http.StatusOK, &p)
+	if !near(p.Lon, 11) {
+		t.Errorf("late in the pause: at %v, want the second stretch's start", p.Lon)
+	}
+	d.decode(d.do(me, "PATCH", p.URL, map[string]any{"route_at": at(3030)}), http.StatusOK, &p)
+	if !near(p.Lon, 11.0005) {
+		t.Errorf("inside the second stretch: at %v, want its midpoint", p.Lon)
+	}
 }
 
 func TestPhotoUploadRefusals(t *testing.T) {

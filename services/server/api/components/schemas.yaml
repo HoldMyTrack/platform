@@ -243,6 +243,11 @@ UploadResult:
       type: string
       description: The file's SHA-256, what GET /uploads/{external_id} takes.
     filename: { type: string }
+Stretches:
+  type: array
+  description: The index of each stretch's first point, 0 first and ascending. A route is drawn and measured one stretch at a time; the gap between two, a pause, is no part of it (ADR-0050).
+  minItems: 1
+  items: { type: integer, minimum: 0 }
 RouteEdit:
   type: object
   description: Points are addressed by their timestamp, in unix milliseconds.

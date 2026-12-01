@@ -18,9 +18,11 @@ import (
 // the other, so it can both show the current track and offer to reset it.
 //
 // Points are [lon, lat, t] with t in unix milliseconds, the unit RouteEdit addresses points by.
+// Stretches is each stretch's first point's index, 0 first (ADR-0050).
 type routePointsResponse struct {
-	Points [][3]float64      `json:"points"`
-	Edit   *ingest.RouteEdit `json:"edit"`
+	Points    [][3]float64      `json:"points"`
+	Stretches []int             `json:"stretches"`
+	Edit      *ingest.RouteEdit `json:"edit"`
 }
 
 // handleTrackRoutePoints serves `GET /v2/tracks/{id}/route-points`. The points come
@@ -83,8 +85,11 @@ func (s *Server) handleTrackRoutePoints(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	resp := routePointsResponse{Points: make([][3]float64, len(points))}
+	resp := routePointsResponse{Points: make([][3]float64, len(points)), Stretches: []int{0}}
 	for i, p := range points {
+		if i > 0 && p.Break {
+			resp.Stretches = append(resp.Stretches, i)
+		}
 		// 1e-6° is ~0.1 m — far finer than GPS, and it roughly halves the response size.
 		resp.Points[i] = [3]float64{math.Round(p.Lon*1e6) / 1e6, math.Round(p.Lat*1e6) / 1e6, float64(p.Time.UnixMilli())}
 	}

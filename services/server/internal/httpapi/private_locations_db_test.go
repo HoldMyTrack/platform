@@ -389,7 +389,7 @@ func TestDeletingAnOverlappingLocationFindsEndsPastItsOwnReach(t *testing.T) {
 	// The track as the two clipped it: starting 690 m north, 400 m from the small one's center,
 	// past the 225 m twice its own radius reaches.
 	if _, err := d.pool.Exec(ctx, `
-		UPDATE tracks SET trajectory = ST_SetSRID(ST_MakeLine(ST_MakePointM(10.0, $2, 0), ST_MakePointM(10.0, $3, 1)), 4326)
+		UPDATE tracks SET trajectory = ST_Multi(ST_SetSRID(ST_MakeLine(ST_MakePointM(10.0, $2, 0), ST_MakePointM(10.0, $3, 1)), 4326))
 		WHERE id = $1
 	`, walk, north(690), north(2000)); err != nil {
 		t.Fatal(err)

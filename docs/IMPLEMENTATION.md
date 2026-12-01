@@ -31,7 +31,7 @@ erDiagram
         uuid id PK
         text source
         text external_id
-        geometry trajectory "simplified, M = epoch s"
+        geometry trajectory "line per stretch, M = epoch s"
         text raw_payload_key
         bool edit_pending
         uuid hidden_by FK
@@ -62,7 +62,7 @@ No `tier` column (`VISION.md` §6.1). The demo account is a row recognized by it
 
 ### 3.3 `tracks`
 
-Idempotency is `idx_tracks_dedupe` on `(user_id, source, external_id)` plus the persist step's `ON CONFLICT` (§4.0). `trajectory` is simplified display geometry, and coverage never comes from it. Its M is epoch seconds, which photos are placed by (§3.22), and its longitudes continue past ±180 (§4.1). A NULL `trajectory` has one cause: the route lies entirely inside Private locations. `hidden_by` is then the location the track is listed under (§7), and NULL whenever `trajectory` isn't. `split_group` and `origin_id` have no foreign key: a split group outlives its first row (§4.7.8) and a copy outlives its original (§3.25). No bbox column: PostGIS has no default GiST operator class for `box2d`, and the GiST index on `trajectory` already serves `&&`. `raw_points` is the original's point count, which bounds a GPX download (§4.35).
+Idempotency is `idx_tracks_dedupe` on `(user_id, source, external_id)` plus the persist step's `ON CONFLICT` (§4.0). `trajectory` is simplified display geometry, one line per stretch (ADR-0050), and coverage never comes from it. Its M is epoch seconds, which photos are placed by (§3.22), and its longitudes continue past ±180 (§4.1). A NULL `trajectory` has one cause: the route lies entirely inside Private locations. `hidden_by` is then the location the track is listed under (§7), and NULL whenever `trajectory` isn't. `split_group` and `origin_id` have no foreign key: a split group outlives its first row (§4.7.8) and a copy outlives its original (§3.25). No bbox column: PostGIS has no default GiST operator class for `box2d`, and the GiST index on `trajectory` already serves `&&`. `raw_points` is the original's point count, which bounds a GPX download (§4.35).
 
 ### 3.6 `fog_tiles`
 
@@ -232,13 +232,15 @@ The order matters:
 2. **Parse**, streamed: a 100-mile ride at 1 Hz is 36,000+ points. Parsers don't check ranges, so `keepValid` and `keepTimed` filter what they return, and `ParseGPX` reads only the recorded line in time order, since step 3 clips from whichever points come first and last.
 3. **Clip** against the account's Private locations, read when the job runs, before anything is stored (§7).
 4. **Coverage** from the raw points: the touched z14 tiles, by segment. A route past `maxTrackTiles` fails, since a zigzag between far points could reach millions; a 10,000 km trip is about 12,000.
-5. **Simplify** for display into `trajectory` (`ST_SimplifyPreserveTopology`).
+5. **Simplify** each stretch for display into `trajectory` (`ST_SimplifyPreserveTopology`).
 6. **Persist** with `ON CONFLICT DO NOTHING`, then draw masks, mark tiles dirty and match regions. The row commits with `ingest_complete = false` and is flagged complete at the end. A conflict on an incomplete row is an earlier run cut off, so the job carries on with it (every step is safe to repeat) and step 1 doesn't count it as stored.
 7. **Render** in a `render_fog` job (§4.2), not added while the account has one waiting unclaimed, since that job reads the dirty flags only once claimed. A bulk import queues one render.
 
 **Clipping** (`ingest.ClipEnds`) drops the leading points inside any zone and then a further stretch past the edge, and the same at the end, since three ends on the edge would fix the circle and its center. The stretch is fixed per end, secret and at most a radius, the bound `reprivacy`'s search relies on (§7), except after a first segment out longer than a radius: that end is the segment's far point, since one placed on the segment would lie on the line to the hidden start, and a location change may then miss it, leaving it clipped further than needed, never less. `clip.go` says how it is drawn. Clipping a clipped route changes nothing, which a route edit's second clip relies on (§4.7.7). A route entirely inside zones is stored with a NULL `trajectory`, zero metrics and no masks instead of being dropped, so it comes back when the zone goes, and with `hidden_by` set (`ingest.HiddenBy`, §7).
 
 **Antimeridian.** Each longitude moves by whole turns to within 180° of the one before (`unwrapLons`), so 179.95 → −179.98 is stored as 179.95 → 180.02; otherwise the segment ran round the world, with masks in every z14 column. Everything that meets −180…180 wraps back: masks (`tilemath.SegmentTilesBuffered`, `fog.projectToTile`), tracks tiles and region matching (`geo.WrappedSQL`), written GPX (`parse.WrapLon`) and route edits (`RouteEdit.Apply` unwraps again, and `Validate` accepts ±540).
+
+**Stretches** (ADR-0050). A pause reaches ingest as `Break` on the first point after it (`parse.Point`), parsed from the original on every reprocess. Every step that drops points moves a dropped point's `Break` to the next one kept (`parse.Filter`), so deleting that point leaves the pause in place. Metrics, touched tiles and masks walk each stretch on its own (`parse.Stretches`); a one-point stretch is a dot of coverage and no line. **A PostGIS function that takes one line needs a part of `trajectory`**: `ST_InterpolatePoint` refuses a multi-line and `ST_EndPoint` returns NULL for one, so photo placement picks the nearest part (`ST_Dump`) and a span reads the first and last (`ST_GeometryN`).
 
 **The queue** (`internal/worker`, whose package comment covers the claim, the three lanes and fairness): a render or export never holds up an upload, and a new user's upload goes ahead of someone's thousandth file.
 - One account's lanes run side by side. That is safe because of `dirty_gen` (§3.6), `EnqueueRenderFog` queuing behind a claimed render, and Pending tracks staying out of composites (§4.2.5). Renders inside a job (route edit, reprivacy) take a per-account advisory lock (`lockRenders`), since a stale pass storing after a fresher one would leave its tile stale.
@@ -317,7 +319,7 @@ An app's recording under way is the `live` group (`liveGroup.ts`), a GeoJSON sou
 
 #### 4.3.1 Pace-colored segments
 
-A GeoJSON layer over the routes for the focused track, since a vector tile can't carry per-vertex colour; `GET /v2/tracks/{id}/route-metrics` computes speeds from `trajectory`'s vertices and their M times, and the runs of points by band (`paceBands`), which clients slice the points by. Each client adds the whole line in recording order, marked `route`, for the direction chevrons; on the runs they would bunch wherever the pace changes. The chevrons are text in the layers document, in a one-glyph font beside the basemap's (`apps/web/scripts/chevronFont.mjs`), since only text placed along a line honours `text-max-angle`: an icon or a line pattern piles up into a blot on a wiggle, and a pattern also stretches up to 2× within a zoom level. **The font must be on the basemap's origin before a document naming it ships**, or no client draws chevrons. Android bands the Sync tab's candidates, not yet uploaded, by the same rule; both run `testdata/pace-bands.json`. Douglas-Peucker keeps vertices by shape, not speed, so a straight stretch shows coarse bands; the fix is re-parsing the focused track's raw payload, as Edit route does.
+A GeoJSON layer over the routes for the focused track, since a vector tile can't carry per-vertex colour; `GET /v2/tracks/{id}/route-metrics` computes speeds from `trajectory`'s vertices and their M times, and the runs of points by band (`paceBands`), which clients slice the points by. Each client adds the whole line in recording order, marked `route`, for the direction chevrons; on the runs they would bunch wherever the pace changes. The chevrons are text in the layers document, in a one-glyph font beside the basemap's (`apps/web/scripts/chevronFont.mjs`), since only text placed along a line honours `text-max-angle`: an icon or a line pattern piles up into a blot on a wiggle, and a pattern also stretches up to 2× within a zoom level. **The font must be on the basemap's origin before a document naming it ships**, or no client draws chevrons. Android bands the Sync tab's candidates, not yet uploaded, by the same rule; both run `testdata/pace-bands.json`. The bins span the whole route and no run crosses a gap (`paceBandsInStretches`), and a stretch's first point takes its second's speed; `stretches` gives each stretch's first index. Douglas-Peucker keeps vertices by shape, not speed, so a straight stretch shows coarse bands; the fix is re-parsing the focused track's raw payload, as Edit route does.
 
 #### 4.3.3 Map image export
 
@@ -567,7 +569,7 @@ flowchart LR
 The routes are under `/v2/photos` because the mux rejects `/v2/tracks/{id}/photos` beside the fixed segments there.
 - **A row never points at a missing image**: inserted in a transaction, both images stored, then committed. Types are sniffed and dimensions checked.
 - **Placement is one function**, also behind `POST /v2/photos/place`, which stores nothing; the web settles each photo's moment as it's picked and uploads on Save. No photo exists without a place.
-- **The position is computed on every read** (`ST_LocateAlong`, clamped to the trajectory's M range), so a moment cut away sits at the nearest end and returns with the route. No Private location check is needed: cut ends are gone from the trajectory and a pass-through is drawn whole.
+- **The position is computed on every read** (`ST_LocateAlong`, clamped to the M range of the stretch nearest in time), so a moment cut away, or one in a pause, sits at the nearest end of what is drawn and returns with the route. No Private location check is needed: cut ends are gone from the trajectory and a pass-through is drawn whole.
 - **Delete** removes the files only when no other row names them (§3.22).
 
 **Preparing a photo in the browser** (`photoPrep.ts`): the original never leaves it. A large photo must never be decoded at full size, since a 200 MP panorama takes about 800 MB and kills a phone's tab; the file's comments say which decode paths each engine honours. A large PNG still decodes whole in Chromium (#849).

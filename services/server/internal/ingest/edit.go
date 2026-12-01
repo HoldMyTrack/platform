@@ -63,7 +63,8 @@ func (e RouteEdit) Validate() error {
 	return nil
 }
 
-// Apply returns the points that survive the edit, in their original order.
+// Apply returns the points that survive the edit, in their original order. A removed point's
+// Break moves to the next one kept (parse.Filter).
 func (e RouteEdit) Apply(points []parse.Point) []parse.Point {
 	if e.IsEmpty() {
 		return points
@@ -72,30 +73,24 @@ func (e RouteEdit) Apply(points []parse.Point) []parse.Point {
 	for _, t := range e.Drop {
 		drop[t] = struct{}{}
 	}
-	out := make([]parse.Point, 0, len(points))
-	for _, p := range points {
+	out := parse.Filter(points, func(p *parse.Point) bool {
 		t := p.Time.UnixMilli()
 		if e.Keep != nil && (t < e.Keep[0] || t > e.Keep[1]) {
-			continue
+			return false
 		}
 		if _, ok := drop[t]; ok {
-			continue
+			return false
 		}
-		removed := false
 		for _, r := range e.Remove {
 			if t >= r[0] && t <= r[1] {
-				removed = true
-				break
+				return false
 			}
-		}
-		if removed {
-			continue
 		}
 		if c, ok := e.Move[t]; ok {
 			p.Lon, p.Lat = c[0], c[1]
 		}
-		out = append(out, p)
-	}
+		return true
+	})
 	// A moved point comes in whichever world copy it was dropped on.
 	return unwrapLons(out)
 }
@@ -447,7 +442,7 @@ func (r *reprocess) apply(ctx context.Context, pool *pgxpool.Pool) error {
 		UPDATE tracks SET
 			distance_meters = $3, duration_seconds = $4, moving_seconds = $5,
 			elevation_gain_m = $6, started_at = $7,
-			trajectory = `+trajectorySQL("$8", "$9", "$10")+`,
+			trajectory = `+trajectorySQL("$8", "$9", "$10", "$19")+`,
 			route_edit = CASE WHEN $12 THEN $11::jsonb ELSE route_edit END,
 			timezone = `+geo.TimezoneAtSQL("$13::float8", "$14::float8", "$2")+`,
 			recorded_started_at = $15, recorded_ended_at = $16,
@@ -460,7 +455,7 @@ func (r *reprocess) apply(ctx context.Context, pool *pgxpool.Pool) error {
 		editJSON, userEdit,
 		zonePoint.Lon, zonePoint.Lat,
 		recStart, recEnd,
-		editable, hiddenBy,
+		editable, hiddenBy, pp.simpParts,
 	); err != nil {
 		return fmt.Errorf("update track: %w", err)
 	}

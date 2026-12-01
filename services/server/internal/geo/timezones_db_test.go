@@ -50,7 +50,7 @@ func TestLoadTimezones(t *testing.T) {
 		var id string
 		if err := tx.QueryRow(ctx, `
 			INSERT INTO tracks (user_id, source, track_type, started_at, trajectory, timezone)
-			VALUES ($1, 'upload', 'walking', now(), ST_GeomFromText(NULLIF($2, ''), 4326), 'UTC')
+			VALUES ($1, 'upload', 'walking', now(), ST_Multi(ST_GeomFromText(NULLIF($2, ''), 4326)), 'UTC')
 			RETURNING id`, userID, track).Scan(&id); err != nil {
 			t.Fatalf("create track: %v", err)
 		}
