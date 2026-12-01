@@ -63,7 +63,8 @@ func TestTCXTracksInALapAreStretches(t *testing.T) {
 	}
 }
 
-// The first record after a timer stop starts a stretch.
+// The first record after a timer stop starts a stretch, and so does the first after it starts
+// again.
 func TestFITTimerStopIsAStretch(t *testing.T) {
 	var data bytes.Buffer
 	// record: local type 0, lat, lon, timestamp.
@@ -85,11 +86,12 @@ func TestFITTimerStopIsAStretch(t *testing.T) {
 		binary.Write(&data, binary.LittleEndian, ts)
 	}
 	event := func(kind byte) { data.Write([]byte{0x01, fitEventTimer, kind}) }
-	event(0) // start
+	event(fitEventStart)
 	record(0, 1000)
 	record(1000, 1001)
 	event(fitEventStopAll)
-	event(0) // start again
+	record(250000, 1500) // recorded while stopped
+	event(fitEventStart)
 	record(500000, 2000)
 	event(3) // a marker, not a stop
 	record(501000, 2001)
@@ -105,8 +107,8 @@ func TestFITTimerStopIsAStretch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := breaks(act.Points); !sameBools(got, []bool{false, false, true, false}) {
-		t.Errorf("breaks %v, want the record after the stop alone", got)
+	if got := breaks(act.Points); !sameBools(got, []bool{false, false, true, true, false}) {
+		t.Errorf("breaks %v, want the records after the stop and after the restart", got)
 	}
 }
 
