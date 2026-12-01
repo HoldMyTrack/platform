@@ -21,6 +21,7 @@ import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
+import com.google.android.material.bottomsheet.BottomSheetBehavior
 import dev.holdmytrack.android.MainActivity
 import dev.holdmytrack.android.R
 import dev.holdmytrack.android.net.Session
@@ -84,13 +85,24 @@ fun wakeDevice() {
 fun need(selector: BySelector): UiObject2 =
     device.wait(Until.findObject(selector), TIMEOUT_MS) ?: fail("not on screen: $selector")
 
-/** Fails with what was on screen saved for whoever reads the failure (adb pull it). */
+/** Fails with the screen, its views and the log saved in the app's external files folder under
+ *  `failures/`, one set per failing test and time (adb pull it), so a later failure keeps them. */
 fun fail(message: String): Nothing {
-    val dir = context.getExternalFilesDir(null)
-    device.takeScreenshot(java.io.File(dir, "failure.png"))
-    device.dumpWindowHierarchy(java.io.File(dir, "failure.xml"))
+    val dir = java.io.File(context.getExternalFilesDir(null), "failures").apply { mkdirs() }
+    val stamp = java.text.SimpleDateFormat("MMdd-HHmmss", java.util.Locale.ROOT).format(java.util.Date())
+    val base = "${failingTest()}-$stamp"
+    device.takeScreenshot(java.io.File(dir, "$base.png"))
+    device.dumpWindowHierarchy(java.io.File(dir, "$base.xml"))
+    // UI Automator's own polling would fill the window; without it the log reaches back to sign-in.
+    java.io.File(dir, "$base.log").writeText(device.executeShellCommand("logcat -d -t 4000 -v time UiDevice:S QueryController:S AccessibilityNodeInfoDumper:S *:V"))
+    java.io.File(dir, "$base.txt").writeText(message)
     throw AssertionError(message)
 }
+
+/** `Class.method` of the flow test on the stack, or `flow` when none is. */
+private fun failingTest(): String =
+    Throwable().stackTrace.firstOrNull { it.className.endsWith("Test") }
+        ?.let { "${it.className.substringAfterLast('.')}.${it.methodName.substringBefore('$')}" } ?: "flow"
 
 /** Fails, saving the screen, unless [holds]. */
 fun expect(message: String, holds: Boolean) {
@@ -298,6 +310,7 @@ fun signIn(account: TestAccount, tourSeen: Boolean = true) {
     need(id("password")).text = account.password
     tapAway(id("submit"))
     need(id("panel_handle"))
+    watchSheet()
 }
 
 /** Opens the app on the demo account, as [signIn] does for a test account. */
@@ -310,6 +323,24 @@ fun signInDemo(tourSeen: Boolean = true) {
     need(id("demo").enabled(true))
     tapAway(id("demo"))
     need(id("panel_handle"))
+    watchSheet()
+}
+
+/** Logs each state the Tracks sheet takes with the call that moved it, tagged `SheetWatch`, for
+ *  the log [fail] saves: the app collapsing the sheet under a flow (#971). */
+fun watchSheet() {
+    instrumentation.runOnMainSync {
+        val main = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
+            .filterIsInstance<MainActivity>().singleOrNull() ?: return@runOnMainSync
+        val sheet = main.findViewById<View>(R.id.tracks_sheet) ?: return@runOnMainSync
+        BottomSheetBehavior.from(sheet).addBottomSheetCallback(object : BottomSheetBehavior.BottomSheetCallback() {
+            override fun onStateChanged(bottomSheet: View, newState: Int) {
+                android.util.Log.d("SheetWatch", "state $newState", Throwable())
+            }
+
+            override fun onSlide(bottomSheet: View, slideOffset: Float) = Unit
+        })
+    }
 }
 
 /**

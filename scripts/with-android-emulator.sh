@@ -2,8 +2,10 @@
 # Runs a command with an Android device attached, starting an emulator when none is. A device
 # already attached is used as it is. Otherwise the AVD is ANDROID_AVD, or the only one
 # `emulator -list-avds` prints; with several and no ANDROID_AVD it stops and lists them. The
-# emulator it starts runs headless, saves no snapshot, and is shut down when the command ends,
-# so a run leaves an AVD as it found it.
+# emulator it starts runs headless, boots cold and saves no snapshot, and is shut down when the
+# command ends, so a run leaves an AVD as it found it. A quick-boot snapshot would resume the
+# state it was saved in, after however long that emulator had run (#971); a cold boot takes
+# seconds.
 # Usage: scripts/with-android-emulator.sh <command> [args...]
 set -euo pipefail
 
@@ -41,7 +43,7 @@ port=${ANDROID_EMULATOR_PORT:-5584}
 serial="emulator-$port"
 log=$(mktemp -t android-emulator.XXXXXX)
 echo "with-android-emulator: starting $avd as $serial (log: $log)"
-"$emulator" -avd "$avd" -port "$port" -no-window -no-snapshot-save -no-boot-anim >"$log" 2>&1 &
+"$emulator" -avd "$avd" -port "$port" -no-window -no-snapshot-load -no-snapshot-save -no-boot-anim >"$log" 2>&1 &
 pid=$!
 
 stop() {
