@@ -177,9 +177,11 @@ describe('map flows', () => {
     await page.getByTestId('edit-tab-route').click();
     const startKnob = page.getByLabel('Start of range');
     await startKnob.waitFor({ timeout: 30_000 });
+    // Chop is the tool picked first; with the whole track between the knobs it says why it waits.
+    assert.equal(await page.getByTestId('edit-route-reason').textContent(), 'Narrow the section to keep a part of it.');
     const max = Number(await startKnob.getAttribute('max'));
     await startKnob.fill(String(Math.round(max / 2)));
-    await page.getByRole('button', { name: 'Chop', exact: true }).click();
+    await page.getByTestId('edit-route-apply').click();
     await page.getByTestId('edit-save').click();
     await page.getByTestId('edit-track-window').waitFor({ state: 'detached', timeout: 30_000 });
     // The row comes back from Pending on its own, with the shorter distance.
@@ -251,7 +253,7 @@ describe('map flows', () => {
     const startKnob = page.getByLabel('Start of range');
     await startKnob.waitFor({ timeout: 30_000 });
     await startKnob.fill(String(Math.round(Number(await startKnob.getAttribute('max')) / 2)));
-    await page.getByRole('button', { name: 'Chop', exact: true }).click();
+    await page.getByTestId('edit-route-apply').click();
     // Open ocean: the list follows the map there and holds no track.
     await page.waitForFunction(() => !window.__holdmytrack.isMoving(), undefined, { timeout: 10_000 });
     await page.evaluate(() => window.__holdmytrack.jumpTo({ center: [0, 0], zoom: 6 }));

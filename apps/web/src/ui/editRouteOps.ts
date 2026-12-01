@@ -12,22 +12,22 @@ import { haversineM } from '../geo.ts';
  * the same way the server's spec does, so the fold is just collecting them.
  */
 export type EditOp =
-  /** Keep only the points from one timestamp to another (inclusive) — the Chop button. */
+  /** Keep only the points from one timestamp to another (inclusive): Chop. */
   | { kind: 'chop'; keep: [number, number] }
-  /** Remove the points between two knobs and join the knob points — the Bridge button. */
+  /** Remove the points between two knobs and join the knob points: Bridge. */
   | { kind: 'bridge'; remove: [number, number] }
   /** Remove the points between two knobs and leave a gap between the knob points, the later
-   *  one starting a stretch (ADR-0050) — the Break button. */
+   *  one starting a stretch (ADR-0050): Break. */
   | { kind: 'break'; ends: [number, number] }
-  /** Remove one point — a click in Delete point mode. */
+  /** Remove one point: Delete point. */
   | { kind: 'drop'; t: number }
-  /** Put one point somewhere else — a drag in Move point mode. */
+  /** Put one point somewhere else: Move point. */
   | { kind: 'move'; t: number; to: [number, number] }
-  /** Put a new point at `at`, at time `t` between its neighbours' — a click in Add point mode. */
+  /** Put a new point at `at`, at time `t` between its neighbours': Add point. */
   | { kind: 'add'; t: number; at: [number, number] }
   /** Discard every earlier edit, including the one saved before this session. */
   | { kind: 'reset' }
-  /** Split the track in two at one point (§4.7.8) — the Split button. Not part of the
+  /** Split the track in two at one point (§4.7.8): Split. Not part of the
    *  edit: Save sends it beside the folded edit, which then applies to both pieces. */
   | { kind: 'split'; t: number };
 
@@ -178,7 +178,7 @@ export function stretchRuns(starts: readonly number[], from: number, to: number)
   return runs;
 }
 
-/** The op a Move point drag commits: the point at `t` dropped at `lon`/`lat`, rounded to the
+/** The op Move point commits: the point at `t` dropped at `lon`/`lat`, rounded to the
  *  1e-6° (~0.1 m) the server sends points in. */
 export function moveOp(t: number, lon: number, lat: number): EditOp {
   const round = (v: number) => Math.round(v * 1e6) / 1e6;
@@ -198,7 +198,7 @@ export function dragPreview(visible: readonly RoutePoint[], starts: readonly num
   return [...before, [lon, lat], ...after];
 }
 
-/** The op a Chop press commits for knobs on `visible[lo]` and `visible[hi]`, or null when the
+/** The op Chop commits for knobs on `visible[lo]` and `visible[hi]`, or null when the
  *  knobs sit on both ends and there's nothing to chop. */
 export function chopOp(visible: readonly RoutePoint[], lo: number, hi: number): EditOp | null {
   if (lo <= 0 && hi >= visible.length - 1) return null;
@@ -206,14 +206,14 @@ export function chopOp(visible: readonly RoutePoint[], lo: number, hi: number): 
   return { kind: 'chop', keep: [visible[lo]![2], visible[hi]![2]] };
 }
 
-/** The op a Bridge press commits: removes every point strictly between the knobs, so the two
+/** The op Bridge commits: removes every point strictly between the knobs, so the two
  *  knob points survive and are joined. Null when there's nothing between them. */
 export function bridgeOp(visible: readonly RoutePoint[], lo: number, hi: number): EditOp | null {
   if (hi - lo < 2) return null;
   return { kind: 'bridge', remove: [visible[lo + 1]![2], visible[hi - 1]![2]] };
 }
 
-/** The op a Break press commits for knobs on `visible[lo]` and `visible[hi]`, whose stretches
+/** The op Break commits for knobs on `visible[lo]` and `visible[hi]`, whose stretches
  *  start at `starts`: removes every point strictly between them and leaves a gap. Null when it
  *  would change nothing, or leave no stretch of two points. */
 export function breakOp(visible: readonly RoutePoint[], starts: readonly number[], lo: number, hi: number): EditOp | null {
@@ -229,25 +229,12 @@ export function hasLine({ points, starts }: Stretched): boolean {
 }
 
 /**
- * The op an Add point click at `lon`/`lat` commits: a point there, between the two neighbours
- * of the nearest segment in any stretch, at a time between theirs in proportion to its distance
- * from each, rounded to 1e-6° as a move is. Distance to a segment is measured flat, with
- * longitude scaled by the cosine of the latitude. Null when no segment has a millisecond free
- * between its ends.
+ * The op Add point commits on the segment from `a` to `b`: a point at `lon`/`lat`, rounded to
+ * 1e-6° as a move is, at a time between theirs in proportion to its distance from each. Null
+ * when the two have no millisecond free between them.
  */
-export function addOp(visible: readonly RoutePoint[], starts: readonly number[], lon: number, lat: number): EditOp | null {
-  let best: { i: number; d: number } | null = null;
-  for (let i = 0; i + 1 < visible.length; i++) {
-    if (starts.includes(i + 1)) continue;
-    const a = visible[i]!;
-    const b = visible[i + 1]!;
-    if (b[2] - a[2] < 2) continue;
-    const d = segmentDistance(a, b, lon, lat);
-    if (!best || d < best.d) best = { i, d };
-  }
-  if (!best) return null;
-  const a = visible[best.i]!;
-  const b = visible[best.i + 1]!;
+export function addBetween(a: RoutePoint, b: RoutePoint, lon: number, lat: number): EditOp | null {
+  if (b[2] - a[2] < 2) return null;
   const round = (v: number) => Math.round(v * 1e6) / 1e6;
   const at: [number, number] = [round(lon), round(lat)];
   const da = haversineM(a[1], a[0], at[1], at[0]);
@@ -257,8 +244,9 @@ export function addOp(visible: readonly RoutePoint[], starts: readonly number[],
   return { kind: 'add', t, at };
 }
 
-/** The flat squared distance from lon/lat to the segment a–b, longitude scaled by cos(lat). */
-function segmentDistance(a: RoutePoint, b: RoutePoint, lon: number, lat: number): number {
+/** Where on the segment a–b lon/lat is nearest, as a fraction from `a`, and how far, squared:
+ *  measured flat, with longitude scaled by the cosine of the latitude. */
+export function segmentNearest(a: RoutePoint, b: RoutePoint, lon: number, lat: number): { f: number; d: number } {
   const k = Math.cos((lat * Math.PI) / 180);
   const ax = (a[0] - lon) * k;
   const ay = a[1] - lat;
@@ -270,22 +258,13 @@ function segmentDistance(a: RoutePoint, b: RoutePoint, lon: number, lat: number)
   const f = len > 0 ? Math.min(1, Math.max(0, -(ax * dx + ay * dy) / len)) : 0;
   const x = ax + f * dx;
   const y = ay + f * dy;
-  return x * x + y * y;
+  return { f, d: x * x + y * y };
 }
 
 /** The point the session splits the track at, or null — at most one split per session. */
 export function splitPoint(ops: readonly EditOp[]): number | null {
   const op = ops.find((o) => o.kind === 'split');
   return op?.kind === 'split' ? op.t : null;
-}
-
-/** The index the Split button would split `visible` at: the one knob moved off its end, as
- *  long as it leaves two points on each side (the point itself counting on both). Null with
- *  both knobs at the ends, or both moved — a split is one point, not a range. */
-export function splitIndex(visible: readonly RoutePoint[], lo: number, hi: number): number | null {
-  const last = visible.length - 1;
-  const at = lo > 0 && hi >= last ? lo : lo <= 0 && hi < last ? hi : null;
-  return at !== null && at >= 1 && at <= last - 1 ? at : null;
 }
 
 /** Cumulative walked distance in metres at each point — the slider's readout. Nothing is

@@ -1,5 +1,6 @@
 {
   "rule": "editRouteSplitIndex",
+  "clients": ["android", "ios"],
   "description": "The index the Split button splits the visible points at: the one knob (lo or hi) moved off its end, as long as it leaves two points on each side, the point itself counting on both. Null with both knobs at the ends, or both moved.",
   "cases": [
     { "name": "nothing with both knobs at the ends", "input": { "visible": [[13, 52, 1788249600000], [13, 52.0001, 1788249601000], [13, 52.0002, 1788249602000], [13, 52.0003, 1788249603000], [13, 52.0004, 1788249604000], [13, 52.0005, 1788249605000], [13, 52.0006, 1788249606000], [13, 52.0007, 1788249607000], [13, 52.0008, 1788249608000], [13, 52.0009, 1788249609000]], "lo": 0, "hi": 9 }, "expected": null },

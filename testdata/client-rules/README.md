@@ -14,7 +14,7 @@ A rule only some clients have names them in `"clients"` (`web`, `android`, `ios`
 
 The format is platform-neutral: dates are ISO strings, sets are arrays (compared sorted), ids are strings, field names are camelCase, and a missing field means the same as `null`. Timestamps are epoch milliseconds where the rule works in them, ISO strings otherwise. A union is plain JSON: `null`, a string tag such as `"load"`, or an object. A file or a case may set `"tolerance": 1e-6`, and numbers anywhere in the expected value then match within it. `"expected": { "throws": true }` means the rule rejects its input.
 
-The geometric and numeric rules (`editRoute*`, `photoClusters`, `photoMarkerLayout`, `photoRoute*`) also have a `generated` list, run like `cases`: seeded random inputs with the web implementation's answers, written by `npm run gen:rule-cases` in `apps/web`. They catch rounding and boundary differences no hand-written case reaches. `cases` stay the reviewed spec; regenerate only after a deliberate rule change, and review the diff, since the script writes whatever the web code answers. CI never runs it.
+The geometric and numeric rules (`editRoute*`, `photoClusters`, `photoMarkerLayout`, `photoRoute*`) also have a `generated` list, run like `cases`: seeded random inputs with the web implementation's answers, written by `npm run gen:rule-cases` in `apps/web`. They catch rounding and boundary differences no hand-written case reaches. A rule the web no longer has keeps the cases it last wrote. `cases` stay the reviewed spec; regenerate only after a deliberate rule change, and review the diff, since the script writes whatever the web code answers. CI never runs it.
 
 | Rule | Input | Expected |
 | :-- | :-- | :-- |
@@ -105,8 +105,12 @@ The geometric and numeric rules (`editRoute*`, `photoClusters`, `photoMarkerLayo
 | `editRouteStretches` | `points`, `stretches` (each stretch's first index), `edit` | the stretches of `editRouteApply`'s points |
 | `editRouteChop`, `editRouteBridge` | `visible` (points), `lo`, `hi` | an op or `null` |
 | `editRouteBreak` | `visible`, `stretches`, `lo`, `hi` | an op or `null` |
-| `editRouteAdd` | `visible`, `stretches`, `lon`, `lat` | an op or `null` |
-| `editRouteSplitIndex` | `visible` (points), `lo`, `hi` | an index or `null` |
+| `editRouteAdd` (Android and iOS) | `visible`, `stretches`, `lon`, `lat` | an op or `null` |
+| `editRouteSplitIndex` (Android and iOS) | `visible` (points), `lo`, `hi` | an index or `null` |
+| `editRouteStep` (web) | `visible`, `stretches`, `smooth`, `pos`, `dir` (`-1`, `1`), `min`, `max` | a knob position |
+| `editRouteNearest` (web) | `visible`, `stretches`, `smooth`, `lon`, `lat` | a knob position |
+| `editRouteTapKnob` (web) | `lo`, `hi`, `index` | `"lo"` or `"hi"` |
+| `editRouteTool` (web) | `tool`, `visible`, `stretches`, `lo`, `hi`, `at`, `place`, `moveTo`, `splitAt` | `{ op }` or `{ reason }` |
 | `editRouteSplitPoint` | `ops` | a time or `null` |
 | `editRouteMove` | `t`, `lon`, `lat` | a `move` op |
 | `editRouteDistances` | `points`, `stretches` | meters at each point |

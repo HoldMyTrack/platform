@@ -1,5 +1,6 @@
 {
   "rule": "editRouteAdd",
+  "clients": ["android", "ios"],
   "description": "The op an Add point click at lon/lat commits on the visible points ([lon, lat, t]) whose stretches start at stretches: a point there, rounded to 1e-6 degrees, between the ends of the nearest segment within a stretch that has a millisecond free between them. Its time divides theirs in proportion to its haversine distance from each, rounded, and kept strictly between them. Distance to a segment is measured flat, longitude scaled by the cosine of the click's latitude. Null when no segment has room.",
   "cases": [
     { "name": "between the ends of the nearest segment, by distance from each", "input": { "visible": [[13, 52, 1788249600000], [13.001, 52, 1788249610000], [13.002, 52, 1788249620000], [13.003, 52, 1788249630000]], "stretches": [0], "lon": 13.00125, "lat": 52.0001 }, "expected": { "kind": "add", "t": 1788249612798, "at": [13.00125, 52.0001] } },

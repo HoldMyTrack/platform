@@ -12,7 +12,6 @@ import { dateFilterBounds, dateFilterLabel, setDateFilter } from '../src/ui/date
 import { distanceBounds, nextDistanceFilter, passesFilters, typeFacets, wholeDistanceBounds } from '../src/ui/trackFacets.ts';
 import { typeOptions, typeSearch } from '../src/ui/pickerSearch.ts';
 import {
-  addOp,
   applyEdit,
   applyEditStretched,
   breakOp,
@@ -21,9 +20,9 @@ import {
   cumulativeDistances,
   foldEdit,
   moveOp,
-  splitIndex,
   splitPoint,
 } from '../src/ui/editRouteOps.ts';
+import { nearestKnob, stepKnob, tapKnob, toolOutcome } from '../src/ui/routeTools.ts';
 import { insertionPoint, needsLift } from '../src/map/mapLayers.ts';
 import { pendingAnswer, pendingBatches, pendingChange, pendingWatched } from '../src/map/pending.ts';
 import { deleteDone } from '../src/apiError.ts';
@@ -148,9 +147,13 @@ export const rules = {
   editRouteChop: ({ visible, lo, hi }) => chopOp(visible, lo, hi),
   editRouteBridge: ({ visible, lo, hi }) => bridgeOp(visible, lo, hi),
   editRouteBreak: ({ visible, stretches, lo, hi }) => breakOp(visible, stretches, lo, hi),
-  editRouteAdd: ({ visible, stretches, lon, lat }) => addOp(visible, stretches, lon, lat),
   editRouteStretches: ({ points, stretches, edit }) => applyEditStretched(points, stretches, edit).starts,
-  editRouteSplitIndex: ({ visible, lo, hi }) => splitIndex(visible, lo, hi),
+  editRouteStep: ({ visible, stretches, smooth, pos, dir, min, max }) =>
+    stepKnob(visible, stretches ?? [0], smooth, pos, dir, min ?? 0, max ?? visible.length - 1),
+  editRouteNearest: ({ visible, stretches, smooth, lon, lat }) => nearestKnob(visible, stretches ?? [0], smooth, lon, lat),
+  editRouteTapKnob: ({ lo, hi, index }) => tapKnob(lo, hi, index),
+  editRouteTool: ({ tool, visible, stretches, lo, hi, at, place, moveTo, splitAt }) =>
+    toolOutcome({ tool, visible, starts: stretches ?? [0], lo: lo ?? 0, hi: hi ?? 0, at: at ?? 0, place: place ?? null, moveTo: moveTo ?? null, splitAt: splitAt ?? null }),
   editRouteSplitPoint: ({ ops }) => splitPoint(ops),
   editRouteMove: ({ t, lon, lat }) => moveOp(t, lon, lat),
   editRouteDistances: ({ points, stretches }) => cumulativeDistances(points, stretches ?? [0]),

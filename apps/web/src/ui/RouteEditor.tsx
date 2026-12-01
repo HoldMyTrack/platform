@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Map as MapLibreMap } from 'maplibre-gl';
+import { ChevronLeft, ChevronRight, Crop, Link, MapPinPlus, MapPinX, Move, Split, Unlink, type LucideIcon } from 'lucide-react';
 import { getTrackRoutePoints, type Track, type RouteEdit, type RoutePoint } from '../api.ts';
 import { beneathBasemapLabels } from '../map/applyLayers.ts';
 import {
@@ -7,30 +8,32 @@ import {
   clearRouteEdit,
   ensureRouteEditLayer,
   onRouteEditMapClick,
-  onRouteEditPointClick,
   onRouteEditPointDrag,
   setRouteDragData,
   setRouteEditData,
-  type EditPreview,
 } from '../map/routeEdit.ts';
+import { applyEditStretched, cumulativeDistances, dragPreview, foldEdit, isEmptyEdit, splitPoint, type EditOp } from './editRouteOps.ts';
 import {
-  addOp,
-  applyEditStretched,
-  breakOp,
-  bridgeOp,
-  chopOp,
-  cumulativeDistances,
-  dragPreview,
-  foldEdit,
-  hasLine,
-  isEmptyEdit,
-  moveOp,
-  splitIndex,
-  splitPoint,
-  type EditOp,
-} from './editRouteOps.ts';
+  isRangeTool,
+  isSmooth,
+  knobFromTime,
+  knobReadout,
+  knobToTime,
+  nearestKnob,
+  placeKnob,
+  ROUTE_TOOLS,
+  stepKnob,
+  tapKnob,
+  toolDrawing,
+  toolOutcome,
+  type Drawing,
+  type PointKnob,
+  type RouteTool,
+  type ToolState,
+} from './routeTools.ts';
 import { distanceValue, formatClockTime, unitLabel } from './format.ts';
 import { useUnitSystem } from './units.ts';
+import type { MessageKey } from '../i18n/en.ts';
 import { t, tn } from '../i18n/index.ts';
 
 /**
@@ -41,10 +44,9 @@ import { t, tn } from '../i18n/index.ts';
  *
  * The session is `base` (the edit the track already had) plus a stack of ops (editRouteOps.ts).
  * Everything drawn is a replay of that stack over the original points: Undo pops one op,
- * Cancel throws the stack away, Save folds it into one edit and sends it. The knobs are a live
- * preview only — nothing is committed until a tool pushes an op, and every op resets the knobs
- * to the new track's ends. The range tools (Chop, Bridge, Break) act between the knobs; the
- * point tools act at one knob (Split) or a point on the map (Add, Move and Delete point).
+ * Cancel throws the stack away, Save folds it into one edit and sends it. A tool is picked
+ * first; its knobs, moved on the slider, by ‹ and › or by a tap on the map, are a live preview
+ * of what Apply would do (routeTools.ts), and nothing is committed until Apply pushes an op.
  * A route is one or more stretches (ADR-0050), each drawn and measured on its own.
  *
  * Split (§4.7.8) is an op like the others, so Undo takes it back, but it isn't part of the
@@ -53,9 +55,8 @@ import { t, tn } from '../i18n/index.ts';
  * them to both pieces alike.
  *
  * Stays mounted while the Route tab is showing, so switching tabs loses nothing; `active`
- * is false then, which turns off the map's point tools (a map click or drag there would
- * otherwise change a point the user can't see being edited) and Cmd/Ctrl+Z (which belongs to
- * the text fields).
+ * is false then, which turns off the map's taps and drags (one there would otherwise change a
+ * point the user can't see being edited) and Cmd/Ctrl+Z (which belongs to the text fields).
  */
 interface RouteEditorProps {
   map: MapLibreMap;
@@ -66,7 +67,7 @@ interface RouteEditorProps {
   busy: boolean;
   /** Reports the session on every change: null while nothing has been done (Save leaves the
    *  track alone), otherwise the edit Save sends — itself null when the ops undo every edit
-   *  the track had, which clears it — and the point to split at, if Split was pressed. */
+   *  the track had, which clears it — and the point to split at, if Split was applied. */
   onChange: (pending: { edit: RouteEdit | null; splitAt: number | null } | null) => void;
 }
 
@@ -77,8 +78,8 @@ interface Session {
   base: RouteEdit | null;
 }
 
-/** Knobs as point timestamps rather than indices, so a Delete point click that shifts every
- *  later index leaves the knobs on the same points. Null means "at that end". */
+/** A range tool's knobs as point timestamps rather than indices, so an edit that shifts every
+ *  later index leaves them on the same points. Null means "at that end". */
 interface Knobs {
   lo: number | null;
   hi: number | null;
@@ -86,25 +87,40 @@ interface Knobs {
 
 const ENDS: Knobs = { lo: null, hi: null };
 
-/** Which map gesture edits points: a click adds or deletes one, or a drag moves one. */
-type PointMode = 'add' | 'delete' | 'move' | null;
+const ICONS: Record<RouteTool, LucideIcon> = {
+  chop: Crop,
+  bridge: Link,
+  break: Unlink,
+  split: Split,
+  add: MapPinPlus,
+  move: Move,
+  delete: MapPinX,
+};
 
-/** A Move point drag in progress: the point at `t` drawn under the pointer. */
-interface Dragging {
-  t: number;
-  lon: number;
-  lat: number;
-}
+const LABELS: Record<RouteTool, MessageKey> = {
+  chop: 'edit_route.chop',
+  bridge: 'edit_route.bridge',
+  break: 'edit_route.break',
+  split: 'edit_route.split',
+  add: 'edit_route.add_point',
+  move: 'edit_route.move_point',
+  delete: 'edit_route.delete_point',
+};
 
 export function RouteEditor({ map, track, active, busy, onChange }: RouteEditorProps) {
   const system = useUnitSystem();
   const [session, setSession] = useState<Session | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [ops, setOps] = useState<EditOp[]>([]);
+  const [tool, setTool] = useState<RouteTool>('chop');
   const [knobs, setKnobs] = useState<Knobs>(ENDS);
-  const [pointMode, setPointMode] = useState<PointMode>(null);
-  const [dragging, setDragging] = useState<Dragging | null>(null);
-  const [preview, setPreview] = useState<EditPreview>('chop');
+  const [activeKnob, setActiveKnob] = useState<'lo' | 'hi'>('lo');
+  /** The point tools' one knob; null puts it in the middle of the track. */
+  const [pointKnob, setPointKnob] = useState<PointKnob | null>(null);
+  const [place, setPlace] = useState<[number, number] | null>(null);
+  /** Move point: the point dragged, by timestamp, and where it was let go. */
+  const [moved, setMoved] = useState<{ t: number; to: [number, number] } | null>(null);
+  const [dragging, setDragging] = useState<{ t: number; lon: number; lat: number } | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -131,43 +147,81 @@ export function RouteEditor({ map, track, active, busy, onChange }: RouteEditorP
     onChange(ops.length === 0 ? null : { edit: isEmptyEdit(edit) ? null : edit, splitAt });
   }, [ops.length, edit, splitAt, onChange]);
 
-  useEffect(() => {
-    if (!active) setPointMode(null);
-  }, [active]);
-
   // Timestamps back to indices into what's visible now: the first point at or after lo, the
   // last at or before hi.
   const lo = knobs.lo === null ? 0 : Math.max(0, visible.findIndex(([, , t]) => t >= knobs.lo!));
   const hiFound = knobs.hi === null ? last : findLastIndex(visible, ([, , t]) => t <= knobs.hi!);
   const hi = Math.max(lo, hiFound < 0 ? last : hiFound);
+  const smooth = isSmooth(tool);
+  const range = isRangeTool(tool);
+  const movedIndex = moved ? visible.findIndex((p) => p[2] === moved.t) : -1;
+  const at =
+    movedIndex >= 0 ? movedIndex : placeKnob(visible, starts, smooth, pointKnob && visible.length > 0 ? knobFromTime(visible, pointKnob) : null);
+  // With a split made, every other edit waits for it to be undone: the knobs too.
+  const locked = busy || splitAt !== null;
+  const moveTo = movedIndex >= 0 ? moved!.to : null;
 
-  const push = useCallback((op: EditOp | null) => {
-    if (!op) return;
-    setOps((prev) => [...prev, op]);
-  }, []);
+  const state: ToolState = { tool, visible, starts, lo, hi, at, place, moveTo, splitAt };
+  const outcome = toolOutcome(state);
+  const drawing = toolDrawing(state, outcome, activeKnob);
 
-  const splitting = splitAt !== null;
-  const chop = splitting ? null : chopOp(visible, lo, hi);
-  const bridge = splitting ? null : bridgeOp(visible, lo, hi);
-  const brk = splitting ? null : breakOp(visible, starts, lo, hi);
-  const splitCandidate = splitting ? null : splitIndex(visible, lo, hi);
-  const canReset = session !== null && !isEmptyEdit(edit) && !splitting;
-  // What's drawn split: the split made, else the one Split would make while it's previewed.
-  const splitShown = splitting
-    ? visible.findIndex(([, , t]) => t === splitAt)
-    : preview === 'split' ? splitCandidate : null;
+  /** Puts the point tools' knob somewhere new, which drops a tapped place or a dragged point. */
+  const moveAt = useCallback(
+    (pos: number) => {
+      if (visible.length > 0) setPointKnob(knobToTime(visible, pos));
+      setPlace(null);
+      setMoved(null);
+    },
+    [visible],
+  );
+  const setKnob = useCallback(
+    (which: 'lo' | 'hi', i: number) => {
+      const t = visible[i]?.[2];
+      if (t === undefined) return;
+      setKnobs((k) => ({ ...k, [which]: t }));
+      setActiveKnob(which);
+    },
+    [visible],
+  );
 
-  useEffect(() => {
-    if (splitting) setPointMode(null);
-  }, [splitting]);
+  const pick = (next: RouteTool) => {
+    setTool(next);
+    setPlace(null);
+    setMoved(null);
+  };
+
+  const apply = () => {
+    if (!('op' in outcome)) return;
+    setOps((prev) => [...prev, outcome.op]);
+    if (range) {
+      setKnobs(ENDS);
+      setActiveKnob('lo');
+    } else {
+      setPointKnob(knobToTime(visible, at));
+    }
+    setPlace(null);
+    setMoved(null);
+  };
 
   const undo = useCallback(() => {
     setOps((prev) => prev.slice(0, -1));
     setKnobs(ENDS);
+    setPlace(null);
+    setMoved(null);
   }, []);
 
+  const step = (dir: -1 | 1) => {
+    if (range) {
+      const which = activeKnob;
+      const pos = which === 'lo' ? lo : hi;
+      setKnob(which, stepKnob(visible, starts, false, pos, dir, which === 'lo' ? 0 : lo, which === 'lo' ? hi : last));
+    } else {
+      moveAt(stepKnob(visible, starts, smooth, at, dir));
+    }
+  };
+
   // Cmd/Ctrl+Z steps back one op, the same as the Undo button — the one shortcut an editor
-  // is expected to have. Only while this tab shows: on the Route tab it's the text fields'.
+  // is expected to have. Only while this tab shows: on the Track tab it's the text fields'.
   useEffect(() => {
     if (!active || busy) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -182,30 +236,32 @@ export function RouteEditor({ map, track, active, busy, onChange }: RouteEditorP
 
   // Draw, and redraw after a theme swap discards custom layers (styledata) — this overlay is
   // owned here, not by useMapLayers' reattach, since it only exists during a session.
+  const drawingKey = JSON.stringify(drawing);
   useEffect(() => {
     const draw = () => {
       ensureRouteEditLayer(map, beneathBasemapLabels(map));
-      if (visible.length > 0) setRouteEditData(map, visible, starts, lo, hi, preview, splitShown !== null && splitShown >= 0 ? splitShown : null);
+      if (visible.length > 0) setRouteEditData(map, visible, starts, JSON.parse(drawingKey) as Drawing);
     };
     draw();
     map.on('styledata', draw);
     return () => {
       map.off('styledata', draw);
     };
-  }, [map, visible, starts, lo, hi, preview, splitShown]);
+  }, [map, visible, starts, drawingKey]);
   // A point being dragged is drawn where the pointer is, with the line to its neighbours, from
   // the drag's own small source: the whole track is redrawn once, when it's let go. Its index is
   // found once per drag, not on every pointer move.
   const dragT = dragging?.t ?? null;
   const dragIndex = useMemo(() => (dragT === null ? -1 : visible.findIndex((p) => p[2] === dragT)), [visible, dragT]);
   const pendingDragClear = useRef<(() => void) | null>(null);
+  const lastDragEnd = useRef(-Infinity);
   useEffect(() => {
     if (!dragging) return;
     pendingDragClear.current?.();
     pendingDragClear.current = null;
     const draw = () => setRouteDragData(map, dragPreview(visible, starts, dragIndex, dragging.lon, dragging.lat), [dragging.lon, dragging.lat]);
     draw();
-    // A theme swap mid-drag re-adds the drag's source empty (ensureTrackEditLayer, above).
+    // A theme swap mid-drag re-adds the drag's source empty (ensureRouteEditLayer, above).
     map.on('styledata', draw);
     return () => {
       map.off('styledata', draw);
@@ -219,25 +275,27 @@ export function RouteEditor({ map, track, active, busy, onChange }: RouteEditorP
     [map],
   );
 
-  // Delete point mode: a click on a point drops it, unless that leaves no stretch of two
-  // points — a track needs a line to stay a track.
+  // A tap on the map moves a knob to the nearest point, or for Add point to the nearest place
+  // on the line, the point then going where the tap was.
   useEffect(() => {
-    if (pointMode !== 'delete' || busy) return;
-    return onRouteEditPointClick(map, (t) => {
-      if (hasLine(applyEditStretched(visible, starts, { drop: [t] }))) push({ kind: 'drop', t });
+    if (!active || locked || visible.length < 2) return;
+    return onRouteEditMapClick(map, (lon, lat) => {
+      // The click MapLibre fires after a drag that moved less than its click tolerance.
+      if (performance.now() - lastDragEnd.current < 500) return;
+      if (range) {
+        const i = nearestKnob(visible, starts, false, lon, lat);
+        setKnob(tapKnob(lo, hi, i), i);
+      } else {
+        moveAt(nearestKnob(visible, starts, smooth, lon, lat));
+        if (smooth) setPlace([lon, lat]);
+      }
     });
-  }, [map, pointMode, busy, visible, starts, push]);
+  }, [map, active, locked, visible, starts, range, smooth, lo, hi, setKnob, moveAt]);
 
-  // Add point mode: a click on the map adds a point there, between the nearest segment's ends.
+  // Move point: a point pressed follows the pointer, and where it's let go is where Apply moves
+  // it. Its deps stay fixed through a drag, since re-attaching abandons one in progress.
   useEffect(() => {
-    if (pointMode !== 'add' || busy) return;
-    return onRouteEditMapClick(map, (lon, lat) => push(addOp(visible, starts, lon, lat)));
-  }, [map, pointMode, busy, visible, starts, push]);
-
-  // Move point mode: a point pressed follows the pointer and is committed where it's let go.
-  // Its deps stay fixed through a drag, since re-attaching abandons one in progress.
-  useEffect(() => {
-    if (pointMode !== 'move' || busy) return;
+    if (!active || locked || tool !== 'move') return;
     return onRouteEditPointDrag(map, {
       onMove: (t, lon, lat) => setDragging({ t, lon, lat }),
       onEnd: (t, to) => {
@@ -247,12 +305,14 @@ export function RouteEditor({ map, track, active, busy, onChange }: RouteEditorP
           setRouteDragData(map, [], null);
           return;
         }
-        push(moveOp(t, to[0], to[1]));
+        lastDragEnd.current = performance.now();
+        setPlace(null);
+        setMoved({ t, to });
         pendingDragClear.current?.();
         pendingDragClear.current = clearRouteDragAfterRedraw(map);
       },
     });
-  }, [map, pointMode, busy, push]);
+  }, [map, active, locked, tool]);
 
   const unit = unitLabel(system);
 
@@ -260,130 +320,130 @@ export function RouteEditor({ map, track, active, busy, onChange }: RouteEditorP
   if (!session) return <p className="edit-route__note">{t('edit_route.loading')}</p>;
   if (visible.length < 2) return null;
 
+  const { seg, distance: distanceAt, time: timeAt } = knobReadout(visible, distances, at);
+  const readout = range
+    ? `${distanceValue(distances[lo]!, system)} – ${distanceValue(distances[hi]!, system)} ${unit} · ${formatClockTime(visible[lo]![2], track.timezone)}–${formatClockTime(visible[hi]![2], track.timezone)} · ${tn('edit_route.points', hi - lo + 1)}`
+    : `${distanceValue(distanceAt, system)} ${unit} · ${formatClockTime(timeAt, track.timezone)} · ${
+        smooth ? t('edit_route.between_points', { a: seg + 1, b: seg + 2 }) : t('edit_route.point_of', { i: at + 1, n: visible.length })
+      }`;
+  const reason = 'reason' in outcome ? outcome.reason : null;
+  const stepLabel = (dir: -1 | 1) =>
+    t(smooth ? (dir < 0 ? 'edit_route.prev_segment' : 'edit_route.next_segment') : dir < 0 ? 'edit_route.prev_point' : 'edit_route.next_point');
+  const stepButton = (dir: -1 | 1) => {
+    const Icon = dir < 0 ? ChevronLeft : ChevronRight;
+    return (
+      <button type="button" className="edit-route__step" aria-label={stepLabel(dir)} title={stepLabel(dir)} disabled={locked} onClick={() => step(dir)}>
+        <Icon size={16} aria-hidden="true" />
+      </button>
+    );
+  };
+
   return (
     <>
-      <div className="track-filters__section">
-        <div className="track-filters__head">
-          <span className="track-filters__label">{t('edit_route.range')}</span>
-          <span className="track-filters__readout" data-testid="edit-route-readout">
-            {distanceValue(distances[lo]!, system)} – {distanceValue(distances[hi]!, system)} {unit} ·{' '}
-            {formatClockTime(visible[lo]![2], track.timezone)}–{formatClockTime(visible[hi]![2], track.timezone)}
-          </span>
-        </div>
-        <div className="track-filters__track-wrap">
-          <div className="track-filters__track" />
-          <div
-            className="track-filters__fill"
-            style={{ left: `${(lo / last) * 100}%`, right: `${100 - (hi / last) * 100}%` }}
-          />
-          {/* Point index, not distance: a stationary stretch (the mall, the sofa) is many
-              points over almost no distance, and a distance axis would squash exactly the
-              part being cut into a single pixel. */}
-          <input
-            type="range"
-            className="track-filters__range track-filters__range--min"
-            aria-label={t('edit_route.range_start')}
-            min={0}
-            max={last}
-            value={lo}
-            disabled={busy || splitting}
-            onChange={(e) => setKnobs((k) => ({ ...k, lo: visible[Math.min(Number(e.target.value), hi)]![2] }))}
-          />
-          <input
-            type="range"
-            className="track-filters__range track-filters__range--max"
-            aria-label={t('edit_route.range_end')}
-            min={0}
-            max={last}
-            value={hi}
-            disabled={busy || splitting}
-            onChange={(e) => setKnobs((k) => ({ ...k, hi: visible[Math.max(Number(e.target.value), lo)]![2] }))}
-          />
-        </div>
-        <div className="track-filters__bounds">
-          <span>{distanceValue(0, system)} {unit}</span>
-          <span>{tn('edit_route.points', visible.length)}</span>
-          <span>
-            {distanceValue(distances[last]!, system)} {unit}
-          </span>
-        </div>
-      </div>
-
-      <div className="edit-route__group" role="group" aria-label={t('edit_route.tools_range')}>
-        <span className="edit-route__group-label">{t('edit_route.tools_range')}</span>
-        <button
-          type="button"
-          className="edit-route__btn"
-          disabled={!chop || busy}
-          onClick={() => {
-            push(chop);
-            setKnobs(ENDS);
-          }}
-          onMouseEnter={() => setPreview('chop')}
-          onFocus={() => setPreview('chop')}
-          title={t('edit_route.chop_title')}
-        >
-          {t('edit_route.chop')}
-        </button>
-        {(['bridge', 'break'] as const).map((tool) => {
-          const op = tool === 'bridge' ? bridge : brk;
+      <div className="edit-route__tools" role="group" aria-label={t('edit_route.tools')}>
+        {ROUTE_TOOLS.map((each) => {
+          const Icon = ICONS[each];
           return (
             <button
-              key={tool}
+              key={each}
               type="button"
-              className="edit-route__btn"
-              disabled={!op || busy}
-              onClick={() => {
-                push(op);
-                setKnobs(ENDS);
-                // The pointer is still over this (now disabled) button, and a disabled button
-                // may never see its mouseleave — don't leave its preview up over the ends.
-                setPreview('chop');
-              }}
-              onMouseEnter={() => setPreview(tool)}
-              onMouseLeave={() => setPreview('chop')}
-              onFocus={() => setPreview(tool)}
-              onBlur={() => setPreview('chop')}
-              title={t(`edit_route.${tool}_title`)}
+              className="edit-route__tool"
+              aria-pressed={tool === each}
+              disabled={busy}
+              onClick={() => pick(each)}
+              data-testid={`edit-route-tool-${each}`}
             >
-              {t(`edit_route.${tool}`)}
+              <Icon size={16} aria-hidden="true" />
+              {t(LABELS[each])}
             </button>
           );
         })}
       </div>
 
-      <div className="edit-route__group" role="group" aria-label={t('edit_route.tools_point')}>
-        <span className="edit-route__group-label">{t('edit_route.tools_point')}</span>
+      <div className="track-filters__section">
+        <p className="edit-route__about">{t(`edit_route.about.${tool}`)}</p>
+        <span className="track-filters__readout" data-testid="edit-route-readout">
+          {readout}
+        </span>
+        <div className="edit-route__slider">
+          {stepButton(-1)}
+          <div className="track-filters__track-wrap">
+            <div className="track-filters__track" />
+            {range && (
+              <div className="track-filters__fill" style={{ left: `${(lo / last) * 100}%`, right: `${100 - (hi / last) * 100}%` }} />
+            )}
+            {/* Point index, not distance: a stationary stretch (the mall, the sofa) is many
+                points over almost no distance, and a distance axis would squash exactly the
+                part being cut into a single pixel. */}
+            {range ? (
+              <>
+                <input
+                  type="range"
+                  className={`track-filters__range track-filters__range--min${activeKnob === 'lo' ? ' edit-route__knob--active' : ''}`}
+                  aria-label={t('edit_route.range_start')}
+                  min={0}
+                  max={last}
+                  value={lo}
+                  disabled={locked}
+                  onFocus={() => setActiveKnob('lo')}
+                  onChange={(e) => setKnob('lo', Math.min(Number(e.target.value), hi))}
+                />
+                <input
+                  type="range"
+                  className={`track-filters__range track-filters__range--max${activeKnob === 'hi' ? ' edit-route__knob--active' : ''}`}
+                  aria-label={t('edit_route.range_end')}
+                  min={0}
+                  max={last}
+                  value={hi}
+                  disabled={locked}
+                  onFocus={() => setActiveKnob('hi')}
+                  onChange={(e) => setKnob('hi', Math.max(Number(e.target.value), lo))}
+                />
+              </>
+            ) : (
+              <input
+                type="range"
+                className="track-filters__range edit-route__knob--active"
+                aria-label={t('edit_route.knob')}
+                min={0}
+                max={last}
+                step={smooth ? 'any' : 1}
+                value={at}
+                disabled={locked}
+                onChange={(e) => moveAt(Number(e.target.value))}
+              />
+            )}
+          </div>
+          {stepButton(1)}
+        </div>
+        <div className="track-filters__bounds">
+          <span>
+            {distanceValue(0, system)} {unit}
+          </span>
+          <span>{tn('edit_route.points', visible.length)}</span>
+          <span>
+            {distanceValue(distances[last]!, system)} {unit}
+          </span>
+        </div>
+        {tool !== 'add' && <p className="edit-route__note">{t(range ? 'edit_route.tap_range' : 'edit_route.tap_point')}</p>}
+      </div>
+
+      <div className="edit-route__row">
         <button
           type="button"
-          className="edit-route__btn"
-          disabled={splitCandidate === null || busy}
-          onClick={() => {
-            push({ kind: 'split', t: visible[splitCandidate!]![2] });
-            setKnobs(ENDS);
-            setPreview('chop');
-          }}
-          onMouseEnter={() => setPreview('split')}
-          onMouseLeave={() => setPreview('chop')}
-          onFocus={() => setPreview('split')}
-          onBlur={() => setPreview('chop')}
-          title={t('edit_route.split_title')}
+          className="edit-route__btn edit-route__btn--primary"
+          disabled={busy || reason !== null}
+          aria-describedby={reason ? 'edit-route-reason' : undefined}
+          onClick={apply}
+          data-testid="edit-route-apply"
         >
-          {t('edit_route.split')}
+          {t('edit_route.apply')}
         </button>
-        {(['add', 'move', 'delete'] as const).map((mode) => (
-          <button
-            key={mode}
-            type="button"
-            className="edit-route__btn"
-            aria-pressed={pointMode === mode}
-            disabled={busy || splitting}
-            onClick={() => setPointMode((current) => (current === mode ? null : mode))}
-            title={t(`edit_route.${mode}_point_title`)}
-          >
-            {t(`edit_route.${mode}_point`)}
-          </button>
-        ))}
+        {reason && (
+          <span id="edit-route-reason" className="edit-route__reason" data-testid="edit-route-reason">
+            {t(`edit_route.reason.${reason}`)}
+          </span>
+        )}
       </div>
 
       <div className="edit-route__row">
@@ -391,14 +451,16 @@ export function RouteEditor({ map, track, active, busy, onChange }: RouteEditorP
         <button type="button" className="edit-route__btn" disabled={ops.length === 0 || busy} onClick={undo} title={t('edit_route.undo_title')}>
           {t('edit_route.undo')}
         </button>
-        {canReset && (
+        {session !== null && !isEmptyEdit(edit) && splitAt === null && (
           <button
             type="button"
             className="edit-route__btn edit-route__btn--quiet"
             disabled={busy}
             onClick={() => {
-              push({ kind: 'reset' });
+              setOps((prev) => [...prev, { kind: 'reset' }]);
               setKnobs(ENDS);
+              setPlace(null);
+              setMoved(null);
             }}
             title={t('edit_route.reset_title')}
           >
@@ -406,12 +468,11 @@ export function RouteEditor({ map, track, active, busy, onChange }: RouteEditorP
           </button>
         )}
       </div>
-      {splitting && (
+      {splitAt !== null && (
         <p className="edit-route__note" data-testid="edit-route-split-note">
           {t('edit_route.split_note', { time: formatClockTime(splitAt, track.timezone) })}
         </p>
       )}
-      {pointMode && <p className="edit-route__note">{t(`edit_route.${pointMode}_point_note`)}</p>}
     </>
   );
 }

@@ -2009,18 +2009,92 @@ button.tracks-panel__trip-badge:hover {
   gap: var(--fm-space-6);
 }
 
-/* The range tools and the point tools, each a labelled row. */
-.edit-route__group {
+/* routeEdit.ts: the map while a tap moves the Route tab's knob. */
+.maplibregl-canvas.route-edit-tap {
+  cursor: crosshair;
+}
+
+/* RouteEditor.tsx: the seven tools in one row, the chosen one pressed. */
+.edit-route__tools {
   display: flex;
   flex-wrap: wrap;
+  gap: var(--fm-space-6);
+}
+
+.edit-route__tool {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--fm-space-4);
+  border: 0;
+  border-radius: var(--fm-radius-sm);
+  padding: var(--fm-space-6) var(--fm-space-8);
+  background: var(--fm-surface-tint);
+  color: var(--fm-ink);
+  font: inherit;
+  font-size: var(--fm-text-sm);
+  font-weight: var(--fm-weight-semibold);
+  cursor: pointer;
+}
+
+.edit-route__tool:hover:not(:disabled) {
+  background: var(--fm-surface-tint-strong);
+}
+
+.edit-route__tool[aria-pressed='true'] {
+  background: rgb(var(--fm-accent-rgb) / 20%);
+  color: var(--fm-accent-strong);
+}
+
+.edit-route__about {
+  margin: 0;
+  font-size: var(--fm-text-sm);
+}
+
+/* The slider between ‹ and ›, which step its knob one point. */
+.edit-route__slider {
+  display: flex;
   align-items: center;
   gap: var(--fm-space-6);
 }
 
-.edit-route__group-label {
-  min-width: 3.5rem;
+.edit-route__slider .track-filters__track-wrap {
+  flex: 1;
+}
+
+.edit-route__step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  padding: 0;
+  background: var(--fm-surface-tint);
+  color: var(--fm-ink);
+  cursor: pointer;
+}
+
+.edit-route__step:hover:not(:disabled) {
+  background: var(--fm-surface-tint-strong);
+}
+
+/* The knob ‹ and › move, filled. */
+.edit-route__knob--active::-webkit-slider-thumb {
+  background: var(--fm-accent);
+}
+
+.edit-route__knob--active::-moz-range-thumb {
+  background: var(--fm-accent);
+}
+
+/* Why Apply can't run, beside it. */
+.edit-route__reason {
+  flex: 1;
+  min-width: 0;
   font-size: var(--fm-text-sm);
-  color: rgb(var(--fm-ink-rgb) / 60%);
+  color: rgb(var(--fm-ink-rgb) / 70%);
 }
 
 .edit-route__row--footer {
@@ -2051,12 +2125,6 @@ button.tracks-panel__trip-badge:hover {
 .edit-route__btn:disabled {
   color: var(--fm-ink-faint);
   cursor: not-allowed;
-}
-
-/* The map's point tools' toggles, while on. */
-.edit-route__btn[aria-pressed='true'] {
-  background: rgb(var(--fm-accent-rgb) / 20%);
-  color: var(--fm-accent-strong);
 }
 
 .edit-route__btn--quiet {
