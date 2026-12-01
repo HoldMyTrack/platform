@@ -32,7 +32,10 @@ final class MapTests: XCTestCase {
         app.buttons["datesBefore"].tap()
         let calendar = app.datePickers["datesCalendar"]
         XCTAssertTrue(calendar.waitForExistence(timeout: 5))
-        // A day other than the one the calendar opens on, which a tap wouldn't change.
+        // To's days end today, so the month it opens on can have no other enabled day (on the 1st);
+        // the month before always does, and a day other than the one the calendar opens on is
+        // what a tap changes.
+        calendar.buttons["DatePicker.PreviousMonth"].tap()
         calendar.buttons.matching(NSPredicate(format: "label MATCHES '.*day, [A-Za-z]+ [0-9]+' AND isEnabled == true AND isSelected == false")).firstMatch.tap()
         XCTAssertTrue(app.buttons["datesBeforeClear"].waitForExistence(timeout: 5), "To is set")
         app.buttons["datesClear"].tap()
