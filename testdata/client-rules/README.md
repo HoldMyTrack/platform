@@ -89,8 +89,8 @@ The geometric and numeric rules (`editRoute*`, `photoClusters`, `photoMarkerLayo
 | `photoClusters` | `points` (`{ id, x, y }`), `radius` | `[{ ids, x, y }]` |
 | `photoMarkerSize` | `zoom` | `"hidden"`, `"small"` or `"full"` |
 | `photoMarkerLayout` | `points` (`{ id, x, y }`), `zoom`, `activeId`, `loneId`, `width`, `height`, `scale` | `[{ ids, x, y, diameter, active, small }]` |
-| `photoRoutePoint` | `points` (`{ lon, lat, t }`), `fraction` | `{ lon, lat, t }` |
-| `photoRouteFraction` | `points`, `t` | a fraction |
+| `photoRoutePoint` | `points` (`{ lon, lat, t }`), `stretches`, `fraction` | `{ lon, lat, t }` |
+| `photoRouteFraction` | `points`, `stretches`, `t` | a fraction |
 | `photoRouteStart` | `points`, `anchor` (`{ t }`, `{ waiting }` or `null`), `placed`, `anchors` | a fraction |
 | `photoFit` | `image`, `stage` (`{ width, height }`) | `{ width, height }` |
 | `photoZoom` | `view` (`{ scale, x, y }`), `factor`, `point`, `fitted`, `stage` | a view |
@@ -99,13 +99,16 @@ The geometric and numeric rules (`editRoute*`, `photoClusters`, `photoMarkerLayo
 | `distanceParts`, `totalDistanceParts`, `distanceBandParts` | `meters`, `system` (`metric`, `imperial`) | `{ value, minDecimals, maxDecimals, grouping, unit }` |
 | `durationParts` | `seconds` | `{ key, args }` |
 | `editWrites` | `tracks`, `written` (`{ id, trackType, name, description }`), `type`, `name`, `description` (the form's), `unsure` (ids) | `[{ id, trackType, name, description }]` |
-| `editRouteFold` | `base` (an edit or `null`), `ops` | an edit `{ keep, remove, drop, move }` |
+| `editRouteFold` | `base` (an edit or `null`), `ops` | an edit `{ keep, remove, break, drop, move, add }` |
 | `editRouteApply` | `points` (`[lon, lat, t]`), `edit` | points |
-| `editRouteChop`, `editRouteCut` | `visible` (points), `lo`, `hi` | an op or `null` |
+| `editRouteStretches` | `points`, `stretches` (each stretch's first index), `edit` | the stretches of `editRouteApply`'s points |
+| `editRouteChop`, `editRouteBridge` | `visible` (points), `lo`, `hi` | an op or `null` |
+| `editRouteBreak` | `visible`, `stretches`, `lo`, `hi` | an op or `null` |
+| `editRouteAdd` | `visible`, `stretches`, `lon`, `lat` | an op or `null` |
 | `editRouteSplitIndex` | `visible` (points), `lo`, `hi` | an index or `null` |
 | `editRouteSplitPoint` | `ops` | a time or `null` |
 | `editRouteMove` | `t`, `lon`, `lat` | a `move` op |
-| `editRouteDistances` | `points` | meters at each point |
+| `editRouteDistances` | `points`, `stretches` | meters at each point |
 | `layerInsertion` | `current` (layer ids, bottom to top), `order`, `id`, `own`, `fallback` | the id to insert under, or `null` to append |
 | `layerLift` | `current`, `id`, `own` | boolean |
 | `basemapStatus` (web and Android) | `loaded`, `failed`, `waitedMs` (on screen) | `"loading"`, `"loaded"` or `"unreachable"` |
