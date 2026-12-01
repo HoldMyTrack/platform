@@ -80,7 +80,7 @@ func checkRecorded(trackType string, points []parse.Point) error {
 	if _, err := computeTouchedTiles(points, FogZoom); err != nil {
 		return err
 	}
-	if !fitsColumns(computeMetrics(points, nil)) {
+	if !fitsColumns(computeMetrics(points)) {
 		return errImplausible
 	}
 	return nil
