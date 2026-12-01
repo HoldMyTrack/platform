@@ -163,9 +163,13 @@ func (p *JSONPoint) UnmarshalJSON(b []byte) error {
 // sets them from its own Name/Description fields, captured before or during a recording, so
 // the resulting track carries them from the moment it's created rather than needing a
 // separate edit afterward.
+//
+// Stretches is where each stretch starts in Points (ADR-0050), the app's pauses: a recording's
+// own, or the health service's. Absent is one stretch; an index outside Points is ignored.
 type JSONTrack struct {
 	TrackType   string      `json:"track_type"`
 	Points      []JSONPoint `json:"points"`
+	Stretches   []int       `json:"stretches,omitempty"`
 	Name        string      `json:"name,omitempty"`
 	Description string      `json:"description,omitempty"`
 }
@@ -187,6 +191,11 @@ func (a JSONTrack) Track() Track {
 	points := make([]Point, len(a.Points))
 	for i, p := range a.Points {
 		points[i] = Point{Lat: p.Lat, Lon: p.Lon, Elevation: p.ElevationM, Time: p.Time}
+	}
+	for _, s := range a.Stretches {
+		if s > 0 && s < len(points) {
+			points[s].Break = true
+		}
 	}
 	trackType := a.TrackType
 	if trackType == "" {

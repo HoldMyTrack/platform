@@ -3430,6 +3430,8 @@ export interface paths {
                                 /** Format: date-time */
                                 time: string;
                             }[] | null;
+                            /** @description The index of each stretch's first point, after the pauses the recording or the health service reports (ADR-0050). Absent is one stretch; an index outside points is ignored. */
+                            stretches?: number[];
                         }[] | null;
                     };
                 };

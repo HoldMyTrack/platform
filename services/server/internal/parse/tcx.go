@@ -10,7 +10,9 @@ import (
 
 // parseTCX streams Trackpoint elements, refusing a file past maxPoints positioned points, 0
 // for no cap. Garmin Training Center XML nests position and altitude under a Trackpoint —
-// heart rate too, which is not read (VISION.md §1.1).
+// heart rate too, which is not read (VISION.md §1.1). A Lap holds one Track per stretch, a new
+// one where the timer was paused, so a Track after one with points in the same Lap starts a
+// stretch (Point.Break); a new Lap is a split of the clock, not a pause.
 func parseTCX(r io.Reader, maxPoints int) (Track, error) {
 	dec := xml.NewDecoder(r)
 	act := Track{TrackType: "unknown"}
@@ -21,6 +23,8 @@ func parseTCX(r io.Reader, maxPoints int) (Track, error) {
 	var cur *Point
 	var haveLat, haveLon bool // cur had a readable latitude, longitude
 	var path []string
+	var lapHasPoints bool // the current Lap's Tracks have kept a point
+	var paused bool       // a Track began after one with points: the next point starts a stretch
 
 	for {
 		tok, err := dec.Token()
@@ -41,6 +45,10 @@ func parseTCX(r io.Reader, maxPoints int) (Track, error) {
 						act.TrackType = strings.ToLower(a.Value)
 					}
 				}
+			case "Lap":
+				lapHasPoints, paused = false, false
+			case "Track":
+				paused = paused || lapHasPoints
 			case "Trackpoint":
 				cur, haveLat, haveLon = &Point{}, false, false
 			}
@@ -83,6 +91,8 @@ func parseTCX(r io.Reader, maxPoints int) (Track, error) {
 					if maxPoints > 0 && len(act.Points) == maxPoints {
 						return Track{}, ErrTooManyPoints
 					}
+					cur.Break = paused && len(act.Points) > 0
+					paused, lapHasPoints = false, true
 					act.Points = append(act.Points, *cur)
 				}
 				cur = nil

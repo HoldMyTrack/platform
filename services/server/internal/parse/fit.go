@@ -9,9 +9,11 @@ import (
 	"time"
 )
 
-// parseFIT reads a subset of the FIT binary format: the `record` (global message 20) and
-// `session` (global message 18, for track_type, fit_sport.go) fields of files from
-// mainstream encoders, with no compressed-timestamp headers. Every other message is walked by
+// parseFIT reads a subset of the FIT binary format: the `record` (global message 20),
+// `session` (global message 18, for track_type, fit_sport.go) and timer `event` (global message
+// 21) fields of files from mainstream encoders, with no compressed-timestamp headers. The first
+// point after the timer stops starts a stretch (Point.Break), an automatic stop as much as one
+// the user made. Every other message is walked by
 // its fields' declared widths, so the stream stays aligned. Developer fields' values are
 // skipped, and CRCs aren't checked. It refuses a file past maxPoints positioned points, 0 for
 // no cap.
@@ -37,6 +39,7 @@ func parseFIT(r io.Reader, maxPoints int) (Track, error) {
 	defs := map[byte]*fitDef{}
 	act := Track{TrackType: "unknown"}
 	var read uint32
+	var paused bool // the timer stopped since the last point
 
 	const fitEpoch = 631065600 // seconds between Unix epoch and 1989-12-31T00:00:00Z
 
@@ -142,7 +145,17 @@ func parseFIT(r io.Reader, maxPoints int) (Track, error) {
 				if maxPoints > 0 && len(act.Points) == maxPoints {
 					return Track{}, ErrTooManyPoints
 				}
+				p.Break = paused && len(act.Points) > 0
+				paused = false
 				act.Points = append(act.Points, p)
+			}
+
+		case 21: // event: field 0 is which (timer 0), field 1 what happened to it
+			if event, kind := def.value(0), def.value(1); len(event) > 0 && len(kind) > 0 && event[0] == fitEventTimer {
+				switch kind[0] {
+				case fitEventStop, fitEventStopAll, fitEventStopDisable, fitEventStopDisableAll:
+					paused = true
+				}
 			}
 
 		default:
@@ -155,6 +168,15 @@ func parseFIT(r io.Reader, maxPoints int) (Track, error) {
 	}
 	return act, nil
 }
+
+// The timer event and its event_type values that stop it (FIT profile, Event and EventType).
+const (
+	fitEventTimer          = 0
+	fitEventStop           = 1
+	fitEventStopAll        = 4
+	fitEventStopDisable    = 8
+	fitEventStopDisableAll = 9
+)
 
 // fitSint32 reads a sint32 field, reporting false for one too short to hold it and for FIT's
 // invalid value, 0x7FFFFFFF.

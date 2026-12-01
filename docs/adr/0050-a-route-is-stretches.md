@@ -26,4 +26,4 @@ A workout paused and resumed elsewhere (a ride with a train in the middle, a hik
 - **The type change needs maintenance mode** (`DEPLOY.md` §7): the previous release inserts a single line, which the column refuses.
 - **PostGIS functions that take one line need a part.** `ST_InterpolatePoint` refuses a multi-line and `ST_EndPoint` returns NULL for one; a reader picks its part with `ST_Dump` or `ST_GeometryN`.
 - **A source with no pause data stays joined** until the user breaks it.
-- **Written GPX has a segment per stretch** (`export.WriteGPX`).
+- **Written GPX has a segment per stretch** (`export.WriteGPX`), so an export or a Trip copy keeps the stretches when read back.
