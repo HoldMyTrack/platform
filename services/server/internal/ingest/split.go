@@ -90,7 +90,7 @@ func CheckSplit(points []parse.Point, zones []Zone, edit *RouteEdit, at int64) e
 		if edit != nil {
 			plain = edit.Apply(plain)
 		}
-		if len(plain) < 2 {
+		if !parse.HasLine(plain) {
 			return ErrSplitTooClose
 		}
 		p := side.Apply(points, zones)

@@ -83,6 +83,10 @@
         "android": ["MapFlowsTest.g_theTypePickerAddsANewTypeFromItsSheet"], "ios": ["PanelTests.testEditAndDeleteOnAFreshAccount"]},
        {"id": "route-chop-split", "title": "A route is chopped and split", "states": ["route-editor"],
         "android": ["RouteEditFlowsTest.aChopAndASplitAreSaved"], "ios": ["RouteEditTests.testAChopAndASplitAreSaved"]},
+       {"id": "route-bridge-break", "title": "A route is bridged, then broken where it was bridged", "states": ["route-editor"],
+        "android": ["RouteEditFlowsTest.aBridgeAndABreakAreSaved"], "ios": ["RouteEditTests.testABridgeAndABreakAreSaved"]},
+       {"id": "route-add-point", "title": "A point is added to a route on the map", "states": ["route-editor"],
+        "android": ["RouteEditFlowsTest.addAPointOnTheMap"], "ios": ["RouteEditTests.testAddAPointOnTheMap"]},
        {"id": "route-point", "title": "A route's point is moved and deleted on the map", "states": ["route-editor"],
         "android": ["RouteEditFlowsTest.deleteAndMoveAPointOnTheMap"], "ios": ["RouteEditTests.testDeleteAndMoveAPointOnTheMap"]}
      ]},

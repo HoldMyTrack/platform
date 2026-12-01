@@ -2,9 +2,9 @@
 <!-- The Edit window's Route tab (panel/RouteEditor), after the web's RouteEditor.tsx: RANGE with
      the knobs' distances and times, a two-knob slider over the track's points — by point, not
      distance, so a stretch of standing still gets room to be picked out — the ends and the
-     point count under it, Undo and Reset beside RANGE, and the five tools under it all, in two
-     rows — Chop, Cut and Split over the knobs, then Move point and Delete point over the map. While points load, or when they can't be, a line says so
-     instead. -->
+     point count under it, Undo and Reset beside RANGE, and the tools under it all: the range
+     tools over the knobs, then the point tools. While points load, or when they can't be, a line
+     says so instead. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
@@ -114,8 +114,8 @@
                 tools:text="8.4 km" />
         </LinearLayout>
 
-        <!-- What Split, Move point or Delete point does next, above the tools: below them, the
-             phone's capped window scrolled it out of sight. -->
+        <!-- What Split or a point tool does next, above the tools: below them, the phone's
+             capped window scrolled it out of sight. -->
         <TextView
             android:id="@+id/edit_route_mode_note"
             android:layout_width="match_parent"
@@ -125,14 +125,22 @@
             android:textSize="@dimen/hmt_text_sm"
             android:visibility="gone" />
 
-        <!-- The tools, in two rows — five across broke Russian labels mid-word. Chop and Cut over
-             the stretch between the knobs and Split at the one knob moved; then Move point and
-             Delete point, toggles each turning the other off, over the map's points. Not
-             baseline-aligned: a label wrapped to two lines would otherwise push its button down. -->
+        <!-- The tools in two groups. RANGE: Chop, Bridge and Break over the stretch between the
+             knobs. POINT: Split at the one knob moved, then Add point, Move point and Delete
+             point, toggles each turning the others off, over the map's points; two to a row,
+             since four across broke Russian labels mid-word. Not baseline-aligned: a label
+             wrapped to two lines would otherwise push its button down. -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/hmt_space_12"
+            android:text="@string/edit_route_tools_range"
+            android:textAppearance="@style/TextAppearance.HoldMyTrack.PanelFilterLabel" />
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/hmt_space_8"
+            android:layout_marginTop="@dimen/hmt_space_6"
             android:baselineAligned="false"
             android:orientation="horizontal">
 
@@ -146,24 +154,59 @@
                 app:icon="@drawable/ic_crop" />
 
             <com.google.android.material.button.MaterialButton
-                android:id="@+id/edit_route_cut"
+                android:id="@+id/edit_route_bridge"
                 style="@style/Widget.HoldMyTrack.Button.EditTool"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="@dimen/hmt_space_6"
                 android:layout_weight="1"
-                android:text="@string/edit_route_cut"
-                app:icon="@drawable/ic_scissors" />
+                android:text="@string/edit_route_bridge"
+                app:icon="@drawable/ic_link" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/edit_route_break"
+                style="@style/Widget.HoldMyTrack.Button.EditTool"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/hmt_space_6"
+                android:layout_weight="1"
+                android:text="@string/edit_route_break"
+                app:icon="@drawable/ic_unlink" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/hmt_space_12"
+            android:text="@string/edit_route_tools_point"
+            android:textAppearance="@style/TextAppearance.HoldMyTrack.PanelFilterLabel" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/hmt_space_6"
+            android:baselineAligned="false"
+            android:orientation="horizontal">
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/edit_route_split"
                 style="@style/Widget.HoldMyTrack.Button.EditTool"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="@dimen/hmt_space_6"
                 android:layout_weight="1"
                 android:text="@string/edit_route_split"
                 app:icon="@drawable/ic_split" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/edit_route_add_point"
+                style="@style/Widget.HoldMyTrack.Button.EditTool"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/hmt_space_6"
+                android:layout_weight="1"
+                android:checkable="true"
+                android:text="@string/edit_route_add_point"
+                app:icon="@drawable/ic_circle_plus" />
         </LinearLayout>
 
         <LinearLayout

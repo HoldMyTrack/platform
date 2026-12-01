@@ -120,8 +120,9 @@ type routeEditRequest struct {
 // which the client asks about and resends with allow_hidden.
 const splitHidesPartCode = "split_hides_part"
 
-// maxRouteEditEntries bounds the spec's size — Delete point adds one timestamp per click and
-// Move point one per point dragged, so this is far past any real editing session while still rejecting an absurd payload.
+// maxRouteEditEntries bounds the spec's size — Delete point adds one timestamp per click, and
+// Move point and Add point one per point, so this is far past any real editing session while
+// still rejecting an absurd payload.
 const maxRouteEditEntries = 10000
 
 // handleTrackRouteEdit serves `POST /v2/tracks/{id}/route-edit`: validate the spec,
@@ -146,7 +147,7 @@ func (s *Server) handleTrackRouteEdit(w http.ResponseWriter, r *http.Request) {
 			writeAPIError(w, err.Error(), http.StatusBadRequest)
 			return
 		}
-		if len(req.Edit.Remove)+len(req.Edit.Drop)+len(req.Edit.Move) > maxRouteEditEntries {
+		if req.Edit.Entries() > maxRouteEditEntries {
 			httpErrorT(w, r, http.StatusBadRequest, "error.route_edit_too_large")
 			return
 		}

@@ -87,6 +87,13 @@ final class TestAccount {
         return (json?["photos"] as? [[String: Any]] ?? []).map { $0["caption"] as? String ?? "" }
     }
 
+    /// The track's distance in meters, nil when it isn't listed.
+    func distance(_ track: String) -> Double? {
+        let json = (try? call("GET", "/v2/tracks", nil)) as? [String: Any]
+        let row = (json?["tracks"] as? [[String: Any]] ?? []).first { $0["id"] as? String == track }
+        return (row?["distance_meters"] as? NSNumber)?.doubleValue
+    }
+
     /// The edit saved on the track's route, as the server sends it, or nil for none.
     func routeEdit(_ track: String) -> [String: Any]? {
         let json = (try? call("GET", "/v2/tracks/\(track)/route-points", nil)) as? [String: Any]

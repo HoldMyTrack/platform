@@ -3,6 +3,7 @@ package dev.holdmytrack.android.map
 import android.graphics.PointF
 import android.graphics.RectF
 import dev.holdmytrack.android.net.RoutePoint
+import dev.holdmytrack.android.panel.EditRouteOps
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
@@ -19,8 +20,9 @@ import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
 
 /** What the editor previews: everything outside the knobs going (Chop, the default), what's
- *  between them (Cut, while its button is held), or the track in two at a knob (Split, held). */
-enum class EditPreview { CHOP, CUT, SPLIT }
+ *  between them (Bridge or Break, while its button is held), or the track in two at a knob
+ *  (Split, held). */
+enum class EditPreview { CHOP, BRIDGE, BREAK, SPLIT }
 
 /**
  * The track being edited, drawn over the map — the web's `apps/web/src/map/routeEdit.ts`: what
@@ -108,14 +110,15 @@ object RouteEditOverlay {
     }
 
     /**
-     * Draws [visible] — the recorded points as the session's edit leaves them — with the knobs
-     * at [lo] and [hi]: with [EditPreview.CHOP] the stretch between them kept and both sides
-     * dashed; with [EditPreview.CUT] the stretch between them dashed and a straight kept line
-     * joining the knobs, which is what Cut would do. With [split] — a split made, or the one
-     * Split would make — the track is its two parts instead, the second in blue, with the one
-     * knob between them (`docs/SPEC.md` FR-5.9).
+     * Draws [visible] — the recorded points as the session's edit leaves them, their stretches
+     * starting at [starts], no line crossing from one to the next (ADR-0050) — with the knobs at
+     * [lo] and [hi]: with [EditPreview.CHOP] the part between them kept and both sides dashed;
+     * with [EditPreview.BRIDGE] or [EditPreview.BREAK] the part between them dashed, and for
+     * Bridge a straight kept line joining the knobs, unless a gap already lies between them.
+     * With [split] — a split made, or the one Split would make — the track is its two parts
+     * instead, the second in blue, with the one knob between them (`docs/SPEC.md` FR-5.9).
      */
-    fun set(style: Style, visible: List<RoutePoint>, lo: Int, hi: Int, preview: EditPreview, split: Int?) {
+    fun set(style: Style, visible: List<RoutePoint>, starts: List<Int>, lo: Int, hi: Int, preview: EditPreview, split: Int?) {
         ensure(style)
         val source = style.getSourceAs<GeoJsonSource>(SOURCE_ID) ?: return
         val features = mutableListOf<Feature>()
@@ -124,10 +127,13 @@ object RouteEditOverlay {
             features += Feature.fromGeometry(LineString.fromLngLats(points.map { Point.fromLngLat(it.lon, it.lat) }))
                 .apply { addStringProperty("role", role) }
         }
+        // Points from..to, a line per stretch.
+        fun lines(role: String, from: Int, to: Int) =
+            EditRouteOps.stretchRuns(starts, from, to).forEach { line(role, visible.subList(it.first, it.last + 1)) }
         val last = visible.size - 1
         if (split != null) {
-            line("kept", visible.subList(0, split + 1))
-            line("second", visible.subList(split, last + 1))
+            lines("kept", 0, split)
+            lines("second", split, last)
             visible.forEach { p ->
                 features += Feature.fromGeometry(Point.fromLngLat(p.lon, p.lat)).apply {
                     addStringProperty("role", "point")
@@ -139,19 +145,19 @@ object RouteEditOverlay {
             source.setGeoJson(FeatureCollection.fromFeatures(features))
             return
         }
-        val cutting = preview == EditPreview.CUT && hi - lo >= 2
-        if (cutting) {
-            line("kept", visible.subList(0, lo + 1))
-            line("kept", listOf(visible[lo], visible[hi]))
-            line("kept", visible.subList(hi, last + 1))
-            line("preview", visible.subList(lo, hi + 1))
+        val between = (preview == EditPreview.BRIDGE && hi - lo >= 2) || (preview == EditPreview.BREAK && hi > lo)
+        if (between) {
+            lines("kept", 0, lo)
+            if (preview == EditPreview.BRIDGE && starts.none { it in (lo + 1)..hi }) line("kept", listOf(visible[lo], visible[hi]))
+            lines("kept", hi, last)
+            lines("preview", lo, hi)
         } else {
-            line("preview", visible.subList(0, lo + 1))
-            line("kept", visible.subList(lo, hi + 1))
-            line("preview", visible.subList(hi, last + 1))
+            lines("preview", 0, lo)
+            lines("kept", lo, hi)
+            lines("preview", hi, last)
         }
         visible.forEachIndexed { i, p ->
-            val removed = if (cutting) i in (lo + 1) until hi else i < lo || i > hi
+            val removed = if (between) i in (lo + 1) until hi else i < lo || i > hi
             features += Feature.fromGeometry(Point.fromLngLat(p.lon, p.lat)).apply {
                 addStringProperty("role", "point")
                 addNumberProperty("t", p.t)

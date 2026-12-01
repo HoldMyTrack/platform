@@ -587,6 +587,17 @@
         }
       }
     },
+    "Add point" : {
+      "comment" : "Route editor: a toggle; a tap on the map adds a point there.",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавить точку"
+          }
+        }
+      }
+    },
     "Add to trip" : {
       "comment" : "Tracks panel: the toolbar's Add to trip, and its menu's title.",
       "localizations" : {
@@ -693,6 +704,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Велодорожки"
+          }
+        }
+      }
+    },
+    "Break" : {
+      "comment" : "Route editor: removes the part between the knobs and leaves a gap.",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Разорвать"
+          }
+        }
+      }
+    },
+    "Bridge" : {
+      "comment" : "Route editor: removes the part between the knobs and joins its ends.",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Соединить"
           }
         }
       }
@@ -1188,17 +1221,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Создание…"
-          }
-        }
-      }
-    },
-    "Cut" : {
-      "comment" : "Route editor: removes the part between the knobs.",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Вырезать"
           }
         }
       }
@@ -10468,7 +10490,7 @@
       }
     },
     "Remove the part between the knobs and join its two ends. Hold to preview." : {
-      "comment" : "Route editor: Cut's hint.",
+      "comment" : "Route editor: Bridge's hint.",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -14306,6 +14328,39 @@
         }
       }
     },
+    "Point" : {
+      "comment" : "Route editor: the tools that act at a point.",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Точка"
+          }
+        }
+      }
+    },
+    "Range" : {
+      "comment" : "Route editor: the tools that act between the knobs.",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Диапазон"
+          }
+        }
+      }
+    },
+    "Remove the part between the knobs and leave a gap: one track, two stretches. Hold to preview." : {
+      "comment" : "Route editor: Break's hint.",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Убрать часть между ручками и оставить разрыв: один трек, два отрезка. Удерживайте для предпросмотра."
+          }
+        }
+      }
+    },
     "sync.healthOff" : {
       "comment" : "Sync: Apple Health's switch is off.",
       "extractionState" : "manual",
@@ -14752,6 +14807,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Вы ушли из синхронизации, поэтому остальные не отправлены."
+          }
+        }
+      }
+    },
+    "Tap the map to add a point between the two nearest points." : {
+      "comment" : "Route editor: Add point is on.",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нажмите на карту, чтобы добавить точку между двумя ближайшими."
+          }
+        }
+      }
+    },
+    "Tap the map to add points to the nearest line" : {
+      "comment" : "Route editor: Add point's hint.",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нажимайте на карту, чтобы добавлять точки к ближайшей линии"
           }
         }
       }

@@ -49,7 +49,7 @@ class EditTrackWindow(
     /** The Route tab opened on [Track] for the first time. */
     private val onStartRoute: (Track) -> Unit,
     /** The route editor's overlay — see [RouteEditor]. */
-    onDrawRoute: (visible: List<RoutePoint>?, lo: Int, hi: Int, preview: EditPreview, split: Int?) -> Unit,
+    onDrawRoute: (visible: Stretched?, lo: Int, hi: Int, preview: EditPreview, split: Int?) -> Unit,
     /** Add photos: open the system photo picker, and hand what's picked to [photosTab]. */
     onPickPhotos: () -> Unit,
     /** The Photos tab's draft on the map — see [PhotosTab]. */

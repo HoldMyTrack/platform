@@ -306,9 +306,11 @@ struct RouteMetricsJSON: Codable, Sendable, Equatable {
     let trackID: String
     let points: [RouteMetricPointJSON]
     let bands: [PaceBandJSON]
+    /// Where each stretch starts in points (ADR-0050).
+    let stretches: [Int]
 
     enum CodingKeys: String, CodingKey {
-        case points, bands
+        case points, bands, stretches
         case trackID = "track_id"
     }
 }
@@ -318,13 +320,21 @@ struct RouteMetricsJSON: Codable, Sendable, Equatable {
 struct RouteEditJSON: Codable, Sendable, Equatable {
     let keep: [Int]?
     let remove: [[Int]]?
+    let breaks: [[Int]]?
     let drop: [Int]?
     let move: [String: [Double]]?
+    let add: [String: [Double]]?
+
+    enum CodingKeys: String, CodingKey {
+        case keep, remove, drop, move, add
+        case breaks = "break"
+    }
 }
 
-/// points are `[lon, lat, t]`, t in Unix ms.
+/// points are `[lon, lat, t]`, t in Unix ms; stretches are where each stretch starts in them.
 struct RoutePointsJSON: Codable, Sendable, Equatable {
     let points: [[Double]]
+    let stretches: [Int]
     let edit: RouteEditJSON?
 }
 

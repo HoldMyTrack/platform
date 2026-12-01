@@ -261,7 +261,15 @@ RouteEdit:
       items: { type: integer }
     remove:
       type: array
-      description: "[first, last] ranges of points removed."
+      description: "[first, last] ranges of points removed: Bridge, which joins the points either side."
+      items:
+        type: array
+        minItems: 2
+        maxItems: 2
+        items: { type: integer }
+    break:
+      type: array
+      description: "[from, to]: the points strictly between are removed, and a gap is left between the two ends, the later one starting a stretch (ADR-0050)."
       items:
         type: array
         minItems: 2
@@ -274,6 +282,14 @@ RouteEdit:
     move:
       type: object
       description: Moved points, keyed by timestamp, to [lon, lat].
+      additionalProperties:
+        type: array
+        minItems: 2
+        maxItems: 2
+        items: { type: number }
+    add:
+      type: object
+      description: Added points, keyed by a timestamp between their neighbours', at [lon, lat].
       additionalProperties:
         type: array
         minItems: 2

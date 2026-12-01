@@ -446,11 +446,20 @@ let rules: [String: @Sendable (RuleJSON) throws -> RuleJSON] = [
     "editRouteFold": { input in editJSON(EditRouteOps.fold(edit(input["base"]), try ops(input["ops"]))) },
     "editRouteApply": { input in .array(EditRouteOps.apply(points(input["points"]), edit(input["edit"])!).map(pointJSON)) },
     "editRouteChop": { input in opJSON(EditRouteOps.chop(points(input["visible"]), lo: input.int("lo"), hi: input.int("hi"))) },
-    "editRouteCut": { input in opJSON(EditRouteOps.cut(points(input["visible"]), lo: input.int("lo"), hi: input.int("hi"))) },
+    "editRouteBridge": { input in opJSON(EditRouteOps.bridge(points(input["visible"]), lo: input.int("lo"), hi: input.int("hi"))) },
+    "editRouteBreak": { input in
+        opJSON(EditRouteOps.breakAt(points(input["visible"]), starts: ints(input["stretches"]), lo: input.int("lo"), hi: input.int("hi")))
+    },
+    "editRouteAdd": { input in
+        opJSON(EditRouteOps.add(points(input["visible"]), starts: ints(input["stretches"]), lon: input.number("lon"), lat: input.number("lat")))
+    },
+    "editRouteStretches": { input in
+        .array(EditRouteOps.applyStretched(points(input["points"]), starts: ints(input["stretches"]), edit(input["edit"])!).starts.map { .num($0) })
+    },
     "editRouteSplitIndex": { input in EditRouteOps.splitIndex(points(input["visible"]), lo: input.int("lo"), hi: input.int("hi")).map { .num($0) } ?? nil },
     "editRouteSplitPoint": { input in try EditRouteOps.splitPoint(ops(input["ops"])).map { .num($0) } ?? nil },
     "editRouteMove": { input in opJSON(EditRouteOps.move(t: input.int("t"), lon: input.number("lon"), lat: input.number("lat"))) },
-    "editRouteDistances": { input in .array(EditRouteOps.cumulativeDistances(points(input["points"])).map { .num($0) }) },
+    "editRouteDistances": { input in .array(EditRouteOps.cumulativeDistances(points(input["points"]), starts: stretchesOrStart(input)).map { .num($0) }) },
     "photoScope": { input in
         let scope = PhotoMarkers.scope(mode: MapMode(rawValue: input["mode"].string!)!, editWindowIDs: input["editWindowIds"].list?.compactMap(\.string), focused: input["focused"].string, tripID: input["tripId"].string)
         switch scope {
@@ -589,8 +598,13 @@ func screenPoints(_ json: RuleJSON) -> [ScreenPoint] {
 }
 
 func photoRoute(_ input: RuleJSON) -> PhotoRoute {
-    PhotoRoute((input["points"].list ?? []).map { TimedPoint(lon: $0.number("lon"), lat: $0.number("lat"), t: $0.number("t")) })
+    PhotoRoute((input["points"].list ?? []).map { TimedPoint(lon: $0.number("lon"), lat: $0.number("lat"), t: $0.number("t")) }, starts: stretchesOrStart(input))
 }
+
+func ints(_ json: RuleJSON) -> [Int] { (json.list ?? []).map { Int($0.double!) } }
+
+/// A rule's stretches, or one stretch when it has none.
+func stretchesOrStart(_ input: RuleJSON) -> [Int] { input["stretches"].list == nil ? [0] : ints(input["stretches"]) }
 
 func anchor(_ json: RuleJSON) -> PlaceAnchor? {
     if let key = json["waiting"].string { return .waiting(key) }
@@ -623,9 +637,19 @@ func edit(_ json: RuleJSON) -> RouteEdit? {
     return RouteEdit(
         keep: json["keep"].list == nil ? nil : span(json["keep"]),
         remove: (json["remove"].list ?? []).map(span),
+        breaks: (json["break"].list ?? []).map(span),
         drop: (json["drop"].list ?? []).map { Int($0.double!) },
-        move: Dictionary(uniqueKeysWithValues: (json["move"].object ?? [:]).map { (Int($0.key)!, $0.value.list!.map { $0.double! }) })
+        move: positions(json["move"]),
+        add: positions(json["add"])
     )
+}
+
+func positions(_ json: RuleJSON) -> [Int: [Double]] {
+    Dictionary(uniqueKeysWithValues: (json.object ?? [:]).map { (Int($0.key)!, $0.value.list!.map { $0.double! }) })
+}
+
+func positionsJSON(_ positions: [Int: [Double]]) -> RuleJSON {
+    .object(Dictionary(uniqueKeysWithValues: positions.map { (String($0.key), .array($0.value.map { .num($0) })) }))
 }
 
 /// The edit with its empty fields left out, as the web folds it.
@@ -633,8 +657,10 @@ func editJSON(_ edit: RouteEdit) -> RuleJSON {
     var out: [String: RuleJSON] = [:]
     if let keep = edit.keep { out["keep"] = spanJSON(keep) }
     if !edit.remove.isEmpty { out["remove"] = .array(edit.remove.map(spanJSON)) }
+    if !edit.breaks.isEmpty { out["break"] = .array(edit.breaks.map(spanJSON)) }
     if !edit.drop.isEmpty { out["drop"] = .array(edit.drop.map { .num($0) }) }
-    if !edit.move.isEmpty { out["move"] = .object(Dictionary(uniqueKeysWithValues: edit.move.map { (String($0.key), .array($0.value.map { .num($0) })) })) }
+    if !edit.move.isEmpty { out["move"] = positionsJSON(edit.move) }
+    if !edit.add.isEmpty { out["add"] = positionsJSON(edit.add) }
     return .object(out)
 }
 
@@ -642,9 +668,11 @@ func ops(_ json: RuleJSON) throws -> [EditOp] {
     try (json.list ?? []).map { op in
         switch op["kind"].string {
         case "chop": .chop(keep: span(op["keep"]))
-        case "cut": .cut(remove: span(op["remove"]))
+        case "bridge": .bridge(remove: span(op["remove"]))
+        case "break": .breakAt(ends: span(op["ends"]))
         case "drop": .drop(t: op.int("t"))
         case "move": .move(t: op.int("t"), lon: op["to"].list![0].double!, lat: op["to"].list![1].double!)
+        case "add": .add(t: op.int("t"), lon: op["at"].list![0].double!, lat: op["at"].list![1].double!)
         case "reset": .reset
         case "split": .split(t: op.int("t"))
         case let kind: throw RuleError("no iOS op \(kind ?? "?")")
@@ -656,9 +684,11 @@ func opJSON(_ op: EditOp?) -> RuleJSON {
     switch op {
     case nil: nil
     case .chop(let keep): ["kind": "chop", "keep": spanJSON(keep)]
-    case .cut(let remove): ["kind": "cut", "remove": spanJSON(remove)]
+    case .bridge(let remove): ["kind": "bridge", "remove": spanJSON(remove)]
+    case .breakAt(let ends): ["kind": "break", "ends": spanJSON(ends)]
     case .drop(let t): ["kind": "drop", "t": .num(t)]
     case .move(let t, let lon, let lat): ["kind": "move", "t": .num(t), "to": [.num(lon), .num(lat)]]
+    case .add(let t, let lon, let lat): ["kind": "add", "t": .num(t), "at": [.num(lon), .num(lat)]]
     case .reset: ["kind": "reset"]
     case .split(let t): ["kind": "split", "t": .num(t)]
     }

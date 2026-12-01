@@ -16,7 +16,8 @@ interface TimedPoint {
 
 export interface PhotoRoute {
   points: readonly TimedPoint[];
-  /** Metres from the first point to each point. */
+  /** Metres walked from the first point to each point: none across a gap, so the slider
+   *  never stops inside one (ADR-0050). */
   along: readonly number[];
 }
 
@@ -24,9 +25,11 @@ function pointDistanceM(a: TimedPoint, b: TimedPoint): number {
   return haversineM(a.lat, a.lon, b.lat, b.lon);
 }
 
-export function photoRoute(points: readonly TimedPoint[]): PhotoRoute {
+/** The route over `points`, whose stretches start at `starts`. */
+export function photoRoute(points: readonly TimedPoint[], starts: readonly number[] = [0]): PhotoRoute {
+  const gap = new Set(starts);
   const along = [0];
-  for (let i = 1; i < points.length; i++) along.push(along[i - 1]! + pointDistanceM(points[i - 1]!, points[i]!));
+  for (let i = 1; i < points.length; i++) along.push(along[i - 1]! + (gap.has(i) ? 0 : pointDistanceM(points[i - 1]!, points[i]!)));
   return { points, along };
 }
 

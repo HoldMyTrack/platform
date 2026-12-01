@@ -26,11 +26,14 @@ import org.maplibre.android.maps.MapLibreMap
 /**
  * The Edit window's Route tab — the web's `apps/web/src/ui/RouteEditor.tsx` (`docs/SPEC.md`
  * FR-5.7): one track's recorded points and the edit already saved on them, a two-knob range
- * over the points as the edit leaves them, and **Chop** (keep the range), **Cut** (take out
- * what's between the knobs and join them), **Split** (split the track in two at the one
- * knob moved, FR-5.9), **Delete point** (a toggle: a tap on the map takes
- * out the point under it), **Move point** (a toggle: a point pressed on the map follows the
- * finger and stays where it's let go), **Undo** and **Reset**. Nothing is sent from here: [pending] is the
+ * over the points as the edit leaves them, the range tools **Chop** (keep the range),
+ * **Bridge** (take out what's between the knobs and join them) and **Break** (take it out and
+ * leave a gap, ADR-0050), the point tools **Split** (split the track in two at the one knob
+ * moved, FR-5.9), **Add point** (a toggle: a tap on the map adds a point there), **Move point**
+ * (a toggle: a point pressed on the map follows the finger and stays where it's let go) and
+ * **Delete point** (a toggle: a tap on the map takes out the point under it), then **Undo**
+ * and **Reset**. A route is one or more stretches, each drawn and measured on its own. Nothing
+ * is sent from here: [pending] is the
  * whole edit for the window's Save to send, and every change is drawn over the map through
  * [onDraw] — the points as they'd end up, the knobs, and the preview of what goes.
  *
@@ -43,9 +46,10 @@ import org.maplibre.android.maps.MapLibreMap
  */
 class RouteEditor(
     private val root: View,
-    /** Redraws the map overlay: the points as edited, the knobs' indices, what to preview, and
-     *  the index the track splits at (made, or previewed), if any. Null clears it. */
-    private val onDraw: (visible: List<RoutePoint>?, lo: Int, hi: Int, preview: EditPreview, split: Int?) -> Unit,
+    /** Redraws the map overlay: the points as edited with their stretches, the knobs' indices,
+     *  what to preview, and the index the track splits at (made, or previewed), if any. Null
+     *  clears it. */
+    private val onDraw: (visible: Stretched?, lo: Int, hi: Int, preview: EditPreview, split: Int?) -> Unit,
     /** The session changed, or finished loading — the window's tab dot and Save follow it. */
     private val onChange: () -> Unit,
 ) {
@@ -60,8 +64,10 @@ class RouteEditor(
     private val count: TextView = root.findViewById(R.id.edit_route_count)
     private val end: TextView = root.findViewById(R.id.edit_route_end)
     private val chop: MaterialButton = root.findViewById(R.id.edit_route_chop)
-    private val cut: MaterialButton = root.findViewById(R.id.edit_route_cut)
+    private val bridge: MaterialButton = root.findViewById(R.id.edit_route_bridge)
+    private val breakButton: MaterialButton = root.findViewById(R.id.edit_route_break)
     private val split: MaterialButton = root.findViewById(R.id.edit_route_split)
+    private val addPoint: MaterialButton = root.findViewById(R.id.edit_route_add_point)
     private val deletePoint: MaterialButton = root.findViewById(R.id.edit_route_delete_point)
     private val movePoint: MaterialButton = root.findViewById(R.id.edit_route_move_point)
     private val undo: MaterialButton = root.findViewById(R.id.edit_route_undo)
@@ -72,6 +78,8 @@ class RouteEditor(
     /** The zone the open track was recorded in, which its points' times are shown in. */
     private var zone: ZoneId = ZoneId.systemDefault()
     private var points: List<RoutePoint>? = null
+    /** Where each stretch starts in [points]. */
+    private var starts: List<Int> = listOf(0)
     private var base: RouteEdit? = null
     private var ops: List<EditOp> = emptyList()
     private var knobLo: Long? = null
@@ -83,7 +91,12 @@ class RouteEditor(
     var deleteMode = false
         private set
 
-    /** Move point is on: a press on a point drags it ([onMapTouch]). Never on with [deleteMode]. */
+    /** Add point is on: a map tap goes to [addPoint]. */
+    var addMode = false
+        private set
+
+    /** Move point is on: a press on a point drags it ([onMapTouch]). At most one of the point
+     *  modes is on. */
     private var moveMode = false
 
     /** The point a Move point drag holds, drawn at the finger — nothing committed until let go. */
@@ -97,6 +110,8 @@ class RouteEditor(
         }
 
     private var visible: List<RoutePoint> = emptyList()
+    /** Where each stretch starts in [visible]. */
+    private var visibleStarts: List<Int> = listOf(0)
     private var distances = DoubleArray(0)
 
     init {
@@ -113,10 +128,15 @@ class RouteEditor(
             val (lo, hi) = knobs()
             push(EditRouteOps.chop(visible, lo, hi))
         }
-        cut.setOnClickListener {
+        bridge.setOnClickListener {
             val (lo, hi) = knobs()
             preview = EditPreview.CHOP
-            push(EditRouteOps.cut(visible, lo, hi))
+            push(EditRouteOps.bridge(visible, lo, hi))
+        }
+        breakButton.setOnClickListener {
+            val (lo, hi) = knobs()
+            preview = EditPreview.CHOP
+            push(EditRouteOps.breakAt(visible, visibleStarts, lo, hi))
         }
         split.setOnClickListener {
             val (lo, hi) = knobs()
@@ -125,16 +145,33 @@ class RouteEditor(
             pointModesOff()
             push(EditOp.Split(visible[at].t))
         }
-        holdToPreview(cut, EditPreview.CUT)
+        holdToPreview(bridge, EditPreview.BRIDGE)
+        holdToPreview(breakButton, EditPreview.BREAK)
         holdToPreview(split, EditPreview.SPLIT)
+        addPoint.addOnCheckedChangeListener { _, checked ->
+            addMode = checked
+            if (checked) {
+                movePoint.isChecked = false
+                deletePoint.isChecked = false
+            }
+            render()
+        }
         deletePoint.addOnCheckedChangeListener { _, checked ->
             deleteMode = checked
-            if (checked) movePoint.isChecked = false
+            if (checked) {
+                addPoint.isChecked = false
+                movePoint.isChecked = false
+            }
             render()
         }
         movePoint.addOnCheckedChangeListener { _, checked ->
             moveMode = checked
-            if (checked) deletePoint.isChecked = false else dragging = null
+            if (checked) {
+                addPoint.isChecked = false
+                deletePoint.isChecked = false
+            } else {
+                dragging = null
+            }
             render()
         }
         undo.setOnClickListener {
@@ -144,8 +181,10 @@ class RouteEditor(
         }
         reset.setOnClickListener { push(EditOp.Reset) }
         TooltipCompat.setTooltipText(chop, res.getString(R.string.edit_route_chop_title))
-        TooltipCompat.setTooltipText(cut, res.getString(R.string.edit_route_cut_title))
+        TooltipCompat.setTooltipText(bridge, res.getString(R.string.edit_route_bridge_title))
+        TooltipCompat.setTooltipText(breakButton, res.getString(R.string.edit_route_break_title))
         TooltipCompat.setTooltipText(split, res.getString(R.string.edit_route_split_title))
+        TooltipCompat.setTooltipText(addPoint, res.getString(R.string.edit_route_add_point_title))
         TooltipCompat.setTooltipText(deletePoint, res.getString(R.string.edit_route_delete_point_title))
         TooltipCompat.setTooltipText(movePoint, res.getString(R.string.edit_route_move_point_title))
         TooltipCompat.setTooltipText(undo, res.getString(R.string.edit_route_undo_title))
@@ -162,6 +201,7 @@ class RouteEditor(
         trackId = track.id
         zone = PanelFormat.zone(track.timezone)
         points = null
+        starts = listOf(0)
         base = null
         ops = emptyList()
         knobLo = null
@@ -176,6 +216,7 @@ class RouteEditor(
             if (gen != generation) return@trackPoints
             result.onSuccess {
                 points = it.points
+                starts = it.stretches
                 base = it.edit
                 note.visibility = View.GONE
                 render()
@@ -187,13 +228,13 @@ class RouteEditor(
         }
     }
 
-    /** The tab is out of sight: Delete point and Move point go off, as the web's do when its
-     *  tab does. */
+    /** The tab is out of sight: the point modes go off, as the web's do when its tab does. */
     fun hide() {
         pointModesOff()
     }
 
     private fun pointModesOff() {
+        addPoint.isChecked = false
         deletePoint.isChecked = false
         movePoint.isChecked = false
     }
@@ -221,10 +262,17 @@ class RouteEditor(
     val splitAt: Long?
         get() = EditRouteOps.splitPoint(ops)
 
-    /** A map tap in Delete point mode, on the point at [t]; a track keeps at least two. */
+    /** A map tap in Delete point mode, on the point at [t]; a track keeps a stretch of two. */
     fun dropPoint(t: Long) {
-        if (!deleteMode || busy || visible.size <= 2 || splitAt != null) return
+        if (!deleteMode || busy || splitAt != null) return
+        if (!EditRouteOps.hasLine(EditRouteOps.applyStretched(visible, visibleStarts, RouteEdit(drop = listOf(t))))) return
         push(EditOp.Drop(t))
+    }
+
+    /** A map tap in Add point mode, at [lon]/[lat]: a point there, on the nearest line. */
+    fun addPoint(lon: Double, lat: Double) {
+        if (!addMode || busy || splitAt != null) return
+        push(EditRouteOps.add(visible, visibleStarts, lon, lat))
     }
 
     /**
@@ -280,7 +328,7 @@ class RouteEditor(
         toEnds()
     }
 
-    /** Chop, Cut, Reset and Undo put the knobs back at the ends, as the web's do. */
+    /** Every step puts the knobs back at the ends, as the web's do. */
     private fun toEnds() {
         knobLo = null
         knobHi = null
@@ -300,14 +348,16 @@ class RouteEditor(
 
     private fun render() {
         val recorded = points ?: return
-        visible = EditRouteOps.apply(recorded, EditRouteOps.fold(base, ops))
+        val stretched = EditRouteOps.applyStretched(recorded, starts, EditRouteOps.fold(base, ops))
+        visible = stretched.points
+        visibleStarts = stretched.starts
         if (visible.size < 2) {
             body.visibility = View.GONE
             onDraw(null, 0, 0, preview, null)
             return
         }
         body.visibility = View.VISIBLE
-        distances = EditRouteOps.cumulativeDistances(visible)
+        distances = EditRouteOps.cumulativeDistances(visible, visibleStarts)
         val last = visible.size - 1
         val (lo, hi) = knobs()
 
@@ -329,8 +379,10 @@ class RouteEditor(
 
         val splitting = splitAt
         chop.isEnabled = !busy && splitting == null && EditRouteOps.chop(visible, lo, hi) != null
-        cut.isEnabled = !busy && splitting == null && EditRouteOps.cut(visible, lo, hi) != null
+        bridge.isEnabled = !busy && splitting == null && EditRouteOps.bridge(visible, lo, hi) != null
+        breakButton.isEnabled = !busy && splitting == null && EditRouteOps.breakAt(visible, visibleStarts, lo, hi) != null
         split.isEnabled = !busy && splitting == null && EditRouteOps.splitIndex(visible, lo, hi) != null
+        addPoint.isEnabled = !busy && splitting == null
         deletePoint.isEnabled = !busy && splitting == null
         movePoint.isEnabled = !busy && splitting == null
         undo.isEnabled = !busy && ops.isNotEmpty()
@@ -338,10 +390,11 @@ class RouteEditor(
         reset.isEnabled = !busy
         when {
             splitting != null -> modeNote.text = res.getString(R.string.edit_route_split_note, clock(splitting))
+            addMode -> modeNote.setText(R.string.edit_route_add_point_note)
             deleteMode -> modeNote.setText(R.string.edit_route_delete_point_note)
             moveMode -> modeNote.setText(R.string.edit_route_move_point_note)
         }
-        modeNote.visibility = if (splitting != null || deleteMode || moveMode) View.VISIBLE else View.GONE
+        modeNote.visibility = if (splitting != null || addMode || deleteMode || moveMode) View.VISIBLE else View.GONE
 
         draw()
     }
@@ -356,11 +409,16 @@ class RouteEditor(
         // The split made, else the one Split would make while it's held.
         val splitIndex = splitAt?.let { t -> visible.indexOfFirst { it.t == t }.takeIf { it >= 0 } }
             ?: if (preview == EditPreview.SPLIT && split.isEnabled) EditRouteOps.splitIndex(visible, lo, hi) else null
-        onDraw(shown, lo, hi, if (preview == EditPreview.CUT && cut.isEnabled) EditPreview.CUT else EditPreview.CHOP, splitIndex)
+        val shownPreview = when {
+            preview == EditPreview.BRIDGE && bridge.isEnabled -> EditPreview.BRIDGE
+            preview == EditPreview.BREAK && breakButton.isEnabled -> EditPreview.BREAK
+            else -> EditPreview.CHOP
+        }
+        onDraw(Stretched(shown, visibleStarts), lo, hi, shownPreview, splitIndex)
     }
 
-    /** The web previews Cut and Split while their buttons are hovered or focused; on a phone,
-     *  while one is held — the tap that follows is the Cut or Split itself. */
+    /** The web previews Bridge, Break and Split while their buttons are hovered or focused; on a
+     *  phone, while one is held — the tap that follows is the tool itself. */
     @SuppressLint("ClickableViewAccessibility") // Only a preview; the click still performs it.
     private fun holdToPreview(button: MaterialButton, what: EditPreview) {
         button.setOnTouchListener { _, event ->

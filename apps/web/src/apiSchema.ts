@@ -3966,8 +3966,13 @@ export interface components {
                 number,
                 number
             ];
-            /** @description [first, last] ranges of points removed. */
+            /** @description [first, last] ranges of points removed: Bridge, which joins the points either side. */
             remove?: [
+                number,
+                number
+            ][];
+            /** @description [from, to]: the points strictly between are removed, and a gap is left between the two ends, the later one starting a stretch (ADR-0050). */
+            break?: [
                 number,
                 number
             ][];
@@ -3975,6 +3980,13 @@ export interface components {
             drop?: number[];
             /** @description Moved points, keyed by timestamp, to [lon, lat]. */
             move?: {
+                [key: string]: [
+                    number,
+                    number
+                ];
+            };
+            /** @description Added points, keyed by a timestamp between their neighbours', at [lon, lat]. */
+            add?: {
                 [key: string]: [
                     number,
                     number

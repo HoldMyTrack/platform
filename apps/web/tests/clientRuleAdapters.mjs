@@ -11,7 +11,19 @@ import { placeLabel } from '../src/map/fogPlaceLabel.ts';
 import { dateFilterBounds, dateFilterLabel, setDateFilter } from '../src/ui/dateFilter.ts';
 import { distanceBounds, nextDistanceFilter, passesFilters, typeFacets, wholeDistanceBounds } from '../src/ui/trackFacets.ts';
 import { typeOptions, typeSearch } from '../src/ui/pickerSearch.ts';
-import { applyEdit, chopOp, cumulativeDistances, cutOp, foldEdit, moveOp, splitIndex, splitPoint } from '../src/ui/editRouteOps.ts';
+import {
+  addOp,
+  applyEdit,
+  applyEditStretched,
+  breakOp,
+  bridgeOp,
+  chopOp,
+  cumulativeDistances,
+  foldEdit,
+  moveOp,
+  splitIndex,
+  splitPoint,
+} from '../src/ui/editRouteOps.ts';
 import { insertionPoint, needsLift } from '../src/map/mapLayers.ts';
 import { pendingAnswer, pendingBatches, pendingChange, pendingWatched } from '../src/map/pending.ts';
 import { deleteDone } from '../src/apiError.ts';
@@ -119,8 +131,8 @@ export const rules = {
   basemapStatus: ({ loaded, failed, waitedMs }) => basemapStatus(loaded, failed, waitedMs),
   photoMarkerLayout: ({ points, zoom, activeId, loneId, width, height, scale }) =>
     photoMarkerLayout(points, zoom, activeId ?? null, loneId ?? null, { width, height }, scale),
-  photoRoutePoint: ({ points, fraction }) => pointAt(photoRoute(points), fraction),
-  photoRouteFraction: ({ points, t }) => fractionAt(photoRoute(points), t),
+  photoRoutePoint: ({ points, stretches, fraction }) => pointAt(photoRoute(points, stretches ?? [0]), fraction),
+  photoRouteFraction: ({ points, stretches, t }) => fractionAt(photoRoute(points, stretches ?? [0]), t),
   photoRouteStart: ({ points, anchor, placed, anchors }) =>
     startFraction(photoRoute(points), anchor ?? null, new Map(Object.entries(placed)), new Map(Object.entries(anchors))),
   photoFit: ({ image, stage }) => fitSize(image, stage),
@@ -134,11 +146,14 @@ export const rules = {
   editRouteFold: ({ base, ops }) => foldEdit(base ?? null, ops),
   editRouteApply: ({ points, edit }) => applyEdit(points, edit),
   editRouteChop: ({ visible, lo, hi }) => chopOp(visible, lo, hi),
-  editRouteCut: ({ visible, lo, hi }) => cutOp(visible, lo, hi),
+  editRouteBridge: ({ visible, lo, hi }) => bridgeOp(visible, lo, hi),
+  editRouteBreak: ({ visible, stretches, lo, hi }) => breakOp(visible, stretches, lo, hi),
+  editRouteAdd: ({ visible, stretches, lon, lat }) => addOp(visible, stretches, lon, lat),
+  editRouteStretches: ({ points, stretches, edit }) => applyEditStretched(points, stretches, edit).starts,
   editRouteSplitIndex: ({ visible, lo, hi }) => splitIndex(visible, lo, hi),
   editRouteSplitPoint: ({ ops }) => splitPoint(ops),
   editRouteMove: ({ t, lon, lat }) => moveOp(t, lon, lat),
-  editRouteDistances: ({ points }) => cumulativeDistances(points),
+  editRouteDistances: ({ points, stretches }) => cumulativeDistances(points, stretches ?? [0]),
   layerInsertion: ({ current, order, id, own, fallback }) => insertionPoint(current, order, id, new Set(own), fallback ?? undefined) ?? null,
   layerLift: ({ current, id, own }) => needsLift(current, id, new Set(own)),
   panelState: ({ tracks, state, event }) => {

@@ -76,7 +76,7 @@ export function PhotosTab({ track, photos, error, draft, setDraft, active, busy,
     getTrackRouteMetrics(track.id, controller.signal)
       .then((m) => {
         if (m.points.length === 0) throw new Error(t('photos.no_route'));
-        setRoute(photoRoute(m.points.map((p) => ({ lon: p.lon, lat: p.lat, t: p.timeS }))));
+        setRoute(photoRoute(m.points.map((p) => ({ lon: p.lon, lat: p.lat, t: p.timeS })), m.stretches));
       })
       .catch((err: unknown) => {
         if (!controller.signal.aborted) setRouteError(err instanceof Error ? err.message : String(err));

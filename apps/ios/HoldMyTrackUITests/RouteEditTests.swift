@@ -45,6 +45,77 @@ final class RouteEditTests: XCTestCase {
         XCTAssertTrue(account.waitForTracks(2, timeout: 90), "split in two")
     }
 
+    /// A Bridge saved, then a Break over the same knobs saved: each reprocessed shorter, since a
+    /// Bridge's join counts and a Break's gap doesn't (ADR-0050).
+    @MainActor
+    func testABridgeAndABreakAreSaved() throws {
+        let base = try LaunchTests.requireDevStack(self)
+        let account = try TestAccount(base: base, samples: ["west-side.gpx"])
+        defer { account.delete() }
+        let app = XCUIApplication()
+        app.launchArguments = ["-hmtSignedOut", "-hmtTourSeen"]
+        app.launch()
+        account.signIn(app)
+        XCTAssertTrue(app.otherElements["map"].waitForExistence(timeout: 15))
+        let track = account.ids[0]
+        let recorded = try XCTUnwrap(account.distance(track))
+        let range = app.otherElements["routeRange"]
+
+        openRouteTab(app)
+        XCTAssertTrue(range.waitForExistence(timeout: 15))
+        moveLowKnob(range, to: 0.3)
+        moveHighKnob(range, to: 0.6)
+        app.buttons["routeBridge"].tap()
+        XCTAssertTrue(app.buttons["routeUndo"].isEnabled, "Bridge is a step")
+        attach("Bridged")
+        app.buttons["editSave"].tap()
+        XCTAssertTrue(app.segmentedControls["editTabs"].waitForNonExistence(timeout: 30))
+        XCTAssertNotNil(account.routeEdit(track)?["remove"], "the bridge is saved")
+        XCTAssertTrue(account.waitForTracks(1, timeout: 60), "reprocessed")
+        let bridged = try XCTUnwrap(account.distance(track))
+        XCTAssertLessThan(bridged, recorded)
+
+        openRouteTab(app)
+        XCTAssertTrue(range.waitForExistence(timeout: 15))
+        moveLowKnob(range, to: 0.3)
+        moveHighKnob(range, to: 0.6)
+        app.buttons["routeBreak"].tap()
+        XCTAssertTrue(app.buttons["routeUndo"].isEnabled, "Break is a step")
+        attach("Broken")
+        app.buttons["editSave"].tap()
+        XCTAssertTrue(app.segmentedControls["editTabs"].waitForNonExistence(timeout: 30))
+        XCTAssertNotNil(account.routeEdit(track)?["break"], "the break is saved")
+        XCTAssertTrue(account.waitForTracks(1, timeout: 60), "reprocessed")
+        XCTAssertLessThan(try XCTUnwrap(account.distance(track)), bridged, "the gap doesn't count")
+    }
+
+    /// Add point puts a point where the map is tapped, one more on the count, and Undo takes it
+    /// back.
+    @MainActor
+    func testAddAPointOnTheMap() throws {
+        let base = try LaunchTests.requireDevStack(self)
+        let account = try TestAccount(base: base, samples: ["west-side.gpx"])
+        defer { account.delete() }
+        let app = XCUIApplication()
+        app.launchArguments = ["-hmtSignedOut", "-hmtTourSeen"]
+        app.launch()
+        account.signIn(app)
+        XCTAssertTrue(app.otherElements["map"].waitForExistence(timeout: 15))
+        openRouteTab(app)
+        XCTAssertTrue(app.otherElements["routeRange"].waitForExistence(timeout: 15))
+        sleep(2) // the camera onto the track
+        let count = app.staticTexts["routePointCount"]
+        let before = count.label
+        app.buttons["routeAddPoint"].tap()
+        app.otherElements["map"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.325)).tap()
+        let changed = NSPredicate(format: "label != %@", before)
+        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: changed, object: count)], timeout: 5), .completed, "a point more")
+        attach("Added")
+        XCTAssertTrue(app.buttons["routeUndo"].isEnabled, "the add is a step")
+        app.buttons["routeUndo"].tap()
+        XCTAssertEqual(count.label, before)
+    }
+
     /// Delete point takes out the point tapped on the map; Move point drags one.
     @MainActor
     func testDeleteAndMoveAPointOnTheMap() throws {
@@ -132,6 +203,13 @@ final class RouteEditTests: XCTestCase {
     private func moveLowKnob(_ range: XCUIElement, to fraction: Double) {
         let start = range.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: 0.5))
         start.press(forDuration: 0.1, thenDragTo: range.coordinate(withNormalizedOffset: CGVector(dx: fraction, dy: 0.5)))
+    }
+
+    /// Drags the high knob from the range's end to fraction of its width.
+    @MainActor
+    private func moveHighKnob(_ range: XCUIElement, to fraction: Double) {
+        let end = range.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.5))
+        end.press(forDuration: 0.1, thenDragTo: range.coordinate(withNormalizedOffset: CGVector(dx: fraction, dy: 0.5)))
     }
 
     @MainActor

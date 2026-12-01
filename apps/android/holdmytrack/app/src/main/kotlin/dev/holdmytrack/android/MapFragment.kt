@@ -866,10 +866,13 @@ class MapFragment : Fragment(R.layout.fragment_map) {
             edit.privacy.onMapTap(point)
             return true
         }
-        // The Edit window's group mustn't change under it; a tap only serves Delete point.
+        // The Edit window's group mustn't change under it; a tap only serves Delete point and Add point.
         if (editWindow.isOpen) {
-            if (editWindow.routeEditor.deleteMode) {
-                RouteEditOverlay.pointAt(instance, point, resources.displayMetrics.density)?.let(editWindow.routeEditor::dropPoint)
+            val editor = editWindow.routeEditor
+            if (editor.deleteMode) {
+                RouteEditOverlay.pointAt(instance, point, resources.displayMetrics.density)?.let(editor::dropPoint)
+            } else if (editor.addMode) {
+                editor.addPoint(point.longitude, point.latitude)
             }
             return true
         }

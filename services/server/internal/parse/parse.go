@@ -43,6 +43,17 @@ func Stretches(points []Point) [][]Point {
 	return append(out, points[start:])
 }
 
+// HasLine reports whether any stretch of points holds two or more: whether there is a route
+// to draw.
+func HasLine(points []Point) bool {
+	for _, s := range Stretches(points) {
+		if len(s) >= 2 {
+			return true
+		}
+	}
+	return false
+}
+
 // Filter keeps the points keep returns true for, as keep may have changed them, and moves a
 // dropped point's Break onto the next point kept: deleting the first point after a pause
 // leaves the pause where it was.

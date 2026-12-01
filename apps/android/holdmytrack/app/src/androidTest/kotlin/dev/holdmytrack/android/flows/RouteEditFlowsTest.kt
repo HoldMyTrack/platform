@@ -13,8 +13,8 @@ import kotlin.math.hypot
 
 /**
  * The Edit window's Route tab end to end, as [MapFlowsTest] runs its flows: a Chop and a Split
- * saved, and a point deleted and moved on the map. Each flow has its own fresh account
- * ([TestAccount]) holding one sample track.
+ * saved, a Bridge and a Break saved, and a point added, deleted and moved on the map. Each flow
+ * has its own fresh account ([TestAccount]) holding one sample track.
  */
 @RunWith(AndroidJUnit4::class)
 class RouteEditFlowsTest {
@@ -48,6 +48,52 @@ class RouteEditFlowsTest {
         retrying { still(id("edit_save")).click() }
         expect("Edit closed once saved", device.wait(Until.gone(id("edit_route_panel")), TIMEOUT_MS))
         expect("split in two", account.waitForTracks(2, SPLIT_MS))
+    }
+
+    /** A Bridge saved, then a Break over the same knobs saved: each reprocessed shorter, since a
+     *  Bridge's join counts and a Break's gap doesn't (ADR-0050). */
+    @Test
+    fun aBridgeAndABreakAreSaved() = withTrack { account, track ->
+        val recorded = account.distance(track)!!
+        openRouteTab()
+        moveLowKnob(0.3)
+        moveHighKnob(0.6)
+        retrying { still(id("edit_route_bridge")).click() }
+        expect("Bridge is a step", waitUntil { need(id("edit_route_undo")).isEnabled })
+        retrying { still(id("edit_save")).click() }
+        expect("Edit closed once saved", device.wait(Until.gone(id("edit_route_panel")), TIMEOUT_MS))
+        expect("the bridge is saved", waitUntil { account.routeEdit(track)?.containsKey("remove") == true })
+        expect("reprocessed", waitUntil(REPROCESS_MS) { account.distance(track)?.let { it < recorded } == true && account.waitForTracks(1, 0) })
+        val bridged = account.distance(track)!!
+
+        openRouteTab()
+        moveLowKnob(0.3)
+        moveHighKnob(0.6)
+        retrying { still(id("edit_route_break")).click() }
+        expect("Break is a step", waitUntil { need(id("edit_route_undo")).isEnabled })
+        retrying { still(id("edit_save")).click() }
+        expect("Edit closed once saved", device.wait(Until.gone(id("edit_route_panel")), TIMEOUT_MS))
+        expect("the break is saved", waitUntil { account.routeEdit(track)?.containsKey("break") == true })
+        expect("reprocessed without its gap", waitUntil(REPROCESS_MS) { account.distance(track)?.let { it < bridged } == true && account.waitForTracks(1, 0) })
+    }
+
+    /** Add point puts a point where the map is tapped, one more on the count, and Undo takes it
+     *  back. */
+    @Test
+    fun addAPointOnTheMap() = withTrack { _, _ ->
+        openRouteTab()
+        Thread.sleep(CAMERA_MS)
+        val before = need(id("edit_route_count")).text
+        retrying { still(id("edit_route_add_point")).click() }
+        val map = need(id("map_view")).visibleBounds
+        val bottom = still(id("edit_window")).visibleBounds.top
+        device.click(map.centerX(), (map.top + map.height() / 10 + bottom) / 2)
+        expect("a point more", waitUntil { need(id("edit_route_count")).text != before })
+        expect("the add is a step", need(id("edit_route_undo")).isEnabled)
+        retrying { need(id("edit_route_undo")).click() }
+        expect("Undo takes it back", waitUntil { need(id("edit_route_count")).text == before })
+        retrying { still(id("edit_cancel")).click() }
+        device.wait(Until.findObject(By.text(context.getString(R.string.edit_discard))), SHORT_MS)?.click()
     }
 
     /** Delete point takes out the point tapped on the map, and Undo puts it back; Move point drags
@@ -127,6 +173,13 @@ class RouteEditFlowsTest {
     private fun moveLowKnob(fraction: Double) {
         val range = boundsInApp(R.id.edit_route_slider)
         val from = range.left + range.width() / 25
+        device.drag(from, range.centerY(), range.left + (range.width() * fraction).toInt(), range.centerY(), DRAG_STEPS)
+    }
+
+    /** The range's high knob dragged from its end to [fraction] of its width. */
+    private fun moveHighKnob(fraction: Double) {
+        val range = boundsInApp(R.id.edit_route_slider)
+        val from = range.right - range.width() / 25
         device.drag(from, range.centerY(), range.left + (range.width() * fraction).toInt(), range.centerY(), DRAG_STEPS)
     }
 

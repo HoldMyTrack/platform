@@ -90,3 +90,72 @@ func TestRouteEditKeepsABreak(t *testing.T) {
 		t.Fatalf("kept %+v, want the Break on the point after the deleted one", kept)
 	}
 }
+
+// Break removes what lies strictly between its ends, and the later end starts a stretch.
+func TestRouteEditBreak(t *testing.T) {
+	t0 := time.Date(2026, 9, 1, 8, 0, 0, 0, time.UTC)
+	points := make([]parse.Point, 6)
+	for i := range points {
+		points[i] = pt(52+float64(i)*0.0001, 13.0, t0.Add(time.Duration(i)*time.Second))
+	}
+	ms := func(i int) int64 { return points[i].Time.UnixMilli() }
+	kept := RouteEdit{Break: [][2]int64{{ms(1), ms(4)}}}.Apply(points)
+	if len(kept) != 4 || kept[1].Time != points[1].Time || kept[2].Time != points[4].Time {
+		t.Fatalf("kept %+v, want points 0, 1, 4, 5", kept)
+	}
+	if got := lens(parse.Stretches(kept)); len(got) != 2 || got[0] != 2 || got[1] != 2 {
+		t.Errorf("stretches %v, want [2 2]", got)
+	}
+	// Knobs on neighbours remove nothing and still break.
+	kept = RouteEdit{Break: [][2]int64{{ms(2), ms(3)}}}.Apply(points)
+	if len(kept) != 6 || !kept[3].Break {
+		t.Errorf("neighbouring knobs: %+v, want all six with a gap before point 3", kept)
+	}
+	// Its later end deleted, the next point starts the stretch.
+	kept = RouteEdit{Break: [][2]int64{{ms(1), ms(3)}}, Drop: []int64{ms(3)}}.Apply(points)
+	if len(kept) != 4 || !kept[2].Break || kept[2].Time != points[4].Time {
+		t.Errorf("end deleted: %+v, want the gap before point 4", kept)
+	}
+	if err := (RouteEdit{Break: [][2]int64{{ms(2), ms(2)}}}).Validate(); err == nil {
+		t.Error("a break on one point must be refused")
+	}
+}
+
+// An added point lands in time order, at its neighbours' elevation for its moment.
+func TestRouteEditAdd(t *testing.T) {
+	t0 := time.Date(2026, 9, 1, 8, 0, 0, 0, time.UTC)
+	elevation := func(m float32) *float32 { return &m }
+	a, b := pt(52.0, 13.0, t0), pt(52.001, 13.0, t0.Add(10*time.Second))
+	a.Elevation, b.Elevation = elevation(100), elevation(120)
+	c := pt(52.002, 13.0, t0.Add(20*time.Second))
+	added := t0.Add(5 * time.Second).UnixMilli()
+	kept := RouteEdit{Add: map[int64][2]float64{added: {13.001, 52.0005}}}.Apply([]parse.Point{a, b, c})
+	if len(kept) != 4 || kept[1].Time.UnixMilli() != added || kept[1].Lon != 13.001 {
+		t.Fatalf("kept %+v, want the added point second", kept)
+	}
+	if kept[1].Elevation == nil || *kept[1].Elevation != 110 {
+		t.Errorf("elevation %v, want 110 halfway between", kept[1].Elevation)
+	}
+	// Past the last point it has one neighbour, so no elevation.
+	late := t0.Add(30 * time.Second).UnixMilli()
+	kept = RouteEdit{Add: map[int64][2]float64{late: {13, 52.003}}}.Apply([]parse.Point{a, b, c})
+	if len(kept) != 4 || kept[3].Elevation != nil {
+		t.Errorf("kept %+v, want it last with no elevation", kept)
+	}
+	// It moves and deletes like any other.
+	kept = RouteEdit{Add: map[int64][2]float64{added: {13.001, 52.0005}}, Drop: []int64{added}}.Apply([]parse.Point{a, b, c})
+	if len(kept) != 3 {
+		t.Errorf("deleted: %d points, want 3", len(kept))
+	}
+	if err := (RouteEdit{Add: map[int64][2]float64{added: {600, 0}}}).Validate(); err == nil {
+		t.Error("an added point off the map must be refused")
+	}
+}
+
+func lens(stretches [][]parse.Point) []int {
+	out := make([]int, len(stretches))
+	for i, s := range stretches {
+		out[i] = len(s)
+	}
+	return out
+}

@@ -219,13 +219,17 @@ struct APIClientTests {
     @Test func trackMetricsAreReadWithTheirBands() async throws {
         let body: [String: Any] = ["track_id": "a1",
                                    "points": [["lon": 1.5, "lat": 2.5, "speed_mps": 3, "time_s": 0], ["lon": 1.6, "lat": 2.6, "speed_mps": 4, "time_s": 5]],
-                                   "bands": [["band": 2, "start": 0, "end": 1]]]
+                                   "bands": [["band": 2, "start": 0, "end": 1]],
+                                   "stretches": [0, 1]]
         StubProtocol.answer = { request in
             #expect(request.url?.path == "/v2/tracks/a1/route-metrics")
             return .init(body: self.json(body))
         }
         let metrics = try await client().trackMetrics("a1")
-        #expect(metrics == RouteMetrics(trackID: "a1", points: [.init(lon: 1.5, lat: 2.5, time: 0), .init(lon: 1.6, lat: 2.6, time: 5)], bands: [.init(band: 2, start: 0, end: 1)]))
+        #expect(metrics == RouteMetrics(
+            trackID: "a1", points: [.init(lon: 1.5, lat: 2.5, time: 0), .init(lon: 1.6, lat: 2.6, time: 5)],
+            bands: [.init(band: 2, start: 0, end: 1)], stretches: [0, 1]
+        ))
     }
 
     @Test func spotsInAreaSendTheBoxAndTheCategories() async throws {
@@ -320,12 +324,14 @@ struct APIClientTests {
     @Test func trackPointsAreReadWithTheSavedEdit() async throws {
         StubProtocol.answer = { _ in .init(body: self.json([
             "points": [[10, 50, 1000], [10.1, 50.1, 2000]],
-            "edit": ["keep": [1000, 2000], "move": ["2000": [10.2, 50.2]]],
+            "stretches": [0, 1],
+            "edit": ["keep": [1000, 2000], "break": [[1000, 2000]], "move": ["2000": [10.2, 50.2]], "add": ["1500": [10.05, 50.05]]],
         ])) }
         let read = try await client().trackPoints("a1")
         #expect(StubProtocol.sent.first?.url?.path == "/v2/tracks/a1/route-points")
         #expect(read.points == [RoutePoint(lon: 10, lat: 50, t: 1000), RoutePoint(lon: 10.1, lat: 50.1, t: 2000)])
-        #expect(read.edit == RouteEdit(keep: TimeSpan(1000, 2000), move: [2000: [10.2, 50.2]]))
+        #expect(read.starts == [0, 1])
+        #expect(read.edit == RouteEdit(keep: TimeSpan(1000, 2000), breaks: [TimeSpan(1000, 2000)], move: [2000: [10.2, 50.2]], add: [1500: [10.05, 50.05]]))
     }
 
     @Test func aRouteEditSendsTheWholeEditAndReadsASplitIntoAPrivateLocation() async throws {

@@ -1,6 +1,6 @@
 {
   "rule": "photoRouteFraction",
-  "description": "How far along a route (0-1) the moment t (epoch seconds) is, pointAt's inverse: where a photo's slider starts. A moment before or after the route is at its end. Points are { lon, lat, t }, t in epoch seconds.",
+  "description": "How far along a route (0-1) the moment t (epoch seconds) is, pointAt's inverse: where a photo's slider starts. A moment before or after the route is at its end. Points are { lon, lat, t }, t in epoch seconds; stretches are where the route's stretches start (0 only when missing), and nothing is walked across the gap between two.",
   "tolerance": 1e-9,
   "cases": [
     { "name": "halfway through the first leg is a quarter of the way", "input": { "points": [{ "lon": 10, "lat": 50, "t": 1780000000 }, { "lon": 10, "lat": 50.008993, "t": 1780000100 }, { "lon": 10, "lat": 50.008993, "t": 1780000400 }, { "lon": 10, "lat": 50.017986, "t": 1780000500 }], "t": 1780000050 }, "expected": 0.25 },
@@ -9,7 +9,8 @@
     { "name": "before the track is its start", "input": { "points": [{ "lon": 10, "lat": 50, "t": 1780000000 }, { "lon": 10, "lat": 50.008993, "t": 1780000100 }, { "lon": 10, "lat": 50.008993, "t": 1780000400 }, { "lon": 10, "lat": 50.017986, "t": 1780000500 }], "t": 1779999940 }, "expected": 0 },
     { "name": "after the track is its end", "input": { "points": [{ "lon": 10, "lat": 50, "t": 1780000000 }, { "lon": 10, "lat": 50.008993, "t": 1780000100 }, { "lon": 10, "lat": 50.008993, "t": 1780000400 }, { "lon": 10, "lat": 50.017986, "t": 1780000500 }], "t": 1780009999 }, "expected": 1 },
     { "name": "a track with no length goes by time", "input": { "points": [{ "lon": 10, "lat": 50, "t": 1780000000 }, { "lon": 10, "lat": 50, "t": 1780000100 }], "t": 1780000025 }, "expected": 0.25 },
-    { "name": "one point is the start", "input": { "points": [{ "lon": 10, "lat": 50, "t": 1780000000 }], "t": 1780000025 }, "expected": 0 }
+    { "name": "one point is the start", "input": { "points": [{ "lon": 10, "lat": 50, "t": 1780000000 }], "t": 1780000025 }, "expected": 0 },
+    { "name": "a moment in a gap is where the gap is", "input": { "points": [{ "lon": 10, "lat": 50, "t": 1780000000 }, { "lon": 10, "lat": 50.008993, "t": 1780000100 }, { "lon": 11, "lat": 50.008993, "t": 1780000400 }, { "lon": 11, "lat": 50.017986, "t": 1780000500 }], "stretches": [0, 2], "t": 1780000250 }, "expected": 0.5 }
   ],
   "generated": [
     {"name":"generated 1","input":{"points":[{"lon":10.017102,"lat":50.02139,"t":1780080714},{"lon":10.026165,"lat":50.03138,"t":1780080983},{"lon":10.022331,"lat":50.022167,"t":1780081401},{"lon":10.022331,"lat":50.022167,"t":1780081718},{"lon":10.021431,"lat":50.018147,"t":1780081894},{"lon":10.021431,"lat":50.018147,"t":1780081897},{"lon":10.015683,"lat":50.018135,"t":1780082400},{"lon":10.018614,"lat":50.021377,"t":1780082508}],"t":1780082466},"expected":0.955279148393245},

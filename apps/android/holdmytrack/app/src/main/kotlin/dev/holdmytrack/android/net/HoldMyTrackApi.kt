@@ -992,6 +992,7 @@ object HoldMyTrackApi {
                 json.trackId,
                 json.points.map { TrackMetricPoint(it.lon, it.lat, it.speedMps, it.timeS) },
                 json.bands.map { PaceBand(it.band, it.start, it.end) },
+                json.stretches,
             )
         }, onResult)
     }
@@ -1003,7 +1004,7 @@ object HoldMyTrackApi {
         val request = Request.Builder().url(v2("tracks", id, "route-points")).build()
         call(request, { text ->
             val json = decode<RoutePointsJson>(text)
-            RoutePoints(json.points.map { RoutePoint(it[0], it[1], it[2].toLong()) }, json.edit?.toRouteEdit())
+            RoutePoints(json.points.map { RoutePoint(it[0], it[1], it[2].toLong()) }, json.stretches, json.edit?.toRouteEdit())
         }, onResult)
     }
 
@@ -1027,16 +1028,20 @@ object HoldMyTrackApi {
     private fun RouteEditJson.toRouteEdit() = RouteEdit(
         keep = keep?.let { it[0] to it[1] },
         remove = remove.orEmpty().map { it[0] to it[1] },
+        breaks = breaks.orEmpty().map { it[0] to it[1] },
         drop = drop.orEmpty(),
         // Keyed by time, which JSON can only carry as an object key.
         move = move.orEmpty().entries.associate { (t, at) -> t.toLong() to (at[0] to at[1]) },
+        add = add.orEmpty().entries.associate { (t, at) -> t.toLong() to (at[0] to at[1]) },
     )
 
     private fun RouteEdit.toJson() = RouteEditJson(
         keep = keep?.let { listOf(it.first, it.second) },
         remove = remove.map { listOf(it.first, it.second) }.ifEmpty { null },
+        breaks = breaks.map { listOf(it.first, it.second) }.ifEmpty { null },
         drop = drop.ifEmpty { null },
         move = move.entries.associate { (t, at) -> t.toString() to listOf(at.first, at.second) }.ifEmpty { null },
+        add = add.entries.associate { (t, at) -> t.toString() to listOf(at.first, at.second) }.ifEmpty { null },
     )
 
     /**
