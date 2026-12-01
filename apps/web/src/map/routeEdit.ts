@@ -303,11 +303,12 @@ export function onRouteEditMapClick(map: MapLibreMap, onClick: (lon: number, lat
     const { lng, lat } = e.lngLat.wrap();
     onClick(lng, lat);
   };
+  // A class, not the inline cursor Move point's drag sets and clears: under it, the crosshair.
   map.on('click', click);
-  map.getCanvas().style.cursor = 'crosshair';
+  map.getCanvas().classList.add('route-edit-tap');
   return () => {
     map.off('click', click);
-    map.getCanvas().style.cursor = '';
+    map.getCanvas().classList.remove('route-edit-tap');
   };
 }
 

@@ -13,8 +13,9 @@ import {
 
 /**
  * The Route tab's tools (IMPLEMENTATION.md §4.7.7): which knobs each one takes, where its knob
- * goes, and what Apply would do — pure functions, no React. Android and iOS run the same cases,
- * `testdata/client-rules/edit-route-{step,nearest,tap-knob,tool}.json`.
+ * goes, and what Apply would do — pure functions, no React. Their cases are
+ * `testdata/client-rules/edit-route-{step,nearest,tap-knob,tool}.json`, web-only until the apps
+ * take them up (#984).
  *
  * A knob's position counts points along `visible`, so a stationary stretch isn't squashed into
  * a pixel. The range tools take two knobs on points; Split, Move point and Delete point take one
@@ -105,6 +106,7 @@ export type ToolReason =
   | 'split_made'
   | 'split_end'
   | 'gap'
+  | 'on_point'
   | 'no_room'
   | 'move_drag';
 
@@ -159,7 +161,10 @@ export function toolOutcome(s: ToolState): ToolOutcome {
       if (!isSegment(visible, starts, seg)) return { reason: 'gap' };
       const a = visible[seg]!;
       const b = visible[seg + 1]!;
-      const [lon, lat] = s.place ?? along(a, b, s.at - seg);
+      const f = s.at - seg;
+      // A knob on a recorded point would stack the new point on it.
+      if (!s.place && (f <= 0 || f >= 1)) return { reason: 'on_point' };
+      const [lon, lat] = s.place ?? along(a, b, f);
       return out(addBetween(a, b, lon, lat), 'no_room');
     }
   }
@@ -215,6 +220,7 @@ export function toolDrawing(s: ToolState, outcome: ToolOutcome, active: 'lo' | '
         if (hi < last) d.removed.push([hi + 1, last]);
       } else {
         if (hi - lo >= 2) d.removed.push([lo + 1, hi - 1]);
+        else d.dimmed.push(lo);
         // Bridge joins the knob points, unless a gap already lies between them.
         if (s.tool === 'bridge' && !starts.some((st) => st > lo && st <= hi)) d.added.push([lonLat(lo), lonLat(hi)]);
       }
@@ -249,4 +255,54 @@ export function toolDrawing(s: ToolState, outcome: ToolOutcome, active: 'lo' | '
     }
   }
   return d;
+}
+
+/** A point tool's knob by the timestamp of the point at or before it and the fraction past
+ *  that point, so an edit that shifts indices (Undo, Reset, a deleted point) leaves it where
+ *  it was, or on the next point when its own is gone. */
+export interface PointKnob {
+  t: number;
+  f: number;
+}
+
+export function knobToTime(visible: readonly RoutePoint[], pos: number): PointKnob {
+  const last = visible.length - 1;
+  const i = Math.min(last, Math.max(0, Math.floor(pos)));
+  return { t: visible[i]![2], f: Math.min(1, Math.max(0, pos - i)) };
+}
+
+/** The knob's position in `visible`: on the first point at or after its time, the fraction
+ *  kept only while that point is its own. */
+export function knobFromTime(visible: readonly RoutePoint[], k: PointKnob): number {
+  const last = visible.length - 1;
+  const found = visible.findIndex((p) => p[2] >= k.t);
+  const i = found < 0 ? last : found;
+  return Math.min(last, i + (visible[i]![2] === k.t ? k.f : 0));
+}
+
+/** Where a tool's one knob sits for `pos`, the middle of the track when it hasn't been moved:
+ *  on a point, or for a smooth knob inside a segment (the middle of the one starting or else
+ *  ending there), so Add point never starts on a recorded point. */
+export function placeKnob(visible: readonly RoutePoint[], starts: readonly number[], smooth: boolean, pos: number | null): number {
+  const last = visible.length - 1;
+  const at = Math.min(last, Math.max(0, pos ?? last / 2));
+  if (!smooth) return Math.round(at);
+  if (!Number.isInteger(at)) return at;
+  if (isSegment(visible, starts, at)) return at + 0.5;
+  if (isSegment(visible, starts, at - 1)) return at - 0.5;
+  return at;
+}
+
+/** The readout's distance and time at a knob: a point's own, or for a knob inside a segment
+ *  the share of the way between its ends. `seg` is the point it sits on or after. */
+export function knobReadout(visible: readonly RoutePoint[], distances: readonly number[], pos: number): { seg: number; distance: number; time: number } {
+  const last = visible.length - 1;
+  const seg = Math.min(Math.max(0, last - 1), Math.floor(pos));
+  const f = pos - seg;
+  if (f <= 0 || last === 0) return { seg, distance: distances[seg]!, time: visible[seg]![2] };
+  return {
+    seg,
+    distance: distances[seg]! + (distances[seg + 1]! - distances[seg]!) * f,
+    time: visible[seg]![2] + (visible[seg + 1]![2] - visible[seg]![2]) * f,
+  };
 }

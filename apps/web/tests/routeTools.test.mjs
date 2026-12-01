@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 // Plain .mjs, like editRouteOps.test.mjs. The rules (step, nearest, tap knob, tool outcome) run
-// from testdata/client-rules/edit-route-*.json in clientRules.test.mjs; this covers the drawing.
-import { toolDrawing, toolOutcome } from '../src/ui/routeTools.ts';
+// from testdata/client-rules/edit-route-*.json in clientRules.test.mjs; this covers the drawing
+// and where a point tool's knob sits.
+import { knobFromTime, knobReadout, knobToTime, placeKnob, toolDrawing, toolOutcome } from '../src/ui/routeTools.ts';
 import { editFeatures } from '../src/map/routeEdit.ts';
 
 const T = 1788249600000;
@@ -34,6 +35,7 @@ test('bridge dims between the knobs and joins them; break leaves the gap', () =>
   assert.deepEqual(draw({ tool: 'bridge', lo: 1, hi: 3, starts: [0, 2] }).added, [], 'no join across a gap');
   assert.deepEqual(draw({ tool: 'break', lo: 1, hi: 3 }).added, []);
   assert.deepEqual(draw({ tool: 'break', lo: 1, hi: 3 }).removed, [[2, 2]]);
+  assert.deepEqual(draw({ tool: 'break', lo: 1, hi: 2 }).dimmed, [1], 'knobs on neighbours dim the segment between');
 });
 
 test('split tints the second part from the knob', () => {
@@ -104,4 +106,31 @@ test('editFeatures marks the points Apply removes', () => {
     .filter((f) => f.properties.role === 'point')
     .map((f) => f.properties.removed);
   assert.deepEqual(removed, [false, false, true, true, false]);
+});
+
+test('a point knob keeps its point through an edit that shifts indices', () => {
+  const k = knobToTime(P, 2);
+  assert.deepEqual(k, { t: T + 2000, f: 0 });
+  assert.equal(knobFromTime(P.slice(1), k), 1, 'a point before it gone');
+  assert.equal(knobFromTime([P[0], P[1], P[3], P[4]], k), 2, 'its own point gone: the next one');
+  assert.equal(knobFromTime(P.slice(0, 2), k), 1, 'every later point gone: the last');
+  assert.equal(knobFromTime(P, knobToTime(P, 1.25)), 1.25, 'a smooth knob keeps its fraction');
+  assert.equal(knobFromTime([P[0], P[1], P[3]], knobToTime(P, 2.5)), 2, 'but not on another point');
+});
+
+test('placeKnob starts in the middle, on a point, or inside a segment for Add point', () => {
+  assert.equal(placeKnob(P, [0], false, null), 2);
+  assert.equal(placeKnob(P, [0], false, 2.6), 3);
+  assert.equal(placeKnob(P, [0], true, null), 2.5);
+  assert.equal(placeKnob(P, [0], true, 1.25), 1.25);
+  assert.equal(placeKnob(P, [0], true, 4), 3.5, 'the last point: the segment ending there');
+  assert.equal(placeKnob(P, [0, 3], true, 2), 1.5, 'before a gap: the segment ending there');
+  assert.equal(placeKnob(P, [0, 1, 2, 3, 4], true, 2), 2, 'no segment: stays');
+});
+
+test('knobReadout gives a point its own distance and time, and a share between two', () => {
+  const distances = [0, 100, 200, 300, 400];
+  assert.deepEqual(knobReadout(P, distances, 2), { seg: 2, distance: 200, time: T + 2000 });
+  assert.deepEqual(knobReadout(P, distances, 1.25), { seg: 1, distance: 125, time: T + 1250 });
+  assert.deepEqual(knobReadout(P, distances, 4), { seg: 3, distance: 400, time: T + 4000 }, 'the last point');
 });

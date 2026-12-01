@@ -455,6 +455,7 @@ export const en = {
   'edit_route.reason.move_drag': 'Drag the point on the map to where it belongs.',
   'edit_route.reason.no_line': 'That would leave no part with two points.',
   'edit_route.reason.no_room': 'There is no room for a point here. Move the knob to another segment.',
+  'edit_route.reason.on_point': 'The knob is on a point. Move it between two points.',
   'edit_route.reason.split_end': 'A part needs at least two points. Move the knob inward.',
   'edit_route.reason.split_made': 'Undo the split to make other edits.',
   'edit_route.reason.split_used': 'Split is already used in this edit.',

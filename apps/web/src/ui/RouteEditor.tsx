@@ -16,13 +16,18 @@ import { applyEditStretched, cumulativeDistances, dragPreview, foldEdit, isEmpty
 import {
   isRangeTool,
   isSmooth,
+  knobFromTime,
+  knobReadout,
+  knobToTime,
   nearestKnob,
+  placeKnob,
   ROUTE_TOOLS,
   stepKnob,
   tapKnob,
   toolDrawing,
   toolOutcome,
   type Drawing,
+  type PointKnob,
   type RouteTool,
   type ToolState,
 } from './routeTools.ts';
@@ -111,7 +116,7 @@ export function RouteEditor({ map, track, active, busy, onChange }: RouteEditorP
   const [knobs, setKnobs] = useState<Knobs>(ENDS);
   const [activeKnob, setActiveKnob] = useState<'lo' | 'hi'>('lo');
   /** The point tools' one knob; null puts it in the middle of the track. */
-  const [atPos, setAtPos] = useState<number | null>(null);
+  const [pointKnob, setPointKnob] = useState<PointKnob | null>(null);
   const [place, setPlace] = useState<[number, number] | null>(null);
   /** Move point: the point dragged, by timestamp, and where it was let go. */
   const [moved, setMoved] = useState<{ t: number; to: [number, number] } | null>(null);
@@ -150,8 +155,10 @@ export function RouteEditor({ map, track, active, busy, onChange }: RouteEditorP
   const smooth = isSmooth(tool);
   const range = isRangeTool(tool);
   const movedIndex = moved ? visible.findIndex((p) => p[2] === moved.t) : -1;
-  const rawAt = movedIndex >= 0 ? movedIndex : (atPos ?? (smooth ? Math.max(0, Math.floor(last / 2)) + 0.5 : Math.round(last / 2)));
-  const at = Math.min(last, Math.max(0, smooth ? rawAt : Math.round(rawAt)));
+  const at =
+    movedIndex >= 0 ? movedIndex : placeKnob(visible, starts, smooth, pointKnob && visible.length > 0 ? knobFromTime(visible, pointKnob) : null);
+  // With a split made, every other edit waits for it to be undone: the knobs too.
+  const locked = busy || splitAt !== null;
   const moveTo = movedIndex >= 0 ? moved!.to : null;
 
   const state: ToolState = { tool, visible, starts, lo, hi, at, place, moveTo, splitAt };
@@ -159,11 +166,14 @@ export function RouteEditor({ map, track, active, busy, onChange }: RouteEditorP
   const drawing = toolDrawing(state, outcome, activeKnob);
 
   /** Puts the point tools' knob somewhere new, which drops a tapped place or a dragged point. */
-  const moveAt = useCallback((pos: number) => {
-    setAtPos(pos);
-    setPlace(null);
-    setMoved(null);
-  }, []);
+  const moveAt = useCallback(
+    (pos: number) => {
+      if (visible.length > 0) setPointKnob(knobToTime(visible, pos));
+      setPlace(null);
+      setMoved(null);
+    },
+    [visible],
+  );
   const setKnob = useCallback(
     (which: 'lo' | 'hi', i: number) => {
       const t = visible[i]?.[2];
@@ -178,8 +188,6 @@ export function RouteEditor({ map, track, active, busy, onChange }: RouteEditorP
     setTool(next);
     setPlace(null);
     setMoved(null);
-    // A knob off its point stays off it only for Add point.
-    if (atPos !== null && !isSmooth(next)) setAtPos(Math.round(at));
   };
 
   const apply = () => {
@@ -189,7 +197,7 @@ export function RouteEditor({ map, track, active, busy, onChange }: RouteEditorP
       setKnobs(ENDS);
       setActiveKnob('lo');
     } else {
-      setAtPos(at);
+      setPointKnob(knobToTime(visible, at));
     }
     setPlace(null);
     setMoved(null);
@@ -246,6 +254,7 @@ export function RouteEditor({ map, track, active, busy, onChange }: RouteEditorP
   const dragT = dragging?.t ?? null;
   const dragIndex = useMemo(() => (dragT === null ? -1 : visible.findIndex((p) => p[2] === dragT)), [visible, dragT]);
   const pendingDragClear = useRef<(() => void) | null>(null);
+  const lastDragEnd = useRef(-Infinity);
   useEffect(() => {
     if (!dragging) return;
     pendingDragClear.current?.();
@@ -269,8 +278,10 @@ export function RouteEditor({ map, track, active, busy, onChange }: RouteEditorP
   // A tap on the map moves a knob to the nearest point, or for Add point to the nearest place
   // on the line, the point then going where the tap was.
   useEffect(() => {
-    if (!active || busy || visible.length < 2) return;
+    if (!active || locked || visible.length < 2) return;
     return onRouteEditMapClick(map, (lon, lat) => {
+      // The click MapLibre fires after a drag that moved less than its click tolerance.
+      if (performance.now() - lastDragEnd.current < 500) return;
       if (range) {
         const i = nearestKnob(visible, starts, false, lon, lat);
         setKnob(tapKnob(lo, hi, i), i);
@@ -279,12 +290,12 @@ export function RouteEditor({ map, track, active, busy, onChange }: RouteEditorP
         if (smooth) setPlace([lon, lat]);
       }
     });
-  }, [map, active, busy, visible, starts, range, smooth, lo, hi, setKnob, moveAt]);
+  }, [map, active, locked, visible, starts, range, smooth, lo, hi, setKnob, moveAt]);
 
   // Move point: a point pressed follows the pointer, and where it's let go is where Apply moves
   // it. Its deps stay fixed through a drag, since re-attaching abandons one in progress.
   useEffect(() => {
-    if (!active || busy || tool !== 'move') return;
+    if (!active || locked || tool !== 'move') return;
     return onRouteEditPointDrag(map, {
       onMove: (t, lon, lat) => setDragging({ t, lon, lat }),
       onEnd: (t, to) => {
@@ -294,13 +305,14 @@ export function RouteEditor({ map, track, active, busy, onChange }: RouteEditorP
           setRouteDragData(map, [], null);
           return;
         }
+        lastDragEnd.current = performance.now();
         setPlace(null);
         setMoved({ t, to });
         pendingDragClear.current?.();
         pendingDragClear.current = clearRouteDragAfterRedraw(map);
       },
     });
-  }, [map, active, busy, tool]);
+  }, [map, active, locked, tool]);
 
   const unit = unitLabel(system);
 
@@ -308,10 +320,7 @@ export function RouteEditor({ map, track, active, busy, onChange }: RouteEditorP
   if (!session) return <p className="edit-route__note">{t('edit_route.loading')}</p>;
   if (visible.length < 2) return null;
 
-  const seg = Math.min(last - 1, Math.floor(at));
-  const f = at - seg;
-  const distanceAt = smooth ? distances[seg]! + (distances[seg + 1]! - distances[seg]!) * f : distances[at]!;
-  const timeAt = smooth ? visible[seg]![2] + (visible[seg + 1]![2] - visible[seg]![2]) * f : visible[at]![2];
+  const { seg, distance: distanceAt, time: timeAt } = knobReadout(visible, distances, at);
   const readout = range
     ? `${distanceValue(distances[lo]!, system)} – ${distanceValue(distances[hi]!, system)} ${unit} · ${formatClockTime(visible[lo]![2], track.timezone)}–${formatClockTime(visible[hi]![2], track.timezone)} · ${tn('edit_route.points', hi - lo + 1)}`
     : `${distanceValue(distanceAt, system)} ${unit} · ${formatClockTime(timeAt, track.timezone)} · ${
@@ -323,7 +332,7 @@ export function RouteEditor({ map, track, active, busy, onChange }: RouteEditorP
   const stepButton = (dir: -1 | 1) => {
     const Icon = dir < 0 ? ChevronLeft : ChevronRight;
     return (
-      <button type="button" className="edit-route__step" aria-label={stepLabel(dir)} title={stepLabel(dir)} disabled={busy} onClick={() => step(dir)}>
+      <button type="button" className="edit-route__step" aria-label={stepLabel(dir)} title={stepLabel(dir)} disabled={locked} onClick={() => step(dir)}>
         <Icon size={16} aria-hidden="true" />
       </button>
     );
@@ -375,7 +384,7 @@ export function RouteEditor({ map, track, active, busy, onChange }: RouteEditorP
                   min={0}
                   max={last}
                   value={lo}
-                  disabled={busy}
+                  disabled={locked}
                   onFocus={() => setActiveKnob('lo')}
                   onChange={(e) => setKnob('lo', Math.min(Number(e.target.value), hi))}
                 />
@@ -386,7 +395,7 @@ export function RouteEditor({ map, track, active, busy, onChange }: RouteEditorP
                   min={0}
                   max={last}
                   value={hi}
-                  disabled={busy}
+                  disabled={locked}
                   onFocus={() => setActiveKnob('hi')}
                   onChange={(e) => setKnob('hi', Math.max(Number(e.target.value), lo))}
                 />
@@ -400,7 +409,7 @@ export function RouteEditor({ map, track, active, busy, onChange }: RouteEditorP
                 max={last}
                 step={smooth ? 'any' : 1}
                 value={at}
-                disabled={busy}
+                disabled={locked}
                 onChange={(e) => moveAt(Number(e.target.value))}
               />
             )}
@@ -450,6 +459,8 @@ export function RouteEditor({ map, track, active, busy, onChange }: RouteEditorP
             onClick={() => {
               setOps((prev) => [...prev, { kind: 'reset' }]);
               setKnobs(ENDS);
+              setPlace(null);
+              setMoved(null);
             }}
             title={t('edit_route.reset_title')}
           >

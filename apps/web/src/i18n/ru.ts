@@ -571,6 +571,7 @@ export const ru: Record<MessageKey, string> & Record<string, string> = {
   'edit_route.reason.move_drag': 'Перетащите точку на карте туда, где она должна быть.',
   'edit_route.reason.no_line': 'Тогда не останется части из двух точек.',
   'edit_route.reason.no_room': 'Здесь нет места для точки. Передвиньте ручку на другой отрезок.',
+  'edit_route.reason.on_point': 'Ручка стоит на точке. Передвиньте её между двумя точками.',
   'edit_route.reason.split_end': 'В каждой части нужно хотя бы две точки. Передвиньте ручку от края.',
   'edit_route.reason.split_made': 'Отмените разделение, чтобы вносить другие изменения.',
   'edit_route.reason.split_used': 'Разделение уже есть в этой правке.',

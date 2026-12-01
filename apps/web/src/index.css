@@ -2009,6 +2009,11 @@ button.tracks-panel__trip-badge:hover {
   gap: var(--fm-space-6);
 }
 
+/* routeEdit.ts: the map while a tap moves the Route tab's knob. */
+.maplibregl-canvas.route-edit-tap {
+  cursor: crosshair;
+}
+
 /* RouteEditor.tsx: the seven tools in one row, the chosen one pressed. */
 .edit-route__tools {
   display: flex;
