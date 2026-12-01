@@ -455,13 +455,30 @@ let rules: [String: @Sendable (RuleJSON) throws -> RuleJSON] = [
     "editRouteBreak": { input in
         opJSON(EditRouteOps.breakAt(points(input["visible"]), starts: ints(input["stretches"]), lo: input.int("lo"), hi: input.int("hi")))
     },
-    "editRouteAdd": { input in
-        opJSON(EditRouteOps.add(points(input["visible"]), starts: ints(input["stretches"]), lon: input.number("lon"), lat: input.number("lat")))
-    },
     "editRouteStretches": { input in
         .array(EditRouteOps.applyStretched(points(input["points"]), starts: ints(input["stretches"]), edit(input["edit"])!).starts.map { .num($0) })
     },
-    "editRouteSplitIndex": { input in EditRouteOps.splitIndex(points(input["visible"]), lo: input.int("lo"), hi: input.int("hi")).map { .num($0) } ?? nil },
+    "editRouteStep": { input in
+        let visible = points(input["visible"])
+        return .number(RouteTools.step(visible, starts: stretchesOrStart(input), smooth: input["smooth"].bool ?? false, pos: input.number("pos"), dir: input.int("dir"),
+                                       lower: input["min"].double ?? 0, upper: input["max"].double))
+    },
+    "editRouteNearest": { input in
+        .number(RouteTools.nearest(points(input["visible"]), starts: stretchesOrStart(input), smooth: input["smooth"].bool ?? false, lon: input.number("lon"), lat: input.number("lat")))
+    },
+    "editRouteTapKnob": { input in .string(RouteTools.tapKnob(lo: input.int("lo"), hi: input.int("hi"), index: input.int("index")).rawValue) },
+    "editRouteTool": { input in
+        let state = ToolState(
+            tool: RouteTool(rawValue: input["tool"].string!)!, visible: points(input["visible"]), starts: stretchesOrStart(input),
+            lo: input["lo"].double.map { Int($0) } ?? 0, hi: input["hi"].double.map { Int($0) } ?? 0, at: input["at"].double ?? 0,
+            place: input["place"].list?.compactMap(\.double), moveTo: input["moveTo"].list?.compactMap(\.double),
+            splitAt: input["splitAt"].double.map { Int($0) }
+        )
+        switch RouteTools.outcome(state) {
+        case .op(let op): return ["op": opJSON(op)]
+        case .reason(let reason): return ["reason": .string(reason.rawValue)]
+        }
+    },
     "editRouteSplitPoint": { input in try EditRouteOps.splitPoint(ops(input["ops"])).map { .num($0) } ?? nil },
     "editRouteMove": { input in opJSON(EditRouteOps.move(t: input.int("t"), lon: input.number("lon"), lat: input.number("lat"))) },
     "editRouteDistances": { input in .array(EditRouteOps.cumulativeDistances(points(input["points"]), starts: stretchesOrStart(input)).map { .num($0) }) },

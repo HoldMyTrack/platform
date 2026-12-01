@@ -30,31 +30,42 @@ public enum EditAvailability {
     }
 }
 
-/// What the editor's overlay previews: what's outside the knobs going (Chop, the default), what's
-/// between them (Bridge or Break, while its button is held), or the track in two at a knob
-/// (Split, held).
-public enum EditPreview: Equatable, Sendable { case chop, bridge, breakAt, split }
-
-/// One Edit route session (root docs/SPEC.md FR-5.7, FR-5.9), Android's TrackEditor less its
-/// views: the recorded points, the edit saved on them, the steps taken since, and the two knobs.
-/// The knobs are held as the times of the points they sit on, not as indices, so a deleted point
-/// elsewhere never moves them; nil is "at that end". Split is a step, so Undo takes it back, but
-/// it isn't part of the edit: Save sends splitAt beside it. One split a session; once it's made
-/// the other tools wait for Undo, since the edit applies to both parts. A route is one or more
-/// stretches (ADR-0050), each drawn and measured on its own.
+/// One Edit route session (root docs/SPEC.md FR-5.7, FR-5.9), the web's RouteEditor less its
+/// views: the recorded points, the edit saved on them, the steps taken since, the tool picked and
+/// its knobs (RouteTools). A range tool's knobs are held as the times of the points they sit on,
+/// nil being "at that end", and a point tool's knob as a PointKnob, so an edit elsewhere never
+/// moves them. Split is a step, so Undo takes it back, but it isn't part of the edit: Save sends
+/// splitAt beside it. One split a session; once it's made the other tools wait for Undo, since
+/// the edit applies to both parts. A route is one or more stretches (ADR-0050), each drawn and
+/// measured on its own.
 public struct RouteEditSession: Equatable, Sendable {
     public let points: [RoutePoint]
     /// Where each stretch starts in points.
     public let starts: [Int]
     public let base: RouteEdit?
     public private(set) var ops: [EditOp] = []
+    public private(set) var tool = RouteTool.chop
     public private(set) var knobLo: Int?
     public private(set) var knobHi: Int?
+    /// The range knob ‹ and › move: the one last dragged, tapped or stepped.
+    public private(set) var active = RangeKnob.lo
+    /// The point tools' one knob; nil puts it in the middle of the track.
+    public private(set) var pointKnob: PointKnob?
+    /// Add point: where the map was tapped.
+    public private(set) var place: [Double]?
+    /// Move point: the point dragged, by time, and where it was let go.
+    public private(set) var moved: (t: Int, to: [Double])?
 
     public init(points: [RoutePoint], starts: [Int] = [0], base: RouteEdit?) {
         self.points = points
         self.starts = starts
         self.base = base
+    }
+
+    public static func == (a: Self, b: Self) -> Bool {
+        a.points == b.points && a.starts == b.starts && a.base == b.base && a.ops == b.ops && a.tool == b.tool
+            && a.knobLo == b.knobLo && a.knobHi == b.knobHi && a.active == b.active && a.pointKnob == b.pointKnob
+            && a.place == b.place && a.moved?.t == b.moved?.t && a.moved?.to == b.moved?.to
     }
 
     /// The points as the session's edit leaves them, with where each stretch starts in them.
@@ -78,8 +89,11 @@ public struct RouteEditSession: Equatable, Sendable {
     /// Whether Reset has anything to take back.
     public var canReset: Bool { !EditRouteOps.fold(base, ops).isEmpty && splitAt == nil }
 
-    /// The knobs' indices in visible: the first point at or after the low knob's time, the last
-    /// at or before the high one's.
+    /// With a split made, the knobs wait for it to be undone, as every other edit does.
+    public var locked: Bool { splitAt != nil }
+
+    /// The range knobs' indices in visible: the first point at or after the low knob's time, the
+    /// last at or before the high one's.
     public func knobs(in visible: [RoutePoint]) -> (lo: Int, hi: Int) {
         let last = visible.count - 1
         let lo = knobLo.map { t in visible.firstIndex { $0.t >= t } ?? 0 } ?? 0
@@ -87,148 +101,192 @@ public struct RouteEditSession: Equatable, Sendable {
         return (lo, max(lo, found))
     }
 
-    /// The slider moved the knobs to indices lo and hi of visible.
+    /// The point tools' knob in visible: on the dragged point while Move point holds one.
+    public func at(in stretched: Stretched) -> Double {
+        let visible = stretched.points
+        if let moved, let i = visible.firstIndex(where: { $0.t == moved.t }) { return Double(i) }
+        let pos = pointKnob.map { RouteTools.knobFromTime(visible, $0) }
+        return RouteTools.placeKnob(visible, starts: stretched.starts, smooth: tool.isSmooth, pos: pos)
+    }
+
+    /// The tool and its knobs over the visible points.
+    public var state: ToolState {
+        let stretched = stretched
+        let (lo, hi) = knobs(in: stretched.points)
+        let moveTo = moved.flatMap { m in stretched.points.contains { $0.t == m.t } ? m.to : nil }
+        return ToolState(tool: tool, visible: stretched.points, starts: stretched.starts, lo: lo, hi: hi,
+                         at: at(in: stretched), place: place, moveTo: moveTo, splitAt: splitAt)
+    }
+
+    public var outcome: ToolOutcome { RouteTools.outcome(state) }
+
+    public var drawing: ToolDrawing {
+        let state = state
+        return RouteTools.drawing(state, RouteTools.outcome(state), active: active)
+    }
+
+    // MARK: Changes
+
+    public mutating func pick(_ next: RouteTool) {
+        tool = next
+        place = nil
+        moved = nil
+    }
+
+    /// The slider moved the range knobs to indices lo and hi of visible; the one that moved is
+    /// the one ‹ and › move next.
     public mutating func setKnobs(lo: Int, hi: Int) {
         let visible = visible
-        guard visible.count >= 2 else { return }
+        guard visible.count >= 2, !locked else { return }
+        let (was, _) = knobs(in: visible)
         let l = min(max(lo, 0), visible.count - 1)
         let h = min(max(hi, l), visible.count - 1)
         knobLo = l == 0 ? nil : visible[l].t
         knobHi = h == visible.count - 1 ? nil : visible[h].t
+        active = l != was ? .lo : .hi
     }
 
-    public var chopOp: EditOp? { tool { EditRouteOps.chop($0.points, lo: $1, hi: $2) } }
-    public var bridgeOp: EditOp? { tool { EditRouteOps.bridge($0.points, lo: $1, hi: $2) } }
-    public var breakOp: EditOp? { tool { EditRouteOps.breakAt($0.points, starts: $0.starts, lo: $1, hi: $2) } }
-
-    /// The index Split would split visible at, or nil.
-    public var splitIndex: Int? {
-        guard splitAt == nil else { return nil }
+    /// A range knob onto index i, and it becomes the one ‹ and › move.
+    private mutating func setKnob(_ which: RangeKnob, _ i: Int) {
         let visible = visible
-        let (lo, hi) = knobs(in: visible)
-        return EditRouteOps.splitIndex(visible, lo: lo, hi: hi)
+        guard visible.indices.contains(i) else { return }
+        let last = visible.count - 1
+        switch which {
+        case .lo: knobLo = i == 0 ? nil : visible[i].t
+        case .hi: knobHi = i == last ? nil : visible[i].t
+        }
+        active = which
     }
 
-    /// Add point, Delete point and Move point wait while a split is made.
-    public var pointToolsOn: Bool { splitAt == nil }
-
-    private func tool(_ make: (Stretched, Int, Int) -> EditOp?) -> EditOp? {
-        guard splitAt == nil else { return nil }
-        let stretched = stretched
-        let (lo, hi) = knobs(in: stretched.points)
-        return make(stretched, lo, hi)
+    /// The point tools' knob onto pos, which drops a tapped place or a dragged point.
+    public mutating func setAt(_ pos: Double) {
+        let visible = visible
+        guard !visible.isEmpty, !locked else { return }
+        pointKnob = RouteTools.knobToTime(visible, pos)
+        place = nil
+        moved = nil
     }
 
-    public mutating func chop() { push(chopOp) }
-    public mutating func bridge() { push(bridgeOp) }
-    public mutating func breakAt() { push(breakOp) }
-
-    public mutating func split() {
-        guard let at = splitIndex else { return }
-        push(.split(t: visible[at].t))
+    /// ‹ (dir -1) or ›: the active range knob, or the point knob, one step.
+    public mutating func step(_ dir: Int) {
+        guard !locked else { return }
+        let state = state
+        if tool.isRange {
+            let pos = active == .lo ? state.lo : state.hi
+            let (lower, upper) = active == .lo ? (0, state.hi) : (state.lo, state.visible.count - 1)
+            let next = RouteTools.step(state.visible, starts: state.starts, smooth: false, pos: Double(pos), dir: dir, lower: Double(lower), upper: Double(upper))
+            setKnob(active, Int(next))
+        } else {
+            setAt(RouteTools.step(state.visible, starts: state.starts, smooth: tool.isSmooth, pos: state.at, dir: dir))
+        }
     }
 
-    /// Delete point on the point at t; a track keeps a stretch of two.
-    public mutating func drop(_ t: Int) {
-        let stretched = stretched
-        guard pointToolsOn,
-              EditRouteOps.hasLine(EditRouteOps.applyStretched(stretched.points, starts: stretched.starts, RouteEdit(drop: [t])))
-        else { return }
-        push(.drop(t: t))
+    /// A tap on the map at lon and lat: the nearer range knob, or the point knob, to the nearest
+    /// point; Add point's knob to the nearest place on the line, the point going where the tap was.
+    public mutating func tap(lon: Double, lat: Double) {
+        guard !locked else { return }
+        let state = state
+        guard state.visible.count >= 2 else { return }
+        if tool.isRange {
+            let i = Int(RouteTools.nearest(state.visible, starts: state.starts, smooth: false, lon: lon, lat: lat))
+            setKnob(RouteTools.tapKnob(lo: state.lo, hi: state.hi, index: i), i)
+        } else {
+            setAt(RouteTools.nearest(state.visible, starts: state.starts, smooth: tool.isSmooth, lon: lon, lat: lat))
+            if tool.isSmooth { place = [lon, lat] }
+        }
     }
 
-    /// Add point tapped at lon and lat: a point there, on the nearest line.
-    public mutating func add(lon: Double, lat: Double) {
-        guard pointToolsOn else { return }
-        let stretched = stretched
-        push(EditRouteOps.add(stretched.points, starts: stretched.starts, lon: lon, lat: lat))
+    /// Move point let go: the point at t goes to lon and lat once Apply is pressed.
+    public mutating func drag(_ t: Int, lon: Double, lat: Double) {
+        guard tool == .move, !locked else { return }
+        place = nil
+        moved = (t, [lon, lat])
     }
 
-    /// Move point let go: the point at t at lon and lat.
-    public mutating func move(_ t: Int, lon: Double, lat: Double) {
-        guard pointToolsOn else { return }
-        push(EditRouteOps.move(t: t, lon: lon, lat: lat))
+    /// Apply: the tool's op, when it has one. A range tool's knobs go back to the ends; a point
+    /// tool's stays, so the next point is a step away.
+    public mutating func apply() {
+        let state = state
+        guard case .op(let op) = RouteTools.outcome(state) else { return }
+        if !tool.isRange { pointKnob = RouteTools.knobToTime(state.visible, state.at) }
+        ops.append(op)
+        if tool.isRange { toEnds() }
+        place = nil
+        moved = nil
     }
 
-    public mutating func reset() { push(.reset) }
+    public mutating func reset() {
+        ops.append(.reset)
+        toEnds()
+        place = nil
+        moved = nil
+    }
 
     public mutating func undo() {
         guard !ops.isEmpty else { return }
         ops.removeLast()
         toEnds()
-    }
-
-    /// Every step puts the knobs back at the ends, as the web's do.
-    private mutating func push(_ op: EditOp?) {
-        guard let op else { return }
-        ops.append(op)
-        toEnds()
+        place = nil
+        moved = nil
     }
 
     private mutating func toEnds() {
         knobLo = nil
         knobHi = nil
+        active = .lo
     }
 }
 
-/// What the editor's overlay draws: lines by role (kept, preview, second), every point with
-/// whether it would go, and the knobs, the web's routeEdit.ts and Android's RouteEditOverlay.
+/// What the editor's overlay draws for a ToolDrawing, the web's routeEdit.ts editFeatures: a line
+/// per run of segments with one role (kept, second, removed), the lines Apply adds, every point
+/// with whether Apply removes it, the knobs, and a point put somewhere new or deleted.
 public enum RouteEditDrawing {
     public struct Point: Equatable, Sendable {
         public let point: RoutePoint
         public let removed: Bool
-        /// In a split's second part.
-        public var second = false
     }
 
     public struct Shape: Equatable, Sendable {
-        public var lines: [(role: String, points: [RoutePoint])] = []
+        /// Each line's role and its [lon, lat] pairs.
+        public var lines: [Line] = []
         public var points: [Point] = []
-        public var knobs: [RoutePoint] = []
+        public var knobs: [(point: RoutePoint, active: Bool)] = []
+        public var ghost: [Double]?
+        public var cross: RoutePoint?
 
         public static func == (a: Shape, b: Shape) -> Bool {
-            a.lines.map(\.role) == b.lines.map(\.role) && a.lines.map(\.points) == b.lines.map(\.points) && a.points == b.points && a.knobs == b.knobs
+            a.lines == b.lines && a.points == b.points && a.knobs.map(\.point) == b.knobs.map(\.point)
+                && a.knobs.map(\.active) == b.knobs.map(\.active) && a.ghost == b.ghost && a.cross == b.cross
         }
     }
 
+    public struct Line: Equatable, Sendable {
+        public let role: String
+        public let coordinates: [[Double]]
+    }
+
     /// visible, its stretches starting at starts and no line crossing from one to the next
-    /// (ADR-0050), with the knobs at lo and hi: the part between them kept and both sides dashed;
-    /// with bridge or breakAt, that part dashed, and for bridge a straight kept line joining the
-    /// knobs unless a gap already lies between them; with split, the track in its two parts, the
-    /// second its own color, and the one knob between them.
-    public static func shape(_ visible: [RoutePoint], starts: [Int] = [0], lo: Int, hi: Int, preview: EditPreview, split: Int?) -> Shape {
+    /// (ADR-0050), drawn as drawing says.
+    public static func shape(_ visible: [RoutePoint], starts: [Int] = [0], _ drawing: ToolDrawing) -> Shape {
         var shape = Shape()
-        let last = visible.count - 1
-        guard last >= 1 else { return shape }
-        func line(_ role: String, _ part: ArraySlice<RoutePoint>) {
-            if part.count >= 2 { shape.lines.append((role, Array(part))) }
+        func removed(_ i: Int) -> Bool { drawing.removed.contains { $0.contains(i) } }
+        func role(_ j: Int) -> String {
+            if removed(j) || removed(j + 1) || drawing.dimmed.contains(j) { return "removed" }
+            if let second = drawing.second, j >= second { return "second" }
+            return "kept"
         }
-        // Points from...to, a line per stretch.
-        func lines(_ role: String, _ from: Int, _ to: Int) {
-            for run in EditRouteOps.stretchRuns(starts, from: from, to: to) { line(role, visible[run]) }
+        for run in EditRouteOps.stretchRuns(starts, from: 0, to: visible.count - 1) where run.upperBound > run.lowerBound {
+            var from = run.lowerBound
+            for j in run.lowerBound..<run.upperBound where j + 1 == run.upperBound || role(j + 1) != role(j) {
+                shape.lines.append(Line(role: role(j), coordinates: visible[from...(j + 1)].map { [$0.lon, $0.lat] }))
+                from = j + 1
+            }
         }
-        if let split {
-            lines("kept", 0, split)
-            lines("second", split, last)
-            shape.points = visible.enumerated().map { i, p in Point(point: p, removed: false, second: i > split) }
-            shape.knobs = [visible[split]]
-            return shape
-        }
-        let between = (preview == .bridge && hi - lo >= 2) || (preview == .breakAt && hi > lo)
-        if between {
-            lines("kept", 0, lo)
-            if preview == .bridge && !starts.contains(where: { $0 > lo && $0 <= hi }) { line("kept", [visible[lo], visible[hi]][...]) }
-            lines("kept", hi, last)
-            lines("preview", lo, hi)
-        } else {
-            lines("preview", 0, lo)
-            lines("kept", lo, hi)
-            lines("preview", hi, last)
-        }
-        shape.points = visible.enumerated().map { i, p in
-            Point(point: p, removed: between ? (i > lo && i < hi) : (i < lo || i > hi))
-        }
-        shape.knobs = lo == hi ? [visible[lo]] : [visible[lo], visible[hi]]
+        for line in drawing.added where line.count >= 2 { shape.lines.append(Line(role: "added", coordinates: line)) }
+        shape.points = visible.enumerated().map { Point(point: $1, removed: removed($0)) }
+        shape.knobs = drawing.knobs.filter { visible.indices.contains($0.i) }.map { (visible[$0.i], $0.active) }
+        shape.ghost = drawing.ghost
+        shape.cross = drawing.cross.flatMap { visible.indices.contains($0) ? visible[$0] : nil }
         return shape
     }
 }

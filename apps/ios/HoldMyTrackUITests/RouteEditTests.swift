@@ -19,25 +19,29 @@ final class RouteEditTests: XCTestCase {
         // The low knob a third of the way: Chop keeps the rest; Undo brings it back.
         let range = app.otherElements["routeRange"]
         XCTAssertTrue(range.waitForExistence(timeout: 15))
+        // Chop is the tool picked first, and with the whole track picked it says why it waits.
+        XCTAssertFalse(app.buttons["routeApply"].isEnabled)
+        XCTAssertTrue(app.staticTexts["routeReason"].exists)
         moveLowKnob(range, to: 0.33)
-        app.buttons["routeChop"].tap()
+        app.buttons["routeApply"].tap()
         attach("Chopped")
         XCTAssertTrue(app.buttons["routeUndo"].isEnabled)
         app.buttons["routeUndo"].tap()
         XCTAssertFalse(app.buttons["routeUndo"].isEnabled)
 
         moveLowKnob(range, to: 0.25)
-        app.buttons["routeChop"].tap()
+        app.buttons["routeApply"].tap()
         app.buttons["editSave"].tap()
         XCTAssertTrue(app.segmentedControls["editTabs"].waitForNonExistence(timeout: 30))
         XCTAssertNotNil(account.routeEdit(account.ids[0])?["keep"], "the chop is saved")
         XCTAssertTrue(account.waitForTracks(1, timeout: 60), "reprocessed")
 
-        // Split at a knob: two tracks once both parts are processed.
+        // Split at its knob, which starts in the middle: two tracks once both parts are processed.
         openRouteTab(app)
         XCTAssertTrue(range.waitForExistence(timeout: 15))
-        moveLowKnob(range, to: 0.5)
-        app.buttons["routeSplit"].tap()
+        app.buttons["routeTool-split"].tap()
+        XCTAssertTrue(app.sliders["routeKnob"].exists)
+        app.buttons["routeApply"].tap()
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Saving splits'")).firstMatch.exists)
         attach("Split")
         app.buttons["editSave"].tap()
@@ -63,9 +67,10 @@ final class RouteEditTests: XCTestCase {
 
         openRouteTab(app)
         XCTAssertTrue(range.waitForExistence(timeout: 15))
+        app.buttons["routeTool-bridge"].tap()
         moveLowKnob(range, to: 0.3)
         moveHighKnob(range, to: 0.6)
-        app.buttons["routeBridge"].tap()
+        app.buttons["routeApply"].tap()
         XCTAssertTrue(app.buttons["routeUndo"].isEnabled, "Bridge is a step")
         attach("Bridged")
         app.buttons["editSave"].tap()
@@ -77,9 +82,10 @@ final class RouteEditTests: XCTestCase {
 
         openRouteTab(app)
         XCTAssertTrue(range.waitForExistence(timeout: 15))
+        app.buttons["routeTool-break"].tap()
         moveLowKnob(range, to: 0.3)
         moveHighKnob(range, to: 0.6)
-        app.buttons["routeBreak"].tap()
+        app.buttons["routeApply"].tap()
         XCTAssertTrue(app.buttons["routeUndo"].isEnabled, "Break is a step")
         attach("Broken")
         app.buttons["editSave"].tap()
@@ -89,8 +95,8 @@ final class RouteEditTests: XCTestCase {
         XCTAssertLessThan(try XCTUnwrap(account.distance(track)), bridged, "the gap doesn't count")
     }
 
-    /// Add point puts a point where the map is tapped, one more on the count, and Undo takes it
-    /// back.
+    /// Add point puts a point where the map is tapped once Apply is pressed, one more on the
+    /// count, and Undo takes it back.
     @MainActor
     func testAddAPointOnTheMap() throws {
         let base = try LaunchTests.requireDevStack(self)
@@ -106,17 +112,22 @@ final class RouteEditTests: XCTestCase {
         sleep(2) // the camera onto the track
         let count = app.staticTexts["routePointCount"]
         let before = count.label
-        app.buttons["routeAddPoint"].tap()
+        app.buttons["routeTool-add"].tap()
         app.otherElements["map"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.325)).tap()
-        let changed = NSPredicate(format: "label != %@", before)
-        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: changed, object: count)], timeout: 5), .completed, "a point more")
+        let apply = app.buttons["routeApply"]
+        let enabled = NSPredicate(format: "isEnabled == true")
+        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: enabled, object: apply)], timeout: 5), .completed)
+        XCTAssertEqual(count.label, before, "nothing added before Apply")
+        apply.tap()
+        XCTAssertNotEqual(count.label, before, "a point more")
         attach("Added")
         XCTAssertTrue(app.buttons["routeUndo"].isEnabled, "the add is a step")
         app.buttons["routeUndo"].tap()
         XCTAssertEqual(count.label, before)
     }
 
-    /// Delete point takes out the point tapped on the map; Move point drags one.
+    /// Delete point takes out the point at its knob, which a tap on the map moves and › steps;
+    /// Move point takes a point dragged on the map where it's let go.
     @MainActor
     func testDeleteAndMoveAPointOnTheMap() throws {
         let base = try LaunchTests.requireDevStack(self)
@@ -131,51 +142,50 @@ final class RouteEditTests: XCTestCase {
         XCTAssertTrue(app.otherElements["routeRange"].waitForExistence(timeout: 15))
         sleep(2) // the camera onto the track
         let count = app.staticTexts["routePointCount"]
+        let readout = app.staticTexts["routeReadout"]
         let before = count.label
-
-        // A grid of taps over the map above the sheet until one lands on a point.
-        app.buttons["routeDeletePoint"].tap()
         let map = app.otherElements["map"]
-        var hit: XCUICoordinate?
-        // The camera centres the track in the band above the sheet, so the search starts there and
-        // works outward, hitting within a few taps instead of sweeping from a corner.
-        let rows: [CGFloat] = Array(stride(from: 0.2, through: 0.45, by: 0.025))
-        let columns: [CGFloat] = Array(stride(from: 0.1, through: 0.9, by: 0.025))
+
+        app.buttons["routeTool-delete"].tap()
+        let middle = readout.label
+        app.buttons["routeStepForward"].tap()
+        XCTAssertNotEqual(readout.label, middle, "› steps the knob")
+        map.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.2)).tap()
+        // The map holds a single tap until its double tap can't follow.
+        Thread.sleep(forTimeInterval: 0.5)
+        let first = readout.label
+        map.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.45)).tap()
+        Thread.sleep(forTimeInterval: 0.5)
+        XCTAssertNotEqual(readout.label, first, "a tap moves the knob to the nearest point")
+        app.buttons["routeApply"].tap()
+        XCTAssertNotEqual(count.label, before, "a point fewer")
+        attach("Deleted")
+        app.buttons["routeUndo"].tap()
+        XCTAssertEqual(count.label, before)
+
+        // Move point: short drags out from the middle of the track's band, each the other way so
+        // a miss, which pans the map, is undone by the next, until one starts on a point.
+        app.buttons["routeTool-move"].tap()
+        let apply = app.buttons["routeApply"]
+        XCTAssertFalse(apply.isEnabled, "nothing to move before a drag")
         let centre = CGVector(dx: 0.5, dy: 0.325)
         func away(_ spot: CGVector) -> CGFloat { hypot(spot.dx - centre.dx, spot.dy - centre.dy) }
         var spots: [CGVector] = []
-        for row in rows {
-            for column in columns { spots.append(CGVector(dx: column, dy: row)) }
+        for row in stride(from: 0.2, through: 0.45, by: 0.025) {
+            for column in stride(from: 0.1, through: 0.9, by: 0.025) { spots.append(CGVector(dx: column, dy: row)) }
         }
         spots.sort { away($0) < away($1) }
-        for spot in spots {
+        var dir: CGFloat = 1
+        for spot in spots where !apply.isEnabled {
             let at = map.coordinate(withNormalizedOffset: spot)
-            at.tap()
-            // The map holds a single tap until its double tap can't follow, so the count changes a
-            // moment after the tap returns; the wait also keeps the next tap from being a double tap.
-            Thread.sleep(forTimeInterval: 0.5)
-            if count.label != before {
-                hit = at
-                break
-            }
+            at.press(forDuration: 0.2, thenDragTo: at.withOffset(CGVector(dx: 24 * dir, dy: 0)), withVelocity: .slow, thenHoldForDuration: 0.3)
+            dir = -dir
         }
-        let point = try XCTUnwrap(hit, "a tap on the track deletes a point")
-        attach("Deleted")
-        // Undo takes each delete back, however many taps landed.
-        let undo = app.buttons["routeUndo"]
-        var steps = 0
-        while undo.isEnabled {
-            undo.tap()
-            steps += 1
-        }
-        XCTAssertGreaterThan(steps, 0)
-        XCTAssertEqual(count.label, before)
-
-        // The same place pressed and dragged in Move point mode: one step, no point fewer.
-        app.buttons["routeMovePoint"].tap()
-        point.press(forDuration: 0.2, thenDragTo: point.withOffset(CGVector(dx: 60, dy: 30)))
+        XCTAssertTrue(apply.isEnabled, "a drag from a point")
+        XCTAssertEqual(count.label, before, "nothing moved before Apply")
+        apply.tap()
         XCTAssertTrue(app.buttons["routeUndo"].isEnabled, "the move is a step")
-        XCTAssertEqual(count.label, before)
+        XCTAssertEqual(count.label, before, "no point fewer")
         attach("Moved")
     }
 
