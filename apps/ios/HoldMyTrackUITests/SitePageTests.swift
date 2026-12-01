@@ -113,6 +113,8 @@ final class SitePageTests: XCTestCase {
         XCTAssertTrue(choose.waitForExistence(timeout: 15))
         choose.tap()
         let library = app.buttons["Photo Library"]
+        // The first tap can focus the input without raising the menu.
+        if !library.waitForExistence(timeout: 5) { choose.tap() }
         XCTAssertTrue(library.waitForExistence(timeout: 5), "the file input's menu offers the library")
         library.tap()
         let first = app.images.matching(identifier: "PXGGridLayout-Info").firstMatch
