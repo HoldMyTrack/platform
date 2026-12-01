@@ -1,18 +1,18 @@
 import HoldMyTrackCore
 import UIKit
 
-/// The Edit window's Route tab (root docs/SPEC.md FR-5.7, FR-5.9), Android's TrackEditor: the
-/// track's recorded points and the edit saved on them (RouteEditSession), a two-knob range over
-/// the points as the edit leaves them, the range tools Chop, Bridge and Break, the point tools
-/// Split, Add point, Move point and Delete point, then Undo and Reset. Nothing is sent from here:
-/// the window's Save sends session.pending and session.splitAt. Every change is drawn over the
-/// map through onDraw, each stretch on its own (ADR-0050). Bridge, Break and Split preview while
-/// held; the tap that follows performs them.
+/// The Edit window's Route tab (root docs/SPEC.md FR-5.7, FR-5.9), the web's RouteEditor: the
+/// track's recorded points and the edit saved on them (RouteEditSession), the seven tools in a
+/// row, then the chosen tool's sentence, the readout, its knob or knobs between ‹ and ›, and Apply
+/// with the reason it waits, if it does; then Undo and Reset. A tap on the map moves a knob, and
+/// Move point's point is dragged there. Nothing is sent from here: the window's Save sends
+/// session.pending and session.splitAt. What Apply would do is drawn over the map through onDraw,
+/// each stretch on its own (ADR-0050).
 final class RouteEditorView: UIView {
     private let api: APIClient
     private let format: PanelFormat
     private let track: Track
-    /// The overlay: what the session would leave, or nil to clear it.
+    /// The overlay: what Apply would do, or nil to clear it.
     var onDraw: ((RouteEditDrawing.Shape?) -> Void)?
     /// The session changed, or finished loading: the window's tab and Save follow it.
     var onChange: (() -> Void)?
@@ -21,55 +21,31 @@ final class RouteEditorView: UIView {
 
     private(set) var session: RouteEditSession?
     private(set) var loading = false
-    private var preview = EditPreview.chop
-    /// Add point is on: a tap on the map adds a point there.
-    private(set) var addMode = false
-    /// Delete point is on: a tap on a point on the map deletes it.
-    private(set) var deleteMode = false
-    /// Move point is on: a press on a point on the map drags it. At most one of the point modes
-    /// is on.
-    private(set) var moveMode = false
-    /// The point a Move point drag holds, drawn at the finger; nothing is committed until let go.
+    /// The tab shows: the map's taps and drags reach it.
+    private(set) var shown = false
+    /// The point a Move point drag holds, drawn at the finger; it goes to the session when let go.
     private var dragging: (t: Int, lon: Double, lat: Double)?
     /// The window is saving: nothing here changes meanwhile.
     var busy = false { didSet { render() } }
 
     private let note = Controls.body()
     private let body = UIStackView()
+    private var toolButtons: [RouteTool: UIButton] = [:]
+    private let about = Controls.body()
     private let readout = Controls.label("", font: Typeface.sans(DesignTokens.Text.md, weight: DesignTokens.Weight.semibold), color: UIColor(resource: .ink))
-    private let slider = RangeSlider()
+    private let range = RangeSlider()
+    private let knob = UISlider()
+    private lazy var back = stepButton(-1)
+    private lazy var forward = stepButton(1)
     private let start = Controls.body()
     private let count = Controls.body()
     private let end = Controls.body()
-    private lazy var chop = tool(String(localized: "Chop"), "routeChop", hint: String(localized: "Keep only the part between the knobs")) { $0.perform { $0.chop() } }
-    private lazy var bridge = tool(String(localized: "Bridge"), "routeBridge", hint: String(localized: "Remove the part between the knobs and join its two ends. Hold to preview.")) { $0.preview = .chop; $0.perform { $0.bridge() } }
-    private lazy var breakButton = tool(String(localized: "Break"), "routeBreak", hint: String(localized: "Remove the part between the knobs and leave a gap: one track, two stretches. Hold to preview.")) { $0.preview = .chop; $0.perform { $0.breakAt() } }
-    private lazy var split = tool(String(localized: "Split"), "routeSplit", hint: String(localized: "Split the track in two at the knob you moved")) { view in
-        view.preview = .chop
-        view.pointModesOff()
-        view.perform { $0.split() }
-    }
-    private lazy var addPoint = tool(String(localized: "Add point"), "routeAddPoint", hint: String(localized: "Tap the map to add points to the nearest line")) { view in
-        let on = !view.addMode
-        view.pointModesOff()
-        view.addMode = on
-        view.render()
-    }
-    private lazy var deletePoint = tool(String(localized: "Delete point"), "routeDeletePoint", hint: String(localized: "Tap points on the map to delete them")) { view in
-        let on = !view.deleteMode
-        view.pointModesOff()
-        view.deleteMode = on
-        view.render()
-    }
-    private lazy var movePoint = tool(String(localized: "Move point"), "routeMovePoint", hint: String(localized: "Drag points on the map to move them")) { view in
-        let on = !view.moveMode
-        view.pointModesOff()
-        view.moveMode = on
-        view.render()
-    }
-    private lazy var undo = tool(String(localized: "Undo"), "routeUndo", hint: String(localized: "Undo the last change")) { $0.perform { $0.undo() } }
-    private lazy var reset = tool(String(localized: "Reset"), "routeReset", hint: String(localized: "Go back to the route as it was recorded (Undo brings the edits back)")) { $0.perform { $0.reset() } }
-    private let modeNote = Controls.body()
+    private let tapHint = Controls.body()
+    private lazy var apply = button(String(localized: "Apply", comment: "Route editor: runs the chosen tool."), "routeApply", primary: true) { $0.perform { $0.apply() } }
+    private let reason = Controls.body()
+    private lazy var undo = button(String(localized: "Undo"), "routeUndo", hint: String(localized: "Undo the last change")) { $0.perform { $0.undo() } }
+    private lazy var reset = button(String(localized: "Reset"), "routeReset", hint: String(localized: "Go back to the route as it was recorded (Undo brings the edits back)")) { $0.perform { $0.reset() } }
+    private let splitNote = Controls.body()
 
     init(api: APIClient, format: PanelFormat, track: Track) {
         self.api = api
@@ -77,38 +53,59 @@ final class RouteEditorView: UIView {
         self.track = track
         super.init(frame: .zero)
         accessibilityIdentifier = "routeEditor"
-        slider.accessibilityIdentifier = "routeRange"
-        slider.addAction(UIAction { [weak self] _ in
+        range.accessibilityIdentifier = "routeRange"
+        range.addAction(UIAction { [weak self] _ in
             guard let self else { return }
-            self.session?.setKnobs(lo: self.slider.lower, hi: self.slider.upper)
-            self.render()
+            self.change { $0.setKnobs(lo: self.range.lower, hi: self.range.upper) }
         }, for: .valueChanged)
-        slider.describe = { [weak self] index in self?.place(index) ?? "" }
-        holdToPreview(bridge, .bridge)
-        holdToPreview(breakButton, .breakAt)
-        holdToPreview(split, .split)
+        range.describe = { [weak self] index in self?.place(Double(index)) ?? "" }
+        knob.accessibilityIdentifier = "routeKnob"
+        knob.accessibilityLabel = String(localized: "Position on the track", comment: "Route editor: the one knob of Split, Add point, Move point and Delete point, for VoiceOver.")
+        knob.minimumTrackTintColor = UIColor(resource: .border)
+        knob.maximumTrackTintColor = UIColor(resource: .border)
+        knob.addAction(UIAction { [weak self] _ in
+            guard let self else { return }
+            let smooth = self.session?.tool.isSmooth ?? false
+            let value = Double(self.knob.value)
+            self.change { $0.setAt(smooth ? value : value.rounded()) }
+        }, for: .valueChanged)
 
+        let tools = RouteTool.allCases.map { tool -> UIButton in
+            let b = toolButton(tool)
+            toolButtons[tool] = b
+            return b
+        }
+        func row(_ views: [UIView], fill: Bool = true) -> UIStackView {
+            let row = UIStackView(arrangedSubviews: views)
+            row.spacing = DesignTokens.Space.s8
+            row.distribution = fill ? .fillEqually : .fill
+            row.alignment = .center
+            return row
+        }
+        // One run of tools, wrapped three to a row on a phone.
+        let toolRows = [row(Array(tools[0..<3])), row(Array(tools[3..<5])), row(Array(tools[5..<7]))]
+        let sliders = UIStackView(arrangedSubviews: [range, knob])
+        sliders.axis = .vertical
+        let slider = row([back, sliders, forward], fill: false)
         let ends = UIStackView(arrangedSubviews: [start, count, end])
         ends.distribution = .equalSpacing
         count.textAlignment = .center
         count.accessibilityIdentifier = "routePointCount"
-        func row(_ views: [UIView]) -> UIStackView {
-            let row = UIStackView(arrangedSubviews: views)
-            row.spacing = DesignTokens.Space.s8
-            row.distribution = .fillEqually
-            return row
-        }
-        // The range tools, then the point tools two to a row, as Android's.
-        func label(_ text: String) -> UILabel {
-            Controls.label(text.uppercased(), font: Typeface.sans(DesignTokens.Text.xs, weight: DesignTokens.Weight.semibold), color: UIColor(resource: .inkSecondary))
-        }
-        let groups: [UIView] = [
-            label(String(localized: "Range", comment: "Route editor: the tools that act between the knobs.")), row([chop, bridge, breakButton]),
-            label(String(localized: "Point", comment: "Route editor: the tools that act at a point.")), row([split, addPoint]), row([movePoint, deletePoint]),
-        ]
-        for v in [readout, slider, ends] + groups + [row([undo, reset]), modeNote] as [UIView] {
+        readout.accessibilityIdentifier = "routeReadout"
+        reason.accessibilityIdentifier = "routeReason"
+        reason.numberOfLines = 0
+        // Apply keeps its own width, the reason beside it or, with none, an empty stretch; a
+        // required hugging alone in the row would squeeze the whole window to Apply's width.
+        apply.setContentHuggingPriority(.defaultHigh, for: .horizontal)
+        reason.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        let rest = UIView()
+        rest.setContentHuggingPriority(.defaultLow - 1, for: .horizontal)
+        let applyRow = row([apply, reason, rest], fill: false)
+        let undoRow = row([undo, reset])
+        for v in toolRows + [about, readout, slider, ends, tapHint, applyRow, undoRow, splitNote] as [UIView] {
             body.addArrangedSubview(v)
         }
+        body.setCustomSpacing(DesignTokens.Space.s16, after: toolRows[2])
         body.axis = .vertical
         body.spacing = DesignTokens.Space.s8
         body.isHidden = true
@@ -129,6 +126,7 @@ final class RouteEditorView: UIView {
     /// Loads the points the first time the tab opens; the session then lasts until the window
     /// closes, so switching tabs loses nothing.
     func open() {
+        shown = true
         guard session == nil, !loading else { return render() }
         loading = true
         note.text = String(localized: "Loading points…")
@@ -150,36 +148,27 @@ final class RouteEditorView: UIView {
         }
     }
 
-    /// The tab is out of sight: the point modes go off, and the overlay with them.
+    /// The tab is out of sight: the map's taps and drags stop reaching it, and the overlay goes.
     func hide() {
-        pointModesOff()
-        onDraw?(nil)
-    }
-
-    private func pointModesOff() {
-        addMode = false
-        deleteMode = false
-        moveMode = false
+        shown = false
         dragging = nil
+        onDraw?(nil)
     }
 
     // MARK: The map's touches
 
-    /// A tap on the point at t in Delete point mode.
-    func dropPoint(_ t: Int) {
-        guard deleteMode, !busy else { return }
-        perform { $0.drop(t) }
-    }
+    /// Whether the map's taps and drags edit the route now.
+    var takesMap: Bool { shown && !busy && session?.locked == false }
 
-    /// A tap on the map at lon and lat in Add point mode.
-    func addPoint(lon: Double, lat: Double) {
-        guard addMode, !busy else { return }
-        perform { $0.add(lon: lon, lat: lat) }
+    /// A tap on the map at lon and lat: a knob goes there.
+    func tapped(lon: Double, lat: Double) {
+        guard takesMap else { return }
+        change { $0.tap(lon: lon, lat: lat) }
     }
 
     /// Whether a press on the point at t starts a Move point drag.
     func beginMove(_ t: Int) -> Bool {
-        guard moveMode, !busy, let p = session?.visible.first(where: { $0.t == t }) else { return false }
+        guard takesMap, session?.tool == .move, let p = session?.visible.first(where: { $0.t == t }) else { return false }
         dragging = (t, p.lon, p.lat)
         return true
     }
@@ -191,109 +180,203 @@ final class RouteEditorView: UIView {
         draw()
     }
 
-    /// Let go (commit) or interrupted: one step, or nothing.
+    /// Let go (commit: Apply then moves it there) or interrupted.
     func endMove(commit: Bool) {
         guard let held = dragging else { return }
         dragging = nil
-        if commit { perform { $0.move(held.t, lon: held.lon, lat: held.lat) } } else { draw() }
+        if commit { change { $0.drag(held.t, lon: held.lon, lat: held.lat) } } else { draw() }
     }
 
     // MARK: Rendering
 
-    private func perform(_ change: (inout RouteEditSession) -> Void) {
+    /// A step that changes the edit: the window's Save follows it.
+    private func perform(_ step: (inout RouteEditSession) -> Void) {
         guard session != nil, !busy else { return }
-        change(&session!)
+        step(&session!)
         render()
         onChange?()
     }
 
+    /// A change to the tool or its knobs, which the window's Save doesn't see.
+    private func change(_ step: (inout RouteEditSession) -> Void) {
+        guard session != nil, !busy else { return }
+        step(&session!)
+        render()
+    }
+
     private func render() {
         guard let session else { return }
-        let stretched = session.stretched
-        let visible = stretched.points
+        // One replay of the edit for the whole render: a slider drag renders on every step.
+        let state = session.state
+        let outcome = RouteTools.outcome(state)
+        let visible = state.visible
         guard visible.count >= 2 else {
             body.isHidden = true
             onDraw?(nil)
             return
         }
         body.isHidden = false
-        let distances = EditRouteOps.cumulativeDistances(visible, starts: stretched.starts)
-        let (lo, hi) = session.knobs(in: visible)
-        slider.set(lower: lo, upper: hi, maximum: visible.count - 1)
-        slider.isEnabled = !busy
-        readout.text = String(localized: "\(format.distanceValue(distances[lo])) – \(format.distanceValue(distances[hi])) \(format.unit) · \(clock(visible[lo].t))–\(clock(visible[hi].t))",
-                              comment: "Route editor: the range's distances along the route, its unit, and the times at its ends.")
+        let last = visible.count - 1
+        let tool = session.tool
+        let distances = EditRouteOps.cumulativeDistances(visible, starts: state.starts)
+        for (each, button) in toolButtons {
+            setOn(button, each == tool)
+            button.isEnabled = !busy
+        }
+        about.text = Self.about(tool)
+        let movable = !busy && !session.locked
+        range.isHidden = !tool.isRange
+        knob.isHidden = tool.isRange
+        range.set(lower: state.lo, upper: state.hi, maximum: last)
+        range.active = state.lo == state.hi ? nil : (session.active == .lo ? .lower : .upper)
+        range.isEnabled = movable
+        knob.minimumValue = 0
+        knob.maximumValue = Float(last)
+        knob.value = Float(state.at)
+        knob.isEnabled = movable
+        knob.accessibilityValue = place(state.at)
+        back.isEnabled = movable
+        forward.isEnabled = movable
+        let stepWord = tool.isSmooth ? (String(localized: "Previous segment"), String(localized: "Next segment")) : (String(localized: "Previous point"), String(localized: "Next point"))
+        back.accessibilityLabel = stepWord.0
+        forward.accessibilityLabel = stepWord.1
+        if tool.isRange {
+            let n = state.hi - state.lo + 1
+            let points = String(localized: "edit.routePoints", defaultValue: "\(n) \(format.count(n)) points", comment: "Route editor: how many points the route has: the number for the plural, then as written.")
+            readout.text = String(localized: "\(format.distanceValue(distances[state.lo])) – \(format.distanceValue(distances[state.hi])) \(format.unit) · \(clock(visible[state.lo].t))–\(clock(visible[state.hi].t)) · \(points)",
+                                  comment: "Route editor: the section's distances along the route, its unit, the times at its ends, and how many points it holds.")
+        } else {
+            let at = RouteTools.knobReadout(visible, distances: distances, pos: state.at)
+            let time = clock(Int(at.time.rounded()))
+            readout.text = tool.isSmooth
+                ? String(localized: "\(format.distanceValue(at.distance)) \(format.unit) · \(time) · between points \(at.seg + 1) and \(at.seg + 2)",
+                         comment: "Route editor: Add point's knob: its distance along the route, the unit, the time, and the two points it sits between.")
+                : String(localized: "\(format.distanceValue(at.distance)) \(format.unit) · \(time) · point \(Int(state.at) + 1) of \(visible.count)",
+                         comment: "Route editor: a point tool's knob: its distance along the route, the unit, the time, and which point of how many.")
+        }
         start.text = format.distance(0)
         count.text = String(localized: "edit.routePoints", defaultValue: "\(visible.count) \(format.count(visible.count)) points", comment: "Route editor: how many points the route has: the number for the plural, then as written.")
-        end.text = format.distance(distances[visible.count - 1])
-
-        let splitting = session.splitAt
-        chop.isEnabled = !busy && session.chopOp != nil
-        bridge.isEnabled = !busy && session.bridgeOp != nil
-        breakButton.isEnabled = !busy && session.breakOp != nil
-        split.isEnabled = !busy && session.splitIndex != nil
-        addPoint.isEnabled = !busy && session.pointToolsOn
-        deletePoint.isEnabled = !busy && session.pointToolsOn
-        movePoint.isEnabled = !busy && session.pointToolsOn
-        if !session.pointToolsOn { pointModesOff() }
-        setOn(addPoint, addMode)
-        setOn(deletePoint, deleteMode)
-        setOn(movePoint, moveMode)
+        end.text = format.distance(distances[last])
+        tapHint.text = tool.isRange
+            ? String(localized: "Tap the map to move the nearer knob to the nearest point.")
+            : tool.isSmooth ? nil : String(localized: "Tap the map to put the knob on the nearest point.")
+        tapHint.isHidden = tapHint.text == nil
+        let why: ToolReason? = if case .reason(let r) = outcome { r } else { nil }
+        apply.isEnabled = !busy && why == nil
+        reason.text = why.map(Self.reason)
+        reason.isHidden = why == nil
+        apply.accessibilityHint = reason.text
         undo.isEnabled = !busy && session.changed
         reset.isHidden = !session.canReset
         reset.isEnabled = !busy
-        if let splitting {
-            modeNote.text = String(localized: "Saving splits this track in two at \(clock(splitting)). The new part gets the same type, name and description.")
-        } else if addMode {
-            modeNote.text = String(localized: "Tap the map to add a point between the two nearest points.")
-        } else if deleteMode {
-            modeNote.text = String(localized: "Tap a point on the map to delete it.")
-        } else if moveMode {
-            modeNote.text = String(localized: "Press a point on the map and drag it to move it.")
+        if let splitting = session.splitAt {
+            splitNote.text = String(localized: "Saving splits this track in two at \(clock(splitting)). The new part gets the same type, name and description.")
         } else {
-            modeNote.text = nil
+            splitNote.text = nil
         }
-        modeNote.isHidden = modeNote.text == nil
-        draw()
+        splitNote.isHidden = splitNote.text == nil
+        draw(state, outcome)
     }
 
-    /// The overlay alone, for each step of a drag: the held point at the finger.
-    private func draw() {
-        guard let session else { return }
-        let stretched = session.stretched
-        let visible = stretched.points
-        guard visible.count >= 2 else { return }
-        let (lo, hi) = session.knobs(in: visible)
-        let shown = dragging.map { held in visible.map { $0.t == held.t ? RoutePoint(lon: held.lon, lat: held.lat, t: $0.t) : $0 } } ?? visible
-        // The split made, else the one Split would make while it's held.
-        let splitIndex = session.splitAt.flatMap { t in visible.firstIndex { $0.t == t } }
-            ?? (preview == .split ? session.splitIndex : nil)
-        let shownPreview: EditPreview = switch preview {
-        case .bridge where session.bridgeOp != nil: .bridge
-        case .breakAt where session.breakOp != nil: .breakAt
-        default: .chop
+    /// The overlay alone, for each step of a drag: the held point at the finger, with the lines
+    /// to its neighbours. state and outcome when the caller has them already.
+    private func draw(_ given: ToolState? = nil, _ givenOutcome: ToolOutcome? = nil) {
+        guard let session, shown else { return }
+        let state = given ?? session.state
+        guard state.visible.count >= 2 else { return }
+        var drawing = RouteTools.drawing(state, givenOutcome ?? RouteTools.outcome(state), active: session.active)
+        if let held = dragging, let i = state.visible.firstIndex(where: { $0.t == held.t }) {
+            let to = [held.lon, held.lat]
+            let before = state.starts.contains(i) || i == 0 ? [] : [[state.visible[i - 1].lon, state.visible[i - 1].lat]]
+            let after = i == state.visible.count - 1 || state.starts.contains(i + 1) ? [] : [[state.visible[i + 1].lon, state.visible[i + 1].lat]]
+            drawing.removed = [i...i]
+            drawing.added = [before + [to] + after]
+            drawing.ghost = to
         }
-        onDraw?(RouteEditDrawing.shape(shown, starts: stretched.starts, lo: lo, hi: hi, preview: shownPreview, split: splitIndex))
+        onDraw?(RouteEditDrawing.shape(state.visible, starts: state.starts, drawing))
     }
 
     /// A point's time of day, in the zone the track was recorded in.
     private func clock(_ ms: Int) -> String { format.clock(Double(ms) / 1000, zone: track.timezone) }
 
-    /// What VoiceOver says of a knob at index.
-    private func place(_ index: Int) -> String {
-        guard let stretched = session?.stretched, stretched.points.indices.contains(index) else { return "" }
+    /// What VoiceOver says of a knob at pos.
+    private func place(_ pos: Double) -> String {
+        guard let stretched = session?.stretched, stretched.points.count >= 2 else { return "" }
         let visible = stretched.points
         let distances = EditRouteOps.cumulativeDistances(visible, starts: stretched.starts)
-        return "\(format.distance(distances[index])), \(clock(visible[index].t))"
+        let at = RouteTools.knobReadout(visible, distances: distances, pos: pos)
+        return "\(format.distance(at.distance)), \(clock(Int(at.time.rounded())))"
+    }
+
+    /// The chosen tool's sentence, root docs/SPEC.md FR-5.7's wording.
+    private static func about(_ tool: RouteTool) -> String {
+        switch tool {
+        case .chop: String(localized: "Keep the part between the knobs.")
+        case .bridge: String(localized: "Remove the part between the knobs and join its ends.")
+        case .breakAt: String(localized: "Remove the part between the knobs and leave a gap.")
+        case .split: String(localized: "Split the track in two at the knob.")
+        case .add: String(localized: "Add a point at the knob, or where you tap the map.")
+        case .move: String(localized: "Pick a point with the knob, then drag it on the map to where it belongs.")
+        case .delete: String(localized: "Delete the point at the knob.")
+        }
+    }
+
+    private static func reason(_ reason: ToolReason) -> String {
+        switch reason {
+        case .knobsTogether: String(localized: "Drag the knobs apart to pick a section.")
+        case .wholeTrack: String(localized: "Narrow the section to keep a part of it.")
+        case .alreadyGap: String(localized: "There is already a gap here.")
+        case .noLine: String(localized: "That would leave no part with two points.")
+        case .splitUsed: String(localized: "Split is already used in this edit.")
+        case .splitMade: String(localized: "Undo the split to make other edits.")
+        case .splitEnd: String(localized: "A part needs at least two points. Move the knob inward.")
+        case .gap: String(localized: "There is a gap here. Move the knob onto the line.")
+        case .onPoint: String(localized: "The knob is on a point. Move it between two points.")
+        case .noRoom: String(localized: "There is no room for a point here. Move the knob to another segment.")
+        case .moveDrag: String(localized: "Drag the point on the map to where it belongs.")
+        }
     }
 
     // MARK: Buttons
 
-    private func tool(_ title: String, _ id: String, hint: String, _ action: @escaping (RouteEditorView) -> Void) -> UIButton {
-        var config = UIButton.Configuration.bordered()
+    private static func title(_ tool: RouteTool) -> String {
+        switch tool {
+        case .chop: String(localized: "Chop")
+        case .bridge: String(localized: "Bridge")
+        case .breakAt: String(localized: "Break")
+        case .split: String(localized: "Split")
+        case .add: String(localized: "Add point")
+        case .move: String(localized: "Move point")
+        case .delete: String(localized: "Delete point")
+        }
+    }
+
+    private static func icon(_ tool: RouteTool) -> UIImage {
+        switch tool {
+        case .chop: UIImage(resource: .crop)
+        case .bridge: UIImage(resource: .link)
+        case .breakAt: UIImage(resource: .unlink)
+        case .split: UIImage(resource: .split)
+        case .add: UIImage(resource: .mapPinPlus)
+        case .move: UIImage(resource: .move)
+        case .delete: UIImage(resource: .mapPinX)
+        }
+    }
+
+    /// A tool's button: its icon beside its name, filled in the accent while it's the one chosen.
+    private func toolButton(_ tool: RouteTool) -> UIButton {
+        let b = button(Self.title(tool), "routeTool-\(tool.rawValue)") { $0.change { $0.pick(tool) } }
+        b.configuration?.image = Controls.icon(Self.icon(tool), size: 16)
+        b.configuration?.imagePadding = DesignTokens.Space.s4
+        b.configuration?.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 6, bottom: 6, trailing: 6)
+        return b
+    }
+
+    private func button(_ title: String, _ id: String, hint: String? = nil, primary: Bool = false, _ action: @escaping (RouteEditorView) -> Void) -> UIButton {
+        var config = primary ? UIButton.Configuration.filled() : UIButton.Configuration.bordered()
         config.title = title
-        config.baseForegroundColor = UIColor(resource: .ink)
-        config.baseBackgroundColor = UIColor(resource: .surface)
+        config.baseForegroundColor = UIColor(resource: primary ? .onAccent : .ink)
+        config.baseBackgroundColor = UIColor(resource: primary ? .accent : .surface)
         config.cornerStyle = .medium
         config.titleLineBreakMode = .byTruncatingTail
         config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { a in
@@ -312,24 +395,17 @@ final class RouteEditorView: UIView {
         return button
     }
 
-    /// A toggle's look: filled in the accent while on.
+    /// ‹ or ›: the knob one point, or for Add point one segment.
+    private func stepButton(_ dir: Int) -> UIButton {
+        let b = Controls.iconButton(Controls.icon(UIImage(resource: dir < 0 ? .chevronLeft : .chevronRight), size: 18), label: "", id: dir < 0 ? "routeStepBack" : "routeStepForward")
+        b.addAction(UIAction { [weak self] _ in self?.change { $0.step(dir) } }, for: .primaryActionTriggered)
+        return b
+    }
+
+    /// The chosen tool's look: filled in the accent.
     private func setOn(_ button: UIButton, _ on: Bool) {
         button.configuration?.baseBackgroundColor = UIColor(resource: on ? .accent : .surface)
         button.configuration?.baseForegroundColor = UIColor(resource: on ? .onAccent : .ink)
         button.accessibilityTraits = on ? [.button, .selected] : .button
-    }
-
-    /// The web previews Bridge, Break and Split while hovered; on a phone, while held.
-    private func holdToPreview(_ button: UIButton, _ what: EditPreview) {
-        button.addAction(UIAction { [weak self] _ in
-            self?.preview = what
-            self?.draw()
-        }, for: .touchDown)
-        for event: UIControl.Event in [.touchUpOutside, .touchCancel, .touchDragExit] {
-            button.addAction(UIAction { [weak self] _ in
-                self?.preview = .chop
-                self?.draw()
-            }, for: event)
-        }
     }
 }

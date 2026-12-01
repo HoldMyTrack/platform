@@ -68,18 +68,18 @@ public struct Stretched: Equatable, Sendable {
 
 /// One step of an Edit route session.
 public enum EditOp: Equatable, Sendable {
-    /// Keep only the points from one time to another (inclusive): the Chop button.
+    /// Keep only the points from one time to another (inclusive): Chop.
     case chop(keep: TimeSpan)
-    /// Remove the points between two knobs and join the knob points: the Bridge button.
+    /// Remove the points between two knobs and join the knob points: Bridge.
     case bridge(remove: TimeSpan)
     /// Remove the points between two knobs and leave a gap between the knob points, the later one
-    /// starting a stretch (ADR-0050): the Break button.
+    /// starting a stretch (ADR-0050): Break.
     case breakAt(ends: TimeSpan)
-    /// Remove one point: a tap in Delete point mode.
+    /// Remove one point: Delete point.
     case drop(t: Int)
-    /// Put one point somewhere else: a drag in Move point mode.
+    /// Put one point somewhere else: Move point.
     case move(t: Int, lon: Double, lat: Double)
-    /// Put a new point at lon and lat, at time t between its neighbours': a tap in Add point mode.
+    /// Put a new point at lon and lat, at time t between its neighbours': Add point.
     case add(t: Int, lon: Double, lat: Double)
     /// Discard every earlier edit, including the one saved before this session.
     case reset
@@ -198,12 +198,12 @@ public enum EditRouteOps {
     /// web's Math.round.
     private static func round6(_ v: Double) -> Double { (v * 1e6 + 0.5).rounded(.down) / 1e6 }
 
-    /// The op a Move point drag commits: the point at t dropped at lon and lat, rounded to 1e-6°.
+    /// The op Move point commits: the point at t dropped at lon and lat, rounded to 1e-6°.
     public static func move(t: Int, lon: Double, lat: Double) -> EditOp {
         .move(t: t, lon: round6(lon), lat: round6(lat))
     }
 
-    /// The op a Chop press commits for knobs on visible[lo] and visible[hi], or nil when the
+    /// The op Chop commits for knobs on visible[lo] and visible[hi], or nil when the
     /// knobs sit on both ends and there's nothing to chop.
     public static func chop(_ visible: [RoutePoint], lo: Int, hi: Int) -> EditOp? {
         if lo <= 0 && hi >= visible.count - 1 { return nil }
@@ -211,14 +211,14 @@ public enum EditRouteOps {
         return .chop(keep: TimeSpan(visible[lo].t, visible[hi].t))
     }
 
-    /// The op a Bridge press commits: removes every point strictly between the knobs, so the two
+    /// The op Bridge commits: removes every point strictly between the knobs, so the two
     /// knob points survive and are joined. nil when there's nothing between them.
     public static func bridge(_ visible: [RoutePoint], lo: Int, hi: Int) -> EditOp? {
         if hi - lo < 2 { return nil }
         return .bridge(remove: TimeSpan(visible[lo + 1].t, visible[hi - 1].t))
     }
 
-    /// The op a Break press commits for knobs on visible[lo] and visible[hi], whose stretches
+    /// The op Break commits for knobs on visible[lo] and visible[hi], whose stretches
     /// start at starts: removes every point strictly between them and leaves a gap. nil when it
     /// would change nothing, or leave no stretch of two points.
     public static func breakAt(_ visible: [RoutePoint], starts: [Int], lo: Int, hi: Int) -> EditOp? {
@@ -228,26 +228,11 @@ public enum EditRouteOps {
         return hasLine(after) ? .breakAt(ends: ends) : nil
     }
 
-    /// The op an Add point tap at lon and lat commits: a point there, between the two neighbours
-    /// of the nearest segment in any stretch, at a time between theirs in proportion to its
-    /// distance from each, rounded to 1e-6° as a move is. Distance to a segment is measured flat,
-    /// longitude scaled by the cosine of the latitude. nil when no segment has a millisecond free
-    /// between its ends.
-    public static func add(_ visible: [RoutePoint], starts: [Int], lon: Double, lat: Double) -> EditOp? {
-        let startSet = Set(starts)
-        var best: (i: Int, d: Double)?
-        if visible.count >= 2 {
-            for i in 0..<(visible.count - 1) where !startSet.contains(i + 1) {
-                let a = visible[i]
-                let b = visible[i + 1]
-                if b.t - a.t < 2 { continue }
-                let d = segmentDistance(a, b, lon: lon, lat: lat)
-                if best == nil || d < best!.d { best = (i, d) }
-            }
-        }
-        guard let best else { return nil }
-        let a = visible[best.i]
-        let b = visible[best.i + 1]
+    /// The op Add point commits on the segment from a to b: a point at lon and lat, rounded to
+    /// 1e-6° as a move is, at a time between theirs in proportion to its distance from each. nil
+    /// when the two have no millisecond free between them.
+    public static func addBetween(_ a: RoutePoint, _ b: RoutePoint, lon: Double, lat: Double) -> EditOp? {
+        if b.t - a.t < 2 { return nil }
         let at = RoutePoint(lon: round6(lon), lat: round6(lat), t: 0)
         let da = haversine(a, at)
         let db = haversine(at, b)
@@ -256,8 +241,9 @@ public enum EditRouteOps {
         return .add(t: t, lon: at.lon, lat: at.lat)
     }
 
-    /// The flat squared distance from lon and lat to the segment a-b, longitude scaled by cos(lat).
-    private static func segmentDistance(_ a: RoutePoint, _ b: RoutePoint, lon: Double, lat: Double) -> Double {
+    /// Where on the segment a-b lon and lat is nearest, as a fraction from a, and how far,
+    /// squared: measured flat, with longitude scaled by the cosine of the latitude.
+    public static func segmentNearest(_ a: RoutePoint, _ b: RoutePoint, lon: Double, lat: Double) -> (f: Double, d: Double) {
         let k = cos(lat * Double.pi / 180)
         let ax = (a.lon - lon) * k
         let ay = a.lat - lat
@@ -269,23 +255,13 @@ public enum EditRouteOps {
         let f = len > 0 ? min(1, max(0, -(ax * dx + ay * dy) / len)) : 0
         let x = ax + f * dx
         let y = ay + f * dy
-        return x * x + y * y
+        return (f, x * x + y * y)
     }
 
     /// The point the session splits the track at, or nil: at most one split per session.
     public static func splitPoint(_ ops: [EditOp]) -> Int? {
         for case .split(let t) in ops { return t }
         return nil
-    }
-
-    /// The index the Split button would split visible at: the one knob moved off its end, as long
-    /// as it leaves two points on each side (the point itself counting on both). nil with both
-    /// knobs at the ends, or both moved: a split is one point, not a range.
-    public static func splitIndex(_ visible: [RoutePoint], lo: Int, hi: Int) -> Int? {
-        let last = visible.count - 1
-        let at: Int? = lo > 0 && hi >= last ? lo : lo <= 0 && hi < last ? hi : nil
-        guard let at, at >= 1, at <= last - 1 else { return nil }
-        return at
     }
 
     /// Cumulative walked distance in meters at each point: the slider's readout. Nothing is

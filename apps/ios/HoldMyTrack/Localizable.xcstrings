@@ -1,6 +1,94 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ – %@ %@ · %@–%@ · %@" : {
+      "comment" : "Route editor: the section's distances along the route, its unit, the times at its ends, and how many points it holds.",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ – %@ %@ · %@–%@ · %@"
+          }
+        }
+      }
+    },
+    "Add a point at the knob, or where you tap the map." : {
+      "comment" : "Route editor: what Add point does.",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавить точку у ручки или там, где вы нажали на карту."
+          }
+        }
+      }
+    },
+    "A part needs at least two points. Move the knob inward." : {
+      "comment" : "Route editor: why Split can't run at the knob.",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В каждой части нужно хотя бы две точки. Передвиньте ручку от края."
+          }
+        }
+      }
+    },
+    "Apply" : {
+      "comment" : "Route editor: runs the chosen tool.",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Применить"
+          }
+        }
+      }
+    },
+    "%@ %@ · %@ · between points %lld and %lld" : {
+      "comment" : "Route editor: Add point's knob: its distance along the route, the unit, the time, and the two points it sits between.",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ %@ · %@ · между точками %lld и %lld"
+          }
+        }
+      }
+    },
+    "Delete the point at the knob." : {
+      "comment" : "Route editor: what Delete point does.",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить точку у ручки."
+          }
+        }
+      }
+    },
+    "Drag the knobs apart to pick a section." : {
+      "comment" : "Route editor: why a range tool can't run with the knobs together.",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Раздвиньте ручки, чтобы выбрать часть."
+          }
+        }
+      }
+    },
+    "Drag the point on the map to where it belongs." : {
+      "comment" : "Route editor: why Move point can't run before a drag.",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перетащите точку на карте туда, где она должна быть."
+          }
+        }
+      }
+    },
     ".gpx, .fit or .tcx files, up to %lld at a time." : {
       "comment" : "Upload: the screen's explanation: the file cap and size limit.",
       "localizations" : {
@@ -77,6 +165,50 @@
         }
       }
     },
+    "Keep the part between the knobs." : {
+      "comment" : "Route editor: what Chop does.",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Оставить часть между ручками."
+          }
+        }
+      }
+    },
+    "Narrow the section to keep a part of it." : {
+      "comment" : "Route editor: why Chop can't run with the whole track picked.",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сузьте выбранную часть, чтобы оставить кусок трека."
+          }
+        }
+      }
+    },
+    "Next point" : {
+      "comment" : "Route editor: the › button, for VoiceOver.",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Следующая точка"
+          }
+        }
+      }
+    },
+    "Next segment" : {
+      "comment" : "Route editor: Add point's › button, for VoiceOver.",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Следующий отрезок"
+          }
+        }
+      }
+    },
     "panel.infoTarget" : {
       "comment" : "Tracks tab: Info's label; the placeholder names its target.",
       "extractionState" : "manual",
@@ -91,6 +223,182 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Сведения: %@"
+          }
+        }
+      }
+    },
+    "Pick a point with the knob, then drag it on the map to where it belongs." : {
+      "comment" : "Route editor: what Move point does.",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выберите точку ручкой, затем перетащите её на карте туда, где она должна быть."
+          }
+        }
+      }
+    },
+    "%@ %@ · %@ · point %lld of %lld" : {
+      "comment" : "Route editor: a point tool's knob: its distance along the route, the unit, the time, and which point of how many.",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ %@ · %@ · точка %lld из %lld"
+          }
+        }
+      }
+    },
+    "Position on the track" : {
+      "comment" : "Route editor: the one knob of Split, Add point, Move point and Delete point, for VoiceOver.",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Место на треке"
+          }
+        }
+      }
+    },
+    "Previous point" : {
+      "comment" : "Route editor: the ‹ button, for VoiceOver.",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Предыдущая точка"
+          }
+        }
+      }
+    },
+    "Previous segment" : {
+      "comment" : "Route editor: Add point's ‹ button, for VoiceOver.",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Предыдущий отрезок"
+          }
+        }
+      }
+    },
+    "Remove the part between the knobs and join its ends." : {
+      "comment" : "Route editor: what Bridge does.",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Убрать часть между ручками и соединить её концы."
+          }
+        }
+      }
+    },
+    "Remove the part between the knobs and leave a gap." : {
+      "comment" : "Route editor: what Break does.",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Убрать часть между ручками и оставить разрыв."
+          }
+        }
+      }
+    },
+    "Split is already used in this edit." : {
+      "comment" : "Route editor: why a second Split can't run.",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Разделение уже есть в этой правке."
+          }
+        }
+      }
+    },
+    "Split the track in two at the knob." : {
+      "comment" : "Route editor: what Split does.",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Разделить трек на два у ручки."
+          }
+        }
+      }
+    },
+    "Tap the map to move the nearer knob to the nearest point." : {
+      "comment" : "Route editor: how a range tool's knobs follow a tap.",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нажмите на карту, чтобы передвинуть ближнюю ручку на ближайшую точку."
+          }
+        }
+      }
+    },
+    "Tap the map to put the knob on the nearest point." : {
+      "comment" : "Route editor: how a point tool's knob follows a tap.",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нажмите на карту, чтобы поставить ручку на ближайшую точку."
+          }
+        }
+      }
+    },
+    "That would leave no part with two points." : {
+      "comment" : "Route editor: why Break or Delete point can't run.",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Тогда не останется части из двух точек."
+          }
+        }
+      }
+    },
+    "The knob is on a point. Move it between two points." : {
+      "comment" : "Route editor: why Add point can't run on a recorded point.",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ручка стоит на точке. Передвиньте её между двумя точками."
+          }
+        }
+      }
+    },
+    "There is a gap here. Move the knob onto the line." : {
+      "comment" : "Route editor: why Add point can't run across a gap.",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Здесь разрыв. Передвиньте ручку на линию."
+          }
+        }
+      }
+    },
+    "There is already a gap here." : {
+      "comment" : "Route editor: why Break can't run where a gap is.",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Здесь уже есть разрыв."
+          }
+        }
+      }
+    },
+    "There is no room for a point here. Move the knob to another segment." : {
+      "comment" : "Route editor: why Add point can't run between points a millisecond apart.",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Здесь нет места для точки. Передвиньте ручку на другой отрезок."
           }
         }
       }
@@ -189,17 +497,6 @@
         }
       }
     },
-    "%@ – %@ %@ · %@–%@" : {
-      "comment" : "Route editor: the range's distances along the route, its unit, and the times at its ends.",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ – %@ %@ · %@–%@"
-          }
-        }
-      }
-    },
     "%@ away" : {
       "comment" : "Capture: the distance to the place.",
       "localizations" : {
@@ -273,6 +570,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ отправляет вам копию «%@» · %@"
+          }
+        }
+      }
+    },
+    "Undo the split to make other edits." : {
+      "comment" : "Route editor: why the other tools wait once Split is used.",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отмените разделение, чтобы вносить другие изменения."
           }
         }
       }
@@ -1751,17 +2059,6 @@
         }
       }
     },
-    "Drag points on the map to move them" : {
-      "comment" : "Route editor: Move point's hint.",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Перетаскивайте точки на карте, чтобы перемещать их"
-          }
-        }
-      }
-    },
     "Drag the center to move it. Don't center it exactly on your door — a circle's middle is the first place anyone looks." : {
       "comment" : "Private location editor: how to move the circle, and why not onto the door.",
       "localizations" : {
@@ -2926,17 +3223,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Продолжить"
-          }
-        }
-      }
-    },
-    "Keep only the part between the knobs" : {
-      "comment" : "Route editor: Chop's hint.",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Оставить только часть между ручками"
           }
         }
       }
@@ -9376,17 +9662,6 @@
         }
       }
     },
-    "Press a point on the map and drag it to move it." : {
-      "comment" : "Route editor: Move point is on.",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Нажмите на точку на карте и перетащите её, чтобы переместить."
-          }
-        }
-      }
-    },
     "Previous photo" : {
       "comment" : "Photo popup and viewer: steps back through a group.",
       "localizations" : {
@@ -10489,17 +10764,6 @@
         }
       }
     },
-    "Remove the part between the knobs and join its two ends. Hold to preview." : {
-      "comment" : "Route editor: Bridge's hint.",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Убрать часть между ручками и соединить концы. Удерживайте для предпросмотра."
-          }
-        }
-      }
-    },
     "Resend verification email" : {
       "comment" : "Verify email screen: sends a new code.",
       "localizations" : {
@@ -11054,17 +11318,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Разделить внутри приватного места?"
-          }
-        }
-      }
-    },
-    "Split the track in two at the knob you moved" : {
-      "comment" : "Route editor: Split's hint.",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Разделить трек на два у сдвинутой ручки"
           }
         }
       }
@@ -11879,17 +12132,6 @@
         }
       }
     },
-    "Tap a point on the map to delete it." : {
-      "comment" : "Route editor: Delete point is on.",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Нажмите на точку на карте, чтобы удалить её."
-          }
-        }
-      }
-    },
     "Tap a track, or check some, first" : {
       "comment" : "Tracks panel: why a toolbar action is off: no target.",
       "localizations" : {
@@ -11897,17 +12139,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Сначала нажмите на трек или отметьте несколько"
-          }
-        }
-      }
-    },
-    "Tap points on the map to delete them" : {
-      "comment" : "Route editor: Delete point's hint.",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Нажимайте на точки на карте, чтобы удалять их"
           }
         }
       }
@@ -14328,39 +14559,6 @@
         }
       }
     },
-    "Point" : {
-      "comment" : "Route editor: the tools that act at a point.",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Точка"
-          }
-        }
-      }
-    },
-    "Range" : {
-      "comment" : "Route editor: the tools that act between the knobs.",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Диапазон"
-          }
-        }
-      }
-    },
-    "Remove the part between the knobs and leave a gap: one track, two stretches. Hold to preview." : {
-      "comment" : "Route editor: Break's hint.",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Убрать часть между ручками и оставить разрыв: один трек, два отрезка. Удерживайте для предпросмотра."
-          }
-        }
-      }
-    },
     "sync.healthOff" : {
       "comment" : "Sync: Apple Health's switch is off.",
       "extractionState" : "manual",
@@ -14807,28 +15005,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Вы ушли из синхронизации, поэтому остальные не отправлены."
-          }
-        }
-      }
-    },
-    "Tap the map to add a point between the two nearest points." : {
-      "comment" : "Route editor: Add point is on.",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Нажмите на карту, чтобы добавить точку между двумя ближайшими."
-          }
-        }
-      }
-    },
-    "Tap the map to add points to the nearest line" : {
-      "comment" : "Route editor: Add point's hint.",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Нажимайте на карту, чтобы добавлять точки к ближайшей линии"
           }
         }
       }

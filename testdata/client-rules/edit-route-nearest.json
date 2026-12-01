@@ -1,6 +1,6 @@
 {
   "rule": "editRouteNearest",
-  "clients": ["web"],
+  "clients": ["web", "ios"],
   "description": "Where a tap at lon/lat puts a Route tab knob: the nearest point's index, or for a smooth knob (Add point) the nearest place on a segment, as the segment's first index plus the fraction along it, never on a segment across a gap. Measured flat, longitude scaled by the cosine of the latitude; the first wins a tie. A smooth knob with no segment takes the nearest point.",
   "tolerance": 1e-9,
   "cases": [

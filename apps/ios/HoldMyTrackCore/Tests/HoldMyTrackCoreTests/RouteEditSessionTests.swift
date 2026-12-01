@@ -3,110 +3,148 @@ import Testing
 
 @testable import HoldMyTrackCore
 
-/// One Edit route session (root docs/SPEC.md FR-5.7, FR-5.9), as Android's TrackEditor runs it.
+/// One Edit route session (root docs/SPEC.md FR-5.7, FR-5.9), as the web's RouteEditor runs it.
+/// What each tool would do is the shared cases' (edit-route-tool.json); this covers the session
+/// around them: picking a tool, where its knobs sit and go, Apply, Undo and Reset, and the drawing.
 struct RouteEditSessionTests {
     /// Five points a second apart along a meridian.
     private let points = (0..<5).map { RoutePoint(lon: 10, lat: 50 + Double($0) * 0.001, t: 1000 * ($0 + 1)) }
 
-    @Test func theKnobsStartAtTheEndsAndOfferNothingToChop() {
+    @Test func chopStartsWithTheKnobsAtTheEndsAndSaysWhyItWaits() {
         let session = RouteEditSession(points: points, base: nil)
+        #expect(session.tool == .chop)
         #expect(session.knobs(in: session.visible) == (0, 4))
-        #expect(session.chopOp == nil)
-        #expect(session.splitIndex == nil)
+        #expect(session.outcome == .reason(.wholeTrack))
         #expect(!session.changed)
     }
 
-    @Test func choppingKeepsTheKnobsStretchAndUndoBringsItBack() {
+    @Test func applyingChopPutsTheKnobsBackAndUndoBringsTheTrackBack() {
         var session = RouteEditSession(points: points, base: nil)
         session.setKnobs(lo: 1, hi: 3)
-        session.chop()
+        session.apply()
         #expect(session.visible.map(\.t) == [2000, 3000, 4000])
         #expect(session.pending == RouteEdit(keep: TimeSpan(2000, 4000)))
-        #expect(session.knobs(in: session.visible) == (0, 2), "a step puts the knobs back at the ends")
+        #expect(session.knobs(in: session.visible) == (0, 2), "a range tool's knobs go back to the ends")
         session.undo()
         #expect(session.visible.count == 5)
         #expect(!session.changed)
     }
 
-    @Test func theKnobsFollowTheirPointsWhenAnotherIsDeleted() {
+    @Test func theKnobThatMovedIsTheOneTheArrowsStep() {
         var session = RouteEditSession(points: points, base: nil)
-        session.drop(1000)
+        session.setKnobs(lo: 0, hi: 3)
+        #expect(session.active == .hi)
+        session.step(-1)
+        #expect(session.knobs(in: session.visible) == (0, 2))
         session.setKnobs(lo: 1, hi: 2)
-        let visible = session.visible
-        #expect(visible[session.knobs(in: visible).lo].t == 3000)
+        session.step(1)
+        session.step(1)
+        #expect(session.knobs(in: session.visible) == (2, 2), "the start knob stops at the end knob")
     }
 
-    @Test func aTrackKeepsTwoPoints() {
-        var session = RouteEditSession(points: Array(points.prefix(2)), base: nil)
-        session.drop(1000)
-        #expect(!session.changed)
-    }
-
-    @Test func oneMovedKnobSplitsAndTheOtherToolsWaitForUndo() {
+    @Test func aTapMovesTheNearerRangeKnob() {
         var session = RouteEditSession(points: points, base: nil)
-        session.setKnobs(lo: 2, hi: 4)
-        #expect(session.splitIndex == 2)
-        session.split()
+        session.tap(lon: 10.0001, lat: 50.0031)
+        #expect(session.knobs(in: session.visible) == (0, 3))
+        #expect(session.active == .hi)
+        session.tap(lon: 10, lat: 50.001)
+        #expect(session.knobs(in: session.visible) == (1, 3))
+        #expect(session.active == .lo)
+    }
+
+    @Test func aPointToolStartsInTheMiddleAndStaysOnItsPointAfterApply() {
+        var session = RouteEditSession(points: points, base: nil)
+        session.pick(.delete)
+        #expect(session.state.at == 2)
+        session.apply()
+        #expect(session.visible.map(\.t) == [1000, 2000, 4000, 5000])
+        #expect(session.state.at == 2, "the deleted point's next one, so a run of points goes a tap at a time")
+        session.undo()
+        #expect(session.state.at == 2, "and back on its own point after Undo")
+    }
+
+    @Test func addPointStartsInsideASegmentAndPlacesWhereTheMapWasTapped() {
+        var session = RouteEditSession(points: points, base: nil)
+        session.pick(.add)
+        #expect(session.state.at == 2.5)
+        session.step(1)
+        #expect(session.state.at == 3.5)
+        session.tap(lon: 10.001, lat: 50.0015)
+        #expect(session.state.at == 1.5)
+        guard case .op(.add(let t, let lon, _)) = session.outcome else { return #expect(Bool(false)) }
+        #expect(t == 2500 && lon == 10.001)
+        session.setAt(2)
+        #expect(session.state.at == 2.5, "a knob let go on a point moves into the segment after it")
+    }
+
+    @Test func moveWaitsForApply() {
+        var session = RouteEditSession(points: points, base: nil)
+        session.pick(.move)
+        #expect(session.outcome == .reason(.moveDrag))
+        session.drag(2000, lon: 10.12345678, lat: 50.00149999)
+        #expect(session.state.at == 1, "the knob goes to the dragged point")
+        #expect(!session.changed)
+        session.apply()
+        #expect(session.pending?.move[2000] == [10.123457, 50.0015])
+    }
+
+    @Test func aSplitHoldsBackTheOtherToolsAndTheKnobs() {
+        var session = RouteEditSession(points: points, base: nil)
+        session.pick(.split)
+        session.apply()
         #expect(session.splitAt == 3000)
         #expect(session.pending == nil, "a split isn't part of the edit")
-        #expect(session.chopOp == nil && session.bridgeOp == nil && session.breakOp == nil && session.splitIndex == nil)
-        session.drop(4000)
-        #expect(session.visible.count == 5, "point tools wait while a split is made")
+        #expect(session.outcome == .reason(.splitUsed))
+        session.pick(.chop)
+        #expect(session.outcome == .reason(.splitMade))
+        session.setKnobs(lo: 1, hi: 3)
+        #expect(session.knobs(in: session.visible) == (0, 4), "the knobs wait too")
         session.undo()
         #expect(session.splitAt == nil)
     }
 
-    @Test func resetIsAStepOverTheSavedEdit() {
+    @Test func resetIsAStepOverTheSavedEditAndDropsATappedPlace() {
         var session = RouteEditSession(points: points, base: RouteEdit(drop: [3000]))
         #expect(session.canReset)
+        session.pick(.add)
+        session.tap(lon: 10.001, lat: 50.0015)
         session.reset()
         #expect(session.pending == nil)
         #expect(session.changed)
+        #expect(session.place == nil)
         session.undo()
         #expect(session.visible.count == 4)
     }
 
-    @Test func aMoveIsRoundedToTheServersPrecision() {
-        var session = RouteEditSession(points: points, base: nil)
-        session.move(2000, lon: 10.12345678, lat: 50.00149999)
-        #expect(session.pending?.move[2000] == [10.123457, 50.0015])
-    }
-
-    @Test func theDrawingDashesWhatChopBridgeOrBreakWouldTakeOut() {
-        let chop = RouteEditDrawing.shape(points, lo: 1, hi: 3, preview: .chop, split: nil)
-        #expect(chop.lines.map(\.role) == ["preview", "kept", "preview"])
-        #expect(chop.points.map(\.removed) == [true, false, false, false, true])
-        #expect(chop.knobs.map(\.t) == [2000, 4000])
-        let bridge = RouteEditDrawing.shape(points, lo: 1, hi: 3, preview: .bridge, split: nil)
-        #expect(bridge.lines.map(\.role) == ["kept", "kept", "kept", "preview"])
-        #expect(bridge.points.map(\.removed) == [false, false, true, false, false])
-        let gap = RouteEditDrawing.shape(points, lo: 1, hi: 3, preview: .breakAt, split: nil)
-        #expect(gap.lines.map(\.role) == ["kept", "kept", "preview"], "no line joins the knobs")
-        // A stretch starting at 3: the lines stop at the gap before it.
-        let stretched = RouteEditDrawing.shape(points, starts: [0, 3], lo: 0, hi: 4, preview: .chop, split: nil)
-        #expect(stretched.lines.map { $0.points.map(\.t) } == [[1000, 2000, 3000], [4000, 5000]])
-        let split = RouteEditDrawing.shape(points, lo: 2, hi: 4, preview: .chop, split: 2)
-        #expect(split.lines.map(\.role) == ["kept", "second"])
-        #expect(split.knobs.map(\.t) == [3000])
-        #expect(split.points.map(\.second) == [false, false, false, true, true])
-    }
-
-    @Test func breakLeavesAGapAndAddPutsAPointOnTheNearestLine() {
+    @Test func theDrawingShowsWhatApplyWouldDo() {
+        func shape(_ session: RouteEditSession) -> RouteEditDrawing.Shape {
+            let s = session.stretched
+            return RouteEditDrawing.shape(s.points, starts: s.starts, session.drawing)
+        }
         var session = RouteEditSession(points: points, base: nil)
         session.setKnobs(lo: 1, hi: 3)
-        session.breakAt()
-        #expect(session.pending == RouteEdit(breaks: [TimeSpan(2000, 4000)]))
-        #expect(session.stretched.starts == [0, 2])
-        session.add(lon: points[0].lon, lat: points[0].lat)
-        #expect(session.visible.count == 5, "the gap's ends kept, a point added before it")
-        session.drop(session.visible[1].t)
-        #expect(session.pending?.add.isEmpty == true, "deleting an added point takes its add away")
-    }
-
-    @Test func deleteKeepsAStretchOfTwo() {
-        var session = RouteEditSession(points: Array(points.prefix(3)), starts: [0, 2], base: nil)
-        session.drop(1000)
-        #expect(!session.changed, "the only line's point stays")
+        let chop = shape(session)
+        #expect(chop.lines.map(\.role) == ["removed", "kept", "removed"])
+        #expect(chop.points.map(\.removed) == [true, false, false, false, true])
+        #expect(chop.knobs.map(\.point.t) == [2000, 4000])
+        session.pick(.bridge)
+        let bridge = shape(session)
+        #expect(bridge.lines.map(\.role) == ["kept", "removed", "kept", "added"])
+        #expect(bridge.points.map(\.removed) == [false, false, true, false, false])
+        session.pick(.breakAt)
+        #expect(shape(session).lines.map(\.role) == ["kept", "removed", "kept"], "no line joins the knobs")
+        session.setKnobs(lo: 1, hi: 2)
+        #expect(shape(session).lines.map(\.role) == ["kept", "removed", "kept"], "knobs on neighbours dim the segment between")
+        session.pick(.delete)
+        session.setAt(2)
+        let delete = shape(session)
+        #expect(delete.cross?.t == 3000)
+        #expect(delete.lines.map(\.role) == ["kept", "removed", "kept", "added"])
+        session.pick(.split)
+        #expect(shape(session).lines.map(\.role) == ["kept", "second"])
+        // A stretch starting at 3: the lines stop at the gap before it.
+        let gapped = RouteEditSession(points: points, starts: [0, 3], base: nil)
+        #expect(shape(gapped).lines.map { $0.coordinates.count } == [3, 2])
     }
 
     @Test func availabilityIsTheServersAnswerForOneTrack() {

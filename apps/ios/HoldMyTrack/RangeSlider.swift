@@ -18,6 +18,8 @@ final class RangeSlider: UIControl {
     var describe: ((Int) -> String)?
     /// How far one VoiceOver swipe moves a knob, for a range of many fine steps.
     var accessibilityStep = 1
+    /// The knob drawn filled: the one the route editor's ‹ and › move.
+    var active: Knob? { didSet { setNeedsDisplay() } }
 
     init() {
         super.init(frame: .zero)
@@ -93,10 +95,10 @@ final class RangeSlider: UIControl {
         let span = UIBezierPath(roundedRect: CGRect(x: x(lower), y: mid - 2, width: x(upper) - x(lower), height: 4), cornerRadius: 2)
         UIColor(resource: isEnabled ? .accent : .inkMuted).setFill()
         span.fill()
-        for (value, element) in [(lower, lowerKnob), (upper, upperKnob)] {
+        for (value, element, which) in [(lower, lowerKnob, Knob.lower), (upper, upperKnob, Knob.upper)] {
             let frame = CGRect(x: x(value) - knobSide / 2, y: mid - knobSide / 2, width: knobSide, height: knobSide)
             let knob = UIBezierPath(ovalIn: frame.insetBy(dx: 1, dy: 1))
-            UIColor.white.setFill()
+            (which == active ? UIColor(resource: .accent) : UIColor.white).setFill()
             knob.fill()
             UIColor(resource: .borderStrong).setStroke()
             knob.lineWidth = 1

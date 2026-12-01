@@ -1,6 +1,6 @@
 {
   "rule": "editRouteTapKnob",
-  "clients": ["web"],
+  "clients": ["web", "ios"],
   "description": "Which of a range tool's two knobs a tap on point index moves: the nearer one, so they never cross; the start knob (lo) on a tie or at or before it, the end knob (hi) at or past it.",
   "cases": [
     {"name": "before the start knob", "input": {"lo": 2, "hi": 6, "index": 1}, "expected": "lo"},

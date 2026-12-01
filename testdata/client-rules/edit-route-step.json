@@ -1,6 +1,6 @@
 {
   "rule": "editRouteStep",
-  "clients": ["web"],
+  "clients": ["web", "ios"],
   "description": "Where the Route tab's \u2039 (dir -1) or \u203a (+1) moves a knob at pos, kept within min\u2026max (the track's ends when missing): the next point, or for a smooth knob (Add point) the middle of the next segment, never across a gap. A knob with nowhere to go stays.",
   "cases": [
     {"name": "the next point", "input": {"visible": [[13, 52.0, 1788249600000], [13, 52.001, 1788249601000], [13, 52.002, 1788249602000], [13, 52.003, 1788249603000], [13, 52.004, 1788249604000]], "smooth": false, "pos": 2, "dir": 1}, "expected": 3},

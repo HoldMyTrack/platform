@@ -105,12 +105,12 @@ The geometric and numeric rules (`editRoute*`, `photoClusters`, `photoMarkerLayo
 | `editRouteStretches` | `points`, `stretches` (each stretch's first index), `edit` | the stretches of `editRouteApply`'s points |
 | `editRouteChop`, `editRouteBridge` | `visible` (points), `lo`, `hi` | an op or `null` |
 | `editRouteBreak` | `visible`, `stretches`, `lo`, `hi` | an op or `null` |
-| `editRouteAdd` (Android and iOS) | `visible`, `stretches`, `lon`, `lat` | an op or `null` |
-| `editRouteSplitIndex` (Android and iOS) | `visible` (points), `lo`, `hi` | an index or `null` |
-| `editRouteStep` (web) | `visible`, `stretches`, `smooth`, `pos`, `dir` (`-1`, `1`), `min`, `max` | a knob position |
-| `editRouteNearest` (web) | `visible`, `stretches`, `smooth`, `lon`, `lat` | a knob position |
-| `editRouteTapKnob` (web) | `lo`, `hi`, `index` | `"lo"` or `"hi"` |
-| `editRouteTool` (web) | `tool`, `visible`, `stretches`, `lo`, `hi`, `at`, `place`, `moveTo`, `splitAt` | `{ op }` or `{ reason }` |
+| `editRouteAdd` (Android) | `visible`, `stretches`, `lon`, `lat` | an op or `null` |
+| `editRouteSplitIndex` (Android) | `visible` (points), `lo`, `hi` | an index or `null` |
+| `editRouteStep` (web and iOS) | `visible`, `stretches`, `smooth`, `pos`, `dir` (`-1`, `1`), `min`, `max` | a knob position |
+| `editRouteNearest` (web and iOS) | `visible`, `stretches`, `smooth`, `lon`, `lat` | a knob position |
+| `editRouteTapKnob` (web and iOS) | `lo`, `hi`, `index` | `"lo"` or `"hi"` |
+| `editRouteTool` (web and iOS) | `tool`, `visible`, `stretches`, `lo`, `hi`, `at`, `place`, `moveTo`, `splitAt` | `{ op }` or `{ reason }` |
 | `editRouteSplitPoint` | `ops` | a time or `null` |
 | `editRouteMove` | `t`, `lon`, `lat` | a `move` op |
 | `editRouteDistances` | `points`, `stretches` | meters at each point |

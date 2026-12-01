@@ -2,11 +2,13 @@ import HoldMyTrackCore
 import MapLibre
 import UIKit
 
-/// The track being edited, drawn over the map (root docs/SPEC.md FR-5.7), Android's
-/// TrackEditOverlay: what the edit keeps in the accent, what it would take out dashed in red, a
-/// split's second part in blue, every point as a small ring, and the knobs. The app's own source
-/// and layers, added on every style load as capture's guide is, under the basemap's labels. While
-/// the Route tab shows, every other track, the pace bands and the photos step aside.
+/// The track being edited, drawn over the map (root docs/SPEC.md FR-5.7), the web's routeEdit.ts:
+/// what Apply would do (RouteTools.drawing) with the line kept in the accent, what goes dimmed and
+/// dashed, what Apply adds and a split's second part in blue, every point as a small ring, the
+/// knobs (the one ‹ and › move larger), a point Apply puts somewhere new and one it deletes. The
+/// app's own source and layers, added on every style load as capture's guide is, under the
+/// basemap's labels. While the Route tab shows, every other track, the pace bands and the photos
+/// step aside.
 extension MapViewController {
     static let routeEditSource = "route-edit"
     static let routeEditPoints = "route-edit-points"
@@ -53,9 +55,9 @@ extension MapViewController {
         guard style.source(withIdentifier: Self.routeEditSource) == nil else { return }
         let source = MLNShapeSource(identifier: Self.routeEditSource, shape: Self.features(routeEdit.shape))
         style.addSource(source)
+        style.setImage(Self.crossImage(), forName: "route-edit-cross")
         let accent = UIColor(red: 0xb0 / 255, green: 0x7e / 255, blue: 0x2e / 255, alpha: 1)
-        let removed = UIColor(red: 0xc5 / 255, green: 0x30 / 255, blue: 0x30 / 255, alpha: 1)
-        let second = UIColor(red: 0x2b / 255, green: 0x6c / 255, blue: 0xb0 / 255, alpha: 1)
+        let added = UIColor(red: 0x2b / 255, green: 0x6c / 255, blue: 0xb0 / 255, alpha: 1)
         func line(_ id: String, _ role: String, _ color: UIColor, width: Double, opacity: Double, dashed: Bool = false) -> MLNLineStyleLayer {
             let layer = MLNLineStyleLayer(identifier: id, source: source)
             layer.predicate = NSPredicate(format: "role == %@", role)
@@ -71,45 +73,85 @@ extension MapViewController {
         points.predicate = NSPredicate(format: "role == 'point'")
         points.circleRadius = NSExpression(mglJSONObject: ["interpolate", ["linear"], ["zoom"], 12, 1.5, 16, 3, 19, 5])
         points.circleColor = NSExpression(forConstantValue: UIColor.white)
-        // Dense at street zoom, the rings cover the line, so they take its part's color too.
-        points.circleStrokeColor = NSExpression(mglJSONObject: ["case", ["get", "removed"], removed, ["get", "second"], second, accent] as [Any])
+        points.circleStrokeColor = NSExpression(forConstantValue: accent)
         points.circleStrokeWidth = NSExpression(forConstantValue: 1.2)
-        points.circleOpacity = NSExpression(mglJSONObject: ["case", ["get", "removed"], 0.5, 1])
-        points.circleStrokeOpacity = NSExpression(mglJSONObject: ["case", ["get", "removed"], 0.5, 1])
+        // Points Apply removes fade with the line under them.
+        points.circleOpacity = NSExpression(mglJSONObject: ["case", ["get", "removed"], 0.4, 1])
+        points.circleStrokeOpacity = NSExpression(mglJSONObject: ["case", ["get", "removed"], 0.4, 1])
         let knobs = MLNCircleStyleLayer(identifier: "route-edit-knobs", source: source)
         knobs.predicate = NSPredicate(format: "role == 'knob'")
-        knobs.circleRadius = NSExpression(forConstantValue: 7)
+        knobs.circleRadius = NSExpression(mglJSONObject: ["case", ["get", "active"], 9, 7])
         knobs.circleColor = NSExpression(forConstantValue: accent)
         knobs.circleStrokeColor = NSExpression(forConstantValue: UIColor.white)
         knobs.circleStrokeWidth = NSExpression(forConstantValue: 2.5)
+        let ghost = MLNCircleStyleLayer(identifier: "route-edit-ghost", source: source)
+        ghost.predicate = NSPredicate(format: "role == 'ghost'")
+        ghost.circleRadius = NSExpression(forConstantValue: 7)
+        ghost.circleColor = NSExpression(forConstantValue: UIColor.white)
+        ghost.circleOpacity = NSExpression(forConstantValue: 0.85)
+        ghost.circleStrokeColor = NSExpression(forConstantValue: added)
+        ghost.circleStrokeWidth = NSExpression(forConstantValue: 2.5)
+        let cross = MLNSymbolStyleLayer(identifier: "route-edit-cross", source: source)
+        cross.predicate = NSPredicate(format: "role == 'cross'")
+        cross.iconImageName = NSExpression(forConstantValue: "route-edit-cross")
+        cross.iconAllowsOverlap = NSExpression(forConstantValue: true)
+        cross.iconIgnoresPlacement = NSExpression(forConstantValue: true)
         let below = style.layers.first { $0 is MLNSymbolStyleLayer }
-        for layer in [line("route-edit-preview", "preview", removed, width: 3, opacity: 0.55, dashed: true),
+        for layer in [line("route-edit-removed", "removed", accent, width: 3, opacity: 0.4, dashed: true),
                       line("route-edit-line", "kept", accent, width: 4, opacity: 0.95),
-                      line("route-edit-second", "second", second, width: 4, opacity: 0.95), points, knobs] as [MLNStyleLayer] {
+                      line("route-edit-second", "second", added, width: 4, opacity: 0.95),
+                      line("route-edit-added", "added", added, width: 4, opacity: 0.95),
+                      points, knobs, ghost, cross] as [MLNStyleLayer] {
             if let below { style.insertLayer(layer, below: below) } else { style.addLayer(layer) }
+        }
+    }
+
+    /// A ring with a cross in it: the point Delete point removes.
+    private static func crossImage() -> UIImage {
+        let side: CGFloat = 18
+        return UIGraphicsImageRenderer(size: CGSize(width: side, height: side)).image { _ in
+            let red = UIColor(red: 0xc5 / 255, green: 0x30 / 255, blue: 0x30 / 255, alpha: 1)
+            let ring = UIBezierPath(ovalIn: CGRect(x: 1.5, y: 1.5, width: side - 3, height: side - 3))
+            UIColor.white.setFill()
+            ring.fill()
+            red.setStroke()
+            ring.lineWidth = 2
+            ring.stroke()
+            let r = side / 5
+            let x = UIBezierPath()
+            x.move(to: CGPoint(x: side / 2 - r, y: side / 2 - r))
+            x.addLine(to: CGPoint(x: side / 2 + r, y: side / 2 + r))
+            x.move(to: CGPoint(x: side / 2 + r, y: side / 2 - r))
+            x.addLine(to: CGPoint(x: side / 2 - r, y: side / 2 + r))
+            x.lineWidth = 2
+            x.lineCapStyle = .round
+            x.stroke()
         }
     }
 
     private static func features(_ shape: RouteEditDrawing.Shape?) -> MLNShape {
         guard let shape else { return MLNShapeCollectionFeature(shapes: []) }
-        func coordinate(_ p: RoutePoint) -> CLLocationCoordinate2D { CLLocationCoordinate2D(latitude: p.lat, longitude: p.lon) }
-        var features: [MLNShape & MLNFeature] = shape.lines.map { role, points in
-            let line = MLNPolylineFeature(coordinates: points.map(coordinate), count: UInt(points.count))
-            line.attributes = ["role": role]
-            return line
+        func coordinate(_ lon: Double, _ lat: Double) -> CLLocationCoordinate2D { CLLocationCoordinate2D(latitude: lat, longitude: lon) }
+        func point(_ c: CLLocationCoordinate2D, _ attributes: [String: Any]) -> MLNPointFeature {
+            let p = MLNPointFeature()
+            p.coordinate = c
+            p.attributes = attributes
+            return p
+        }
+        var features: [MLNShape & MLNFeature] = shape.lines.map { line in
+            let coordinates = line.coordinates.map { coordinate($0[0], $0[1]) }
+            let feature = MLNPolylineFeature(coordinates: coordinates, count: UInt(coordinates.count))
+            feature.attributes = ["role": line.role]
+            return feature
         }
         for p in shape.points {
-            let point = MLNPointFeature()
-            point.coordinate = coordinate(p.point)
-            point.attributes = ["role": "point", "t": p.point.t, "removed": p.removed, "second": p.second]
-            features.append(point)
+            features.append(point(coordinate(p.point.lon, p.point.lat), ["role": "point", "t": p.point.t, "removed": p.removed]))
         }
         for k in shape.knobs {
-            let knob = MLNPointFeature()
-            knob.coordinate = coordinate(k)
-            knob.attributes = ["role": "knob"]
-            features.append(knob)
+            features.append(point(coordinate(k.point.lon, k.point.lat), ["role": "knob", "active": k.active]))
         }
+        if let g = shape.ghost, g.count >= 2 { features.append(point(coordinate(g[0], g[1]), ["role": "ghost"])) }
+        if let c = shape.cross { features.append(point(coordinate(c.lon, c.lat), ["role": "cross"])) }
         return MLNShapeCollectionFeature(shapes: features)
     }
 
@@ -124,16 +166,11 @@ extension MapViewController {
         }.min { $0.1 < $1.1 }?.0
     }
 
-    /// A tap while the Edit window is open: Delete point's, on the point under it, or Add
-    /// point's, where it lands.
+    /// A tap while the Edit window is open: the Route tab's knob goes where it lands.
     func routeEditTapped(at point: CGPoint) {
         guard let editor = editWindow?.routeEditor else { return }
-        if editor.deleteMode, let t = routeEditPoint(at: point) {
-            editor.dropPoint(t)
-        } else if editor.addMode {
-            let at = mapView.convert(point, toCoordinateFrom: mapView)
-            editor.addPoint(lon: at.longitude, lat: at.latitude)
-        }
+        let at = mapView.convert(point, toCoordinateFrom: mapView)
+        editor.tapped(lon: at.longitude, lat: at.latitude)
     }
 
     /// Move point's drag: a press on a point takes the gesture from the map, which stays put.
@@ -159,14 +196,14 @@ struct RouteEditState {
     let gestures = RouteEditGestures()
 }
 
-/// Move point's gesture: it begins only on a point while Move point is on, so every other pan
-/// still moves the map.
+/// Move point's gesture: it begins only on a point while Move point is the tool, so every other
+/// pan still moves the map.
 @MainActor
 final class RouteEditGestures: NSObject, UIGestureRecognizerDelegate {
     weak var map: MapViewController?
 
     func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
-        guard let map, let editor = map.editWindow?.routeEditor, editor.moveMode,
+        guard let map, let editor = map.editWindow?.routeEditor,
               let t = map.routeEditPoint(at: gesture.location(in: map.mapView)) else { return false }
         return editor.beginMove(t)
     }
