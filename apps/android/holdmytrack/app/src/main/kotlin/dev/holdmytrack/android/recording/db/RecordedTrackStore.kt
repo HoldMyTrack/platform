@@ -151,9 +151,14 @@ internal class RecordingDbHelper(context: Context, name: String) :
             createPoints(db)
             movePointsOut(db)
         }
-        // The tables made above already have the column.
-        if (oldVersion in 4..7) db.execSQL("ALTER TABLE $LIVE_POINTS_TABLE ADD COLUMN starts_stretch INTEGER NOT NULL DEFAULT 0")
-        if (oldVersion == 7) db.execSQL("ALTER TABLE $POINTS_TABLE ADD COLUMN starts_stretch INTEGER NOT NULL DEFAULT 0")
+        // The tables made above already have the column, and so do ones a rollback left behind.
+        addStartsStretch(db, LIVE_POINTS_TABLE)
+        addStartsStretch(db, POINTS_TABLE)
+    }
+
+    private fun addStartsStretch(db: SQLiteDatabase, table: String) {
+        val has = db.rawQuery("SELECT 1 FROM pragma_table_info(?) WHERE name = 'starts_stretch'", arrayOf(table)).use { it.moveToFirst() }
+        if (!has) db.execSQL("ALTER TABLE $table ADD COLUMN starts_stretch INTEGER NOT NULL DEFAULT 0")
     }
 
     // An older build opening a newer database (a Play rollback, a sideloaded APK) keeps every

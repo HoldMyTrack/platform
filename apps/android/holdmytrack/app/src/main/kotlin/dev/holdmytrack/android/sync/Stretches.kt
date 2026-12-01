@@ -12,7 +12,7 @@ object Stretches {
      * Where a health service's route starts each stretch, from its points' [times] (epoch ms,
      * never falling) and its [pauses] ([start, end], epoch ms, any order): the first point after
      * a pause's start and the first at or after its end each start one, so points recorded
-     * during a pause are a stretch of their own. iOS's `HealthSync`; both run
+     * during a pause are a stretch of their own. iOS's `Stretches.fromPauses`; both run
      * `testdata/client-rules/pause-stretches.json`.
      */
     fun fromPauses(times: LongArray, pauses: List<Pair<Long, Long>>): List<Int> {

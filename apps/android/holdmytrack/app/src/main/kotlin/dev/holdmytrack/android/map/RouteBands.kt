@@ -24,7 +24,8 @@ object RouteBands {
         val span = (speeds.max() - min).takeIf { it != 0.0 } ?: 1.0
         fun band(value: Double) = floor((value - min) / span * COUNT).toInt().coerceIn(0, COUNT - 1)
         starts.forEachIndexed { s, from ->
-            val to = (starts.getOrNull(s + 1) ?: speeds.size) - 1
+            if (from >= speeds.size) return@forEachIndexed
+            val to = (starts.getOrNull(s + 1)?.coerceAtMost(speeds.size) ?: speeds.size) - 1
             var current = -1
             var start = from
             for (i in from + 1..to) {
