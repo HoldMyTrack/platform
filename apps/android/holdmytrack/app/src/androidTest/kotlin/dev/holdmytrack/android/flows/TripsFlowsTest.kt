@@ -49,6 +49,9 @@ class TripsFlowsTest {
             openTrips()
             expect("no mode toggle on Trips", device.wait(Until.gone(id("mode_bar")), SHORT_MS))
             expandSheet()
+            // Read once the sheet has stopped: expandSheet returns as it starts to open, and
+            // bounds read one after another while it moves can cross.
+            expect("the sheet still open", still(id("panel_handle")).contentDescription.startsWith("Collapse"))
             val stats = need(id("trips_stats")).visibleBounds
             val folder = need(id("trip_toggle")).visibleBounds
             val row = need(id("track_text")).visibleBounds
