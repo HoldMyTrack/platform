@@ -7,7 +7,8 @@ package dev.holdmytrack.android.recording
  * `elapsedRealtime` reading, so moving time is immune to the wall clock changing mid-recording.
  *
  * Moving time excludes pauses, and distance has no step across one ([DistanceTally]). Fixes
- * count only while [RecordingState.RECORDING]: a paused phone's GPS drift adds nothing.
+ * count only while [RecordingState.RECORDING]: a paused phone's GPS drift adds nothing. The first
+ * fix after a pause starts a stretch ([RecordedPoint.startsStretch]).
  */
 class RecordingSession<F>(between: (F, F) -> Double) {
 
@@ -33,6 +34,8 @@ class RecordingSession<F>(between: (F, F) -> Double) {
 
     private val points = mutableListOf<RecordedPoint>()
     private val tally = DistanceTally(between)
+    /** A pause ended since the last fix: the next one starts a stretch. */
+    private var afterPause = false
     private var runningSinceMs = 0L
     private var movingBeforeMs = 0L
 
@@ -50,6 +53,7 @@ class RecordingSession<F>(between: (F, F) -> Double) {
         this.account = account
         points.clear()
         tally.reset(0.0)
+        afterPause = false
         movingBeforeMs = 0L
         runningSinceMs = nowMs
         state = RecordingState.RECORDING
@@ -79,6 +83,7 @@ class RecordingSession<F>(between: (F, F) -> Double) {
         RecordingState.PAUSED -> {
             runningSinceMs = nowMs
             tally.breakStep()
+            afterPause = true
             state = RecordingState.RECORDING
             null
         }
@@ -89,8 +94,10 @@ class RecordingSession<F>(between: (F, F) -> Double) {
     fun add(fix: F, point: RecordedPoint, nowMs: Long): Appended? {
         if (state != RecordingState.RECORDING) return null
         tally.add(fix)
-        points += point
-        return Appended(id, points.size - 1, point, movingMs(nowMs), tally.meters)
+        val kept = if (afterPause && points.isNotEmpty()) point.copy(startsStretch = true) else point
+        afterPause = false
+        points += kept
+        return Appended(id, points.size - 1, kept, movingMs(nowMs), tally.meters)
     }
 
     /** The totals as of [nowMs] while recording, for a service going away mid-recording to

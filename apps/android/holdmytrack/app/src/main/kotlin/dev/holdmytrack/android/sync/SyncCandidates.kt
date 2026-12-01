@@ -3,6 +3,7 @@ package dev.holdmytrack.android.sync
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.records.ExerciseRoute
 import androidx.health.connect.client.records.ExerciseRouteResult
+import androidx.health.connect.client.records.ExerciseSegment
 import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
@@ -12,6 +13,7 @@ import dev.holdmytrack.android.map.Simplify
 import dev.holdmytrack.android.net.HoldMyTrackApi
 import dev.holdmytrack.android.net.TrackMetricPoint
 import dev.holdmytrack.android.recording.db.RecordedTrackRecord
+import dev.holdmytrack.android.recording.db.stretches
 import java.time.Duration
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
@@ -32,7 +34,8 @@ class Recording(val record: RecordedTrackRecord) : CandidateOrigin
  * the account yet. [key] is unique across both origins and is what the hidden set stores;
  * [line] is the route simplified for drawing ([Simplify]), as `[lon, lat]` pairs, [metrics] the
  * same vertices with their speed — what its pace bands are drawn from when it's picked
- * ([SyncCandidates.metrics]) — and [bbox] its `[west, south, east, north]`.
+ * ([SyncCandidates.metrics]) — [lineStarts] where each stretch starts in both (ADR-0050), and
+ * [bbox] its `[west, south, east, north]`.
  */
 data class Candidate(
     val key: String,
@@ -47,6 +50,7 @@ data class Candidate(
     val name: String,
     val line: List<DoubleArray>,
     val metrics: List<TrackMetricPoint>,
+    val lineStarts: List<Int> = listOf(0),
     val bbox: List<Double>,
     val pointCount: Int,
     val origin: CandidateOrigin?,
@@ -143,6 +147,8 @@ object SyncCandidates {
         withContext(Dispatchers.Default) {
             val lats = DoubleArray(route.size) { route[it].latitude }
             val lons = DoubleArray(route.size) { route[it].longitude }
+            val times = LongArray(route.size) { route[it].time.toEpochMilli() }
+            val starts = stretches(record, times)
             build(
                 source = HoldMyTrackApi.SOURCE_HEALTH_CONNECT,
                 externalId = record.metadata.id,
@@ -152,11 +158,19 @@ object SyncCandidates {
                 name = "",
                 lats = lats,
                 lons = lons,
-                times = LongArray(route.size) { route[it].time.toEpochMilli() },
-                distanceM = Geo.lengthM(lats, lons),
+                times = times,
+                starts = starts,
+                distanceM = Stretches.lengthM(lats, lons, starts),
                 origin = HealthConnectSession(record, route),
             )
         }
+
+    /** Where [record]'s route starts each stretch: after each of its pause segments. */
+    fun stretches(record: ExerciseSessionRecord, times: LongArray): List<Int> = Stretches.fromPauses(
+        times,
+        record.segments.filter { it.segmentType == ExerciseSegment.EXERCISE_SEGMENT_TYPE_PAUSE }
+            .map { it.startTime.toEpochMilli() to it.endTime.toEpochMilli() },
+    )
 
     suspend fun fromRecording(record: RecordedTrackRecord): Candidate = withContext(Dispatchers.Default) {
         build(
@@ -169,12 +183,14 @@ object SyncCandidates {
             lats = DoubleArray(record.points.size) { record.points[it].lat },
             lons = DoubleArray(record.points.size) { record.points[it].lon },
             times = LongArray(record.points.size) { record.points[it].time.toEpochMilli() },
+            starts = record.stretches(),
             distanceM = record.distanceMeters,
             origin = Recording(record),
         )
     }
 
-    /** A candidate from its route, with the line it's drawn as. */
+    /** A candidate from its route, with the line it's drawn as, each stretch starting at
+     *  [starts] simplified on its own. */
     fun build(
         source: String,
         externalId: String,
@@ -185,10 +201,16 @@ object SyncCandidates {
         lats: DoubleArray,
         lons: DoubleArray,
         times: LongArray,
+        starts: List<Int> = listOf(0),
         distanceM: Double,
         origin: CandidateOrigin?,
     ): Candidate {
-        val kept = Simplify.indexes(lats, lons)
+        val runs = Stretches.runs(starts, lats.size)
+        val keptRuns = runs.map { run ->
+            Simplify.indexes(lats.sliceArray(run), lons.sliceArray(run)).map { it + run.first }.toIntArray()
+        }
+        val kept = keptRuns.flatMap { it.asList() }.toIntArray()
+        val lineStarts = keptRuns.runningFold(0) { at, run -> at + run.size }.dropLast(1).ifEmpty { listOf(0) }
         val line = kept.map { doubleArrayOf(lons[it], lats[it]) }
         val bbox = if (lats.isEmpty()) emptyList() else listOf(lons.min(), lats.min(), lons.max(), lats.max())
         return Candidate(
@@ -201,7 +223,8 @@ object SyncCandidates {
             distanceM = distanceM,
             name = name,
             line = line,
-            metrics = metrics(lats, lons, times, kept),
+            metrics = keptRuns.flatMap { metrics(lats, lons, times, it) },
+            lineStarts = lineStarts,
             bbox = bbox,
             pointCount = lats.size,
             origin = origin,

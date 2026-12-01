@@ -491,9 +491,11 @@ struct SyncTrackJSON: Codable, Sendable, Equatable {
     let name: String?
     let description: String?
     let points: [SyncPointJSON]
+    /// Where each stretch starts in points (ADR-0050); nil for one stretch.
+    var stretches: [Int]?
 
     enum CodingKeys: String, CodingKey {
-        case name, description, points
+        case name, description, points, stretches
         case externalID = "external_id"
         case trackType = "track_type"
     }

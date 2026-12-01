@@ -304,6 +304,11 @@ class ClientRulesTest {
             JsonArray(batches.map { ids(it, sort = false) })
         },
         "syncSelectAll" to { input -> ids(SyncList.toggledAll(input.strings("ticked").toSet(), input.strings("tickable"))) },
+        "pauseStretches" to { input ->
+            val times = input["times"]!!.jsonArray.map { it.jsonPrimitive.long }.toLongArray()
+            val pauses = input["pauses"]!!.jsonArray.map { span(it) }
+            buildJsonArray { dev.holdmytrack.android.sync.Stretches.fromPauses(times, pauses).forEach { add(JsonPrimitive(it)) } }
+        },
         "syncVerdicts" to { input ->
             val results = input["results"]!!.jsonArray.map { it.jsonObject }.map { SyncResult(it.string("id")!!, it.string("status")!!, it.string("error").orEmpty()) }
             val verdicts = SyncVerdicts.of(input.strings("batch").map(::ruleCandidate), results)

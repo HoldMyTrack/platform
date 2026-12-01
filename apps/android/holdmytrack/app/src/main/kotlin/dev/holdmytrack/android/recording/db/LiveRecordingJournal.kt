@@ -57,6 +57,7 @@ class LiveRecordingJournal internal constructor(private val helper: RecordingDbH
                 put("lon", point.lon)
                 point.elevationM?.let { put("elevation_m", it) }
                 put("time_ms", point.time.toEpochMilli())
+                put("starts_stretch", point.startsStretch)
             }
             db.insertOrThrow(RecordingDbHelper.LIVE_POINTS_TABLE, null, values)
             updateTotals(id, movingMs, distanceM)
@@ -89,24 +90,7 @@ class LiveRecordingJournal internal constructor(private val helper: RecordingDbH
         }
         val points = db.query(
             RecordingDbHelper.LIVE_POINTS_TABLE, null, "recording_id = ?", arrayOf(head.id), null, null, "seq",
-        ).use { cursor ->
-            val lat = cursor.getColumnIndexOrThrow("lat")
-            val lon = cursor.getColumnIndexOrThrow("lon")
-            val elevation = cursor.getColumnIndexOrThrow("elevation_m")
-            val time = cursor.getColumnIndexOrThrow("time_ms")
-            buildList {
-                while (cursor.moveToNext()) {
-                    add(
-                        RecordedPoint(
-                            lat = cursor.getDouble(lat),
-                            lon = cursor.getDouble(lon),
-                            elevationM = if (cursor.isNull(elevation)) null else cursor.getFloat(elevation),
-                            time = Instant.ofEpochMilli(cursor.getLong(time)),
-                        ),
-                    )
-                }
-            }
-        }
+        ).use(RecordingDbHelper::points)
         return head.copy(points = points)
     }
 

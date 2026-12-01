@@ -14,24 +14,29 @@ object RouteBands {
     private const val COUNT = 5
 
     /** Point *i*'s band comes from its own speed, and its run starts at point *i − 1*: the
-     *  stretch leading into a point is coloured by how fast it was covered. */
-    fun runs(speeds: List<Double>): List<PaceBand> {
+     *  stretch leading into a point is coloured by how fast it was covered. The bins span the
+     *  whole route, and no run crosses from one stretch, starting at [starts], to the next
+     *  (ADR-0050). */
+    fun runs(speeds: List<Double>, starts: List<Int> = listOf(0)): List<PaceBand> {
         val runs = mutableListOf<PaceBand>()
         if (speeds.size < 2) return runs
         val min = speeds.min()
         val span = (speeds.max() - min).takeIf { it != 0.0 } ?: 1.0
         fun band(value: Double) = floor((value - min) / span * COUNT).toInt().coerceIn(0, COUNT - 1)
-        var current = -1
-        var start = 0
-        for (i in 1 until speeds.size) {
-            val band = band(speeds[i])
-            if (band != current) {
-                if (current != -1 && i - 1 > start) runs += PaceBand(current, start, i - 1)
-                current = band
-                start = i - 1
+        starts.forEachIndexed { s, from ->
+            val to = (starts.getOrNull(s + 1) ?: speeds.size) - 1
+            var current = -1
+            var start = from
+            for (i in from + 1..to) {
+                val band = band(speeds[i])
+                if (band != current) {
+                    if (current != -1 && i - 1 > start) runs += PaceBand(current, start, i - 1)
+                    current = band
+                    start = i - 1
+                }
             }
+            if (to > start) runs += PaceBand(current, start, to)
         }
-        if (speeds.size - 1 > start) runs += PaceBand(current, start, speeds.size - 1)
         return runs
     }
 }

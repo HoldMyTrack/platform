@@ -55,6 +55,22 @@ struct HealthSyncTests {
         let joined = try #require(row(days: 1, routes: [first, second]))
         let apart = 2 * 9 * 11.1
         #expect(abs(joined.meters - apart) < 5, "\(joined.meters)")
+        #expect(joined.stretches.count == 2, "each route drawn on its own")
+    }
+
+    @Test func aPauseEventStartsAStretchInOneRoute() throws {
+        let start = now.addingTimeInterval(-86_400)
+        // One route of 20 fixes 5 s apart, paused from fix 9 to fix 10.
+        let points = HealthSync.stretched(routes: [route(20, from: start)],
+                                          pauses: [(start.addingTimeInterval(46), start.addingTimeInterval(49))])
+        #expect(Stretches.starts(points) == [0, 10])
+        #expect(abs(Stretches.meters(points) - 18 * 11.1) < 5)
+    }
+
+    @Test func pausesRunFromEachPauseToTheResumeAfterIt() {
+        let t = { (s: Double) in self.now.addingTimeInterval(s) }
+        let pauses = HealthSync.pauses([(.pause, t(10)), (.resume, t(20)), (.motionPaused, t(30)), (.marker, t(35)), (.motionResumed, t(40)), (.pause, t(50))], end: t(60))
+        #expect(pauses.map { [$0.start, $0.end] } == [[t(10), t(20)], [t(30), t(40)], [t(50), t(60)]])
     }
 
     @Test func syncsLineSaysWhereAppleHealthStands() {

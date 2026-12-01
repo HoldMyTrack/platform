@@ -26,6 +26,9 @@ data class RecordedTrackRecord(
     val createdAtMs: Long,
 )
 
+/** Where each stretch starts in [RecordedTrackRecord.points]: 0, and each first fix after a pause. */
+fun RecordedTrackRecord.stretches(): List<Int> = listOf(0) + points.indices.filter { it > 0 && points[it].startsStretch }
+
 /** The recording as one batch entry of `POST /v2/sync/tracks` (`docs/IMPLEMENTATION.md`
  *  §4.0.3/§4.0.4). */
 internal fun RecordedTrackRecord.toSyncTrack() = SyncTrackJson(
@@ -34,13 +37,14 @@ internal fun RecordedTrackRecord.toSyncTrack() = SyncTrackJson(
     name = name,
     description = description,
     points = points.map { SyncPointJson(lat = it.lat, lon = it.lon, elevationM = it.elevationM?.toDouble(), time = it.time.toString()) },
+    stretches = stretches().takeIf { it.size > 1 },
 )
 
 /**
  * The recording as a GPX 1.1 file — `RecordingActivity`'s Download. GPX rather than the sync
  * payload's JSON because it is what every other mapping tool opens, and HoldMyTrack's own upload
- * accepts it too, so a downloaded track can come straight back in. One `<trkseg>`: a pause
- * leaves no gap in [points] to split on, since nothing is recorded while paused.
+ * accepts it too, so a downloaded track can come straight back in. A `<trkseg>` per stretch, a
+ * new one after each pause, which is how GPX marks one.
  */
 fun RecordedTrackRecord.toGpx(): String = buildString {
     append("""<?xml version="1.0" encoding="UTF-8"?>""").append('\n')
@@ -50,7 +54,8 @@ fun RecordedTrackRecord.toGpx(): String = buildString {
     if (description.isNotBlank()) append("    <desc>").append(xmlEscape(description)).append("</desc>\n")
     append("    <type>").append(xmlEscape(trackType)).append("</type>\n")
     append("    <trkseg>\n")
-    for (point in points) {
+    for ((i, point) in points.withIndex()) {
+        if (i > 0 && point.startsStretch) append("    </trkseg>\n    <trkseg>\n")
         append("""      <trkpt lat="${point.lat}" lon="${point.lon}">""")
         point.elevationM?.let { append("<ele>").append(it).append("</ele>") }
         append("<time>").append(point.time).append("</time></trkpt>\n")

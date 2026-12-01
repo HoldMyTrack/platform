@@ -21,23 +21,52 @@ public enum HealthSync {
         return now.timeIntervalSince(lastRead) >= readGap
     }
 
-    /// A workout as a Sync row, from its routes' fixes: one route per stretch between pauses, joined
-    /// in time order. Nil when it started before the window or its route has fewer than minPoints.
-    /// The distance is each stretch's, before it's simplified for drawing, never the gap between
-    /// two; the line drawn bridges a pause, as the track will once synced.
+    /// A workout as a Sync row, from its routes' fixes and its pauses (stretched). Nil when it
+    /// started before the window or its route has fewer than minPoints. The distance is each
+    /// stretch's, before it's simplified for drawing, never the gap between two, and each stretch
+    /// is drawn on its own, as the track will be once synced (ADR-0050).
     public static func row(id: String, type: HKWorkoutActivityType, start: Date, end: Date, duration: TimeInterval,
-                           routes: [[RecordedPoint]], now: Date) -> RecordedTrack? {
+                           routes: [[RecordedPoint]], pauses: [(start: Date, end: Date)] = [], now: Date) -> RecordedTrack? {
         guard start >= now.addingTimeInterval(-window) else { return nil }
-        let points = routes.flatMap { $0 }.sorted { $0.time < $1.time }
+        let points = stretched(routes: routes, pauses: pauses)
         guard points.count >= minPoints else { return nil }
-        let meters = routes.reduce(0) { total, route in
-            let stretch = route.sorted { $0.time < $1.time }
-            return total + zip(stretch, stretch.dropFirst()).reduce(0) { $0 + Recording.distance($1.0, $1.1) }
-        }
+        let meters = Stretches.meters(points)
         let full = RecordedTrack(id: id, startedAt: start, endedAt: end, movingSeconds: duration, meters: meters,
                                  type: typeName(type), points: points, source: source)
         return RecordedTrack(id: id, startedAt: start, endedAt: end, movingSeconds: duration, meters: meters,
                              type: full.type, points: full.drawnPoints, pointCount: points.count, source: source)
+    }
+
+    /// A workout's route as one list of points in time order, each stretch's first marked: each
+    /// route after the first, which HealthKit starts after a pause, and the points after each pause
+    /// event (Stretches.fromPauses).
+    public static func stretched(routes: [[RecordedPoint]], pauses: [(start: Date, end: Date)]) -> [RecordedPoint] {
+        let ordered = routes.map { $0.sorted { $0.time < $1.time } }.filter { !$0.isEmpty }.sorted { $0[0].time < $1[0].time }
+        var points: [RecordedPoint] = []
+        var starts = [0]
+        for route in ordered {
+            if !points.isEmpty { starts.append(points.count) }
+            points += route
+        }
+        return Stretches.marked(points, starts: starts + Stretches.fromPauses(points.map(\.time), pauses))
+    }
+
+    /// A workout's pauses from its events: each pause, the user's or the watch's own, to the
+    /// resume after it, or to end with none.
+    public static func pauses(_ events: [(type: HKWorkoutEventType, date: Date)], end: Date) -> [(start: Date, end: Date)] {
+        var out: [(start: Date, end: Date)] = []
+        var since: Date?
+        for event in events.sorted(by: { $0.date < $1.date }) {
+            switch event.type {
+            case .pause, .motionPaused: since = since ?? event.date
+            case .resume, .motionResumed:
+                if let start = since { out.append((start, event.date)) }
+                since = nil
+            default: break
+            }
+        }
+        if let since { out.append((since, end)) }
+        return out
     }
 
     /// What a read lists, newest first: the account's tracks (known, `POST /v2/sync/known`) left

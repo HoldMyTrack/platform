@@ -15,7 +15,7 @@ import kotlinx.coroutines.withContext
 /** The tables [WaitingStore] keeps, a plain `SQLiteOpenHelper` like the recordings'
  *  (`recording/db/RecordedTrackStore`, which says why not Room). */
 internal class WaitingDbHelper private constructor(context: Context) :
-    SQLiteOpenHelper(context.applicationContext, "holdmytrack-sync.db", null, 1) {
+    SQLiteOpenHelper(context.applicationContext, "holdmytrack-sync.db", null, 2) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -31,6 +31,7 @@ internal class WaitingDbHelper private constructor(context: Context) :
                 point_count INTEGER NOT NULL,
                 bbox TEXT NOT NULL,
                 vertices BLOB NOT NULL,
+                stretches TEXT NOT NULL DEFAULT '0',
                 PRIMARY KEY (account, key)
             )
             """.trimIndent(),
@@ -46,7 +47,10 @@ internal class WaitingDbHelper private constructor(context: Context) :
         )
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+    // Version 2 added `stretches`, where each stretch starts among the vertices.
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) db.execSQL("ALTER TABLE $TABLE ADD COLUMN stretches TEXT NOT NULL DEFAULT '0'")
+    }
 
     // An older build opening a newer database (a Play rollback) starts it over: it only keeps
     // what the next Load reads from Health Connect again. The default throws on every open.
@@ -111,6 +115,7 @@ class WaitingStore(context: Context) {
                             name = "",
                             line = vertices.map { doubleArrayOf(it.lon, it.lat) },
                             metrics = vertices,
+                            lineStarts = c.getString(c.getColumnIndexOrThrow("stretches")).split(',').map { it.toInt() },
                             bbox = Vertices.decodeBbox(c.getString(c.getColumnIndexOrThrow("bbox"))),
                             pointCount = c.getInt(c.getColumnIndexOrThrow("point_count")),
                             origin = null,
@@ -202,6 +207,7 @@ class WaitingStore(context: Context) {
                 put("point_count", session.pointCount)
                 put("bbox", Vertices.encodeBbox(session.bbox))
                 put("vertices", Vertices.encode(session.metrics))
+                put("stretches", session.lineStarts.joinToString(","))
             },
             SQLiteDatabase.CONFLICT_REPLACE,
         )

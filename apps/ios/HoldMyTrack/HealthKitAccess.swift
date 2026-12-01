@@ -43,7 +43,7 @@ enum HealthKitAccess {
                 routes.append(try await fixes(route))
             }
             if let row = HealthSync.row(id: workout.uuid.uuidString, type: workout.workoutActivityType, start: workout.startDate,
-                                        end: workout.endDate, duration: workout.duration, routes: routes, now: now) {
+                                        end: workout.endDate, duration: workout.duration, routes: routes, pauses: pauses(workout), now: now) {
                 rows.append(row)
             }
         }
@@ -65,11 +65,17 @@ enum HealthKitAccess {
         guard let uuid = UUID(uuidString: id) else { return .gone }
         let found = try await samples(HKObjectType.workoutType(), HKQuery.predicateForObject(with: uuid))
         guard let workout = found.first as? HKWorkout else { return .gone }
-        var points: [RecordedPoint] = []
+        var routes: [[RecordedPoint]] = []
         for case let route as HKWorkoutRoute in try await samples(HKSeriesType.workoutRoute(), HKQuery.predicateForObjects(from: workout)) {
-            points += try await fixes(route)
+            routes.append(try await fixes(route))
         }
-        return points.count >= HealthSync.minPoints ? .found(points.sorted { $0.time < $1.time }) : .refused
+        let points = HealthSync.stretched(routes: routes, pauses: pauses(workout))
+        return points.count >= HealthSync.minPoints ? .found(points) : .refused
+    }
+
+    /// The workout's pauses, from its events (HealthSync.pauses).
+    private static func pauses(_ workout: HKWorkout) -> [(start: Date, end: Date)] {
+        HealthSync.pauses((workout.workoutEvents ?? []).map { ($0.type, $0.dateInterval.start) }, end: workout.endDate)
     }
 
     private static func samples(_ type: HKSampleType, _ predicate: NSPredicate, sort: [NSSortDescriptor]? = nil) async throws -> [HKSample] {

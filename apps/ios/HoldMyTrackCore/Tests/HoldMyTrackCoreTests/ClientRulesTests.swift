@@ -94,6 +94,11 @@ let rules: [String: @Sendable (RuleJSON) throws -> RuleJSON] = [
         let tickable = input.strings("tickable").map { RecordedTrack(id: $0, startedAt: .distantPast, endedAt: .distantPast, movingSeconds: 0, meters: 0, type: "", points: []) }
         return .ids(HealthSend.toggledAll(Set(input.strings("ticked")), tickable: tickable))
     },
+    "pauseStretches": { input in
+        let times = ints(input["times"]).map { Date(timeIntervalSince1970: Double($0) / 1000) }
+        let pauses = (input["pauses"].list ?? []).map { (start: Date(timeIntervalSince1970: $0.list![0].double! / 1000), end: Date(timeIntervalSince1970: $0.list![1].double! / 1000)) }
+        return .array(Stretches.fromPauses(times, pauses).map { .num($0) })
+    },
     "syncVerdicts": { input in
         let results = input["results"].list!.map { (id: $0["id"].string!, status: $0["status"].string!, error: $0["error"].string) }
         let verdicts = HealthSend.verdicts(input.strings("batch"), results: results)

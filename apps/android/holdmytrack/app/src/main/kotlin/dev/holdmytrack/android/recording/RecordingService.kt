@@ -39,7 +39,9 @@ import kotlinx.coroutines.withContext
 enum class RecordingState { IDLE, RECORDING, PAUSED }
 
 /** One GPS fix kept for the wire payload — see `RecordedTrackRecord.toSyncTrack`. */
-data class RecordedPoint(val lat: Double, val lon: Double, val elevationM: Float?, val time: Instant)
+/** One fix of a recording. [startsStretch] marks the first after a pause: the line from the fix
+ *  before it is a gap, no part of the route (ADR-0050). */
+data class RecordedPoint(val lat: Double, val lon: Double, val elevationM: Float?, val time: Instant, val startsStretch: Boolean = false)
 
 /** What the notification redraws on every fix — recomputed, not accumulated field by field,
  *  so a dropped update never leaves the display inconsistent with itself. */

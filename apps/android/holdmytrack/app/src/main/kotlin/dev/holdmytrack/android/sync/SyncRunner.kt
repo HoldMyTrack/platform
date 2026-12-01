@@ -250,6 +250,8 @@ class SyncRunner internal constructor(
                 points = origin.route.map {
                     SyncPointJson(lat = it.latitude, lon = it.longitude, elevationM = it.altitude?.inMeters, time = it.time.toString())
                 },
+                stretches = SyncCandidates.stretches(origin.record, LongArray(origin.route.size) { origin.route[it].time.toEpochMilli() })
+                    .takeIf { it.size > 1 },
             )
             null -> error("candidate ${candidate.key} has nothing to send")
         }

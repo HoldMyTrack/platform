@@ -101,12 +101,15 @@ public enum HealthSend {
     }
 
     /// The wire shape for one workout under `healthkit`, from the route as read again, never the
-    /// line drawn; elevation only where a fix has it, since an unknown altitude isn't sea level.
+    /// line drawn, with its stretches; elevation only where a fix has it, since an unknown
+    /// altitude isn't sea level.
     static func track(id: String, type: String, points: [RecordedPoint]) -> SyncTrackJSON {
         let time = ISO8601DateFormatter()
         time.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let starts = Stretches.starts(points)
         return SyncTrackJSON(externalID: id, trackType: type, name: nil, description: nil,
-                             points: points.map { SyncPointJSON(lat: $0.lat, lon: $0.lon, elevationM: $0.ele, time: time.string(from: $0.time)) })
+                             points: points.map { SyncPointJSON(lat: $0.lat, lon: $0.lon, elevationM: $0.ele, time: time.string(from: $0.time)) },
+                             stretches: starts.count > 1 ? starts : nil)
     }
 }
 

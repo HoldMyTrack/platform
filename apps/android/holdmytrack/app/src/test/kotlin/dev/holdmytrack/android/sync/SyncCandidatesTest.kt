@@ -77,4 +77,20 @@ class SyncCandidatesTest {
         assertEquals(Geo.haversineM(50.0, 10.0, 50.001, 10.0) / 20, metrics[1].speedMps, 1e-9)
         assertEquals(older.line.size, older.metrics.size)
     }
+
+    @Test
+    fun `a row measures and draws each stretch on its own`() {
+        val row = SyncCandidates.build(
+            source = "healthconnect", externalId = "hc-paused", startedAt = Instant.EPOCH, endedAt = Instant.EPOCH.plusSeconds(3600),
+            trackType = "cycling", name = "",
+            lats = doubleArrayOf(50.0, 50.001, 51.0, 51.001), lons = doubleArrayOf(10.0, 10.0, 10.0, 10.0),
+            times = longArrayOf(0L, 60_000L, 1_800_000L, 1_860_000L),
+            starts = listOf(0, 2),
+            distanceM = Stretches.lengthM(doubleArrayOf(50.0, 50.001, 51.0, 51.001), doubleArrayOf(10.0, 10.0, 10.0, 10.0), listOf(0, 2)),
+            origin = null,
+        )
+        assertEquals(222.4, row.distanceM, 0.5)
+        assertEquals(listOf(0, 2), row.lineStarts)
+        assertEquals(row.metrics[3].speedMps, row.metrics[2].speedMps, 0.0)
+    }
 }

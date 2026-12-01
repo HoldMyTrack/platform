@@ -220,7 +220,7 @@ Sync needs a verified session; the demo account can't send. **The gate rule** (A
 The Sync sheet lists every candidate and draws it on the map.
 
 - Every recording on the phone not sent yet is listed, whatever its age, never ticked (FR-5.2).
-- A row's distance is worked out from its route.
+- A row's distance is worked out from its route, each stretch on its own, and each stretch is drawn on its own, as the track will be once sent (`docs/SPEC.md` FR-5.7).
 - A row overlapping another candidate or an account track (`docs/SPEC.md` FR-3.5) is marked, as a hint only. Hidden and on-their-way rows aren't compared.
 - The map draws the candidates from the phone's data, and none of the account's routes.
 - Showing the list sends the server only the spans for the overlap check.
@@ -293,7 +293,7 @@ The record button, on every tab, records a casual GPS track in one tap and asks 
 - Recording needs precise location; denied, nothing starts.
 - Only positions are read; no sensor or health data.
 - Recording goes on with the screen off and the app in the background.
-- A tap pauses and resumes. No point is recorded while paused, and the first fix after a pause starts afresh, so a stop adds no distance. There is no automatic pause.
+- A tap pauses and resumes. No point is recorded while paused, and the first fix after a pause starts a new stretch, so a stop adds no distance and the route has a gap there. There is no automatic pause.
 - Holding the button 2 seconds stops; letting go sooner stops nothing.
 - Recording locks nothing: every tab, mode, sheet and editor works as when not recording.
 - The recording is drawn over every mode's layers, Fog's coverage included, in a color no other line on the map uses. An unsent recording is never drawn after it stops.

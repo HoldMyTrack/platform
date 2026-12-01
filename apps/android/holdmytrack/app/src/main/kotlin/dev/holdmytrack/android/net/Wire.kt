@@ -333,6 +333,8 @@ internal data class SyncTrackJson(
     val name: String? = null,
     val description: String? = null,
     val points: List<SyncPointJson>,
+    /** Where each stretch starts in [points] (ADR-0050); null for one stretch. */
+    val stretches: List<Int>? = null,
 )
 
 @Serializable

@@ -164,4 +164,27 @@ class RecordingSessionTest {
         assertNull(s.toggle(1_000))
         assertEquals(RecordingState.IDLE, s.state)
     }
+
+    @Test
+    fun `the first fix after a pause starts a stretch`() {
+        val s = session()
+        s.start("r", "a@x", nowMs = 0)
+        s.fix(0.0, 1_000)
+        s.fix(10.0, 2_000)
+        s.toggle(3_000)
+        s.toggle(60_000)
+        s.fix(500.0, 61_000)
+        s.fix(510.0, 62_000)
+        assertEquals(listOf(false, false, true, false), s.points().map { it.startsStretch })
+        assertEquals(20.0, s.distanceM, 0.0)
+    }
+
+    @Test
+    fun `a leftover picked up starts a stretch at its next fix`() {
+        val s = session()
+        assertTrue(s.resume("r", "a@x", listOf(point(0.0), point(10.0)), movingMs = 2_000, distanceM = 10.0))
+        s.toggle(5_000)
+        s.fix(500.0, 6_000)
+        assertTrue(s.points().last().startsStretch)
+    }
 }

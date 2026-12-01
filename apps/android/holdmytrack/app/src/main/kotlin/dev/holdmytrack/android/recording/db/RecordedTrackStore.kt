@@ -20,7 +20,7 @@ import kotlinx.coroutines.withContext
  * `FusedLocationProviderClient`, plain `OkHttp` over Retrofit).
  */
 internal class RecordingDbHelper(context: Context, name: String) :
-    SQLiteOpenHelper(context.applicationContext, name, null, 7) {
+    SQLiteOpenHelper(context.applicationContext, name, null, 8) {
 
     init {
         // `LiveRecordingJournal` writes on every GPS fix while other screens read the finished
@@ -64,6 +64,7 @@ internal class RecordingDbHelper(context: Context, name: String) :
                 lon REAL NOT NULL,
                 elevation_m REAL,
                 time_ms INTEGER NOT NULL,
+                starts_stretch INTEGER NOT NULL DEFAULT 0,
                 PRIMARY KEY (recording_id, seq)
             )
             """.trimIndent(),
@@ -120,6 +121,7 @@ internal class RecordingDbHelper(context: Context, name: String) :
                 lon REAL NOT NULL,
                 elevation_m REAL,
                 time_ms INTEGER NOT NULL,
+                starts_stretch INTEGER NOT NULL DEFAULT 0,
                 PRIMARY KEY (recording_id, seq)
             )
             """.trimIndent(),
@@ -133,7 +135,8 @@ internal class RecordingDbHelper(context: Context, name: String) :
     // `synced` status, so upgrading clears the rows that status left behind — and keeps the
     // unsynced ones, which exist nowhere else. Version 4 added the journal's tables. Version 5
     // dropped `sync_status`. Version 6 added `sent_at_ms`: a sent row stays until its ingest lands.
-    // Version 7 moved the points into their own table ([createPoints]).
+    // Version 7 moved the points into their own table ([createPoints]). Version 8 added each
+    // point's `starts_stretch`, the first fix after a pause.
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 2) {
             db.execSQL("DROP TABLE IF EXISTS $TABLE")
@@ -148,6 +151,9 @@ internal class RecordingDbHelper(context: Context, name: String) :
             createPoints(db)
             movePointsOut(db)
         }
+        // The tables made above already have the column.
+        if (oldVersion in 4..7) db.execSQL("ALTER TABLE $LIVE_POINTS_TABLE ADD COLUMN starts_stretch INTEGER NOT NULL DEFAULT 0")
+        if (oldVersion == 7) db.execSQL("ALTER TABLE $POINTS_TABLE ADD COLUMN starts_stretch INTEGER NOT NULL DEFAULT 0")
     }
 
     // An older build opening a newer database (a Play rollback, a sideloaded APK) keeps every
@@ -195,30 +201,36 @@ internal class RecordingDbHelper(context: Context, name: String) :
                 values.put("lon", point.lon)
                 point.elevationM?.let { values.put("elevation_m", it) }
                 values.put("time_ms", point.time.toEpochMilli())
+                values.put("starts_stretch", point.startsStretch)
                 db.insertOrThrow(POINTS_TABLE, null, values)
             }
         }
 
         /** Recording [id]'s points, in order. */
         fun readPoints(db: SQLiteDatabase, id: String): List<RecordedPoint> =
-            db.query(POINTS_TABLE, null, "recording_id = ?", arrayOf(id), null, null, "seq").use { cursor ->
-                val lat = cursor.getColumnIndexOrThrow("lat")
-                val lon = cursor.getColumnIndexOrThrow("lon")
-                val elevation = cursor.getColumnIndexOrThrow("elevation_m")
-                val time = cursor.getColumnIndexOrThrow("time_ms")
-                buildList {
-                    while (cursor.moveToNext()) {
-                        add(
-                            RecordedPoint(
-                                lat = cursor.getDouble(lat),
-                                lon = cursor.getDouble(lon),
-                                elevationM = if (cursor.isNull(elevation)) null else cursor.getFloat(elevation),
-                                time = Instant.ofEpochMilli(cursor.getLong(time)),
-                            ),
-                        )
-                    }
+            db.query(POINTS_TABLE, null, "recording_id = ?", arrayOf(id), null, null, "seq").use(::points)
+
+        /** The points a query over [POINTS_TABLE] or [LIVE_POINTS_TABLE] returns, in its order. */
+        fun points(cursor: Cursor): List<RecordedPoint> {
+            val lat = cursor.getColumnIndexOrThrow("lat")
+            val lon = cursor.getColumnIndexOrThrow("lon")
+            val elevation = cursor.getColumnIndexOrThrow("elevation_m")
+            val time = cursor.getColumnIndexOrThrow("time_ms")
+            val startsStretch = cursor.getColumnIndexOrThrow("starts_stretch")
+            return buildList {
+                while (cursor.moveToNext()) {
+                    add(
+                        RecordedPoint(
+                            lat = cursor.getDouble(lat),
+                            lon = cursor.getDouble(lon),
+                            elevationM = if (cursor.isNull(elevation)) null else cursor.getFloat(elevation),
+                            time = Instant.ofEpochMilli(cursor.getLong(time)),
+                            startsStretch = cursor.getInt(startsStretch) != 0,
+                        ),
+                    )
                 }
             }
+        }
     }
 }
 

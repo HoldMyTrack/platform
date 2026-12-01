@@ -182,7 +182,7 @@ Signing up from a demo session makes an ordinary new account (FR-1.1). Nothing c
 
 Every ingest path needs a session and goes through one pipeline; a demo session can't add anything. Health measurements in an original are never read (ADR-0017). Only what the user picks comes in, and nothing is changed or hidden on their behalf (ADR-0039).
 
-A pause the source records leaves a gap, as Break does (FR-5.7): a GPX `<trkseg>` after the first, a TCX `<Track>` after the first in its `<Lap>`, a FIT timer stop, automatic or not, and the pauses a synced track carries. A source with no pause data stays joined.
+A pause the source records leaves a gap, as Break does (FR-5.7): a GPX `<trkseg>` after the first, a TCX `<Track>` after the first in its `<Lap>`, a FIT timer stop, automatic or not, an app recording's pause, a Health Connect pause segment, and an Apple Health workout's pause, the watch's automatic ones too, or route after its first. Points recorded during a health service's pause are a stretch of their own. A source with no pause data stays joined.
 
 ### FR-3.1 Upload individual files
 

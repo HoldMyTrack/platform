@@ -77,17 +77,19 @@ public enum SyncLines {
         }
     }
 
-    /// The lines for shapes, highlight's last so it's drawn over its neighbours; one with fewer
-    /// than two points has no line.
+    /// The lines for shapes, highlight's last so it's drawn over its neighbours: a line per
+    /// stretch, so none crosses a gap (ADR-0050); a stretch of fewer than two points has none.
     public static func features(_ shapes: [Shape], highlight: String?) -> JSONValue {
         let ordered = shapes.filter { $0.id != highlight } + shapes.filter { $0.id == highlight }
-        let features: [JSONValue] = ordered.filter { $0.drawn.count >= 2 }.map { shape -> JSONValue in
-            .object([
-                "type": .string("Feature"),
-                "properties": .object(["role": .string(shape.id == highlight ? "highlight" : "line"), "key": .string(shape.id)]),
-                "geometry": .object(["type": .string("LineString"),
-                                     "coordinates": .array(shape.drawn.map { .array([.number($0.lon), .number($0.lat)]) })]),
-            ])
+        let features: [JSONValue] = ordered.flatMap { shape -> [JSONValue] in
+            Stretches.runs(Stretches.starts(shape.drawn), count: shape.drawn.count).filter { $0.count >= 2 }.map { run -> JSONValue in
+                .object([
+                    "type": .string("Feature"),
+                    "properties": .object(["role": .string(shape.id == highlight ? "highlight" : "line"), "key": .string(shape.id)]),
+                    "geometry": .object(["type": .string("LineString"),
+                                         "coordinates": .array(shape.drawn[run].map { .array([.number($0.lon), .number($0.lat)]) })]),
+                ])
+            }
         }
         return .object(["type": .string("FeatureCollection"), "features": .array(features)])
     }
