@@ -206,11 +206,14 @@ fun openTrips() {
     }
 }
 
-/** The Tracks sheet open full height, so its rows are on screen. */
+/** The Tracks sheet open full height and at rest, so its rows are on screen. The handle says
+ *  "Collapse" as the sheet starts to open; a tap on a row while it still slides is taken as a
+ *  drag, and the sheet settles back down with no rows (#971). */
 fun expandSheet() {
     val expanded = { device.hasObject(id("panel_handle").descStartsWith("Collapse")) }
     need(id("panel_handle"))
     if (!expanded()) tapUntil({ need(id("panel_handle")) }, expanded)
+    still(id("panel_handle"))
 }
 
 /** The activity on screen now, or null between two. */
