@@ -127,7 +127,7 @@ func persistClipped(ctx context.Context, pool *pgxpool.Pool, store *storage.Stor
 		if tiles, err = computeTouchedTiles(points, FogZoom); err != nil {
 			return Result{}, nil, err
 		}
-		if pp, err = prepareTrack(ctx, pool, points, nil); err != nil {
+		if pp, err = prepareTrack(ctx, pool, points); err != nil {
 			return Result{}, nil, err
 		}
 		startedAt = points[0].Time
@@ -362,8 +362,8 @@ type preparedTrack struct {
 	simpLons, simpLats, simpTs []float64
 }
 
-func prepareTrack(ctx context.Context, pool *pgxpool.Pool, points []parse.Point, edit *RouteEdit) (preparedTrack, error) {
-	pp := preparedTrack{m: computeMetrics(points, edit)}
+func prepareTrack(ctx context.Context, pool *pgxpool.Pool, points []parse.Point) (preparedTrack, error) {
+	pp := preparedTrack{m: computeMetrics(points)}
 
 	lons := make([]float64, len(points))
 	lats := make([]float64, len(points))
@@ -562,16 +562,12 @@ type metrics struct {
 // slow walking.
 const MovingSpeedThresholdMps = 0.5
 
-// computeMetrics sums points after edit. Elapsed time alone spans a Cut's join (JoinsCut).
-func computeMetrics(points []parse.Point, edit *RouteEdit) metrics {
+func computeMetrics(points []parse.Point) metrics {
 	var m metrics
 	// Summed in seconds as fractions and rounded once: rounding each segment down dropped
 	// every sub-second gap of a millisecond-stamped recording (the phone's) to nothing.
 	var movingS float64
 	for i := 1; i < len(points); i++ {
-		if edit.JoinsCut(points[i-1].Time.UnixMilli(), points[i].Time.UnixMilli()) {
-			continue
-		}
 		segM := HaversineM(points[i-1].Lat, points[i-1].Lon, points[i].Lat, points[i].Lon)
 		m.distanceM += segM
 		if points[i-1].Elevation != nil && points[i].Elevation != nil {

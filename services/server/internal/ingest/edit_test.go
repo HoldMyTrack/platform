@@ -208,62 +208,32 @@ func TestEditableTimestamps(t *testing.T) {
 	}
 }
 
-// A Cut's join is a line across time spent elsewhere: only elapsed time spans it, however fast
-// it would read, so the pace stays the walking's.
+// A Cut joins its ends like deleting each point inside it: the join counts toward distance,
+// elevation gain and, when it reads as moving, moving time (#949).
 func TestMetricsAfterCut(t *testing.T) {
 	t0 := time.Date(2026, 9, 1, 8, 0, 0, 0, time.UTC)
 	elevation := func(m float32) *float32 { return &m }
 	before := pt(52.0001, 13.0, t0.Add(5*time.Second))
 	before.Elevation = elevation(100)
-	// 20 minutes later and ~1.1 km on, which reads as moving: what's left of a detour cut out.
+	detour := pt(52.05, 13.0, t0.Add(10*time.Minute))
 	after := pt(52.0101, 13.0, t0.Add(20*time.Minute))
 	after.Elevation = elevation(150)
-	points := []parse.Point{
-		pt(52.0, 13.0, t0),
-		before,
-		after,
-		pt(52.0102, 13.0, t0.Add(20*time.Minute+5*time.Second)),
-	}
-	edit := &RouteEdit{Remove: [][2]int64{{t0.Add(6 * time.Second).UnixMilli(), t0.Add(19 * time.Minute).UnixMilli()}}}
+	points := []parse.Point{pt(52.0, 13.0, t0), before, detour, after}
+	cut := RouteEdit{Remove: [][2]int64{{t0.Add(6 * time.Second).UnixMilli(), t0.Add(19 * time.Minute).UnixMilli()}}}
 
-	m := computeMetrics(points, edit)
-	if m.durationS != 1205 {
-		t.Errorf("duration = %d, want the full elapsed 1205 s", m.durationS)
+	kept := cut.Apply(points)
+	if len(kept) != 3 {
+		t.Fatalf("kept %d points, want the detour's removed", len(kept))
 	}
-	if m.movingS != 10 {
-		t.Errorf("moving = %d, want only the two 5 s walking segments", m.movingS)
+	m := computeMetrics(kept)
+	if m.distanceM < 1110 || m.distanceM > 1125 {
+		t.Errorf("distance = %.1f m, want the walking plus the ~1.1 km join", m.distanceM)
 	}
-	if m.distanceM < 22 || m.distanceM > 23 {
-		t.Errorf("distance = %.1f m, want the two walking segments alone (~22.2 m)", m.distanceM)
+	if m.movingS != m.durationS || m.durationS != 1200 {
+		t.Errorf("moving %d s of %d s, want all 1200 s: the join reads as moving", m.movingS, m.durationS)
 	}
-	if m.elevationGainM != 0 {
-		t.Errorf("elevation gain = %.1f m, want none across the join", m.elevationGainM)
-	}
-	// Without the edit the same points are one ride, join and all.
-	if plain := computeMetrics(points, nil); plain.distanceM < 1000 || plain.movingS != 1205 {
-		t.Errorf("no edit: distance %.0f m, moving %d s", plain.distanceM, plain.movingS)
-	}
-}
-
-func TestJoinsCut(t *testing.T) {
-	edit := &RouteEdit{Remove: [][2]int64{{100, 200}, {200, 300}}, Drop: []int64{500}, Keep: &[2]int64{0, 1000}}
-	for _, c := range []struct {
-		from, to int64
-		want     bool
-	}{
-		{99, 301, true},   // around both ranges of one join
-		{99, 200, true},   // around the first
-		{301, 400, false}, // walking after it
-		{50, 99, false},   // walking before it
-		{250, 400, false}, // starts inside the last range: never a surviving pair
-		{450, 550, false}, // a deleted point leaves an ordinary segment
-	} {
-		if got := edit.JoinsCut(c.from, c.to); got != c.want {
-			t.Errorf("JoinsCut(%d, %d) = %v, want %v", c.from, c.to, got, c.want)
-		}
-	}
-	if (*RouteEdit)(nil).JoinsCut(0, 1000) {
-		t.Error("no edit has no Cuts")
+	if m.elevationGainM != 50 {
+		t.Errorf("elevation gain = %.1f m, want the 50 m across the join", m.elevationGainM)
 	}
 }
 
@@ -281,7 +251,7 @@ func TestMovingTimeKeepsSubSecondGaps(t *testing.T) {
 		at = at.Add(jitter)
 		points = append(points, pt(41.4+float64(i)*1.4/111195, -81.7, at)) // 1.4 m a fix
 	}
-	if m := computeMetrics(points, nil); m.movingS != 3600 {
+	if m := computeMetrics(points); m.movingS != 3600 {
 		t.Fatalf("moving %d s, want 3600", m.movingS)
 	}
 }
@@ -290,7 +260,7 @@ func TestMovingTimeKeepsSubSecondGaps(t *testing.T) {
 func TestMovingTimeNeverPastElapsed(t *testing.T) {
 	start := time.Date(2026, 9, 1, 8, 0, 0, 0, time.UTC)
 	points := []parse.Point{pt(41.4, -81.7, start), pt(41.4001, -81.7, start.Add(10600*time.Millisecond))}
-	if m := computeMetrics(points, nil); m.movingS > m.durationS {
+	if m := computeMetrics(points); m.movingS > m.durationS {
 		t.Fatalf("moving %d s past elapsed %d s", m.movingS, m.durationS)
 	}
 }
