@@ -36,11 +36,14 @@ public enum RecordingSync {
         let time = ISO8601DateFormatter()
         time.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         let points = track.points.map { SyncPointJSON(lat: $0.lat, lon: $0.lon, elevationM: $0.ele, time: time.string(from: $0.time)) }
+        let starts = track.stretches
         return SyncTracksRequestJSON(source: source, tracks: [SyncTrackJSON(externalID: track.id, trackType: track.type, name: track.name,
-                                                                            description: track.description, points: points)])
+                                                                            description: track.description, points: points,
+                                                                            stretches: starts.count > 1 ? starts : nil)])
     }
 
-    /// The route as GPX 1.1, named as the list names it, elevation only where a fix has it.
+    /// The route as GPX 1.1, named as the list names it, elevation only where a fix has it, a
+    /// segment per stretch, which is how GPX marks a pause.
     public static func gpx(_ track: RecordedTrack, name: String) -> String {
         let time = ISO8601DateFormatter()
         time.formatOptions = [.withInternetDateTime]
@@ -57,7 +60,8 @@ public enum RecordingSync {
             <trkseg>
 
         """
-        for p in track.points {
+        for (i, p) in track.points.enumerated() {
+            if i > 0 && p.startsStretch { out += "    </trkseg>\n    <trkseg>\n" }
             out += "      <trkpt lat=\"\(p.lat)\" lon=\"\(p.lon)\">"
             if let ele = p.ele { out += "<ele>\(ele)</ele>" }
             out += "<time>\(time.string(from: p.time))</time></trkpt>\n"

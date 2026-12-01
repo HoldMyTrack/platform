@@ -33,8 +33,11 @@ public final class RecordingJournal: @unchecked Sendable {
                 moving REAL NOT NULL, meters REAL NOT NULL);
             CREATE TABLE IF NOT EXISTS live_points (
                 seq INTEGER PRIMARY KEY AUTOINCREMENT, recording_id TEXT NOT NULL,
-                lat REAL NOT NULL, lon REAL NOT NULL, ele REAL, time REAL NOT NULL);
+                lat REAL NOT NULL, lon REAL NOT NULL, ele REAL, time REAL NOT NULL,
+                starts_stretch INTEGER NOT NULL DEFAULT 0);
             """)
+        // A journal made before stretches lacks the column; one that has it refuses the ALTER.
+        try? run("ALTER TABLE live_points ADD COLUMN starts_stretch INTEGER NOT NULL DEFAULT 0")
     }
 
     deinit { sqlite3_close(db) }
@@ -53,8 +56,9 @@ public final class RecordingJournal: @unchecked Sendable {
     /// One fix, with the totals it brings the recording to, in one commit.
     public func append(_ point: RecordedPoint, id: String, moving: TimeInterval, meters: Double) throws {
         try transaction {
-            try write("INSERT INTO live_points (recording_id, lat, lon, ele, time) VALUES (?, ?, ?, ?, ?)",
-                      [.text(id), .real(point.lat), .real(point.lon), point.ele.map(Value.real) ?? .null, .real(point.time.timeIntervalSince1970)])
+            try write("INSERT INTO live_points (recording_id, lat, lon, ele, time, starts_stretch) VALUES (?, ?, ?, ?, ?, ?)",
+                      [.text(id), .real(point.lat), .real(point.lon), point.ele.map(Value.real) ?? .null, .real(point.time.timeIntervalSince1970),
+                       .real(point.startsStretch ? 1 : 0)])
             try totals(id: id, moving: moving, meters: meters)
         }
     }
@@ -81,12 +85,13 @@ public final class RecordingJournal: @unchecked Sendable {
         let moving = sqlite3_column_double(row, 3), meters = sqlite3_column_double(row, 4)
         var points: [RecordedPoint] = []
         var fix: OpaquePointer?
-        if sqlite3_prepare_v2(db, "SELECT lat, lon, ele, time FROM live_points WHERE recording_id = ? ORDER BY seq", -1, &fix, nil) == SQLITE_OK {
+        if sqlite3_prepare_v2(db, "SELECT lat, lon, ele, time, starts_stretch FROM live_points WHERE recording_id = ? ORDER BY seq", -1, &fix, nil) == SQLITE_OK {
             sqlite3_bind_text(fix, 1, id, -1, Self.transient)
             while sqlite3_step(fix) == SQLITE_ROW {
                 let ele: Double? = sqlite3_column_type(fix, 2) == SQLITE_NULL ? nil : sqlite3_column_double(fix, 2)
                 points.append(RecordedPoint(lat: sqlite3_column_double(fix, 0), lon: sqlite3_column_double(fix, 1), ele: ele,
-                                            time: Date(timeIntervalSince1970: sqlite3_column_double(fix, 3))))
+                                            time: Date(timeIntervalSince1970: sqlite3_column_double(fix, 3)),
+                                            startsStretch: sqlite3_column_int(fix, 4) != 0))
             }
             sqlite3_finalize(fix)
         }

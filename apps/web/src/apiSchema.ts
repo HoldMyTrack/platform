@@ -1960,6 +1960,7 @@ export interface paths {
                                 /** @description Its last point's index, inclusive. */
                                 end: number;
                             }[];
+                            stretches: components["schemas"]["Stretches"];
                         };
                     };
                 };
@@ -2010,6 +2011,7 @@ export interface paths {
                                 number,
                                 number
                             ][];
+                            stretches: components["schemas"]["Stretches"];
                             edit: components["schemas"]["RouteEdit"] | null;
                         };
                     };
@@ -3428,6 +3430,8 @@ export interface paths {
                                 /** Format: date-time */
                                 time: string;
                             }[] | null;
+                            /** @description The index of each stretch's first point, after the pauses the recording or the health service reports (ADR-0050). Absent is one stretch; an index outside points is ignored. */
+                            stretches?: number[];
                         }[] | null;
                     };
                 };
@@ -3952,6 +3956,11 @@ export interface components {
                 name: string;
             }[];
         };
+        /** @description The index of each stretch's first point, 0 first and ascending. A route is drawn and measured one stretch at a time; the gap between two, a pause, is no part of it (ADR-0050). */
+        Stretches: [
+            number,
+            ...number[]
+        ];
         /** @description Points are addressed by their timestamp, in unix milliseconds. */
         RouteEdit: {
             /** @description [first, last]: only the points in this range are kept. */
@@ -3959,8 +3968,13 @@ export interface components {
                 number,
                 number
             ];
-            /** @description [first, last] ranges of points removed. */
+            /** @description [first, last] ranges of points removed: Bridge, which joins the points either side. */
             remove?: [
+                number,
+                number
+            ][];
+            /** @description [from, to]: the points strictly between are removed, and a gap is left between the two ends, the later one starting a stretch (ADR-0050). */
+            break?: [
                 number,
                 number
             ][];
@@ -3968,6 +3982,13 @@ export interface components {
             drop?: number[];
             /** @description Moved points, keyed by timestamp, to [lon, lat]. */
             move?: {
+                [key: string]: [
+                    number,
+                    number
+                ];
+            };
+            /** @description Added points, keyed by a timestamp between their neighbours', at [lon, lat]. */
+            add?: {
                 [key: string]: [
                     number,
                     number

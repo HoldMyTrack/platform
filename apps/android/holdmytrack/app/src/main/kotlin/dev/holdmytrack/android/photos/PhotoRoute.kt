@@ -17,11 +17,13 @@ data class TimedPoint(val lon: Double, val lat: Double, val t: Long)
  * travel; a photo's place is still kept as a moment (`route_at`), which is what the server stores.
  * The web's `photoRoute.ts`; both run `testdata/client-rules/photo-route-*.json`.
  */
-class PhotoRoute(val points: List<TimedPoint>) {
+class PhotoRoute(val points: List<TimedPoint>, starts: List<Int> = listOf(0)) {
 
-    /** Metres from the first point to each point. */
+    /** Metres walked from the first point to each point: none across a gap into a stretch
+     *  starting at one of `starts`, so the slider never stops inside one (ADR-0050). */
     val along: DoubleArray = DoubleArray(points.size).also { along ->
-        for (i in 1 until points.size) along[i] = along[i - 1] + haversineM(points[i - 1], points[i])
+        val gap = starts.toHashSet()
+        for (i in 1 until points.size) along[i] = along[i - 1] + if (i in gap) 0.0 else haversineM(points[i - 1], points[i])
     }
 
     /** The place [fraction] (0–1) of the way along the track, with its moment. */

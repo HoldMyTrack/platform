@@ -28,18 +28,22 @@ public struct EmptyRoute: Error {}
 /// moment (route_at), which is what the server keeps.
 public struct PhotoRoute: Sendable {
     public let points: [TimedPoint]
-    /// Meters from the first point to each point.
+    /// Meters walked from the first point to each point: none across a gap, so the slider never
+    /// stops inside one (ADR-0050).
     public let along: [Double]
 
     /// How far past the previous photo a waiting one's slider starts: just after it, so photos
     /// picked in the order they were taken walk forward along the route.
     public static let nextPhotoStep = 0.01
 
-    public init(_ points: [TimedPoint]) {
+    /// The route over points, whose stretches start at starts.
+    public init(_ points: [TimedPoint], starts: [Int] = [0]) {
         self.points = points
+        let gap = Set(starts)
         var along = [0.0]
         for i in points.indices.dropFirst() {
-            along.append(along[i - 1] + PhotoMarkers.haversine(points[i - 1].lat, points[i - 1].lon, points[i].lat, points[i].lon))
+            let walked = gap.contains(i) ? 0 : PhotoMarkers.haversine(points[i - 1].lat, points[i - 1].lon, points[i].lat, points[i].lon)
+            along.append(along[i - 1] + walked)
         }
         self.along = along
     }

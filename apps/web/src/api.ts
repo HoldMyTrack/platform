@@ -508,6 +508,8 @@ export interface TrackRouteMetrics {
   trackId: string;
   points: RouteMetricPoint[];
   bands: PaceBand[];
+  /** Where each stretch starts in `points`, 0 first (ADR-0050). */
+  stretches: number[];
 }
 
 /** `POST /v2/tracks/stats-card`: the export's stats card as a PNG, or null when every track
@@ -591,14 +593,16 @@ export async function getTrackRouteMetrics(
     trackId: body.track_id,
     points: body.points.map((p) => ({ lon: p.lon, lat: p.lat, speedMps: p.speed_mps, timeS: p.time_s })),
     bands: body.bands,
+    stretches: body.stretches,
   };
 }
 
 /**
  * A route edit (§4.7.7), as the server stores it: every timestamp a point's in unix
- * milliseconds. A point survives when it's inside `keep` (inclusive; absent keeps everything),
- * outside every `remove` range (inclusive), and not in `drop`; a survivor whose timestamp is a
- * key of `move` is drawn at that [lon, lat] instead. Mirrors `ingest.RouteEdit`.
+ * milliseconds. `add`'s points join the recorded ones; a point then survives when it's inside
+ * `keep` (inclusive; absent keeps everything), outside every `remove` range (inclusive),
+ * strictly outside every `break` range, and not in `drop`; a survivor whose timestamp is a key
+ * of `move` is drawn at that [lon, lat] instead. Mirrors `ingest.RouteEdit`.
  */
 export type RouteEdit = Schema<'RouteEdit'>;
 
@@ -608,6 +612,8 @@ export type RoutePoint = [number, number, number];
 interface TrackRoutePoints {
   /** Every point the track is processed from, clipped by Private locations, before the user's edit. */
   points: RoutePoint[];
+  /** Where each stretch starts in `points`, 0 first (ADR-0050). */
+  stretches: number[];
   /** The edit currently applied on top of `points`, or null for an unedited track. */
   edit: RouteEdit | null;
 }

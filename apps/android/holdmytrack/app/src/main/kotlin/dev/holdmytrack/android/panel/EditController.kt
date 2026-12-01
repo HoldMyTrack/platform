@@ -163,9 +163,9 @@ class EditController(
     }
 
     /** The route editor's overlay: the points as edited, its knobs and what would go. */
-    private fun drawRoute(visible: List<RoutePoint>?, lo: Int, hi: Int, preview: EditPreview, split: Int?) {
+    private fun drawRoute(visible: Stretched?, lo: Int, hi: Int, preview: EditPreview, split: Int?) {
         val loaded = style() ?: return
-        if (visible == null) RouteEditOverlay.clear(loaded) else RouteEditOverlay.set(loaded, visible, lo, hi, preview, split)
+        if (visible == null) RouteEditOverlay.clear(loaded) else RouteEditOverlay.set(loaded, visible.points, visible.starts, lo, hi, preview, split)
     }
 
     private fun onClosed(saved: Boolean, trackApplied: Boolean, photosSaved: Boolean) {

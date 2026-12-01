@@ -1,6 +1,6 @@
 {
   "rule": "photoRoutePoint",
-  "description": "The place a fraction (0-1, clamped) of the way along a route is, with its moment rounded to the second: the Photos tab's slider, which runs by distance, so a stop takes up none of it. A route with no length goes by time. Points are { lon, lat, t }, t in epoch seconds.",
+  "description": "The place a fraction (0-1, clamped) of the way along a route is, with its moment rounded to the second: the Photos tab's slider, which runs by distance, so a stop takes up none of it. A route with no length goes by time. Points are { lon, lat, t }, t in epoch seconds; stretches are where the route's stretches start (0 only when missing), and nothing is walked across the gap between two.",
   "tolerance": 1e-9,
   "cases": [
     { "name": "the start", "input": { "points": [{ "lon": 10, "lat": 50, "t": 1780000000 }, { "lon": 10, "lat": 50.008993, "t": 1780000100 }, { "lon": 10, "lat": 50.008993, "t": 1780000400 }, { "lon": 10, "lat": 50.017986, "t": 1780000500 }], "fraction": 0 }, "expected": { "lon": 10, "lat": 50, "t": 1780000000 } },
@@ -12,7 +12,9 @@
     { "name": "above 1 is the end", "input": { "points": [{ "lon": 10, "lat": 50, "t": 1780000000 }, { "lon": 10, "lat": 50.008993, "t": 1780000100 }, { "lon": 10, "lat": 50.008993, "t": 1780000400 }, { "lon": 10, "lat": 50.017986, "t": 1780000500 }], "fraction": 1.5 }, "expected": { "lon": 10, "lat": 50.017986, "t": 1780000500 } },
     { "name": "a track with no length goes by time", "input": { "points": [{ "lon": 10, "lat": 50, "t": 1780000000 }, { "lon": 10, "lat": 50, "t": 1780000100 }], "fraction": 0.5 }, "expected": { "lon": 10, "lat": 50, "t": 1780000050 } },
     { "name": "one point is the point", "input": { "points": [{ "lon": 10, "lat": 50, "t": 1780000000 }], "fraction": 0.5 }, "expected": { "lon": 10, "lat": 50, "t": 1780000000 } },
-    { "name": "no points is no place", "input": { "points": [], "fraction": 0.5 }, "expected": { "throws": true } }
+    { "name": "no points is no place", "input": { "points": [], "fraction": 0.5 }, "expected": { "throws": true } },
+    { "name": "nothing is walked across a gap: a quarter is halfway through the first stretch", "input": { "points": [{ "lon": 10, "lat": 50, "t": 1780000000 }, { "lon": 10, "lat": 50.008993, "t": 1780000100 }, { "lon": 11, "lat": 50.008993, "t": 1780000400 }, { "lon": 11, "lat": 50.017986, "t": 1780000500 }], "stretches": [0, 2], "fraction": 0.25 }, "expected": { "lon": 10, "lat": 50.0044965, "t": 1780000050 } },
+    { "name": "three quarters is halfway through the second stretch", "input": { "points": [{ "lon": 10, "lat": 50, "t": 1780000000 }, { "lon": 10, "lat": 50.008993, "t": 1780000100 }, { "lon": 11, "lat": 50.008993, "t": 1780000400 }, { "lon": 11, "lat": 50.017986, "t": 1780000500 }], "stretches": [0, 2], "fraction": 0.75 }, "expected": { "lon": 11, "lat": 50.0134895, "t": 1780000450 } }
   ],
   "generated": [
     {"name":"generated 1","input":{"points":[{"lon":10.076654,"lat":50.00416,"t":1780059397},{"lon":10.083519,"lat":50.000452,"t":1780059523},{"lon":10.091705,"lat":50.000519,"t":1780059738},{"lon":10.091705,"lat":50.000519,"t":1780059908}],"fraction":0.20923261530697346},"expected":{"lon":10.079401804004942,"lat":50.002675825600825,"t":1780059447}},

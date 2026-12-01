@@ -154,7 +154,7 @@ The web's Tracks panel (`docs/SPEC.md` FR-5) as a sheet over the map, with Track
 - Delete (`docs/SPEC.md` FR-5.6) asks first; on a failure, what was already deleted is reported as gone.
 - Download (`docs/SPEC.md` FR-17.2) acts on the toolbar's target. Past 100 tracks, or with a Pending track or one entirely inside Private locations among them, it says why instead. It saves as Library's does (FR-4.1).
 - The focused track is drawn in pace bands (`docs/SPEC.md` FR-4.6), unless hidden, filtered out or Pending.
-- Route editing (`docs/SPEC.md` FR-5.7, FR-5.9), for one track with a finished route, has Chop, Cut, Split, Move point, Delete point, Undo and Reset. A split leaving a part inside a Private location asks first.
+- Route editing (`docs/SPEC.md` FR-5.7, FR-5.9), for one track with a finished route, has the range tools Chop, Bridge and Break, the point tools Split, Add point, Move point and Delete point, then Undo and Reset. A split leaving a part inside a Private location asks first.
 - The Private location editor (`docs/SPEC.md` FR-7.1) switches the map to Normal and draws every circle. A new one is 200 m at the map's centre; the radius moves in 10 m steps. Cancel or a mode change drops the draft.
 - The Trips tab (`docs/SPEC.md` FR-13.6) opens the newest Trip. Taking a track out needs no confirmation; deleting a Trip asks first. Leaving the tab restores the Tracks range. Copies others sent wait at its top to be accepted or declined (`docs/SPEC.md` FR-13.7, FR-13.8).
 - Add to trip (`docs/SPEC.md` FR-13.2, FR-13.3) adds the toolbar's target to a Trip, or a new one, in one request.
@@ -220,7 +220,7 @@ Sync needs a verified session; the demo account can't send. **The gate rule** (A
 The Sync sheet lists every candidate and draws it on the map.
 
 - Every recording on the phone not sent yet is listed, whatever its age, never ticked (FR-5.2).
-- A row's distance is worked out from its route.
+- A row's distance is worked out from its route, each stretch on its own, and each stretch is drawn on its own, as the track will be once sent (`docs/SPEC.md` FR-5.7).
 - A row overlapping another candidate or an account track (`docs/SPEC.md` FR-3.5) is marked, as a hint only. Hidden and on-their-way rows aren't compared.
 - The map draws the candidates from the phone's data, and none of the account's routes.
 - Showing the list sends the server only the spans for the overlap check.
@@ -293,7 +293,7 @@ The record button, on every tab, records a casual GPS track in one tap and asks 
 - Recording needs precise location; denied, nothing starts.
 - Only positions are read; no sensor or health data.
 - Recording goes on with the screen off and the app in the background.
-- A tap pauses and resumes. No point is recorded while paused, and the first fix after a pause starts afresh, so a stop adds no distance. There is no automatic pause.
+- A tap pauses and resumes. No point is recorded while paused, and the first fix after a pause starts a new stretch, so a stop adds no distance and the route has a gap there. There is no automatic pause.
 - Holding the button 2 seconds stops; letting go sooner stops nothing.
 - Recording locks nothing: every tab, mode, sheet and editor works as when not recording.
 - The recording is drawn over every mode's layers, Fog's coverage included, in a color no other line on the map uses. An unsent recording is never drawn after it stops.

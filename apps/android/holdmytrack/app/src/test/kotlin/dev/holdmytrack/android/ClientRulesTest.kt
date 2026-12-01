@@ -304,6 +304,11 @@ class ClientRulesTest {
             JsonArray(batches.map { ids(it, sort = false) })
         },
         "syncSelectAll" to { input -> ids(SyncList.toggledAll(input.strings("ticked").toSet(), input.strings("tickable"))) },
+        "pauseStretches" to { input ->
+            val times = input["times"]!!.jsonArray.map { it.jsonPrimitive.long }.toLongArray()
+            val pauses = input["pauses"]!!.jsonArray.map { span(it) }
+            buildJsonArray { dev.holdmytrack.android.sync.Stretches.fromPauses(times, pauses).forEach { add(JsonPrimitive(it)) } }
+        },
         "syncVerdicts" to { input ->
             val results = input["results"]!!.jsonArray.map { it.jsonObject }.map { SyncResult(it.string("id")!!, it.string("status")!!, it.string("error").orEmpty()) }
             val verdicts = SyncVerdicts.of(input.strings("batch").map(::ruleCandidate), results)
@@ -631,11 +636,18 @@ class ClientRulesTest {
         "editRouteFold" to { input -> editJson(EditRouteOps.fold(edit(input["base"]), ops(input))) },
         "editRouteApply" to { input -> buildJsonArray { EditRouteOps.apply(points(input["points"]), edit(input["edit"])!!).forEach { add(pointJson(it)) } } },
         "editRouteChop" to { input -> opJson(EditRouteOps.chop(points(input["visible"]), input.int("lo"), input.int("hi"))) },
-        "editRouteCut" to { input -> opJson(EditRouteOps.cut(points(input["visible"]), input.int("lo"), input.int("hi"))) },
+        "editRouteBridge" to { input -> opJson(EditRouteOps.bridge(points(input["visible"]), input.int("lo"), input.int("hi"))) },
+        "editRouteBreak" to { input -> opJson(EditRouteOps.breakAt(points(input["visible"]), ints(input["stretches"]), input.int("lo"), input.int("hi"))) },
+        "editRouteAdd" to { input -> opJson(EditRouteOps.add(points(input["visible"]), ints(input["stretches"]), input.number("lon"), input.number("lat"))) },
+        "editRouteStretches" to { input ->
+            buildJsonArray { EditRouteOps.applyStretched(points(input["points"]), ints(input["stretches"]), edit(input["edit"])!!).starts.forEach { add(JsonPrimitive(it)) } }
+        },
         "editRouteSplitIndex" to { input -> JsonPrimitive(EditRouteOps.splitIndex(points(input["visible"]), input.int("lo"), input.int("hi"))) },
         "editRouteSplitPoint" to { input -> JsonPrimitive(EditRouteOps.splitPoint(ops(input))) },
         "editRouteMove" to { input -> opJson(EditRouteOps.move(input["t"]!!.jsonPrimitive.long, input.number("lon"), input.number("lat"))) },
-        "editRouteDistances" to { input -> buildJsonArray { EditRouteOps.cumulativeDistances(points(input["points"])).forEach { add(JsonPrimitive(it)) } } },
+        "editRouteDistances" to { input ->
+            buildJsonArray { EditRouteOps.cumulativeDistances(points(input["points"]), stretchesOrStart(input)).forEach { add(JsonPrimitive(it)) } }
+        },
         "layerInsertion" to { input ->
             MapLayersDoc.insertionPoint(input.strings("current"), input.strings("order"), input.string("id")!!, input.strings("own").toSet(), input.string("fallback"))
                 ?.let(::JsonPrimitive) ?: JsonNull
@@ -827,7 +839,13 @@ class ClientRulesTest {
 
     private fun photoRoute(input: JsonObject) = PhotoRoute(
         input["points"]!!.jsonArray.map { it.jsonObject }.map { TimedPoint(it.number("lon"), it.number("lat"), it["t"]!!.jsonPrimitive.long) },
+        stretchesOrStart(input),
     )
+
+    private fun ints(json: JsonElement?): List<Int> = json!!.jsonArray.map { it.jsonPrimitive.int }
+
+    /** A rule's `stretches`, or one stretch when it has none. */
+    private fun stretchesOrStart(input: JsonObject): List<Int> = (input["stretches"] as? JsonArray)?.let(::ints) ?: listOf(0)
 
     private fun anchor(json: JsonElement?): PlaceAnchor? = (json as? JsonObject)?.let {
         it.string("waiting")?.let(PlaceAnchor::Waiting) ?: PlaceAnchor.At(it["t"]!!.jsonPrimitive.long)
@@ -863,27 +881,38 @@ class ClientRulesTest {
         RouteEdit(
             keep = (edit["keep"] as? JsonArray)?.let(::span),
             remove = (edit["remove"] as? JsonArray)?.map(::span).orEmpty(),
+            breaks = (edit["break"] as? JsonArray)?.map(::span).orEmpty(),
             drop = (edit["drop"] as? JsonArray)?.map { it.jsonPrimitive.long }.orEmpty(),
-            move = (edit["move"] as? JsonObject)?.entries?.associate { (t, to) -> t.toLong() to (to.jsonArray[0].jsonPrimitive.double to to.jsonArray[1].jsonPrimitive.double) }.orEmpty(),
+            move = positions(edit["move"]),
+            add = positions(edit["add"]),
         )
+    }
+
+    private fun positions(json: JsonElement?): Map<Long, Pair<Double, Double>> =
+        (json as? JsonObject)?.entries?.associate { (t, to) -> t.toLong() to (to.jsonArray[0].jsonPrimitive.double to to.jsonArray[1].jsonPrimitive.double) }.orEmpty()
+
+    private fun positionsJson(positions: Map<Long, Pair<Double, Double>>) = buildJsonObject {
+        positions.forEach { (t, to) -> put(t.toString(), buildJsonArray { add(JsonPrimitive(to.first)); add(JsonPrimitive(to.second)) }) }
     }
 
     /** The edit with its empty fields left out, as the web folds it. */
     private fun editJson(edit: RouteEdit) = buildJsonObject {
         edit.keep?.let { put("keep", spanJson(it)) }
         if (edit.remove.isNotEmpty()) put("remove", buildJsonArray { edit.remove.forEach { add(spanJson(it)) } })
+        if (edit.breaks.isNotEmpty()) put("break", buildJsonArray { edit.breaks.forEach { add(spanJson(it)) } })
         if (edit.drop.isNotEmpty()) put("drop", buildJsonArray { edit.drop.forEach { add(JsonPrimitive(it)) } })
-        if (edit.move.isNotEmpty()) {
-            put("move", buildJsonObject { edit.move.forEach { (t, to) -> put(t.toString(), buildJsonArray { add(JsonPrimitive(to.first)); add(JsonPrimitive(to.second)) }) } })
-        }
+        if (edit.move.isNotEmpty()) put("move", positionsJson(edit.move))
+        if (edit.add.isNotEmpty()) put("add", positionsJson(edit.add))
     }
 
     private fun ops(input: JsonObject): List<EditOp> = input["ops"]!!.jsonArray.map { it.jsonObject }.map { op ->
         when (val kind = op.string("kind")) {
             "chop" -> EditOp.Chop(span(op["keep"]!!))
-            "cut" -> EditOp.Cut(span(op["remove"]!!))
+            "bridge" -> EditOp.Bridge(span(op["remove"]!!))
+            "break" -> EditOp.Break(span(op["ends"]!!))
             "drop" -> EditOp.Drop(op["t"]!!.jsonPrimitive.long)
             "move" -> op["to"]!!.jsonArray.let { EditOp.Move(op["t"]!!.jsonPrimitive.long, it[0].jsonPrimitive.double, it[1].jsonPrimitive.double) }
+            "add" -> op["at"]!!.jsonArray.let { EditOp.Add(op["t"]!!.jsonPrimitive.long, it[0].jsonPrimitive.double, it[1].jsonPrimitive.double) }
             "reset" -> EditOp.Reset
             "split" -> EditOp.Split(op["t"]!!.jsonPrimitive.long)
             else -> error("no Android op $kind")
@@ -893,7 +922,13 @@ class ClientRulesTest {
     private fun opJson(op: EditOp?): JsonElement = when (op) {
         null -> JsonNull
         is EditOp.Chop -> buildJsonObject { put("kind", "chop"); put("keep", spanJson(op.keep)) }
-        is EditOp.Cut -> buildJsonObject { put("kind", "cut"); put("remove", spanJson(op.remove)) }
+        is EditOp.Bridge -> buildJsonObject { put("kind", "bridge"); put("remove", spanJson(op.remove)) }
+        is EditOp.Break -> buildJsonObject { put("kind", "break"); put("ends", spanJson(op.ends)) }
+        is EditOp.Add -> buildJsonObject {
+            put("kind", "add")
+            put("t", op.t)
+            put("at", buildJsonArray { add(JsonPrimitive(op.lon)); add(JsonPrimitive(op.lat)) })
+        }
         is EditOp.Drop -> buildJsonObject { put("kind", "drop"); put("t", op.t) }
         is EditOp.Move -> buildJsonObject {
             put("kind", "move")

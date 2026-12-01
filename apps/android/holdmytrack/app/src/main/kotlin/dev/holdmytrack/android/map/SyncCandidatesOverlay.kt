@@ -3,6 +3,7 @@ package dev.holdmytrack.android.map
 import android.graphics.PointF
 import android.graphics.RectF
 import dev.holdmytrack.android.sync.Candidate
+import dev.holdmytrack.android.sync.Stretches
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
@@ -69,15 +70,18 @@ object SyncCandidatesOverlay {
         val source = style.getSourceAs<GeoJsonSource>(SOURCE_ID) ?: return
         // The picked one last, so it's drawn over its neighbours.
         val ordered = candidates.sortedBy { it.key == highlight }
-        val features = ordered.filter { it.line.size >= 2 }.map { candidate ->
-            Feature.fromGeometry(LineString.fromLngLats(candidate.line.map { Point.fromLngLat(it[0], it[1]) })).apply {
-                addStringProperty("role", if (candidate.key == highlight) "highlight" else "line")
-                addStringProperty("key", candidate.key)
+        // A line per stretch, so none crosses a gap (ADR-0050).
+        val features = ordered.flatMap { candidate ->
+            Stretches.runs(candidate.lineStarts, candidate.line.size).filter { it.last > it.first }.map { run ->
+                Feature.fromGeometry(LineString.fromLngLats(candidate.line.subList(run.first, run.last + 1).map { Point.fromLngLat(it[0], it[1]) })).apply {
+                    addStringProperty("role", if (candidate.key == highlight) "highlight" else "line")
+                    addStringProperty("key", candidate.key)
+                }
             }
         }
         source.setGeoJson(FeatureCollection.fromFeatures(features))
         val bands = candidates.firstOrNull { it.key == highlight }
-            ?.let { MapOverlays.bandFeatures(it.metrics, RouteBands.runs(it.metrics.map { point -> point.speedMps })) }.orEmpty()
+            ?.let { MapOverlays.bandFeatures(it.metrics, RouteBands.runs(it.metrics.map { point -> point.speedMps }, it.lineStarts)) }.orEmpty()
         style.getSourceAs<GeoJsonSource>(BAND_SOURCE_ID)?.setGeoJson(FeatureCollection.fromFeatures(bands))
     }
 

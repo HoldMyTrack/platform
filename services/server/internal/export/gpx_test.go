@@ -47,3 +47,30 @@ func TestWriteGPXRoundTrip(t *testing.T) {
 		t.Fatalf("got %+v, want %+v", act.Points, points)
 	}
 }
+
+// Each stretch is a segment of its own, and reads back as one.
+func TestWriteGPXSegmentPerStretch(t *testing.T) {
+	t0 := time.Date(2026, 9, 26, 14, 0, 0, 0, time.UTC)
+	points := []parse.Point{
+		{Lat: 41, Lon: -81, Time: t0},
+		{Lat: 41.001, Lon: -81, Time: t0.Add(time.Second)},
+		{Lat: 42, Lon: -81, Time: t0.Add(time.Hour), Break: true},
+		{Lat: 42.001, Lon: -81, Time: t0.Add(time.Hour + time.Second)},
+	}
+	var buf bytes.Buffer
+	if err := WriteGPX(&buf, "cycling", points); err != nil {
+		t.Fatal(err)
+	}
+	if n := bytes.Count(buf.Bytes(), []byte("<trkseg>")); n != 2 {
+		t.Errorf("%d segments, want 2:\n%s", n, buf.String())
+	}
+	act, err := parse.ParseGPX(&buf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, p := range act.Points {
+		if p.Break != (i == 2) {
+			t.Errorf("point %d Break = %v", i, p.Break)
+		}
+	}
+}

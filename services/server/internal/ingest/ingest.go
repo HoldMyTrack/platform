@@ -170,7 +170,7 @@ func persistClipped(ctx context.Context, pool *pgxpool.Pool, store *storage.Stor
 				$1, $2, $3, $4,
 				$5, $6, $7, $8,
 				$9, $10,
-				`+trajectorySQL("$11", "$12", "$13")+`,
+				`+trajectorySQL("$11", "$12", "$13", "$26")+`,
 				$14, NULLIF($15, ''), NULLIF($16, ''), $17,
 				`+geo.TimezoneAtSQL("$18::float8", "$19::float8", "$1")+`,
 				$20, $21, NULLIF($22::bigint, 0),
@@ -193,7 +193,7 @@ func persistClipped(ctx context.Context, pool *pgxpool.Pool, store *storage.Stor
 		job.RawPayloadKey, act.Name, act.Description, hidden,
 		act.Points[0].Lon, act.Points[0].Lat,
 		recStart, recEnd, job.RawBytes,
-		EditableTimestamps(points) == nil, hiddenBy, len(act.Points),
+		EditableTimestamps(points) == nil, hiddenBy, len(act.Points), pp.simpParts,
 	).Scan(&trackID, &inserted, &complete)
 	if err != nil {
 		return Result{}, nil, fmt.Errorf("ingest: persist track: %w", err)
@@ -308,17 +308,15 @@ func loadRecorded(ctx context.Context, store *storage.Store, sourceDetail, rawKe
 // every stats response unencodable as JSON. As a first or last point it would also sit
 // outside every Private location, so ClipEnds would clip nothing.
 func keepValid(points []parse.Point) []parse.Point {
-	valid := points[:0:0]
-	for _, p := range points {
+	return parse.Filter(points, func(p *parse.Point) bool {
 		if !(p.Lat > -90 && p.Lat < 90 && p.Lon >= -180 && p.Lon <= 180) { // false for NaN too
-			continue
+			return false
 		}
 		if p.Elevation != nil && (math.IsNaN(float64(*p.Elevation)) || math.IsInf(float64(*p.Elevation), 0)) {
 			p.Elevation = nil
 		}
-		valid = append(valid, p)
-	}
-	return valid
+		return true
+	})
 }
 
 // errNoTimestamps fails a file whose points carry no time at all — a planned route exported
@@ -331,35 +329,31 @@ var errNoTimestamps = errors.New("the file has no timestamps — a planned route
 // points among timed ones (a stray waypoint) are dropped rather than failing the file; kept,
 // each would read as a jump back to year 1 in the duration and pace arithmetic.
 func keepTimed(points []parse.Point) ([]parse.Point, error) {
-	timed := points[:0:0]
-	for _, p := range points {
-		if !p.Time.IsZero() {
-			timed = append(timed, p)
-		}
-	}
+	timed := parse.Filter(points, func(p *parse.Point) bool { return !p.Time.IsZero() })
 	if len(timed) == 0 && len(points) > 0 {
 		return nil, errNoTimestamps
 	}
 	return timed, nil
 }
 
-// trajectorySQL builds the display LineStringM from three parallel lon/lat/epoch-seconds
-// array parameters, or NULL when they hold fewer than two points — a track entirely
-// inside Private locations (§3.3 allows a null trajectory, and every reader already copes).
-func trajectorySQL(lons, lats, ts string) string {
-	return `CASE WHEN cardinality(` + lons + `::float8[]) >= 2 THEN ST_SetSRID(
-					ST_MakeLine(ARRAY(
-						SELECT ST_MakePointM(lon, lat, t)
-						FROM unnest(` + lons + `::float8[], ` + lats + `::float8[], ` + ts + `::float8[]) AS pt(lon, lat, t)
-					)),
-					4326
-				) END`
+// trajectorySQL builds the display MultiLineStringM, one line per stretch (ADR-0050), from
+// parallel lon/lat/epoch-seconds/stretch array parameters. A stretch of fewer than two points
+// has no line; with none left it is NULL, which is a track entirely inside Private locations
+// (§3.3 allows a null trajectory, and every reader already copes).
+func trajectorySQL(lons, lats, ts, parts string) string {
+	return `(SELECT ST_SetSRID(ST_Multi(ST_Collect(line ORDER BY part)), 4326) FROM (
+					SELECT part, ST_MakeLine(ST_MakePointM(lon, lat, t) ORDER BY ord) AS line
+					FROM unnest(` + lons + `::float8[], ` + lats + `::float8[], ` + ts + `::float8[], ` + parts + `::int[])
+						WITH ORDINALITY AS pt(lon, lat, t, part, ord)
+					GROUP BY part HAVING count(*) >= 2
+				) stretches)`
 }
 
 // preparedTrack is everything §4.1 steps 5–6 persist, derived from the final point list.
 type preparedTrack struct {
 	m                          metrics
 	simpLons, simpLats, simpTs []float64
+	simpParts                  []int32 // each vertex's stretch
 }
 
 func prepareTrack(ctx context.Context, pool *pgxpool.Pool, points []parse.Point) (preparedTrack, error) {
@@ -368,16 +362,22 @@ func prepareTrack(ctx context.Context, pool *pgxpool.Pool, points []parse.Point)
 	lons := make([]float64, len(points))
 	lats := make([]float64, len(points))
 	ts := make([]float64, len(points))
+	parts := make([]int32, len(points))
+	part := int32(0)
 	for i, p := range points {
+		if i > 0 && p.Break {
+			part++
+		}
 		lons[i] = p.Lon
 		lats[i] = p.Lat
 		ts[i] = float64(p.Time.Unix())
+		parts[i] = part
 	}
 
 	// §4.1 step 5: simplify for display. Two round trips, not one — see simplify.go for
 	// why ST_SimplifyPreserveTopology can't just be called inline on the LineStringM.
 	var err error
-	pp.simpLons, pp.simpLats, err = simplifyXY(ctx, pool, lons, lats, simplifyToleranceDeg)
+	pp.simpLons, pp.simpLats, pp.simpParts, err = simplifyStretches(ctx, pool, lons, lats, parts, simplifyToleranceDeg)
 	if err != nil {
 		return preparedTrack{}, err
 	}
@@ -435,14 +435,18 @@ func computeTouchedTiles(points []parse.Point, zoom int) ([][2]int, error) {
 		return nil
 	}
 
-	if len(points) == 1 {
-		if err := add(tilemath.SegmentTilesBuffered(points[0].Lon, points[0].Lat, points[0].Lon, points[0].Lat, zoom, fog.TileMarginPx, fog.TileSize)); err != nil {
-			return nil, err
+	// Each stretch on its own: the gap between two is never covered. A one-point stretch is a
+	// dot, as fog.RenderTrackMasks draws it.
+	for _, s := range parse.Stretches(points) {
+		if len(s) == 1 {
+			if err := add(tilemath.SegmentTilesBuffered(s[0].Lon, s[0].Lat, s[0].Lon, s[0].Lat, zoom, fog.TileMarginPx, fog.TileSize)); err != nil {
+				return nil, err
+			}
 		}
-	}
-	for i := 1; i < len(points); i++ {
-		if err := add(tilemath.SegmentTilesBuffered(points[i-1].Lon, points[i-1].Lat, points[i].Lon, points[i].Lat, zoom, fog.TileMarginPx, fog.TileSize)); err != nil {
-			return nil, err
+		for i := 1; i < len(s); i++ {
+			if err := add(tilemath.SegmentTilesBuffered(s[i-1].Lon, s[i-1].Lat, s[i].Lon, s[i].Lat, zoom, fog.TileMarginPx, fog.TileSize)); err != nil {
+				return nil, err
+			}
 		}
 	}
 
@@ -562,12 +566,17 @@ type metrics struct {
 // slow walking.
 const MovingSpeedThresholdMps = 0.5
 
+// computeMetrics sums points' segments within stretches: across a Break only elapsed time
+// counts (ADR-0050).
 func computeMetrics(points []parse.Point) metrics {
 	var m metrics
 	// Summed in seconds as fractions and rounded once: rounding each segment down dropped
 	// every sub-second gap of a millisecond-stamped recording (the phone's) to nothing.
 	var movingS float64
 	for i := 1; i < len(points); i++ {
+		if points[i].Break {
+			continue
+		}
 		segM := HaversineM(points[i-1].Lat, points[i-1].Lon, points[i].Lat, points[i].Lon)
 		m.distanceM += segM
 		if points[i-1].Elevation != nil && points[i].Elevation != nil {

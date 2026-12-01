@@ -66,30 +66,38 @@ public enum RouteBands {
     static let count = 5
 
     /// Point i's band comes from its own speed, and its run starts at point i − 1: the stretch
-    /// leading into a point is coloured by how fast it was covered.
-    public static func runs(_ speeds: [Double]) -> [RouteMetrics.Band] {
+    /// leading into a point is coloured by how fast it was covered. The bins span the whole route,
+    /// and no run crosses from one stretch, starting at starts, to the next (ADR-0050).
+    public static func runs(_ speeds: [Double], starts: [Int] = [0]) -> [RouteMetrics.Band] {
         guard speeds.count >= 2, let lo = speeds.min(), let hi = speeds.max() else { return [] }
         let span = hi - lo == 0 ? 1 : hi - lo
         func band(_ value: Double) -> Int { min(max(Int(floor((value - lo) / span * Double(count))), 0), count - 1) }
         var runs: [RouteMetrics.Band] = []
-        var current = -1, start = 0
-        for i in 1..<speeds.count {
-            let b = band(speeds[i])
-            if b != current {
-                if current != -1 && i - 1 > start { runs.append(RouteMetrics.Band(band: current, start: start, end: i - 1)) }
-                current = b
-                start = i - 1
+        for (s, from) in starts.enumerated() where from < speeds.count {
+            let to = (s + 1 < starts.count ? min(starts[s + 1], speeds.count) : speeds.count) - 1
+            var current = -1, start = from
+            for i in stride(from: from + 1, through: to, by: 1) {
+                let b = band(speeds[i])
+                if b != current {
+                    if current != -1 && i - 1 > start { runs.append(RouteMetrics.Band(band: current, start: start, end: i - 1)) }
+                    current = b
+                    start = i - 1
+                }
             }
+            if to > start { runs.append(RouteMetrics.Band(band: current, start: start, end: to)) }
         }
-        if speeds.count - 1 > start { runs.append(RouteMetrics.Band(band: current, start: start, end: speeds.count - 1)) }
         return runs
     }
 }
 
 extension RecordedTrack {
-    /// The route's points kept for drawing (Simplify).
+    /// The route's points kept for drawing (Simplify), each stretch simplified on its own, so the
+    /// first point of each keeps its startsStretch.
     public var drawnPoints: [RecordedPoint] {
-        Simplify.indexes(lats: points.map(\.lat), lons: points.map(\.lon)).map { points[$0] }
+        Stretches.runs(stretches, count: points.count).flatMap { run -> [RecordedPoint] in
+            let part = Array(points[run])
+            return Simplify.indexes(lats: part.map(\.lat), lons: part.map(\.lon)).map { part[$0] }
+        }
     }
 
     /// Its pace bands, worked out on the phone as the server does a synced track's: each kept
@@ -98,15 +106,19 @@ extension RecordedTrack {
     public var metrics: RouteMetrics { metrics(kept: drawnPoints) }
 
     /// metrics over the points already kept for drawing, so a route is simplified once.
+    /// Each stretch's first vertex takes its second's speed, since the gap before it has none.
     func metrics(kept: [RecordedPoint]) -> RouteMetrics {
+        let starts = Stretches.starts(kept)
         var speeds = [Double](repeating: 0, count: kept.count)
-        for i in kept.indices.dropFirst() {
-            let a = kept[i - 1], b = kept[i]
-            let dt = floor(b.time.timeIntervalSince1970) - floor(a.time.timeIntervalSince1970)
-            if dt > 0 { speeds[i] = Recording.distance(a, b) / dt }
+        for run in Stretches.runs(starts, count: kept.count) {
+            for i in run.dropFirst() {
+                let a = kept[i - 1], b = kept[i]
+                let dt = floor(b.time.timeIntervalSince1970) - floor(a.time.timeIntervalSince1970)
+                if dt > 0 { speeds[i] = Recording.distance(a, b) / dt }
+            }
+            if run.count > 1 { speeds[run.lowerBound] = speeds[run.lowerBound + 1] }
         }
-        if speeds.count > 1 { speeds[0] = speeds[1] }
         return RouteMetrics(trackID: id, points: kept.map { RouteMetrics.Point(lon: $0.lon, lat: $0.lat, time: floor($0.time.timeIntervalSince1970)) },
-                            bands: RouteBands.runs(speeds))
+                            bands: RouteBands.runs(speeds, starts: starts), stretches: starts)
     }
 }

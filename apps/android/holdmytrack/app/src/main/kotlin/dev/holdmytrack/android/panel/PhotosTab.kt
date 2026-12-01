@@ -178,7 +178,7 @@ class PhotosTab(
                 if (metrics.points.isEmpty()) {
                     trackError = res.getString(R.string.photos_no_route)
                 } else {
-                    route = PhotoRoute(metrics.points.map { TimedPoint(it.lon, it.lat, it.timeS) })
+                    route = PhotoRoute(metrics.points.map { TimedPoint(it.lon, it.lat, it.timeS) }, metrics.stretches)
                 }
             }.onFailure { trackError = FailureText.of(it, res.getString(R.string.edit_save_failed)) }
             render()

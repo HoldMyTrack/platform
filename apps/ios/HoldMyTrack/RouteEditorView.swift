@@ -3,10 +3,11 @@ import UIKit
 
 /// The Edit window's Route tab (root docs/SPEC.md FR-5.7, FR-5.9), Android's TrackEditor: the
 /// track's recorded points and the edit saved on them (RouteEditSession), a two-knob range over
-/// the points as the edit leaves them, and Chop, Cut, Split, Delete point, Move point, Undo and
-/// Reset. Nothing is sent from here: the window's Save sends session.pending and session.splitAt.
-/// Every change is drawn over the map through onDraw. Cut and Split preview while held; the tap
-/// that follows performs them.
+/// the points as the edit leaves them, the range tools Chop, Bridge and Break, the point tools
+/// Split, Add point, Move point and Delete point, then Undo and Reset. Nothing is sent from here:
+/// the window's Save sends session.pending and session.splitAt. Every change is drawn over the
+/// map through onDraw, each stretch on its own (ADR-0050). Bridge, Break and Split preview while
+/// held; the tap that follows performs them.
 final class RouteEditorView: UIView {
     private let api: APIClient
     private let format: PanelFormat
@@ -21,9 +22,12 @@ final class RouteEditorView: UIView {
     private(set) var session: RouteEditSession?
     private(set) var loading = false
     private var preview = EditPreview.chop
+    /// Add point is on: a tap on the map adds a point there.
+    private(set) var addMode = false
     /// Delete point is on: a tap on a point on the map deletes it.
     private(set) var deleteMode = false
-    /// Move point is on: a press on a point on the map drags it. Never on with deleteMode.
+    /// Move point is on: a press on a point on the map drags it. At most one of the point modes
+    /// is on.
     private(set) var moveMode = false
     /// The point a Move point drag holds, drawn at the finger; nothing is committed until let go.
     private var dragging: (t: Int, lon: Double, lat: Double)?
@@ -38,20 +42,29 @@ final class RouteEditorView: UIView {
     private let count = Controls.body()
     private let end = Controls.body()
     private lazy var chop = tool(String(localized: "Chop"), "routeChop", hint: String(localized: "Keep only the part between the knobs")) { $0.perform { $0.chop() } }
-    private lazy var cut = tool(String(localized: "Cut"), "routeCut", hint: String(localized: "Remove the part between the knobs and join its two ends. Hold to preview.")) { $0.preview = .chop; $0.perform { $0.cut() } }
+    private lazy var bridge = tool(String(localized: "Bridge"), "routeBridge", hint: String(localized: "Remove the part between the knobs and join its two ends. Hold to preview.")) { $0.preview = .chop; $0.perform { $0.bridge() } }
+    private lazy var breakButton = tool(String(localized: "Break"), "routeBreak", hint: String(localized: "Remove the part between the knobs and leave a gap: one track, two stretches. Hold to preview.")) { $0.preview = .chop; $0.perform { $0.breakAt() } }
     private lazy var split = tool(String(localized: "Split"), "routeSplit", hint: String(localized: "Split the track in two at the knob you moved")) { view in
         view.preview = .chop
         view.pointModesOff()
         view.perform { $0.split() }
     }
+    private lazy var addPoint = tool(String(localized: "Add point"), "routeAddPoint", hint: String(localized: "Tap the map to add points to the nearest line")) { view in
+        let on = !view.addMode
+        view.pointModesOff()
+        view.addMode = on
+        view.render()
+    }
     private lazy var deletePoint = tool(String(localized: "Delete point"), "routeDeletePoint", hint: String(localized: "Tap points on the map to delete them")) { view in
-        view.deleteMode.toggle()
-        if view.deleteMode { view.moveMode = false }
+        let on = !view.deleteMode
+        view.pointModesOff()
+        view.deleteMode = on
         view.render()
     }
     private lazy var movePoint = tool(String(localized: "Move point"), "routeMovePoint", hint: String(localized: "Drag points on the map to move them")) { view in
-        view.moveMode.toggle()
-        if view.moveMode { view.deleteMode = false } else { view.dragging = nil }
+        let on = !view.moveMode
+        view.pointModesOff()
+        view.moveMode = on
         view.render()
     }
     private lazy var undo = tool(String(localized: "Undo"), "routeUndo", hint: String(localized: "Undo the last change")) { $0.perform { $0.undo() } }
@@ -71,7 +84,8 @@ final class RouteEditorView: UIView {
             self.render()
         }, for: .valueChanged)
         slider.describe = { [weak self] index in self?.place(index) ?? "" }
-        holdToPreview(cut, .cut)
+        holdToPreview(bridge, .bridge)
+        holdToPreview(breakButton, .breakAt)
         holdToPreview(split, .split)
 
         let ends = UIStackView(arrangedSubviews: [start, count, end])
@@ -84,7 +98,15 @@ final class RouteEditorView: UIView {
             row.distribution = .fillEqually
             return row
         }
-        for v in [readout, slider, ends, row([chop, cut, split]), row([deletePoint, movePoint]), row([undo, reset]), modeNote] as [UIView] {
+        // The range tools, then the point tools two to a row, as Android's.
+        func label(_ text: String) -> UILabel {
+            Controls.label(text.uppercased(), font: Typeface.sans(DesignTokens.Text.xs, weight: DesignTokens.Weight.semibold), color: UIColor(resource: .inkSecondary))
+        }
+        let groups: [UIView] = [
+            label(String(localized: "Range", comment: "Route editor: the tools that act between the knobs.")), row([chop, bridge, breakButton]),
+            label(String(localized: "Point", comment: "Route editor: the tools that act at a point.")), row([split, addPoint]), row([movePoint, deletePoint]),
+        ]
+        for v in [readout, slider, ends] + groups + [row([undo, reset]), modeNote] as [UIView] {
             body.addArrangedSubview(v)
         }
         body.axis = .vertical
@@ -115,7 +137,7 @@ final class RouteEditorView: UIView {
             guard let self else { return }
             do {
                 let read = try await self.api.trackPoints(self.track.id)
-                self.session = RouteEditSession(points: read.points, base: read.edit)
+                self.session = RouteEditSession(points: read.points, starts: read.starts, base: read.edit)
                 self.note.isHidden = true
                 self.render()
                 self.onChange?()
@@ -128,13 +150,14 @@ final class RouteEditorView: UIView {
         }
     }
 
-    /// The tab is out of sight: Delete point and Move point go off, and the overlay with them.
+    /// The tab is out of sight: the point modes go off, and the overlay with them.
     func hide() {
         pointModesOff()
         onDraw?(nil)
     }
 
     private func pointModesOff() {
+        addMode = false
         deleteMode = false
         moveMode = false
         dragging = nil
@@ -146,6 +169,12 @@ final class RouteEditorView: UIView {
     func dropPoint(_ t: Int) {
         guard deleteMode, !busy else { return }
         perform { $0.drop(t) }
+    }
+
+    /// A tap on the map at lon and lat in Add point mode.
+    func addPoint(lon: Double, lat: Double) {
+        guard addMode, !busy else { return }
+        perform { $0.add(lon: lon, lat: lat) }
     }
 
     /// Whether a press on the point at t starts a Move point drag.
@@ -180,14 +209,15 @@ final class RouteEditorView: UIView {
 
     private func render() {
         guard let session else { return }
-        let visible = session.visible
+        let stretched = session.stretched
+        let visible = stretched.points
         guard visible.count >= 2 else {
             body.isHidden = true
             onDraw?(nil)
             return
         }
         body.isHidden = false
-        let distances = EditRouteOps.cumulativeDistances(visible)
+        let distances = EditRouteOps.cumulativeDistances(visible, starts: stretched.starts)
         let (lo, hi) = session.knobs(in: visible)
         slider.set(lower: lo, upper: hi, maximum: visible.count - 1)
         slider.isEnabled = !busy
@@ -199,11 +229,14 @@ final class RouteEditorView: UIView {
 
         let splitting = session.splitAt
         chop.isEnabled = !busy && session.chopOp != nil
-        cut.isEnabled = !busy && session.cutOp != nil
+        bridge.isEnabled = !busy && session.bridgeOp != nil
+        breakButton.isEnabled = !busy && session.breakOp != nil
         split.isEnabled = !busy && session.splitIndex != nil
+        addPoint.isEnabled = !busy && session.pointToolsOn
         deletePoint.isEnabled = !busy && session.pointToolsOn
         movePoint.isEnabled = !busy && session.pointToolsOn
         if !session.pointToolsOn { pointModesOff() }
+        setOn(addPoint, addMode)
         setOn(deletePoint, deleteMode)
         setOn(movePoint, moveMode)
         undo.isEnabled = !busy && session.changed
@@ -211,6 +244,8 @@ final class RouteEditorView: UIView {
         reset.isEnabled = !busy
         if let splitting {
             modeNote.text = String(localized: "Saving splits this track in two at \(clock(splitting)). The new part gets the same type, name and description.")
+        } else if addMode {
+            modeNote.text = String(localized: "Tap the map to add a point between the two nearest points.")
         } else if deleteMode {
             modeNote.text = String(localized: "Tap a point on the map to delete it.")
         } else if moveMode {
@@ -225,15 +260,20 @@ final class RouteEditorView: UIView {
     /// The overlay alone, for each step of a drag: the held point at the finger.
     private func draw() {
         guard let session else { return }
-        let visible = session.visible
+        let stretched = session.stretched
+        let visible = stretched.points
         guard visible.count >= 2 else { return }
         let (lo, hi) = session.knobs(in: visible)
         let shown = dragging.map { held in visible.map { $0.t == held.t ? RoutePoint(lon: held.lon, lat: held.lat, t: $0.t) : $0 } } ?? visible
         // The split made, else the one Split would make while it's held.
         let splitIndex = session.splitAt.flatMap { t in visible.firstIndex { $0.t == t } }
             ?? (preview == .split ? session.splitIndex : nil)
-        let shownPreview: EditPreview = preview == .cut && session.cutOp != nil ? .cut : .chop
-        onDraw?(RouteEditDrawing.shape(shown, lo: lo, hi: hi, preview: shownPreview, split: splitIndex))
+        let shownPreview: EditPreview = switch preview {
+        case .bridge where session.bridgeOp != nil: .bridge
+        case .breakAt where session.breakOp != nil: .breakAt
+        default: .chop
+        }
+        onDraw?(RouteEditDrawing.shape(shown, starts: stretched.starts, lo: lo, hi: hi, preview: shownPreview, split: splitIndex))
     }
 
     /// A point's time of day, in the zone the track was recorded in.
@@ -241,8 +281,9 @@ final class RouteEditorView: UIView {
 
     /// What VoiceOver says of a knob at index.
     private func place(_ index: Int) -> String {
-        guard let visible = session?.visible, visible.indices.contains(index) else { return "" }
-        let distances = EditRouteOps.cumulativeDistances(visible)
+        guard let stretched = session?.stretched, stretched.points.indices.contains(index) else { return "" }
+        let visible = stretched.points
+        let distances = EditRouteOps.cumulativeDistances(visible, starts: stretched.starts)
         return "\(format.distance(distances[index])), \(clock(visible[index].t))"
     }
 
@@ -278,7 +319,7 @@ final class RouteEditorView: UIView {
         button.accessibilityTraits = on ? [.button, .selected] : .button
     }
 
-    /// The web previews Cut and Split while hovered; on a phone, while held.
+    /// The web previews Bridge, Break and Split while hovered; on a phone, while held.
     private func holdToPreview(_ button: UIButton, _ what: EditPreview) {
         button.addAction(UIAction { [weak self] _ in
             self?.preview = what

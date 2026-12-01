@@ -332,14 +332,14 @@ func (s *Server) handleDeleteTrack(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// routeMetricsQuery reads one track's already-simplified display trajectory back out
-// (ST_DumpPoints, same shape simplifyXY already produces at ingest — this just reads it
-// instead of simplifying fresh). The M ordinate is epoch seconds per §3.3, which is all a
-// per-vertex speed needs besides position.
+// routeMetricsQuery reads one track's already-simplified display trajectory back out, with
+// each vertex's stretch (the first of ST_DumpPoints' path). The M ordinate is epoch seconds
+// per §3.3, which is all a per-vertex speed needs besides position.
 const routeMetricsQuery = `
 SELECT array_agg(ST_X(pt.geom) ORDER BY pt.path),
        array_agg(ST_Y(pt.geom) ORDER BY pt.path),
-       array_agg(ST_M(pt.geom) ORDER BY pt.path)
+       array_agg(ST_M(pt.geom) ORDER BY pt.path),
+       array_agg(pt.path[1] ORDER BY pt.path)
 FROM tracks a
 CROSS JOIN LATERAL ST_DumpPoints(a.trajectory) AS pt
 WHERE a.id = $1 AND a.user_id = $2
@@ -358,6 +358,34 @@ type routeMetricsResponse struct {
 	TrackID string             `json:"track_id"`
 	Points  []routeMetricPoint `json:"points"`
 	Bands   []paceBand         `json:"bands"`
+	// Stretches is each stretch's first point's index, 0 first (ADR-0050).
+	Stretches []int `json:"stretches"`
+}
+
+// stretchStarts is the index of each run of equal parts' first element, 0 first: where each
+// stretch starts in a route's points. Empty for no points.
+func stretchStarts[T comparable](parts []T) []int {
+	starts := []int{}
+	for i := range parts {
+		if i == 0 || parts[i] != parts[i-1] {
+			starts = append(starts, i)
+		}
+	}
+	return starts
+}
+
+// stretchSpeeds is pointSpeeds within each stretch, starts as stretchStarts gives them: a
+// stretch's first point takes its second's speed, since the gap before it has none.
+func stretchSpeeds(lons, lats, ms []float64, starts []int) []float64 {
+	speed := make([]float64, 0, len(lons))
+	for i, start := range starts {
+		end := len(lons)
+		if i+1 < len(starts) {
+			end = starts[i+1]
+		}
+		speed = append(speed, pointSpeeds(lons[start:end], lats[start:end], ms[start:end])...)
+	}
+	return speed
 }
 
 // pointSpeeds is each point's speed from the one before it, in m/s: 0 across no time, and the
@@ -389,8 +417,9 @@ func (s *Server) handleTrackRouteMetrics(w http.ResponseWriter, r *http.Request)
 	}
 
 	var lons, lats, ms []float64
+	var parts []int32
 	err := s.pool.QueryRow(r.Context(), routeMetricsQuery, trackID, userIDFromContext(r.Context())).
-		Scan(&lons, &lats, &ms)
+		Scan(&lons, &lats, &ms, &parts)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			writeAPIError(w, "track not found", http.StatusNotFound)
@@ -404,14 +433,17 @@ func (s *Server) handleTrackRouteMetrics(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	speed := pointSpeeds(lons, lats, ms)
+	starts := stretchStarts(parts)
+	speed := stretchSpeeds(lons, lats, ms, starts)
 	points := make([]routeMetricPoint, len(lons))
 	for i := range points {
 		points[i] = routeMetricPoint{Lon: lons[i], Lat: lats[i], SpeedMps: speed[i], TimeS: int64(ms[i])}
 	}
 
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusOK, routeMetricsResponse{TrackID: trackID, Points: points, Bands: paceBands(speed)})
+	writeJSON(w, http.StatusOK, routeMetricsResponse{
+		TrackID: trackID, Points: points, Bands: paceBandsInStretches(speed, starts), Stretches: starts,
+	})
 }
 
 // removeUnreferencedRaw removes a deleted track's original once nothing else names it. Run

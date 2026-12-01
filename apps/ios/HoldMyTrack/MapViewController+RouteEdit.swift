@@ -124,10 +124,16 @@ extension MapViewController {
         }.min { $0.1 < $1.1 }?.0
     }
 
-    /// A tap while the Edit window is open: Delete point's, on the point under it.
+    /// A tap while the Edit window is open: Delete point's, on the point under it, or Add
+    /// point's, where it lands.
     func routeEditTapped(at point: CGPoint) {
-        guard let editor = editWindow?.routeEditor, editor.deleteMode, let t = routeEditPoint(at: point) else { return }
-        editor.dropPoint(t)
+        guard let editor = editWindow?.routeEditor else { return }
+        if editor.deleteMode, let t = routeEditPoint(at: point) {
+            editor.dropPoint(t)
+        } else if editor.addMode {
+            let at = mapView.convert(point, toCoordinateFrom: mapView)
+            editor.addPoint(lon: at.longitude, lat: at.latitude)
+        }
     }
 
     /// Move point's drag: a press on a point takes the gesture from the map, which stays put.

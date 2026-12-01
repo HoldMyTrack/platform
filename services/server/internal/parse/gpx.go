@@ -21,7 +21,8 @@ import (
 //   - Route points (<rtept>) are used only for a file with no track points at all.
 //   - Each <trkseg> (or <rte>) is kept whole, and segments are put in order of their first
 //     timestamp: a file listing the return leg before the outbound one would otherwise have
-//     its start in the middle, where no clip reaches.
+//     its start in the middle, where no clip reaches. Each segment after the first starts a
+//     stretch (Point.Break): GPX starts a new one where recording stopped.
 //   - A point whose lat or lon is missing or unreadable is skipped, not read as 0.
 func ParseGPX(r io.Reader) (Track, error) { return parseGPX(r, 0) }
 
@@ -162,7 +163,8 @@ func countPoints(segs [][]Point) int {
 }
 
 // inTimeOrder concatenates segments ordered by their first timestamp, each kept in its own
-// order. A segment with no timestamp at all goes last; ingest drops its points anyway.
+// order and each after the first starting a stretch. A segment with no timestamp at all goes
+// last; ingest drops its points anyway.
 func inTimeOrder(segs [][]Point) []Point {
 	first := func(seg []Point) time.Time {
 		for _, p := range seg {
@@ -186,6 +188,9 @@ func inTimeOrder(segs [][]Point) []Point {
 	})
 	var points []Point
 	for _, s := range segs {
+		if len(s) > 0 && len(points) > 0 {
+			s[0].Break = true
+		}
 		points = append(points, s...)
 	}
 	return points

@@ -158,7 +158,7 @@ func (d *dbTest) newTrack(owner account, a testTrack) string {
 	var id string
 	if err := d.pool.QueryRow(context.Background(), `
 		INSERT INTO tracks (user_id, source, track_type, distance_meters, moving_seconds, duration_seconds, started_at, trajectory, timezone)
-		VALUES ($1, 'upload', $2, $3, $4, $5, $6, ST_GeomFromText($7, 4326),
+		VALUES ($1, 'upload', $2, $3, $4, $5, $6, ST_Multi(ST_GeomFromText($7, 4326)),
 		        COALESCE(NULLIF($8, ''), (SELECT timezone FROM users WHERE id = $1))) RETURNING id
 	`, owner.id, a.trackType, a.distanceMeters, a.movingSeconds, a.durationSecs, a.startedAt, track, a.timezone).Scan(&id); err != nil {
 		d.t.Fatalf("create track: %v", err)

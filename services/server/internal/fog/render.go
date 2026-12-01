@@ -267,13 +267,19 @@ func RenderTrackMasks(ctx context.Context, pool *pgxpool.Pool, trackID string, p
 		return nil
 	}
 
+	// Each stretch is its own line, so the gap between two is never stroked.
+	stretches := parse.Stretches(points)
 	xs := make([]int32, len(tiles))
 	ys := make([]int32, len(tiles))
 	pngs := make([][]byte, len(tiles))
 	// Rendered side by side: a long track crosses hundreds of tiles.
 	if err := parallel.ForEach(ctx, len(tiles), renderParallelism, func(ctx context.Context, i int) error {
 		x, y := tiles[i][0], tiles[i][1]
-		b, err := encodeTilePNG(renderTrackMask(projectToTile(points, x, y, Zoom)...))
+		var lines [][]pixelPoint
+		for _, s := range stretches {
+			lines = append(lines, projectToTile(s, x, y, Zoom)...)
+		}
+		b, err := encodeTilePNG(renderTrackMask(lines...))
 		if err != nil {
 			return fmt.Errorf("track mask z%d/%d/%d: %w", Zoom, x, y, err)
 		}

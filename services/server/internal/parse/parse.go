@@ -15,12 +15,61 @@ import (
 )
 
 // Point is one raw sample. Elevation is a pointer, so a sample without one is told apart from
-// one at sea level.
+// one at sea level. Break marks the first point after a pause: it starts a stretch, and the
+// line from the point before it is a gap, never part of the route (ADR-0050). It means nothing
+// on a track's first point.
 type Point struct {
 	Lat       float64
 	Lon       float64
 	Elevation *float32
 	Time      time.Time
+	Break     bool
+}
+
+// Stretches cuts points at each Break into the stretches between pauses, in order, sharing
+// points' backing array.
+func Stretches(points []Point) [][]Point {
+	if len(points) == 0 {
+		return nil
+	}
+	var out [][]Point
+	start := 0
+	for i := 1; i < len(points); i++ {
+		if points[i].Break {
+			out = append(out, points[start:i])
+			start = i
+		}
+	}
+	return append(out, points[start:])
+}
+
+// HasLine reports whether any stretch of points holds two or more: whether there is a route
+// to draw.
+func HasLine(points []Point) bool {
+	for _, s := range Stretches(points) {
+		if len(s) >= 2 {
+			return true
+		}
+	}
+	return false
+}
+
+// Filter keeps the points keep returns true for, as keep may have changed them, and moves a
+// dropped point's Break onto the next point kept: deleting the first point after a pause
+// leaves the pause where it was.
+func Filter(points []Point, keep func(*Point) bool) []Point {
+	out := points[:0:0]
+	carry := false
+	for _, p := range points {
+		if !keep(&p) {
+			carry = carry || p.Break
+			continue
+		}
+		p.Break = p.Break || carry
+		carry = false
+		out = append(out, p)
+	}
+	return out
 }
 
 // Track is the parsed result, before privacy trimming or simplification (§4.1 steps 3, 5).
@@ -114,9 +163,13 @@ func (p *JSONPoint) UnmarshalJSON(b []byte) error {
 // sets them from its own Name/Description fields, captured before or during a recording, so
 // the resulting track carries them from the moment it's created rather than needing a
 // separate edit afterward.
+//
+// Stretches is where each stretch starts in Points (ADR-0050), the app's pauses: a recording's
+// own, or the health service's. Absent is one stretch; an index outside Points is ignored.
 type JSONTrack struct {
 	TrackType   string      `json:"track_type"`
 	Points      []JSONPoint `json:"points"`
+	Stretches   []int       `json:"stretches,omitempty"`
 	Name        string      `json:"name,omitempty"`
 	Description string      `json:"description,omitempty"`
 }
@@ -138,6 +191,11 @@ func (a JSONTrack) Track() Track {
 	points := make([]Point, len(a.Points))
 	for i, p := range a.Points {
 		points[i] = Point{Lat: p.Lat, Lon: p.Lon, Elevation: p.ElevationM, Time: p.Time}
+	}
+	for _, s := range a.Stretches {
+		if s > 0 && s < len(points) {
+			points[s].Break = true
+		}
 	}
 	trackType := a.TrackType
 	if trackType == "" {

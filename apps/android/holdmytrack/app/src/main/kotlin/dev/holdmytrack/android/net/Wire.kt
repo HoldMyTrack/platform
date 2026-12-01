@@ -246,6 +246,7 @@ internal data class RouteMetricsJson(
     @SerialName("track_id") val trackId: String,
     val points: List<RouteMetricPointJson>,
     val bands: List<PaceBandJson>,
+    val stretches: List<Int>,
 )
 
 /** A route edit both ways: what the editor opens with and what Apply sends. Times are Unix ms; a
@@ -254,13 +255,15 @@ internal data class RouteMetricsJson(
 internal data class RouteEditJson(
     val keep: List<Long>? = null,
     val remove: List<List<Long>>? = null,
+    @SerialName("break") val breaks: List<List<Long>>? = null,
     val drop: List<Long>? = null,
     val move: Map<String, List<Double>>? = null,
+    val add: Map<String, List<Double>>? = null,
 )
 
 /** [points] are `[lon, lat, t]`, t in Unix ms. */
 @Serializable
-internal data class RoutePointsJson(val points: List<List<Double>>, val edit: RouteEditJson?)
+internal data class RoutePointsJson(val points: List<List<Double>>, val stretches: List<Int>, val edit: RouteEditJson?)
 
 @Serializable
 internal data class RouteEditRequestJson(
@@ -330,6 +333,8 @@ internal data class SyncTrackJson(
     val name: String? = null,
     val description: String? = null,
     val points: List<SyncPointJson>,
+    /** Where each stretch starts in [points] (ADR-0050); null for one stretch. */
+    val stretches: List<Int>? = null,
 )
 
 @Serializable

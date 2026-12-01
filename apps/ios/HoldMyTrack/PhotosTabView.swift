@@ -148,7 +148,7 @@ final class PhotosTabView: UIView {
                 if metrics.points.isEmpty {
                     self.routeError = String(localized: "This track has no route to put photos on.")
                 } else {
-                    self.route = PhotoRoute(metrics.points.map { TimedPoint(lon: $0.lon, lat: $0.lat, t: $0.time) })
+                    self.route = PhotoRoute(metrics.points.map { TimedPoint(lon: $0.lon, lat: $0.lat, t: $0.time) }, starts: metrics.stretches)
                 }
             } catch {
                 self.routeError = (error as? APIError)?.serverMessage ?? String(localized: "The changes couldn't be saved.")

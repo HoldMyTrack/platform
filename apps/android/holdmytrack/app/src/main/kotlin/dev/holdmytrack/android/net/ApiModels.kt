@@ -205,12 +205,13 @@ data class TrackMetricPoint(
     val timeS: Long = 0,
 )
 
-/** What the selected track's pace bands are drawn from: its points, and the server's runs of
- *  them by band. */
+/** What the selected track's pace bands are drawn from: its points, the server's runs of
+ *  them by band, and where each stretch starts in them (ADR-0050). */
 data class RouteMetrics(
     val trackId: String,
     val points: List<TrackMetricPoint>,
     val bands: List<PaceBand> = emptyList(),
+    val stretches: List<Int> = listOf(0),
 )
 
 /** Points [start]..[end] (inclusive) all in [band], slowest 0; neighbouring runs share their
@@ -222,23 +223,27 @@ data class PaceBand(val band: Int, val start: Int, val end: Int)
 data class RoutePoint(val lon: Double, val lat: Double, val t: Long)
 
 /**
- * A route edit, as the server stores and replays it (`docs/IMPLEMENTATION.md` §4.7.7): a point
- * survives when it's inside [keep] (inclusive, null for no limit), outside every [remove]
- * range (inclusive), and not in [drop]; a survivor whose time is a key of [move] is drawn at
- * that lon/lat instead. All times are Unix ms.
+ * A route edit, as the server stores and replays it (`docs/IMPLEMENTATION.md` §4.7.7): [add]'s
+ * points join the recorded ones; a point then survives when it's inside [keep] (inclusive, null
+ * for no limit), outside every [remove] range (inclusive), strictly outside every [breaks]
+ * range, and not in [drop]; a survivor whose time is a key of [move] is drawn at that lon/lat
+ * instead. All times are Unix ms.
  */
 data class RouteEdit(
     val keep: Pair<Long, Long>? = null,
     val remove: List<Pair<Long, Long>> = emptyList(),
+    val breaks: List<Pair<Long, Long>> = emptyList(),
     val drop: List<Long> = emptyList(),
     val move: Map<Long, Pair<Double, Double>> = emptyMap(),
+    val add: Map<Long, Pair<Double, Double>> = emptyMap(),
 ) {
     val isEmpty: Boolean
-        get() = keep == null && remove.isEmpty() && drop.isEmpty() && move.isEmpty()
+        get() = keep == null && remove.isEmpty() && breaks.isEmpty() && drop.isEmpty() && move.isEmpty() && add.isEmpty()
 }
 
-/** A track's recorded points and the edit already applied to them, if any. */
-data class RoutePoints(val points: List<RoutePoint>, val edit: RouteEdit?)
+/** A track's recorded points, where each stretch starts in them (ADR-0050), and the edit
+ *  already applied to them, if any. */
+data class RoutePoints(val points: List<RoutePoint>, val stretches: List<Int>, val edit: RouteEdit?)
 
 /**
  * One photo on a track (`docs/SPEC.md` FR-15.3), always with a place on its track:

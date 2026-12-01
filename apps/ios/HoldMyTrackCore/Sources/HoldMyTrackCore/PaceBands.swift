@@ -30,15 +30,18 @@ public struct RouteMetrics: Equatable, Sendable {
     public let trackID: String
     public let points: [Point]
     public let bands: [Band]
+    /// Where each stretch starts in points (ADR-0050).
+    public let stretches: [Int]
 
-    public init(trackID: String, points: [Point], bands: [Band]) {
-        (self.trackID, self.points, self.bands) = (trackID, points, bands)
+    public init(trackID: String, points: [Point], bands: [Band], stretches: [Int] = [0]) {
+        (self.trackID, self.points, self.bands, self.stretches) = (trackID, points, bands, stretches)
     }
 
     init(_ json: RouteMetricsJSON) {
         trackID = json.trackID
         points = json.points.map { Point(lon: $0.lon, lat: $0.lat, time: Double($0.timeS)) }
         bands = json.bands.map { Band(band: $0.band, start: $0.start, end: $0.end) }
+        stretches = json.stretches
     }
 }
 
@@ -54,9 +57,10 @@ public enum PaceBands {
         return metrics
     }
 
-    /// The source's data: one line per run with its `band`, which the layer colors, and the whole
-    /// route in recording order marked `route`, which carries the direction arrows: on the runs
-    /// they'd bunch wherever the pace changes often. Nil metrics are no lines.
+    /// The source's data: one line per run with its `band`, which the layer colors, and the route
+    /// in recording order marked `route`, a line per stretch so none crosses a gap (ADR-0050),
+    /// which carries the direction arrows: on the runs they'd bunch wherever the pace changes
+    /// often. Nil metrics are no lines.
     public static func features(_ metrics: RouteMetrics?) -> JSONValue {
         var features: [JSONValue] = []
         if let metrics {
@@ -64,7 +68,9 @@ public enum PaceBands {
             for run in metrics.bands where run.start >= 0 && run.end < points.count && run.start < run.end {
                 features.append(feature(points[run.start...run.end], ["band": .number(Double(run.band))]))
             }
-            if points.count >= 2 { features.append(feature(points[...], ["route": .bool(true)])) }
+            for run in EditRouteOps.stretchRuns(metrics.stretches, from: 0, to: points.count - 1) where run.upperBound > run.lowerBound {
+                features.append(feature(points[run], ["route": .bool(true)]))
+            }
         }
         return .object(["type": .string("FeatureCollection"), "features": .array(features)])
     }

@@ -51,13 +51,14 @@ type syncTrackRequest struct {
 	ExternalID  string            `json:"external_id"`
 	TrackType   string            `json:"track_type"`
 	Points      []parse.JSONPoint `json:"points"`
+	Stretches   []int             `json:"stretches,omitempty"`
 	Name        string            `json:"name,omitempty"`
 	Description string            `json:"description,omitempty"`
 }
 
 // payload is the raw payload stored for the track.
 func (t syncTrackRequest) payload() parse.JSONTrack {
-	return parse.JSONTrack{TrackType: t.TrackType, Points: t.Points, Name: t.Name, Description: t.Description}
+	return parse.JSONTrack{TrackType: t.TrackType, Points: t.Points, Stretches: t.Stretches, Name: t.Name, Description: t.Description}
 }
 
 type syncTracksRequest struct {

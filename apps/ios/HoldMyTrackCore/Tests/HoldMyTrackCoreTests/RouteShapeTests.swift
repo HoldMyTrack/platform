@@ -12,10 +12,11 @@ struct RouteShapeTests {
         #expect(!cases.isEmpty)
         for c in cases {
             let speeds = c["input"]?["speeds"]?.array?.compactMap(\.number) ?? []
+            let starts = c["input"]?["stretches"]?.array?.compactMap(\.number).map { Int($0) } ?? [0]
             let expected = (c["expected"]?.array ?? []).map {
                 RouteMetrics.Band(band: Int($0["band"]!.number!), start: Int($0["start"]!.number!), end: Int($0["end"]!.number!))
             }
-            #expect(RouteBands.runs(speeds) == expected, "\(c["name"]?.string ?? "")")
+            #expect(RouteBands.runs(speeds, starts: starts) == expected, "\(c["name"]?.string ?? "")")
         }
     }
 

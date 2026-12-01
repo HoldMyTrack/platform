@@ -1,0 +1,16 @@
+{
+  "rule": "pauseStretches",
+  "clients": ["android", "ios"],
+  "description": "Where each stretch starts (indices, 0 first, ascending) in a health service's route, from its points' times (epoch ms, never falling) and its pauses ([start, end], epoch ms, in any order): the first point after a pause's start and the first at or after its end each start one, so points recorded during a pause are a stretch of their own, joined to neither side (ADR-0050).",
+  "cases": [
+    { "name": "no pauses, one stretch", "input": { "times": [0, 1000, 2000, 10000, 11000, 12000], "pauses": [] }, "expected": [0] },
+    { "name": "the first point after a pause starts a stretch", "input": { "times": [0, 1000, 2000, 10000, 11000, 12000], "pauses": [[2500, 9000]] }, "expected": [0, 3] },
+    { "name": "a point at the pause's end is after it", "input": { "times": [0, 1000, 2000, 10000, 11000, 12000], "pauses": [[2500, 10000]] }, "expected": [0, 3] },
+    { "name": "points inside a pause are a stretch of their own", "input": { "times": [0, 1000, 2000, 10000, 11000, 12000], "pauses": [[1500, 10500]] }, "expected": [0, 2, 4] },
+    { "name": "a pause before the first point or after the last changes nothing", "input": { "times": [0, 1000, 2000, 10000, 11000, 12000], "pauses": [[-5000, -1000], [13000, 14000]] }, "expected": [0] },
+    { "name": "a pause over the first point leaves the first point first", "input": { "times": [0, 1000, 2000, 10000, 11000, 12000], "pauses": [[-1000, 500]] }, "expected": [0, 1] },
+    { "name": "pauses in any order", "input": { "times": [0, 1000, 2000, 10000, 11000, 12000], "pauses": [[10500, 11500], [2500, 9000]] }, "expected": [0, 3, 4, 5] },
+    { "name": "overlapping pauses", "input": { "times": [0, 1000, 2000, 10000, 11000, 12000], "pauses": [[2500, 9000], [2600, 9500]] }, "expected": [0, 3] },
+    { "name": "no points", "input": { "times": [], "pauses": [[0, 1000]] }, "expected": [0] }
+  ]
+}

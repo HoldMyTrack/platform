@@ -85,7 +85,7 @@ func (d *dbTest) copiedTrack(id string) copied {
 	d.t.Helper()
 	var c copied
 	if err := d.pool.QueryRow(context.Background(), `
-		SELECT id, COALESCE(name, ''), COALESCE(origin_id::text, ''), ST_X(ST_StartPoint(trajectory)), ST_X(ST_EndPoint(trajectory))
+		SELECT id, COALESCE(name, ''), COALESCE(origin_id::text, ''), ST_X(ST_StartPoint(ST_GeometryN(trajectory, 1))), ST_X(ST_EndPoint(ST_GeometryN(trajectory, ST_NumGeometries(trajectory))))
 		FROM tracks WHERE id = $1`, id).Scan(&c.id, &c.name, &c.origin, &c.startLon, &c.endLon); err != nil {
 		d.t.Fatal(err)
 	}

@@ -19,6 +19,13 @@ type paceBand struct {
 // fast it was covered and neighbouring runs share their boundary point. Android runs the same cases
 // (testdata/pace-bands.json) for the Sync tab's candidates, which aren't on the server.
 func paceBands(speeds []float64) []paceBand {
+	return paceBandsInStretches(speeds, []int{0})
+}
+
+// paceBandsInStretches is paceBands over a route of several stretches, starts holding each
+// one's first index: the bins span the whole route, and no run crosses from one stretch to the
+// next, since the gap between them is no part of the route (ADR-0050).
+func paceBandsInStretches(speeds []float64, starts []int) []paceBand {
 	bands := []paceBand{}
 	if len(speeds) < 2 {
 		return bands
@@ -26,6 +33,24 @@ func paceBands(speeds []float64) []paceBand {
 	lo, hi := speeds[0], speeds[0]
 	for _, v := range speeds {
 		lo, hi = math.Min(lo, v), math.Max(hi, v)
+	}
+	for i, start := range starts {
+		end := len(speeds)
+		if i+1 < len(starts) {
+			end = starts[i+1]
+		}
+		for _, b := range bandRuns(speeds[start:end], lo, hi) {
+			bands = append(bands, paceBand{b.Band, b.Start + start, b.End + start})
+		}
+	}
+	return bands
+}
+
+// bandRuns is paceBands' runs over speeds, binned between lo and hi.
+func bandRuns(speeds []float64, lo, hi float64) []paceBand {
+	bands := []paceBand{}
+	if len(speeds) < 2 {
+		return bands
 	}
 	span := hi - lo
 	if span == 0 {

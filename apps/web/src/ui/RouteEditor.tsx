@@ -6,13 +6,29 @@ import {
   clearRouteDragAfterRedraw,
   clearRouteEdit,
   ensureRouteEditLayer,
+  onRouteEditMapClick,
   onRouteEditPointClick,
   onRouteEditPointDrag,
   setRouteDragData,
   setRouteEditData,
   type EditPreview,
 } from '../map/routeEdit.ts';
-import { applyEdit, chopOp, cumulativeDistances, cutOp, dragPreview, foldEdit, isEmptyEdit, moveOp, splitIndex, splitPoint, type EditOp } from './editRouteOps.ts';
+import {
+  addOp,
+  applyEditStretched,
+  breakOp,
+  bridgeOp,
+  chopOp,
+  cumulativeDistances,
+  dragPreview,
+  foldEdit,
+  hasLine,
+  isEmptyEdit,
+  moveOp,
+  splitIndex,
+  splitPoint,
+  type EditOp,
+} from './editRouteOps.ts';
 import { distanceValue, formatClockTime, unitLabel } from './format.ts';
 import { useUnitSystem } from './units.ts';
 import { t, tn } from '../i18n/index.ts';
@@ -26,8 +42,10 @@ import { t, tn } from '../i18n/index.ts';
  * The session is `base` (the edit the track already had) plus a stack of ops (editRouteOps.ts).
  * Everything drawn is a replay of that stack over the original points: Undo pops one op,
  * Cancel throws the stack away, Save folds it into one edit and sends it. The knobs are a live
- * preview only — nothing is committed until Chop, Cut, a Delete point click or a Move point
- * drop pushes an op, and every op resets the knobs to the new track's ends.
+ * preview only — nothing is committed until a tool pushes an op, and every op resets the knobs
+ * to the new track's ends. The range tools (Chop, Bridge, Break) act between the knobs; the
+ * point tools act at one knob (Split) or a point on the map (Add, Move and Delete point).
+ * A route is one or more stretches (ADR-0050), each drawn and measured on its own.
  *
  * Split (§4.7.8) is an op like the others, so Undo takes it back, but it isn't part of the
  * edit: it's reported beside it and Save sends both in one request. Once the session holds a
@@ -35,7 +53,7 @@ import { t, tn } from '../i18n/index.ts';
  * them to both pieces alike.
  *
  * Stays mounted while the Route tab is showing, so switching tabs loses nothing; `active`
- * is false then, which turns off Delete point and Move point (a map click or drag there would
+ * is false then, which turns off the map's point tools (a map click or drag there would
  * otherwise change a point the user can't see being edited) and Cmd/Ctrl+Z (which belongs to
  * the text fields).
  */
@@ -54,6 +72,8 @@ interface RouteEditorProps {
 
 interface Session {
   points: RoutePoint[];
+  /** Where each stretch starts in `points`. */
+  starts: number[];
   base: RouteEdit | null;
 }
 
@@ -66,8 +86,8 @@ interface Knobs {
 
 const ENDS: Knobs = { lo: null, hi: null };
 
-/** Which map gesture edits points: a click deletes one, or a drag moves one. */
-type PointMode = 'delete' | 'move' | null;
+/** Which map gesture edits points: a click adds or deletes one, or a drag moves one. */
+type PointMode = 'add' | 'delete' | 'move' | null;
 
 /** A Move point drag in progress: the point at `t` drawn under the pointer. */
 interface Dragging {
@@ -89,7 +109,7 @@ export function RouteEditor({ map, track, active, busy, onChange }: RouteEditorP
   useEffect(() => {
     const controller = new AbortController();
     getTrackRoutePoints(track.id, controller.signal)
-      .then((res) => setSession({ points: res.points, base: res.edit }))
+      .then((res) => setSession({ points: res.points, starts: res.stretches, base: res.edit }))
       .catch((err: unknown) => {
         if (!controller.signal.aborted) setLoadError(err instanceof Error ? err.message : String(err));
       });
@@ -97,8 +117,13 @@ export function RouteEditor({ map, track, active, busy, onChange }: RouteEditorP
   }, [track.id]);
 
   const edit = useMemo(() => (session ? foldEdit(session.base, ops) : {}), [session, ops]);
-  const visible = useMemo(() => (session ? applyEdit(session.points, edit) : []), [session, edit]);
-  const distances = useMemo(() => cumulativeDistances(visible), [visible]);
+  const stretched = useMemo(
+    () => (session ? applyEditStretched(session.points, session.starts, edit) : { points: [], starts: [0] }),
+    [session, edit],
+  );
+  const visible = stretched.points;
+  const starts = stretched.starts;
+  const distances = useMemo(() => cumulativeDistances(visible, starts), [visible, starts]);
   const last = visible.length - 1;
 
   const splitAt = useMemo(() => splitPoint(ops), [ops]);
@@ -123,7 +148,8 @@ export function RouteEditor({ map, track, active, busy, onChange }: RouteEditorP
 
   const splitting = splitAt !== null;
   const chop = splitting ? null : chopOp(visible, lo, hi);
-  const cut = splitting ? null : cutOp(visible, lo, hi);
+  const bridge = splitting ? null : bridgeOp(visible, lo, hi);
+  const brk = splitting ? null : breakOp(visible, starts, lo, hi);
   const splitCandidate = splitting ? null : splitIndex(visible, lo, hi);
   const canReset = session !== null && !isEmptyEdit(edit) && !splitting;
   // What's drawn split: the split made, else the one Split would make while it's previewed.
@@ -159,14 +185,14 @@ export function RouteEditor({ map, track, active, busy, onChange }: RouteEditorP
   useEffect(() => {
     const draw = () => {
       ensureRouteEditLayer(map, beneathBasemapLabels(map));
-      if (visible.length > 0) setRouteEditData(map, visible, lo, hi, preview, splitShown !== null && splitShown >= 0 ? splitShown : null);
+      if (visible.length > 0) setRouteEditData(map, visible, starts, lo, hi, preview, splitShown !== null && splitShown >= 0 ? splitShown : null);
     };
     draw();
     map.on('styledata', draw);
     return () => {
       map.off('styledata', draw);
     };
-  }, [map, visible, lo, hi, preview, splitShown]);
+  }, [map, visible, starts, lo, hi, preview, splitShown]);
   // A point being dragged is drawn where the pointer is, with the line to its neighbours, from
   // the drag's own small source: the whole track is redrawn once, when it's let go. Its index is
   // found once per drag, not on every pointer move.
@@ -177,14 +203,14 @@ export function RouteEditor({ map, track, active, busy, onChange }: RouteEditorP
     if (!dragging) return;
     pendingDragClear.current?.();
     pendingDragClear.current = null;
-    const draw = () => setRouteDragData(map, dragPreview(visible, dragIndex, dragging.lon, dragging.lat), [dragging.lon, dragging.lat]);
+    const draw = () => setRouteDragData(map, dragPreview(visible, starts, dragIndex, dragging.lon, dragging.lat), [dragging.lon, dragging.lat]);
     draw();
     // A theme swap mid-drag re-adds the drag's source empty (ensureTrackEditLayer, above).
     map.on('styledata', draw);
     return () => {
       map.off('styledata', draw);
     };
-  }, [map, visible, dragIndex, dragging]);
+  }, [map, visible, starts, dragIndex, dragging]);
   useEffect(
     () => () => {
       pendingDragClear.current?.();
@@ -193,14 +219,20 @@ export function RouteEditor({ map, track, active, busy, onChange }: RouteEditorP
     [map],
   );
 
-  // Delete point mode: a click on a point drops it. Never below two points — a track needs
-  // two to stay a track.
+  // Delete point mode: a click on a point drops it, unless that leaves no stretch of two
+  // points — a track needs a line to stay a track.
   useEffect(() => {
     if (pointMode !== 'delete' || busy) return;
     return onRouteEditPointClick(map, (t) => {
-      if (visible.length > 2) push({ kind: 'drop', t });
+      if (hasLine(applyEditStretched(visible, starts, { drop: [t] }))) push({ kind: 'drop', t });
     });
-  }, [map, pointMode, busy, visible.length, push]);
+  }, [map, pointMode, busy, visible, starts, push]);
+
+  // Add point mode: a click on the map adds a point there, between the nearest segment's ends.
+  useEffect(() => {
+    if (pointMode !== 'add' || busy) return;
+    return onRouteEditMapClick(map, (lon, lat) => push(addOp(visible, starts, lon, lat)));
+  }, [map, pointMode, busy, visible, starts, push]);
 
   // Move point mode: a point pressed follows the pointer and is committed where it's let go.
   // Its deps stay fixed through a drag, since re-attaching abandons one in progress.
@@ -277,7 +309,8 @@ export function RouteEditor({ map, track, active, busy, onChange }: RouteEditorP
         </div>
       </div>
 
-      <div className="edit-route__row">
+      <div className="edit-route__group" role="group" aria-label={t('edit_route.tools_range')}>
+        <span className="edit-route__group-label">{t('edit_route.tools_range')}</span>
         <button
           type="button"
           className="edit-route__btn"
@@ -292,25 +325,35 @@ export function RouteEditor({ map, track, active, busy, onChange }: RouteEditorP
         >
           {t('edit_route.chop')}
         </button>
-        <button
-          type="button"
-          className="edit-route__btn"
-          disabled={!cut || busy}
-          onClick={() => {
-            push(cut);
-            setKnobs(ENDS);
-            // The pointer is still over this (now disabled) button, and a disabled button
-            // may never see its mouseleave — don't leave a Cut preview up over the ends.
-            setPreview('chop');
-          }}
-          onMouseEnter={() => setPreview('cut')}
-          onMouseLeave={() => setPreview('chop')}
-          onFocus={() => setPreview('cut')}
-          onBlur={() => setPreview('chop')}
-          title={t('edit_route.cut_title')}
-        >
-          {t('edit_route.cut')}
-        </button>
+        {(['bridge', 'break'] as const).map((tool) => {
+          const op = tool === 'bridge' ? bridge : brk;
+          return (
+            <button
+              key={tool}
+              type="button"
+              className="edit-route__btn"
+              disabled={!op || busy}
+              onClick={() => {
+                push(op);
+                setKnobs(ENDS);
+                // The pointer is still over this (now disabled) button, and a disabled button
+                // may never see its mouseleave — don't leave its preview up over the ends.
+                setPreview('chop');
+              }}
+              onMouseEnter={() => setPreview(tool)}
+              onMouseLeave={() => setPreview('chop')}
+              onFocus={() => setPreview(tool)}
+              onBlur={() => setPreview('chop')}
+              title={t(`edit_route.${tool}_title`)}
+            >
+              {t(`edit_route.${tool}`)}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="edit-route__group" role="group" aria-label={t('edit_route.tools_point')}>
+        <span className="edit-route__group-label">{t('edit_route.tools_point')}</span>
         <button
           type="button"
           className="edit-route__btn"
@@ -328,26 +371,22 @@ export function RouteEditor({ map, track, active, busy, onChange }: RouteEditorP
         >
           {t('edit_route.split')}
         </button>
-        <button
-          type="button"
-          className="edit-route__btn"
-          aria-pressed={pointMode === 'move'}
-          disabled={busy || splitting}
-          onClick={() => setPointMode((mode) => (mode === 'move' ? null : 'move'))}
-          title={t('edit_route.move_point_title')}
-        >
-          {t('edit_route.move_point')}
-        </button>
-        <button
-          type="button"
-          className="edit-route__btn"
-          aria-pressed={pointMode === 'delete'}
-          disabled={busy || splitting}
-          onClick={() => setPointMode((mode) => (mode === 'delete' ? null : 'delete'))}
-          title={t('edit_route.delete_point_title')}
-        >
-          {t('edit_route.delete_point')}
-        </button>
+        {(['add', 'move', 'delete'] as const).map((mode) => (
+          <button
+            key={mode}
+            type="button"
+            className="edit-route__btn"
+            aria-pressed={pointMode === mode}
+            disabled={busy || splitting}
+            onClick={() => setPointMode((current) => (current === mode ? null : mode))}
+            title={t(`edit_route.${mode}_point_title`)}
+          >
+            {t(`edit_route.${mode}_point`)}
+          </button>
+        ))}
+      </div>
+
+      <div className="edit-route__row">
         <span className="edit-route__spacer" aria-hidden="true" />
         <button type="button" className="edit-route__btn" disabled={ops.length === 0 || busy} onClick={undo} title={t('edit_route.undo_title')}>
           {t('edit_route.undo')}
@@ -372,8 +411,7 @@ export function RouteEditor({ map, track, active, busy, onChange }: RouteEditorP
           {t('edit_route.split_note', { time: formatClockTime(splitAt, track.timezone) })}
         </p>
       )}
-      {pointMode === 'delete' && <p className="edit-route__note">{t('edit_route.delete_point_note')}</p>}
-      {pointMode === 'move' && <p className="edit-route__note">{t('edit_route.move_point_note')}</p>}
+      {pointMode && <p className="edit-route__note">{t(`edit_route.${pointMode}_point_note`)}</p>}
     </>
   );
 }

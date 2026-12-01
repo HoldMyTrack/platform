@@ -3,18 +3,43 @@ import Foundation
 /// Whether a recording runs: idle, recording, or paused.
 public enum RecordingState: String, Codable, Sendable { case idle, recording, paused }
 
-/// One fix of a recording: where, how high if known, and when.
+/// One fix of a recording: where, how high if known, and when. startsStretch marks the first
+/// after a pause: the line from the fix before it is a gap, no part of the route (ADR-0050).
 public struct RecordedPoint: Codable, Equatable, Sendable {
     public let lat: Double
     public let lon: Double
     public let ele: Double?
     public let time: Date
+    public var startsStretch = false
 
-    public init(lat: Double, lon: Double, ele: Double?, time: Date) {
+    public init(lat: Double, lon: Double, ele: Double?, time: Date, startsStretch: Bool = false) {
         self.lat = lat
         self.lon = lon
         self.ele = ele
         self.time = time
+        self.startsStretch = startsStretch
+    }
+
+    enum CodingKeys: String, CodingKey { case lat, lon, ele, time, startsStretch }
+
+    /// A point kept before stretches has no startsStretch, and starts none.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        lat = try c.decode(Double.self, forKey: .lat)
+        lon = try c.decode(Double.self, forKey: .lon)
+        ele = try c.decodeIfPresent(Double.self, forKey: .ele)
+        time = try c.decode(Date.self, forKey: .time)
+        startsStretch = try c.decodeIfPresent(Bool.self, forKey: .startsStretch) ?? false
+    }
+
+    /// startsStretch only when set, so a journal line stays as short as before for most fixes.
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(lat, forKey: .lat)
+        try c.encode(lon, forKey: .lon)
+        try c.encodeIfPresent(ele, forKey: .ele)
+        try c.encode(time, forKey: .time)
+        if startsStretch { try c.encode(true, forKey: .startsStretch) }
     }
 }
 
@@ -129,13 +154,17 @@ public struct Recording: Equatable, Sendable {
     }
 
     /// Keeps point if accepts says so and it's minimumStep on, adding its step from the fix before; true when kept.
+    /// The first kept after a pause, or after a restore, starts a stretch.
     @discardableResult
     public mutating func add(_ point: RecordedPoint, accuracy: Double) -> Bool {
         guard accepts(accuracy: accuracy, at: point.time) else { return false }
+        var point = point
         if let last {
             let step = Self.distance(last, point)
             guard step >= Self.minimumStep else { return false }
             meters += step
+        } else {
+            point.startsStretch = !points.isEmpty
         }
         last = point
         points.append(point)
@@ -210,6 +239,9 @@ public struct RecordedTrack: Codable, Equatable, Sendable {
     public let pointCount: Int
 
     public var isRecording: Bool { source == RecordingSync.source }
+
+    /// Where each stretch starts in points: 0, and each first fix after a pause.
+    public var stretches: [Int] { Stretches.starts(points) }
 
     public init(id: String, startedAt: Date, endedAt: Date, movingSeconds: TimeInterval, meters: Double, type: String, points: [RecordedPoint],
                 name: String? = nil, description: String? = nil, sent: Bool = false, pointCount: Int? = nil, source: String = RecordingSync.source) {

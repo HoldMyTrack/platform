@@ -31,29 +31,37 @@ public enum EditAvailability {
 }
 
 /// What the editor's overlay previews: what's outside the knobs going (Chop, the default), what's
-/// between them (Cut, while its button is held), or the track in two at a knob (Split, held).
-public enum EditPreview: Equatable, Sendable { case chop, cut, split }
+/// between them (Bridge or Break, while its button is held), or the track in two at a knob
+/// (Split, held).
+public enum EditPreview: Equatable, Sendable { case chop, bridge, breakAt, split }
 
 /// One Edit route session (root docs/SPEC.md FR-5.7, FR-5.9), Android's TrackEditor less its
 /// views: the recorded points, the edit saved on them, the steps taken since, and the two knobs.
 /// The knobs are held as the times of the points they sit on, not as indices, so a deleted point
 /// elsewhere never moves them; nil is "at that end". Split is a step, so Undo takes it back, but
 /// it isn't part of the edit: Save sends splitAt beside it. One split a session; once it's made
-/// the other tools wait for Undo, since the edit applies to both parts.
+/// the other tools wait for Undo, since the edit applies to both parts. A route is one or more
+/// stretches (ADR-0050), each drawn and measured on its own.
 public struct RouteEditSession: Equatable, Sendable {
     public let points: [RoutePoint]
+    /// Where each stretch starts in points.
+    public let starts: [Int]
     public let base: RouteEdit?
     public private(set) var ops: [EditOp] = []
     public private(set) var knobLo: Int?
     public private(set) var knobHi: Int?
 
-    public init(points: [RoutePoint], base: RouteEdit?) {
+    public init(points: [RoutePoint], starts: [Int] = [0], base: RouteEdit?) {
         self.points = points
+        self.starts = starts
         self.base = base
     }
 
+    /// The points as the session's edit leaves them, with where each stretch starts in them.
+    public var stretched: Stretched { EditRouteOps.applyStretched(points, starts: starts, EditRouteOps.fold(base, ops)) }
+
     /// The points as the session's edit leaves them.
-    public var visible: [RoutePoint] { EditRouteOps.apply(points, EditRouteOps.fold(base, ops)) }
+    public var visible: [RoutePoint] { stretched.points }
 
     /// Whether the session changed anything: what Save sends, and the tab's dot.
     public var changed: Bool { !ops.isEmpty }
@@ -89,8 +97,9 @@ public struct RouteEditSession: Equatable, Sendable {
         knobHi = h == visible.count - 1 ? nil : visible[h].t
     }
 
-    public var chopOp: EditOp? { tool { EditRouteOps.chop($0, lo: $1, hi: $2) } }
-    public var cutOp: EditOp? { tool { EditRouteOps.cut($0, lo: $1, hi: $2) } }
+    public var chopOp: EditOp? { tool { EditRouteOps.chop($0.points, lo: $1, hi: $2) } }
+    public var bridgeOp: EditOp? { tool { EditRouteOps.bridge($0.points, lo: $1, hi: $2) } }
+    public var breakOp: EditOp? { tool { EditRouteOps.breakAt($0.points, starts: $0.starts, lo: $1, hi: $2) } }
 
     /// The index Split would split visible at, or nil.
     public var splitIndex: Int? {
@@ -100,28 +109,39 @@ public struct RouteEditSession: Equatable, Sendable {
         return EditRouteOps.splitIndex(visible, lo: lo, hi: hi)
     }
 
-    /// Delete point and Move point wait while a split is made.
+    /// Add point, Delete point and Move point wait while a split is made.
     public var pointToolsOn: Bool { splitAt == nil }
 
-    private func tool(_ make: ([RoutePoint], Int, Int) -> EditOp?) -> EditOp? {
+    private func tool(_ make: (Stretched, Int, Int) -> EditOp?) -> EditOp? {
         guard splitAt == nil else { return nil }
-        let visible = visible
-        let (lo, hi) = knobs(in: visible)
-        return make(visible, lo, hi)
+        let stretched = stretched
+        let (lo, hi) = knobs(in: stretched.points)
+        return make(stretched, lo, hi)
     }
 
     public mutating func chop() { push(chopOp) }
-    public mutating func cut() { push(cutOp) }
+    public mutating func bridge() { push(bridgeOp) }
+    public mutating func breakAt() { push(breakOp) }
 
     public mutating func split() {
         guard let at = splitIndex else { return }
         push(.split(t: visible[at].t))
     }
 
-    /// Delete point on the point at t; a track keeps at least two.
+    /// Delete point on the point at t; a track keeps a stretch of two.
     public mutating func drop(_ t: Int) {
-        guard pointToolsOn, visible.count > 2 else { return }
+        let stretched = stretched
+        guard pointToolsOn,
+              EditRouteOps.hasLine(EditRouteOps.applyStretched(stretched.points, starts: stretched.starts, RouteEdit(drop: [t])))
+        else { return }
         push(.drop(t: t))
+    }
+
+    /// Add point tapped at lon and lat: a point there, on the nearest line.
+    public mutating func add(lon: Double, lat: Double) {
+        guard pointToolsOn else { return }
+        let stretched = stretched
+        push(EditRouteOps.add(stretched.points, starts: stretched.starts, lon: lon, lat: lat))
     }
 
     /// Move point let go: the point at t at lon and lat.
@@ -171,36 +191,42 @@ public enum RouteEditDrawing {
         }
     }
 
-    /// visible with the knobs at lo and hi: the stretch between them kept and both sides dashed;
-    /// with cut, that stretch dashed and a straight kept line joining the knobs; with split, the
-    /// track in its two parts, the second its own color, and the one knob between them.
-    public static func shape(_ visible: [RoutePoint], lo: Int, hi: Int, preview: EditPreview, split: Int?) -> Shape {
+    /// visible, its stretches starting at starts and no line crossing from one to the next
+    /// (ADR-0050), with the knobs at lo and hi: the part between them kept and both sides dashed;
+    /// with bridge or breakAt, that part dashed, and for bridge a straight kept line joining the
+    /// knobs unless a gap already lies between them; with split, the track in its two parts, the
+    /// second its own color, and the one knob between them.
+    public static func shape(_ visible: [RoutePoint], starts: [Int] = [0], lo: Int, hi: Int, preview: EditPreview, split: Int?) -> Shape {
         var shape = Shape()
         let last = visible.count - 1
         guard last >= 1 else { return shape }
         func line(_ role: String, _ part: ArraySlice<RoutePoint>) {
             if part.count >= 2 { shape.lines.append((role, Array(part))) }
         }
+        // Points from...to, a line per stretch.
+        func lines(_ role: String, _ from: Int, _ to: Int) {
+            for run in EditRouteOps.stretchRuns(starts, from: from, to: to) { line(role, visible[run]) }
+        }
         if let split {
-            line("kept", visible[0...split])
-            line("second", visible[split...last])
+            lines("kept", 0, split)
+            lines("second", split, last)
             shape.points = visible.enumerated().map { i, p in Point(point: p, removed: false, second: i > split) }
             shape.knobs = [visible[split]]
             return shape
         }
-        let cutting = preview == .cut && hi - lo >= 2
-        if cutting {
-            line("kept", visible[0...lo])
-            line("kept", [visible[lo], visible[hi]][...])
-            line("kept", visible[hi...last])
-            line("preview", visible[lo...hi])
+        let between = (preview == .bridge && hi - lo >= 2) || (preview == .breakAt && hi > lo)
+        if between {
+            lines("kept", 0, lo)
+            if preview == .bridge && !starts.contains(where: { $0 > lo && $0 <= hi }) { line("kept", [visible[lo], visible[hi]][...]) }
+            lines("kept", hi, last)
+            lines("preview", lo, hi)
         } else {
-            line("preview", visible[0...lo])
-            line("kept", visible[lo...hi])
-            line("preview", visible[hi...last])
+            lines("preview", 0, lo)
+            lines("kept", lo, hi)
+            lines("preview", hi, last)
         }
         shape.points = visible.enumerated().map { i, p in
-            Point(point: p, removed: cutting ? (i > lo && i < hi) : (i < lo || i > hi))
+            Point(point: p, removed: between ? (i > lo && i < hi) : (i < lo || i > hi))
         }
         shape.knobs = lo == hi ? [visible[lo]] : [visible[lo], visible[hi]]
         return shape
@@ -220,28 +246,41 @@ extension RouteEdit {
         self.init(
             keep: json.keep.flatMap { $0.count == 2 ? TimeSpan($0[0], $0[1]) : nil },
             remove: (json.remove ?? []).compactMap { $0.count == 2 ? TimeSpan($0[0], $0[1]) : nil },
+            breaks: (json.breaks ?? []).compactMap { $0.count == 2 ? TimeSpan($0[0], $0[1]) : nil },
             drop: json.drop ?? [],
-            move: Dictionary((json.move ?? [:]).compactMap { k, v in Int(k).map { ($0, v) } }, uniquingKeysWith: { a, _ in a })
+            move: Self.byTime(json.move),
+            add: Self.byTime(json.add)
         )
+    }
+
+    /// Positions keyed by a time as JSON carries it, a string.
+    private static func byTime(_ json: [String: [Double]]?) -> [Int: [Double]] {
+        Dictionary((json ?? [:]).compactMap { k, v in Int(k).map { ($0, v) } }, uniquingKeysWith: { a, _ in a })
+    }
+
+    private static func byTimeJSON(_ positions: [Int: [Double]]) -> [String: [Double]]? {
+        positions.isEmpty ? nil : Dictionary(positions.map { (String($0.key), $0.value) }, uniquingKeysWith: { a, _ in a })
     }
 
     var json: RouteEditJSON {
         RouteEditJSON(
             keep: keep.map { [$0.from, $0.to] },
             remove: remove.isEmpty ? nil : remove.map { [$0.from, $0.to] },
+            breaks: breaks.isEmpty ? nil : breaks.map { [$0.from, $0.to] },
             drop: drop.isEmpty ? nil : drop,
-            move: move.isEmpty ? nil : Dictionary(move.map { (String($0.key), $0.value) }, uniquingKeysWith: { a, _ in a })
+            move: Self.byTimeJSON(move),
+            add: Self.byTimeJSON(add)
         )
     }
 }
 
 extension APIClient {
     /// `GET /v2/tracks/{id}/route-points`: every point the track was processed from,
-    /// clipped by Private locations, and the edit saved on them.
-    public func trackPoints(_ id: String) async throws -> (points: [RoutePoint], edit: RouteEdit?) {
+    /// clipped by Private locations, where each stretch starts in them, and the edit saved on them.
+    public func trackPoints(_ id: String) async throws -> (points: [RoutePoint], starts: [Int], edit: RouteEdit?) {
         let json: RoutePointsJSON = try decode(try await send("GET", "v2/tracks/\(id)/route-points"))
         let points = json.points.compactMap { p in p.count >= 3 ? RoutePoint(lon: p[0], lat: p[1], t: Int(p[2])) : nil }
-        return (points, json.edit.map(RouteEdit.init))
+        return (points, json.stretches, json.edit.map(RouteEdit.init))
     }
 
     /// `POST /v2/tracks/{id}/route-edit`: the whole new edit (nil resets the track), and the

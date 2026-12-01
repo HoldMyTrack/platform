@@ -18,9 +18,11 @@ import (
 // the other, so it can both show the current track and offer to reset it.
 //
 // Points are [lon, lat, t] with t in unix milliseconds, the unit RouteEdit addresses points by.
+// Stretches is each stretch's first point's index, 0 first (ADR-0050).
 type routePointsResponse struct {
-	Points [][3]float64      `json:"points"`
-	Edit   *ingest.RouteEdit `json:"edit"`
+	Points    [][3]float64      `json:"points"`
+	Stretches []int             `json:"stretches"`
+	Edit      *ingest.RouteEdit `json:"edit"`
 }
 
 // handleTrackRoutePoints serves `GET /v2/tracks/{id}/route-points`. The points come
@@ -83,8 +85,11 @@ func (s *Server) handleTrackRoutePoints(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	resp := routePointsResponse{Points: make([][3]float64, len(points))}
+	resp := routePointsResponse{Points: make([][3]float64, len(points)), Stretches: []int{0}}
 	for i, p := range points {
+		if i > 0 && p.Break {
+			resp.Stretches = append(resp.Stretches, i)
+		}
 		// 1e-6° is ~0.1 m — far finer than GPS, and it roughly halves the response size.
 		resp.Points[i] = [3]float64{math.Round(p.Lon*1e6) / 1e6, math.Round(p.Lat*1e6) / 1e6, float64(p.Time.UnixMilli())}
 	}
@@ -115,8 +120,9 @@ type routeEditRequest struct {
 // which the client asks about and resends with allow_hidden.
 const splitHidesPartCode = "split_hides_part"
 
-// maxRouteEditEntries bounds the spec's size — Delete point adds one timestamp per click and
-// Move point one per point dragged, so this is far past any real editing session while still rejecting an absurd payload.
+// maxRouteEditEntries bounds the spec's size — Delete point adds one timestamp per click, and
+// Move point and Add point one per point, so this is far past any real editing session while
+// still rejecting an absurd payload.
 const maxRouteEditEntries = 10000
 
 // handleTrackRouteEdit serves `POST /v2/tracks/{id}/route-edit`: validate the spec,
@@ -141,7 +147,7 @@ func (s *Server) handleTrackRouteEdit(w http.ResponseWriter, r *http.Request) {
 			writeAPIError(w, err.Error(), http.StatusBadRequest)
 			return
 		}
-		if len(req.Edit.Remove)+len(req.Edit.Drop)+len(req.Edit.Move) > maxRouteEditEntries {
+		if req.Edit.Entries() > maxRouteEditEntries {
 			httpErrorT(w, r, http.StatusBadRequest, "error.route_edit_too_large")
 			return
 		}

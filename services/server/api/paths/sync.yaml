@@ -39,6 +39,10 @@ sync_tracks:
                           lon: { type: number }
                           elevation_m: { type: number, nullable: true }
                           time: { type: string, format: date-time }
+                    stretches:
+                      type: array
+                      description: The index of each stretch's first point, after the pauses the recording or the health service reports (ADR-0050). Absent is one stretch; an index outside points is ignored.
+                      items: { type: integer }
     responses:
       "200":
         description: One result per track, in the order sent

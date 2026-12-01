@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -22,24 +23,37 @@ import (
 // milliseconds, never a point index: indices shift whenever a Private location changes,
 // timestamps don't.
 //
-// A point survives when it lies inside Keep (inclusive; nil keeps everything), outside every
-// Remove range (inclusive), and its timestamp isn't in Drop. Chop narrows Keep, Cut adds a
-// Remove range spanning the points strictly between its two ends (so the ends themselves
-// survive and are joined), and Delete point adds to Drop. A surviving point whose timestamp is
-// in Move takes that entry's [lon, lat] in place of its recorded position — a Move point drag,
-// for the outliers a sparse track (a point every few minutes) is full of; its elevation and time
-// stay as recorded. Points sharing one timestamp are kept, removed or moved together — see
-// EditableTimestamps for the one ordering the spec relies on.
+// Add puts a point at each of its timestamps, at that entry's [lon, lat] — Add point, for a
+// sparse track whose line cuts corners — among the recorded ones in time order. Its elevation
+// is its neighbours' at its time, when both have one.
+//
+// A point then survives when it lies inside Keep (inclusive; nil keeps everything), outside
+// every Remove range (inclusive), strictly outside every Break range, and its timestamp isn't
+// in Drop. Chop narrows Keep, Bridge adds a Remove range spanning the points strictly between
+// its two ends (so the ends themselves survive and are joined), Break adds its two ends, whose
+// points survive with a gap between them (ADR-0050), and Delete point adds to Drop. A
+// surviving point whose timestamp is in Move takes that entry's [lon, lat] in place of its
+// position — a Move point drag, for the outliers a sparse track (a point every few minutes) is
+// full of; its elevation and time stay as they were. Points sharing one timestamp are kept,
+// removed or moved together — see EditableTimestamps for the one ordering the spec relies on.
 type RouteEdit struct {
 	Keep   *[2]int64            `json:"keep,omitempty"`
 	Remove [][2]int64           `json:"remove,omitempty"`
+	Break  [][2]int64           `json:"break,omitempty"`
 	Drop   []int64              `json:"drop,omitempty"`
 	Move   map[int64][2]float64 `json:"move,omitempty"`
+	Add    map[int64][2]float64 `json:"add,omitempty"`
 }
 
 // IsEmpty reports whether the edit changes nothing — stored as NULL, not as an empty object.
 func (e RouteEdit) IsEmpty() bool {
-	return e.Keep == nil && len(e.Remove) == 0 && len(e.Drop) == 0 && len(e.Move) == 0
+	return e.Keep == nil && len(e.Remove) == 0 && len(e.Break) == 0 && len(e.Drop) == 0 &&
+		len(e.Move) == 0 && len(e.Add) == 0
+}
+
+// Entries is how many ranges, points and positions the edit names, which a request bounds.
+func (e RouteEdit) Entries() int {
+	return len(e.Remove) + len(e.Break) + len(e.Drop) + len(e.Move) + len(e.Add)
 }
 
 // Validate rejects a malformed spec — a range whose start is after its end. It says nothing
@@ -53,51 +67,113 @@ func (e RouteEdit) Validate() error {
 			return errors.New("remove range starts after it ends")
 		}
 	}
+	for _, r := range e.Break {
+		if r[0] >= r[1] {
+			return errors.New("break range doesn't end after it starts")
+		}
+	}
 	// A longitude past ±180 is a point on the track's own side of the antimeridian, as the
 	// stored track has it (unwrapLons): one world copy either way.
+	onMap := func(c [2]float64) bool { return c[0] >= -540 && c[0] <= 540 && c[1] >= -90 && c[1] <= 90 }
 	for _, c := range e.Move {
-		if !(c[0] >= -540 && c[0] <= 540 && c[1] >= -90 && c[1] <= 90) {
+		if !onMap(c) {
 			return errors.New("moved point is off the map")
+		}
+	}
+	for _, c := range e.Add {
+		if !onMap(c) {
+			return errors.New("added point is off the map")
 		}
 	}
 	return nil
 }
 
-// Apply returns the points that survive the edit, in their original order.
+// Apply returns the points that survive the edit, with the added ones, in time order. A
+// removed point's Break moves to the next one kept (parse.Filter), and the first point kept
+// at or after a Break range's end starts a stretch.
 func (e RouteEdit) Apply(points []parse.Point) []parse.Point {
 	if e.IsEmpty() {
 		return points
 	}
+	points = e.withAdded(points)
 	drop := make(map[int64]struct{}, len(e.Drop))
 	for _, t := range e.Drop {
 		drop[t] = struct{}{}
 	}
-	out := make([]parse.Point, 0, len(points))
-	for _, p := range points {
+	broken := make([]bool, len(e.Break))
+	out := parse.Filter(points, func(p *parse.Point) bool {
 		t := p.Time.UnixMilli()
 		if e.Keep != nil && (t < e.Keep[0] || t > e.Keep[1]) {
-			continue
+			return false
 		}
 		if _, ok := drop[t]; ok {
-			continue
+			return false
 		}
-		removed := false
 		for _, r := range e.Remove {
 			if t >= r[0] && t <= r[1] {
-				removed = true
-				break
+				return false
 			}
 		}
-		if removed {
-			continue
+		for _, r := range e.Break {
+			if t > r[0] && t < r[1] {
+				return false
+			}
+		}
+		for i, r := range e.Break {
+			if !broken[i] && t >= r[1] {
+				broken[i], p.Break = true, true
+			}
 		}
 		if c, ok := e.Move[t]; ok {
 			p.Lon, p.Lat = c[0], c[1]
 		}
+		return true
+	})
+	// A moved or added point comes in whichever world copy it was dropped on.
+	return unwrapLons(out)
+}
+
+// withAdded is points with Add's points among them in time order, after any recorded at the
+// same moment. An added point's elevation is its neighbours' at its time when both have one,
+// and it starts no stretch.
+func (e RouteEdit) withAdded(points []parse.Point) []parse.Point {
+	if len(e.Add) == 0 {
+		return points
+	}
+	times := make([]int64, 0, len(e.Add))
+	for t := range e.Add {
+		times = append(times, t)
+	}
+	slices.Sort(times)
+	out := make([]parse.Point, 0, len(points)+len(times))
+	i := 0
+	for _, t := range times {
+		for i < len(points) && points[i].Time.UnixMilli() <= t {
+			out = append(out, points[i])
+			i++
+		}
+		c := e.Add[t]
+		p := parse.Point{Lon: c[0], Lat: c[1], Time: time.UnixMilli(t).UTC()}
+		if i > 0 && i < len(points) {
+			p.Elevation = elevationAt(points[i-1], points[i], p.Time)
+		}
 		out = append(out, p)
 	}
-	// A moved point comes in whichever world copy it was dropped on.
-	return unwrapLons(out)
+	return append(out, points[i:]...)
+}
+
+// elevationAt is the elevation between a and b at t, linear in time; nil unless both have one.
+func elevationAt(a, b parse.Point, t time.Time) *float32 {
+	if a.Elevation == nil || b.Elevation == nil {
+		return nil
+	}
+	span := b.Time.Sub(a.Time)
+	if span <= 0 {
+		return a.Elevation
+	}
+	f := float32(t.Sub(a.Time)) / float32(span)
+	v := *a.Elevation + f*(*b.Elevation-*a.Elevation)
+	return &v
 }
 
 // ApplyClipped applies the edit to points already clipped against zones, then clips the
@@ -282,7 +358,7 @@ func DisplayedPointsCounted(ctx context.Context, pool *pgxpool.Pool, store *stor
 
 // errFewPointsAfterEdit is a user's edit leaving less than a line — rejected, unlike a Private
 // location hiding the whole track, which is a valid outcome (the track just has no geometry).
-var errFewPointsAfterEdit = errors.New("fewer than 2 points survive the edit")
+var errFewPointsAfterEdit = errors.New("no stretch of 2 points survives the edit")
 
 // reprocessTrack re-derives one track from its raw payload: parse, clip against the
 // account's current Private locations, apply a route edit, then update metrics, trajectory,
@@ -346,6 +422,10 @@ func prepareReprocess(ctx context.Context, pool *pgxpool.Pool, store *storage.St
 			return nil, fmt.Errorf("stored track edit unreadable: %w", err)
 		}
 	}
+	if edit != nil {
+		piece := edit.ForPiece(rng)
+		edit = &piece
+	}
 
 	// Clipped with the account's current Private locations — the same points the editor's own
 	// list was built from (handleTrackRoutePoints), so what the user saw is what's processed.
@@ -358,7 +438,7 @@ func prepareReprocess(ctx context.Context, pool *pgxpool.Pool, store *storage.St
 		// leaving less than a line is the user's mistake, while one whose remaining points all
 		// lie inside Private locations just hides the track, as those locations would on their
 		// own — including a split piece that starts inside one (§4.7.8).
-		if userEdit && edit != nil && !edit.IsEmpty() && len(edit.Apply(rng.Apply(points, nil))) < 2 {
+		if userEdit && edit != nil && !edit.IsEmpty() && !parse.HasLine(edit.Apply(rng.Apply(points, nil))) {
 			return nil, errFewPointsAfterEdit
 		}
 		if points = rng.Apply(points, zones); len(points) < 2 {
@@ -376,7 +456,7 @@ func prepareReprocess(ctx context.Context, pool *pgxpool.Pool, store *storage.St
 			return nil, err
 		}
 	}
-	if len(points) < 2 {
+	if len(points) < 2 || editJSON != nil && !parse.HasLine(points) {
 		points = nil // hidden by Private locations, or by a stored edit on top of them
 	}
 
@@ -447,7 +527,7 @@ func (r *reprocess) apply(ctx context.Context, pool *pgxpool.Pool) error {
 		UPDATE tracks SET
 			distance_meters = $3, duration_seconds = $4, moving_seconds = $5,
 			elevation_gain_m = $6, started_at = $7,
-			trajectory = `+trajectorySQL("$8", "$9", "$10")+`,
+			trajectory = `+trajectorySQL("$8", "$9", "$10", "$19")+`,
 			route_edit = CASE WHEN $12 THEN $11::jsonb ELSE route_edit END,
 			timezone = `+geo.TimezoneAtSQL("$13::float8", "$14::float8", "$2")+`,
 			recorded_started_at = $15, recorded_ended_at = $16,
@@ -460,7 +540,7 @@ func (r *reprocess) apply(ctx context.Context, pool *pgxpool.Pool) error {
 		editJSON, userEdit,
 		zonePoint.Lon, zonePoint.Lat,
 		recStart, recEnd,
-		editable, hiddenBy,
+		editable, hiddenBy, pp.simpParts,
 	); err != nil {
 		return fmt.Errorf("update track: %w", err)
 	}

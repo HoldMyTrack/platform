@@ -23,6 +23,7 @@ Numbered in rough order of how foundational the decision is, not strictly chrono
 | [0043](0043-per-account-limits.md) | Every account can keep up to 50,000 tracks and 5 GB of original files, the same limits for all |
 | [0048](0048-two-map-documents.md) | The server shapes the map as two documents, a shared basemap style and the account's layers, which native maps apply |
 | [0049](0049-shared-rules-written-natively.md) | Rules every client applies are written natively in each, and defined once by shared test cases |
+| [0050](0050-a-route-is-stretches.md) | A route is one or more stretches, stored as a multi-line, and the gap between two is no part of it |
 
 ## Writing a new one
 

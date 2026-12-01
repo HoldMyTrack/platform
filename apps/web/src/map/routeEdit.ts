@@ -1,5 +1,6 @@
 import type { GeoJSONSource, Map as MapLibreMap, MapMouseEvent, MapTouchEvent } from 'maplibre-gl';
 import type { RoutePoint } from '../api.ts';
+import { stretchRuns } from '../ui/editRouteOps.ts';
 import { overlayInPlace } from './overlayOrder.ts';
 
 /**
@@ -124,19 +125,21 @@ export function ensureRouteEditLayer(map: MapLibreMap, beforeId: string | undefi
   if (!overlayInPlace(map.getLayersOrder(), ids, beforeId)) for (const id of ids) map.moveLayer(id, beforeId);
 }
 
-/** What the knobs would do if pressed now — Chop removes outside them, Cut between them,
- *  Split divides the track at the one knob moved. */
-export type EditPreview = 'chop' | 'cut' | 'split';
+/** What the knobs would do if pressed now — Chop removes outside them, Bridge and Break
+ *  between them, Split divides the track at the one knob moved. */
+export type EditPreview = 'chop' | 'bridge' | 'break' | 'split';
 
 /**
- * Redraws the overlay for the currently visible points, the two knob indices into them, and
- * which removal to preview. Knobs at both ends preview nothing. `split` is the index of a
- * split already made, or the one Split would make while it's previewed: the track is drawn
- * as its two pieces, with no knobs but the point between them.
+ * Redraws the overlay for the currently visible points, where each stretch starts in them, the
+ * two knob indices into them, and which removal to preview. No line crosses from one stretch
+ * to the next (ADR-0050). Knobs at both ends preview nothing. `split` is the index of a split
+ * already made, or the one Split would make while it's previewed: the track is drawn as its
+ * two pieces, with no knobs but the point between them.
  */
 export function setRouteEditData(
   map: MapLibreMap,
   visible: readonly RoutePoint[],
+  starts: readonly number[],
   lo: number,
   hi: number,
   preview: EditPreview,
@@ -144,13 +147,15 @@ export function setRouteEditData(
 ): void {
   const source = map.getSource(ROUTE_EDIT_SOURCE_ID) as GeoJSONSource | undefined;
   if (!source) return;
-  const coords = (from: number, to: number) => visible.slice(from, to + 1).map(([lon, lat]) => [lon, lat]);
   const line = (role: string, c: number[][]): Feature[] =>
     c.length >= 2 ? [{ type: 'Feature', properties: { role }, geometry: { type: 'LineString', coordinates: c } }] : [];
+  // Points from..to, a line per stretch.
+  const lines = (role: string, from: number, to: number): Feature[] =>
+    stretchRuns(starts, from, to).flatMap(([a, b]) => line(role, visible.slice(a, b + 1).map(([lon, lat]) => [lon, lat])));
 
   const last = visible.length - 1;
   if (split !== null) {
-    const features = [...line('kept', coords(0, split)), ...line('second', coords(split, last))];
+    const features = [...lines('kept', 0, split), ...lines('second', split, last)];
     visible.forEach(([lon, lat, t]) => {
       features.push({ type: 'Feature', properties: { role: 'point', t }, geometry: { type: 'Point', coordinates: [lon, lat] } });
     });
@@ -159,21 +164,23 @@ export function setRouteEditData(
     source.setData({ type: 'FeatureCollection', features });
     return;
   }
-  const cutting = preview === 'cut' && hi - lo >= 2;
+  const between = (preview === 'bridge' && hi - lo >= 2) || (preview === 'break' && hi > lo);
   let features: Feature[];
-  if (cutting) {
-    // The two knob points are joined straight across, exactly as the Cut would leave them.
+  if (between) {
+    // Bridge joins the two knob points straight across, as it would leave them, unless a gap
+    // already lies between them; Break leaves them apart.
+    const joined = preview === 'bridge' && !starts.some((s) => s > lo && s <= hi);
     features = [
-      ...line('kept', coords(0, lo)),
-      ...line('kept', [visible[lo]!, visible[hi]!].map(([lon, lat]) => [lon, lat])),
-      ...line('kept', coords(hi, last)),
-      ...line('preview', coords(lo, hi)),
+      ...lines('kept', 0, lo),
+      ...(joined ? line('kept', [visible[lo]!, visible[hi]!].map(([lon, lat]) => [lon, lat])) : []),
+      ...lines('kept', hi, last),
+      ...lines('preview', lo, hi),
     ];
   } else {
-    features = [...line('preview', coords(0, lo)), ...line('kept', coords(lo, hi)), ...line('preview', coords(hi, last))];
+    features = [...lines('preview', 0, lo), ...lines('kept', lo, hi), ...lines('preview', hi, last)];
   }
   visible.forEach(([lon, lat, t], i) => {
-    const removed = cutting ? i > lo && i < hi : i < lo || i > hi;
+    const removed = between ? i > lo && i < hi : i < lo || i > hi;
     features.push({ type: 'Feature', properties: { role: 'point', t, removed }, geometry: { type: 'Point', coordinates: [lon, lat] } });
   });
   for (const i of lo === hi ? [lo] : [lo, hi]) {
@@ -265,6 +272,23 @@ export function onRouteEditPointClick(map: MapLibreMap, onPoint: (t: number) => 
     map.off('click', click);
     map.off('mouseenter', ROUTE_EDIT_POINTS_LAYER_ID, enter);
     map.off('mouseleave', ROUTE_EDIT_POINTS_LAYER_ID, leave);
+    map.getCanvas().style.cursor = '';
+  };
+}
+
+/**
+ * Add point mode's click: calls `onClick` with where on the map it was. Attached while the mode
+ * is on and detached by the returned function, as Delete point's click is.
+ */
+export function onRouteEditMapClick(map: MapLibreMap, onClick: (lon: number, lat: number) => void): () => void {
+  const click = (e: MapMouseEvent) => {
+    const { lng, lat } = e.lngLat.wrap();
+    onClick(lng, lat);
+  };
+  map.on('click', click);
+  map.getCanvas().style.cursor = 'crosshair';
+  return () => {
+    map.off('click', click);
     map.getCanvas().style.cursor = '';
   };
 }

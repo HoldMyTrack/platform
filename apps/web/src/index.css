@@ -2009,6 +2009,20 @@ button.tracks-panel__trip-badge:hover {
   gap: var(--fm-space-6);
 }
 
+/* The range tools and the point tools, each a labelled row. */
+.edit-route__group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--fm-space-6);
+}
+
+.edit-route__group-label {
+  min-width: 3.5rem;
+  font-size: var(--fm-text-sm);
+  color: rgb(var(--fm-ink-rgb) / 60%);
+}
+
 .edit-route__row--footer {
   padding-top: var(--fm-space-10);
   border-top: 1px solid rgb(var(--fm-ink-rgb) / 8%);
@@ -2039,7 +2053,7 @@ button.tracks-panel__trip-badge:hover {
   cursor: not-allowed;
 }
 
-/* Delete point and Move point modes' toggles, while on. */
+/* The map's point tools' toggles, while on. */
 .edit-route__btn[aria-pressed='true'] {
   background: rgb(var(--fm-accent-rgb) / 20%);
   color: var(--fm-accent-strong);

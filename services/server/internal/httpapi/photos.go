@@ -94,9 +94,9 @@ type photosResponse struct {
 
 // photoSelect reads photos with their place on the map, in route order. The position is
 // route_at's point on the trajectory — its M axis is epoch seconds (§3.3) — with route_at
-// clamped to the track's own span, so a moment Edit track or a Private location has since cut
-// away sits at the visible track's nearest end rather than nowhere: a photo is always on the
-// track as it's drawn. That is also why no Private location check is needed here — the cut
+// clamped to the nearest stretch in time, so a moment Edit track or a Private location has
+// since cut away, or one during a pause, sits at the nearest end of what is drawn rather than
+// nowhere: a photo is always on the track as it's drawn. That is also why no Private location check is needed here — the cut
 // ends are gone from the trajectory, and a track that merely passes through one is drawn whole
 // (VISION.md §7), so a photo on it shows nothing the track doesn't. %s is the rest of the WHERE
 // clause; $1 is always the owner.
@@ -106,10 +106,14 @@ SELECT p.id, p.track_id, p.taken_at, p.route_at, a.timezone, p.caption, p.width,
 FROM track_photos p
 JOIN tracks a ON a.id = p.track_id
 LEFT JOIN LATERAL (
-	SELECT ST_GeometryN(ST_LocateAlong(a.trajectory,
-	       LEAST(GREATEST(extract(epoch FROM p.route_at)::float8, ST_M(ST_StartPoint(a.trajectory))),
-	             ST_M(ST_EndPoint(a.trajectory)))), 1) AS pt
-	WHERE a.trajectory IS NOT NULL
+	SELECT ST_GeometryN(ST_LocateAlong(part.geom, LEAST(GREATEST(t.at, part.m0), part.m1)), 1) AS pt
+	FROM (SELECT extract(epoch FROM p.route_at)::float8 AS at) t,
+	     LATERAL (
+	         SELECT d.path, d.geom, ST_M(ST_StartPoint(d.geom)) AS m0, ST_M(ST_EndPoint(d.geom)) AS m1
+	         FROM ST_Dump(a.trajectory) d
+	     ) part
+	ORDER BY GREATEST(part.m0 - t.at, t.at - part.m1, 0), part.path
+	LIMIT 1
 ) pos ON true
 WHERE p.user_id = $1 AND %s
 ORDER BY p.route_at, p.created_at`

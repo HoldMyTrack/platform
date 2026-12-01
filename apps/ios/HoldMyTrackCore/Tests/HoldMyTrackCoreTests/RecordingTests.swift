@@ -50,6 +50,7 @@ struct RecordingTests {
         r.add(point(0, 0.011, 60), accuracy: 5)
         #expect(abs(r.meters - 2 * walked) < 0.5)
         #expect(r.points.count == 4)
+        #expect(r.points.map(\.startsStretch) == [false, false, true, false], "the first fix after a pause starts a stretch")
     }
 
     @Test func vagueOrTooFrequentFixesAreDropped() {

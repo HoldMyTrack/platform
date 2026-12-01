@@ -5,6 +5,7 @@ import dev.holdmytrack.android.net.PaceBand
 import dev.holdmytrack.android.net.Session
 import dev.holdmytrack.android.net.TrackMetricPoint
 import dev.holdmytrack.android.net.RouteMetrics
+import dev.holdmytrack.android.panel.EditRouteOps
 import dev.holdmytrack.android.recording.RecordedPoint
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
@@ -130,16 +131,18 @@ object MapOverlays {
      * [routeFeature] for the group's direction arrows. The web's `setRouteBands`.
      */
     fun setRouteBands(style: Style, metrics: RouteMetrics) {
-        val features = bandFeatures(metrics.points, metrics.bands) + listOfNotNull(routeFeature(metrics.points))
+        val features = bandFeatures(metrics.points, metrics.bands) + routeFeatures(metrics.points, metrics.stretches)
         style.getSourceAs<GeoJsonSource>(BAND_SOURCE_ID)?.setGeoJson(FeatureCollection.fromFeatures(features))
     }
 
-    /** [points] as one line in recording order, marked `route`, or null with too few to have a
-     *  direction. The Sync tab's candidates draw no arrows, so only [setRouteBands] adds it. */
-    fun routeFeature(points: List<TrackMetricPoint>): Feature? {
-        if (points.size < 2) return null
-        return Feature.fromGeometry(LineString.fromLngLats(points.map { Point.fromLngLat(it.lon, it.lat) })).apply { addBooleanProperty("route", true) }
-    }
+    /** [points] in recording order, a line per stretch starting at [starts] so none crosses a
+     *  gap (ADR-0050), each marked `route`; a stretch with too few points to have a direction has
+     *  none. The Sync tab's candidates draw no arrows, so only [setRouteBands] adds them. */
+    fun routeFeatures(points: List<TrackMetricPoint>, starts: List<Int> = listOf(0)): List<Feature> =
+        EditRouteOps.stretchRuns(starts, 0, points.size - 1).filter { it.last > it.first }.map { run ->
+            Feature.fromGeometry(LineString.fromLngLats(points.subList(run.first, run.last + 1).map { Point.fromLngLat(it.lon, it.lat) }))
+                .apply { addBooleanProperty("route", true) }
+        }
 
     /** [bands]' runs of [points] as lines, each with its `band`. */
     fun bandFeatures(points: List<TrackMetricPoint>, bands: List<PaceBand>): List<Feature> = bands.map { run ->

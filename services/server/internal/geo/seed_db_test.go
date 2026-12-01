@@ -94,7 +94,7 @@ func TestLoadBoundaries(t *testing.T) {
 	// From West Aland into Bland, never touching Aland's east half on its own.
 	if err := tx.QueryRow(ctx, `
 		INSERT INTO tracks (user_id, source, track_type, started_at, trajectory, timezone)
-		VALUES ($1, 'upload', 'walking', now(), ST_GeomFromText('LINESTRING M(-40.8 -60.5 0, -39.5 -60.5 60)', 4326), 'UTC')
+		VALUES ($1, 'upload', 'walking', now(), ST_Multi(ST_GeomFromText('LINESTRING M(-40.8 -60.5 0, -39.5 -60.5 60)', 4326)), 'UTC')
 		RETURNING id`, userID).Scan(&trackID); err != nil {
 		t.Fatalf("create track: %v", err)
 	}
@@ -207,7 +207,7 @@ func TestMatchAcrossTheAntimeridian(t *testing.T) {
 	}
 	if err := tx.QueryRow(ctx, `
 		INSERT INTO tracks (user_id, source, track_type, started_at, trajectory, timezone)
-		VALUES ($1, 'upload', 'sailing', now(), ST_GeomFromText('LINESTRING M(179.5 -60.5 0, 180.5 -60.5 60)', 4326), 'UTC')
+		VALUES ($1, 'upload', 'sailing', now(), ST_Multi(ST_GeomFromText('LINESTRING M(179.5 -60.5 0, 180.5 -60.5 60)', 4326)), 'UTC')
 		RETURNING id`, userID).Scan(&trackID); err != nil {
 		t.Fatal(err)
 	}

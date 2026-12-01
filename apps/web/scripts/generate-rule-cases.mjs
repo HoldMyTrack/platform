@@ -42,6 +42,8 @@ function draw(random) {
     }
     return points;
   };
+  /** Where `points`' stretches start: 0, and now and then another point. */
+  const stretches = (points) => [0, ...points.map((_, i) => i).filter((i) => i > 0 && chance(0.15))];
   /** Ops over `points`' timestamps, as a session commits them. */
   const ops = (points, max, splits = true) => {
     const times = points.map((p) => p[2]);
@@ -53,10 +55,18 @@ function draw(random) {
     const out = [];
     let split = false;
     for (let n = int(0, max); n > 0; n--) {
-      const kind = pick(['chop', 'cut', 'drop', 'drop', 'move', 'move', 'reset', 'split']);
+      const kind = pick(['chop', 'bridge', 'break', 'drop', 'drop', 'move', 'move', 'add', 'reset', 'split']);
       if (kind === 'chop') out.push({ kind, keep: span() });
-      else if (kind === 'cut') out.push({ kind, remove: span() });
-      else if (kind === 'drop') out.push({ kind, t: pick(times) });
+      else if (kind === 'bridge') out.push({ kind, remove: span() });
+      else if (kind === 'break') {
+        const [a, b] = span();
+        if (a < b) out.push({ kind, ends: [a, b] });
+      } else if (kind === 'add') {
+        const i = int(0, times.length - 2);
+        if (i >= 0 && times[i + 1] - times[i] >= 2) {
+          out.push({ kind, t: times[i] + int(1, times[i + 1] - times[i] - 1), at: [round6(13 + random()), round6(52 + random())] });
+        }
+      } else if (kind === 'drop') out.push({ kind, t: pick(times) });
       else if (kind === 'move') out.push({ kind, t: pick(times), to: [round6(13 + random()), round6(52 + random())] });
       else if (kind === 'reset') out.push({ kind });
       else if (splits && !split) {
@@ -103,7 +113,7 @@ function draw(random) {
   /** Screen points with ids p0.., some outside a width × height frame. */
   const screen = (max, width = 300, height = 300) =>
     Array.from({ length: int(0, max) }, (_, i) => ({ id: `p${i}`, x: int(-60, width + 60), y: int(-60, height + 60) }));
-  return { int, pick, chance, random, round6, track, ops, days, range, timed, screen };
+  return { int, pick, chance, random, round6, track, stretches, ops, days, range, timed, screen };
 }
 
 /** Input generators by rule, each inside the domain its implementations accept. */
@@ -116,12 +126,28 @@ const inputs = {
     const points = d.track(0, 15);
     return { points, edit: points.length ? foldEdit(null, d.ops(points, 6, false)) : {} };
   },
+  editRouteStretches: (d) => {
+    const points = d.track(0, 15);
+    return { points, stretches: d.stretches(points), edit: points.length ? foldEdit(null, d.ops(points, 6, false)) : {} };
+  },
   editRouteChop: (d) => knobs(d),
-  editRouteCut: (d) => knobs(d),
+  editRouteBridge: (d) => knobs(d),
+  editRouteBreak: (d) => {
+    const k = knobs(d);
+    return { ...k, stretches: d.stretches(k.visible) };
+  },
+  editRouteAdd: (d) => {
+    const visible = d.track(1, 12);
+    const near = d.pick(visible);
+    return { visible, stretches: d.stretches(visible), lon: d.round6(near[0] + (d.random() - 0.5) * 6e-4), lat: d.round6(near[1] + (d.random() - 0.5) * 6e-4) };
+  },
   editRouteSplitIndex: (d) => knobs(d),
   editRouteSplitPoint: (d) => ({ ops: d.ops(d.track(2, 12), 8) }),
   editRouteMove: (d) => ({ t: 1788249600000 + d.int(0, 1e9), lon: (d.random() - 0.5) * 360, lat: (d.random() - 0.5) * 170 }),
-  editRouteDistances: (d) => ({ points: d.track(0, 20) }),
+  editRouteDistances: (d) => {
+    const points = d.track(0, 20);
+    return { points, stretches: d.stretches(points) };
+  },
   photoClusters: (d) => ({ points: d.screen(15), radius: d.pick([18, 32, d.int(5, 60)]) }),
   photoMarkerLayout: (d) => {
     const width = d.int(80, 400);

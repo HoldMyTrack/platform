@@ -149,7 +149,9 @@ func parsePhotoPosition(lonStr, latStr string) (*[2]float64, error) {
 func (s *Server) trackSpan(ctx context.Context, trackID string) (start, end float64, ok bool, err error) {
 	var m0, m1 *float64
 	err = s.pool.QueryRow(ctx, `
-		SELECT ST_M(ST_StartPoint(trajectory)), ST_M(ST_EndPoint(trajectory)) FROM tracks WHERE id = $1
+		SELECT ST_M(ST_StartPoint(ST_GeometryN(trajectory, 1))),
+		       ST_M(ST_EndPoint(ST_GeometryN(trajectory, ST_NumGeometries(trajectory))))
+		FROM tracks WHERE id = $1
 	`, trackID).Scan(&m0, &m1)
 	if err != nil || m0 == nil || m1 == nil {
 		return 0, 0, false, err
@@ -253,14 +255,18 @@ func resolveWallClock(local time.Time, home *time.Location, onTrack func(time.Ti
 }
 
 // snapToTrack is the moment of the track's point nearest lon/lat, or nil when that point is
-// further than maxM away. ST_InterpolatePoint reads it from the M axis at the nearest point.
+// further than maxM away. ST_InterpolatePoint reads it from the M axis at the nearest point of
+// the nearest stretch, since it takes one line.
 func (s *Server) snapToTrack(ctx context.Context, trackID string, lon, lat float64, maxM float64) (*time.Time, error) {
 	var m, dist *float64
 	err := s.pool.QueryRow(ctx, `
-		SELECT ST_InterpolatePoint(trajectory, pt),
-		       ST_Distance(ST_Force2D(trajectory)::geography, pt::geography)
-		FROM tracks, ST_SetSRID(ST_MakePoint($2::float8, $3::float8), 4326) AS pt
-		WHERE id = $1 AND trajectory IS NOT NULL
+		SELECT ST_InterpolatePoint(part.geom, pt),
+		       ST_Distance(ST_Force2D(part.geom)::geography, pt::geography) AS dist
+		FROM tracks, ST_SetSRID(ST_MakePoint($2::float8, $3::float8), 4326) AS pt,
+		     ST_Dump(trajectory) AS part
+		WHERE id = $1
+		ORDER BY dist, part.path
+		LIMIT 1
 	`, trackID, lon, lat).Scan(&m, &dist)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, errPhotoNoTrack
