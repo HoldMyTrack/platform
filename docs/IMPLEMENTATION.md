@@ -378,7 +378,7 @@ flowchart TD
 
 #### 4.7.8 Split a track (FR-5.9)
 
-**A piece is a row over the same raw payload, narrowed to a stretch** (`split_group`, `split_from`, `split_to`, inclusive, so pieces share the point they meet at). Everything that turns a raw payload into points narrows through `LoadPiecePoints`, after the Private location clip and before the edit (the reprocess, `DisplayedPoints`, the editor), and clips the narrowed ends again, since a split made at home leaves an end inside a zone. The range sits outside `route_edit`, so Reset returns a piece to its own stretch.
+**A piece is a row over the same raw payload, narrowed to a stretch** (`split_group`, `split_from`, `split_to`, inclusive, so pieces share the point they meet at). Everything that turns a raw payload into points narrows through `LoadPiecePoints`, after the Private location clip and before the edit (the reprocess, `DisplayedPoints`, the editor), and clips the narrowed ends again, since a split made at home leaves an end inside a zone. The range sits outside `route_edit`, so Reset returns a piece to its own stretch. Both pieces start with the same `route_edit`, and Apply puts every added point among whatever points it is given, so the reprocess and the split check take only the added points inside the piece's range (`RouteEdit.ForPiece`).
 
 **Split rides on the route edit**: one request and job, with the new piece Pending from its insert. Its `external_id` is the original's plus `#split:<ms>`, so a re-import still matches the original row and pieces never collide. If the job fails, the new piece has no geometry.
 
