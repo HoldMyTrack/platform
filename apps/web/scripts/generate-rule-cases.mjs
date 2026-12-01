@@ -136,12 +136,41 @@ const inputs = {
     const k = knobs(d);
     return { ...k, stretches: d.stretches(k.visible) };
   },
-  editRouteAdd: (d) => {
+  editRouteStep: (d) => {
+    const visible = d.track(1, 12);
+    const last = visible.length - 1;
+    const smooth = d.chance(0.5);
+    const min = d.chance(0.3) ? d.int(0, last) : 0;
+    const max = d.chance(0.3) ? d.int(min, last) : last;
+    const pos = smooth ? d.round6(min + d.random() * (max - min)) : d.int(min, max);
+    return { visible, stretches: d.stretches(visible), smooth, pos, dir: d.pick([-1, 1]), min, max };
+  },
+  editRouteNearest: (d) => {
     const visible = d.track(1, 12);
     const near = d.pick(visible);
-    return { visible, stretches: d.stretches(visible), lon: d.round6(near[0] + (d.random() - 0.5) * 6e-4), lat: d.round6(near[1] + (d.random() - 0.5) * 6e-4) };
+    return { visible, stretches: d.stretches(visible), smooth: d.chance(0.5), lon: d.round6(near[0] + (d.random() - 0.5) * 6e-4), lat: d.round6(near[1] + (d.random() - 0.5) * 6e-4) };
   },
-  editRouteSplitIndex: (d) => knobs(d),
+  editRouteTapKnob: (d) => {
+    const lo = d.int(0, 10);
+    const hi = d.int(lo, 12);
+    return { lo, hi, index: d.int(0, 14) };
+  },
+  editRouteTool: (d) => {
+    const k = knobs(d);
+    const last = k.visible.length - 1;
+    const tool = d.pick(['chop', 'bridge', 'break', 'split', 'add', 'move', 'delete']);
+    const near = d.pick(k.visible);
+    const off = () => [d.round6(near[0] + (d.random() - 0.5) * 6e-4), d.round6(near[1] + (d.random() - 0.5) * 6e-4)];
+    return {
+      ...k,
+      tool,
+      stretches: d.stretches(k.visible),
+      at: tool === 'add' ? d.round6(d.random() * last) : d.int(0, last),
+      place: tool === 'add' && d.chance(0.5) ? off() : null,
+      moveTo: tool === 'move' && d.chance(0.7) ? off() : null,
+      splitAt: d.chance(0.15) ? d.pick(k.visible)[2] : null,
+    };
+  },
   editRouteSplitPoint: (d) => ({ ops: d.ops(d.track(2, 12), 8) }),
   editRouteMove: (d) => ({ t: 1788249600000 + d.int(0, 1e9), lon: (d.random() - 0.5) * 360, lat: (d.random() - 0.5) * 170 }),
   editRouteDistances: (d) => {
@@ -190,7 +219,8 @@ for (const name of readdirSync(dir).filter((n) => n.endsWith('.json'))) {
   const text = readFileSync(url, 'utf8');
   const { rule } = JSON.parse(text);
   const make = inputs[rule];
-  if (!make) continue;
+  // A rule only the apps have keeps the cases the web wrote before it left (README).
+  if (!make || !rules[rule]) continue;
   const d = draw(prng(seedOf(rule)));
   const lines = [];
   for (let i = 1; i <= COUNT; i++) {
