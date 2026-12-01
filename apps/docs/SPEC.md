@@ -154,7 +154,7 @@ The web's Tracks panel (`docs/SPEC.md` FR-5) as a sheet over the map, with Track
 - Delete (`docs/SPEC.md` FR-5.6) asks first; on a failure, what was already deleted is reported as gone.
 - Download (`docs/SPEC.md` FR-17.2) acts on the toolbar's target. Past 100 tracks, or with a Pending track or one entirely inside Private locations among them, it says why instead. It saves as Library's does (FR-4.1).
 - The focused track is drawn in pace bands (`docs/SPEC.md` FR-4.6), unless hidden, filtered out or Pending.
-- Route editing (`docs/SPEC.md` FR-5.7, FR-5.9), for one track with a finished route, has the range tools Chop, Bridge and Break, the point tools Split, Add point, Move point and Delete point, then Undo and Reset. A split leaving a part inside a Private location asks first.
+- Route editing (`docs/SPEC.md` FR-5.7, FR-5.9), for one track with a finished route, has Chop, Bridge and Break between two knobs and Split, Add point, Move point and Delete point at one, each run by Apply, then Undo and Reset. A split leaving a part inside a Private location asks first.
 - The Private location editor (`docs/SPEC.md` FR-7.1) switches the map to Normal and draws every circle. A new one is 200 m at the map's centre; the radius moves in 10 m steps. Cancel or a mode change drops the draft.
 - The Trips tab (`docs/SPEC.md` FR-13.6) opens the newest Trip. Taking a track out needs no confirmation; deleting a Trip asks first. Leaving the tab restores the Tracks range. Copies others sent wait at its top to be accepted or declined (`docs/SPEC.md` FR-13.7, FR-13.8).
 - Add to trip (`docs/SPEC.md` FR-13.2, FR-13.3) adds the toolbar's target to a Trip, or a new one, in one request.

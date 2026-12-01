@@ -1,12 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Lucide "map-pin-x" (lucide-react 1.81.0, the web's version; ISC, assets/licenses/lucide-LICENSE.txt),
      its 24-unit grid and 2-unit round stroke unchanged. Its circle written as a path. White, and tinted where it's used, the
-     way the web's icons take currentColor. Unused here until Android's Route tab takes it
-     (#984); the iOS Route tab's tool draws it, generated from this file
-     (apps/ios/scripts/make-design.py). -->
+     way the web's icons take currentColor. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools"
-    tools:ignore="UnusedResources"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"

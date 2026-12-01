@@ -106,8 +106,7 @@
 
     {"id": "edit-window", "setup": "default", "title": "Edit window", "capture": "The demo account has no Edit window."},
     {"id": "photos-tab", "setup": "default", "title": "Edit window's Photos tab", "capture": "The demo account has no Edit window."},
-    {"id": "route-editor", "setup": "default", "title": "Route editor", "capture": "The demo account can't edit a route.",
-     "pending": ["Android's Route tab picks the tool first, with ‹ and ›, one knob for the point tools and a reason beside Apply, as iOS's does (#984)."]},
+    {"id": "route-editor", "setup": "default", "title": "Route editor", "capture": "The demo account can't edit a route."},
     {"id": "upload", "setup": "default", "title": "Upload", "capture": "The demo account has no Upload."},
     {"id": "recording", "setup": "default", "title": "Recording", "capture": "Needs a moving location; the demo's recording never reaches the server."},
     {"id": "spot-popup", "setup": "default", "title": "A Spot's popup", "capture": "Needs a Spot in view at zoom 13 or more."},

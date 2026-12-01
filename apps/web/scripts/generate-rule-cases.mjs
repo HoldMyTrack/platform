@@ -219,8 +219,7 @@ for (const name of readdirSync(dir).filter((n) => n.endsWith('.json'))) {
   const text = readFileSync(url, 'utf8');
   const { rule } = JSON.parse(text);
   const make = inputs[rule];
-  // A rule only the apps have keeps the cases the web wrote before it left (README).
-  if (!make || !rules[rule]) continue;
+  if (!make) continue;
   const d = draw(prng(seedOf(rule)));
   const lines = [];
   for (let i = 1; i <= COUNT; i++) {

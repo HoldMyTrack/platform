@@ -632,9 +632,8 @@
         <item name="android:paddingEnd">@dimen/hmt_space_10</item>
     </style>
 
-    <!-- The route editor's four tools (include_route_editor): the edit-track look, an icon over
-         its label, 64dp tall, a quarter of the row each; checked (Move point, Delete point), the
-         accent tint. -->
+    <!-- The route editor's seven tools (include_route_editor): the edit-track look, an icon over
+         its label, 64dp tall; checked, the tool chosen, the accent tint. -->
     <style name="Widget.HoldMyTrack.Button.EditTool" parent="Widget.HoldMyTrack.Button.EditTrack">
         <item name="android:minHeight">64dp</item>
         <item name="android:insetTop">0dp</item>

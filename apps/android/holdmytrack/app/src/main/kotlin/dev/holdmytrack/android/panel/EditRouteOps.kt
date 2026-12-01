@@ -10,23 +10,23 @@ import kotlin.math.sqrt
 
 /** One step of a route edit session — what Undo takes back. */
 sealed interface EditOp {
-    /** Keep only [keep] (inclusive times). */
+    /** Keep only [keep] (inclusive times): Chop. */
     data class Chop(val keep: Pair<Long, Long>) : EditOp
 
-    /** Take [remove] (inclusive times) out and join its two ends. */
+    /** Take [remove] (inclusive times) out and join its two ends: Bridge. */
     data class Bridge(val remove: Pair<Long, Long>) : EditOp
 
     /** Take what lies strictly between [ends] out and leave a gap between them, the later one
-     *  starting a stretch (ADR-0050). */
+     *  starting a stretch (ADR-0050): Break. */
     data class Break(val ends: Pair<Long, Long>) : EditOp
 
-    /** Take the one point at [t] out. */
+    /** Take the one point at [t] out: Delete point. */
     data class Drop(val t: Long) : EditOp
 
-    /** Put the one point at [t] at [lon]/[lat] instead. */
+    /** Put the one point at [t] at [lon]/[lat] instead: Move point. */
     data class Move(val t: Long, val lon: Double, val lat: Double) : EditOp
 
-    /** Put a new point at [lon]/[lat], at time [t] between its neighbours'. */
+    /** Put a new point at [lon]/[lat], at time [t] between its neighbours': Add point. */
     data class Add(val t: Long, val lon: Double, val lat: Double) : EditOp
 
     /** Back to the track as recorded — itself a step, so Undo brings the edits back. */
@@ -156,7 +156,7 @@ object EditRouteOps {
 
     private fun round6(v: Double) = Math.round(v * 1e6) / 1e6
 
-    /** Keep the knobs' stretch — nothing when the knobs are at both ends already, or would
+    /** Chop: keep the knobs' stretch — nothing when the knobs are at both ends already, or would
      *  leave fewer than two points. */
     fun chop(visible: List<RoutePoint>, lo: Int, hi: Int): EditOp? {
         if (lo <= 0 && hi >= visible.size - 1) return null
@@ -164,14 +164,14 @@ object EditRouteOps {
         return EditOp.Chop(visible[lo].t to visible[hi].t)
     }
 
-    /** Remove what's strictly between the knobs, keeping both knob points and joining them —
+    /** Bridge: remove what's strictly between the knobs, keeping both knob points and joining them —
      *  nothing when there's no point between them. */
     fun bridge(visible: List<RoutePoint>, lo: Int, hi: Int): EditOp? {
         if (hi - lo < 2) return null
         return EditOp.Bridge(visible[lo + 1].t to visible[hi - 1].t)
     }
 
-    /** Remove what's strictly between the knobs and leave a gap — nothing when it would change
+    /** Break: remove what's strictly between the knobs and leave a gap — nothing when it would change
      *  nothing, or leave no stretch of two points. */
     fun breakAt(visible: List<RoutePoint>, starts: List<Int>, lo: Int, hi: Int): EditOp? {
         if (hi <= lo || (hi == lo + 1 && hi in starts)) return null
@@ -180,30 +180,11 @@ object EditRouteOps {
         return if (hasLine(after)) EditOp.Break(ends) else null
     }
 
-    /**
-     * A point at [lon]/[lat], between the two neighbours of the nearest segment in any stretch,
-     * at a time between theirs in proportion to its distance from each, rounded to 1e-6° as a
-     * move is. Distance to a segment is measured flat, longitude scaled by the cosine of the
-     * latitude. Null when no segment has a millisecond free between its ends.
-     */
-    fun add(visible: List<RoutePoint>, starts: List<Int>, lon: Double, lat: Double): EditOp? {
-        val startSet = starts.toHashSet()
-        var best = -1
-        var bestD = 0.0
-        for (i in 0 until visible.size - 1) {
-            if (i + 1 in startSet) continue
-            val a = visible[i]
-            val b = visible[i + 1]
-            if (b.t - a.t < 2) continue
-            val d = segmentDistance(a, b, lon, lat)
-            if (best < 0 || d < bestD) {
-                best = i
-                bestD = d
-            }
-        }
-        if (best < 0) return null
-        val a = visible[best]
-        val b = visible[best + 1]
+    /** The op Add point commits on the segment from [a] to [b]: a point at [lon]/[lat], rounded to
+     *  1e-6° as a move is, at a time between theirs in proportion to its distance from each. Null
+     *  when the two have no millisecond free between them. */
+    fun addBetween(a: RoutePoint, b: RoutePoint, lon: Double, lat: Double): EditOp? {
+        if (b.t - a.t < 2) return null
         val at = RoutePoint(round6(lon), round6(lat), 0)
         val da = haversine(a, at)
         val db = haversine(at, b)
@@ -212,8 +193,9 @@ object EditRouteOps {
         return EditOp.Add(t, at.lon, at.lat)
     }
 
-    /** The flat squared distance from lon/lat to the segment a–b, longitude scaled by cos(lat). */
-    private fun segmentDistance(a: RoutePoint, b: RoutePoint, lon: Double, lat: Double): Double {
+    /** Where on the segment a–b [lon]/[lat] is nearest, as a fraction from [a], and how far,
+     *  squared: measured flat, longitude scaled by the cosine of the latitude. */
+    fun segmentNearest(a: RoutePoint, b: RoutePoint, lon: Double, lat: Double): Pair<Double, Double> {
         val k = cos(lat * Math.PI / 180)
         val ax = (a.lon - lon) * k
         val ay = a.lat - lat
@@ -225,24 +207,11 @@ object EditRouteOps {
         val f = if (len > 0) min(1.0, maxOf(0.0, -(ax * dx + ay * dy) / len)) else 0.0
         val x = ax + f * dx
         val y = ay + f * dy
-        return x * x + y * y
+        return f to x * x + y * y
     }
 
     /** The time the session splits the track at, or null — at most one split a session. */
     fun splitPoint(ops: List<EditOp>): Long? = ops.firstNotNullOfOrNull { (it as? EditOp.Split)?.t }
-
-    /** The index Split would split [visible] at: the one knob moved off its end, as long as it
-     *  leaves two points on each side (the point itself counting on both). Null with both knobs
-     *  at the ends, or both moved — a split is one point, not a stretch. */
-    fun splitIndex(visible: List<RoutePoint>, lo: Int, hi: Int): Int? {
-        val last = visible.size - 1
-        val at = when {
-            lo > 0 && hi >= last -> lo
-            lo <= 0 && hi < last -> hi
-            else -> return null
-        }
-        return at.takeIf { it in 1..last - 1 }
-    }
 
     /** Distance along [points] to each one, in meters (haversine): nothing across a gap, into a
      *  stretch starting at [starts]. */

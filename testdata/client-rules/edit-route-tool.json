@@ -1,6 +1,5 @@
 {
   "rule": "editRouteTool",
-  "clients": ["web", "ios"],
   "description": "What the Route tab's Apply does for a tool (chop, bridge, break, split, add, move, delete) as its knobs stand: { op } (the op it pushes) or { reason }. Range tools read lo and hi, the rest at (Add point's may be fractional, a place along a segment); place is where Add point was tapped and moveTo where Move point's point was dragged. splitAt, a split already in the session, holds back every tool. Reasons: knobs_together, whole_track, already_gap, no_line, split_used, split_made, split_end, gap, on_point (Add point's knob on a recorded point, with no tap), no_room, move_drag.",
   "tolerance": 1e-9,
   "cases": [

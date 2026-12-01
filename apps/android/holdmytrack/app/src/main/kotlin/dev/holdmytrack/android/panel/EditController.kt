@@ -5,7 +5,6 @@ import android.view.View
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import dev.holdmytrack.android.R
-import dev.holdmytrack.android.map.EditPreview
 import dev.holdmytrack.android.map.MapMode
 import dev.holdmytrack.android.map.MapOverlays
 import dev.holdmytrack.android.map.SpotsController
@@ -162,10 +161,10 @@ class EditController(
         windowView.post { frame(listOf(track)) }
     }
 
-    /** The route editor's overlay: the points as edited, its knobs and what would go. */
-    private fun drawRoute(visible: Stretched?, lo: Int, hi: Int, preview: EditPreview, split: Int?) {
+    /** The route editor's overlay: what Apply would do, or nothing. */
+    private fun drawRoute(shape: RouteEditShape?) {
         val loaded = style() ?: return
-        if (visible == null) RouteEditOverlay.clear(loaded) else RouteEditOverlay.set(loaded, visible.points, visible.starts, lo, hi, preview, split)
+        if (shape == null) RouteEditOverlay.clear(loaded) else RouteEditOverlay.set(loaded, shape, windowView.resources.displayMetrics.density)
     }
 
     private fun onClosed(saved: Boolean, trackApplied: Boolean, photosSaved: Boolean) {

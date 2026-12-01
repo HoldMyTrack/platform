@@ -59,6 +59,10 @@ import dev.holdmytrack.android.panel.EditPlan
 import dev.holdmytrack.android.map.Circle
 import dev.holdmytrack.android.map.PrivateLocationsOverlay
 import dev.holdmytrack.android.panel.EditRouteOps
+import dev.holdmytrack.android.panel.RouteTool
+import dev.holdmytrack.android.panel.RouteTools
+import dev.holdmytrack.android.panel.ToolOutcome
+import dev.holdmytrack.android.panel.ToolState
 import dev.holdmytrack.android.panel.FormatParts
 import dev.holdmytrack.android.panel.PanelRules
 import dev.holdmytrack.android.panel.PanelState
@@ -638,11 +642,34 @@ class ClientRulesTest {
         "editRouteChop" to { input -> opJson(EditRouteOps.chop(points(input["visible"]), input.int("lo"), input.int("hi"))) },
         "editRouteBridge" to { input -> opJson(EditRouteOps.bridge(points(input["visible"]), input.int("lo"), input.int("hi"))) },
         "editRouteBreak" to { input -> opJson(EditRouteOps.breakAt(points(input["visible"]), ints(input["stretches"]), input.int("lo"), input.int("hi"))) },
-        "editRouteAdd" to { input -> opJson(EditRouteOps.add(points(input["visible"]), ints(input["stretches"]), input.number("lon"), input.number("lat"))) },
         "editRouteStretches" to { input ->
             buildJsonArray { EditRouteOps.applyStretched(points(input["points"]), ints(input["stretches"]), edit(input["edit"])!!).starts.forEach { add(JsonPrimitive(it)) } }
         },
-        "editRouteSplitIndex" to { input -> JsonPrimitive(EditRouteOps.splitIndex(points(input["visible"]), input.int("lo"), input.int("hi"))) },
+        "editRouteStep" to { input ->
+            val visible = points(input["visible"])
+            JsonPrimitive(
+                RouteTools.step(
+                    visible, stretchesOrStart(input), input.flag("smooth"), input.number("pos"), input.int("dir"),
+                    input.numberOrNull("min") ?: 0.0, input.numberOrNull("max") ?: (visible.size - 1).toDouble(),
+                ),
+            )
+        },
+        "editRouteNearest" to { input ->
+            JsonPrimitive(RouteTools.nearest(points(input["visible"]), stretchesOrStart(input), input.flag("smooth"), input.number("lon"), input.number("lat")))
+        },
+        "editRouteTapKnob" to { input -> JsonPrimitive(RouteTools.tapKnob(input.int("lo"), input.int("hi"), input.int("index")).name.lowercase()) },
+        "editRouteTool" to { input ->
+            fun pair(key: String) = input[key]?.takeUnless { it is JsonNull }?.jsonArray?.let { it[0].jsonPrimitive.double to it[1].jsonPrimitive.double }
+            val state = ToolState(
+                RouteTool.of(input.string("tool")!!), points(input["visible"]), stretchesOrStart(input),
+                input.numberOrNull("lo")?.toInt() ?: 0, input.numberOrNull("hi")?.toInt() ?: 0, input.numberOrNull("at") ?: 0.0,
+                pair("place"), pair("moveTo"), input.numberOrNull("splitAt")?.toLong(),
+            )
+            when (val outcome = RouteTools.outcome(state)) {
+                is ToolOutcome.Op -> buildJsonObject { put("op", opJson(outcome.op)) }
+                is ToolOutcome.Reason -> buildJsonObject { put("reason", outcome.reason.wire) }
+            }
+        },
         "editRouteSplitPoint" to { input -> JsonPrimitive(EditRouteOps.splitPoint(ops(input))) },
         "editRouteMove" to { input -> opJson(EditRouteOps.move(input["t"]!!.jsonPrimitive.long, input.number("lon"), input.number("lat"))) },
         "editRouteDistances" to { input ->
@@ -1005,3 +1032,9 @@ class ClientRulesTest {
         }
     }
 }
+
+/** A true or false a case may leave out: missing is false. */
+private fun JsonObject.flag(key: String): Boolean = this[key]?.takeUnless { it is JsonNull }?.jsonPrimitive?.boolean ?: false
+
+/** A number a case may leave out or give as null. */
+private fun JsonObject.numberOrNull(key: String): Double? = this[key]?.takeUnless { it is JsonNull }?.jsonPrimitive?.double

@@ -42,7 +42,6 @@ import dev.holdmytrack.android.map.SessionGate
 import dev.holdmytrack.android.map.SheetChrome
 import dev.holdmytrack.android.map.SpotsController
 import dev.holdmytrack.android.map.StyleMetadata
-import dev.holdmytrack.android.map.RouteEditOverlay
 import dev.holdmytrack.android.net.Track
 import dev.holdmytrack.android.net.Session
 import dev.holdmytrack.android.panel.TracksPanel
@@ -866,14 +865,9 @@ class MapFragment : Fragment(R.layout.fragment_map) {
             edit.privacy.onMapTap(point)
             return true
         }
-        // The Edit window's group mustn't change under it; a tap only serves Delete point and Add point.
+        // The Edit window's group mustn't change under it; a tap only moves the Route tab's knob.
         if (editWindow.isOpen) {
-            val editor = editWindow.routeEditor
-            if (editor.deleteMode) {
-                RouteEditOverlay.pointAt(instance, point, resources.displayMetrics.density)?.let(editor::dropPoint)
-            } else if (editor.addMode) {
-                editor.addPoint(point.longitude, point.latitude)
-            }
+            editWindow.routeEditor.tapped(point.longitude, point.latitude)
             return true
         }
         if (!MapChromeRules.tapFocusesTrack(v.panel.tab)) return true

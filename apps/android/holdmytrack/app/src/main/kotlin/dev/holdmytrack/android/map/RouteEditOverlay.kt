@@ -1,9 +1,14 @@
 package dev.holdmytrack.android.map
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.PointF
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.toColorInt
 import android.graphics.RectF
-import dev.holdmytrack.android.net.RoutePoint
-import dev.holdmytrack.android.panel.EditRouteOps
+import dev.holdmytrack.android.panel.RouteEditShape
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
@@ -19,71 +24,60 @@ import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
 
-/** What the editor previews: everything outside the knobs going (Chop, the default), what's
- *  between them (Bridge or Break, while its button is held), or the track in two at a knob
- *  (Split, held). */
-enum class EditPreview { CHOP, BRIDGE, BREAK, SPLIT }
-
 /**
  * The track being edited, drawn over the map — the web's `apps/web/src/map/routeEdit.ts`: what
- * the edit keeps in the track colour, what it would take out dashed in red, every point as a
- * small ring (faded red where it would go), and the two knobs. One GeoJSON source, four layers
- * filtered on a `role` property, under the basemap's labels. While it's up `MapOverlays` hides
- * every other track, as the web does.
+ * Apply would do ([RouteEditShape]), the line kept in the accent, what goes dimmed and dashed, what
+ * Apply adds and a split's second part in blue, every point as a small ring (faded where it would
+ * go), the knobs (the one ‹ and › move larger), a point Apply puts somewhere new and one it
+ * deletes. One GeoJSON source, its layers filtered on a `role` property, under the basemap's
+ * labels. While it's up `MapOverlays` hides every other track, as the web does.
  */
 object RouteEditOverlay {
 
     private const val SOURCE_ID = "route-edit"
-    private const val PREVIEW_LAYER_ID = "route-edit-preview"
+    private const val REMOVED_LAYER_ID = "route-edit-removed"
     private const val LINE_LAYER_ID = "route-edit-line"
-    private const val SECOND_LAYER_ID = "route-edit-second"
+    private const val ADDED_LAYER_ID = "route-edit-added"
     private const val POINTS_LAYER_ID = "route-edit-points"
     private const val KNOBS_LAYER_ID = "route-edit-knobs"
+    private const val GHOST_LAYER_ID = "route-edit-ghost"
+    private const val CROSS_LAYER_ID = "route-edit-cross"
+    private const val CROSS_IMAGE = "route-edit-cross"
 
     private const val ACCENT = "#b07e2e"
-    private const val REMOVED = "#c53030"
-    private const val SECOND = "#2b6cb0"
+    private const val ADDED = "#2b6cb0"
+    private const val DELETED = "#c53030"
 
     /** How far from a tap a point still counts as tapped — the web's click tolerance, in dp. */
     private const val TAP_TOLERANCE_DP = 12f
 
-    fun ensure(style: Style) {
+    fun ensure(style: Style, density: Float) {
         if (style.getSource(SOURCE_ID) == null) style.addSource(GeoJsonSource(SOURCE_ID))
+        if (style.getImage(CROSS_IMAGE) == null) style.addImage(CROSS_IMAGE, crossImage(density))
         val beforeId = style.layers.firstOrNull { it is SymbolLayer }?.id
         fun add(layer: org.maplibre.android.style.layers.Layer) {
             if (style.getLayer(layer.id) != null) return
             if (beforeId != null) style.addLayerBelow(layer, beforeId) else style.addLayer(layer)
         }
         fun role(name: String) = Expression.eq(Expression.get("role"), name)
-        val removed = Expression.toBool(Expression.coalesce(Expression.get("removed"), Expression.literal(false)))
-        add(
-            LineLayer(PREVIEW_LAYER_ID, SOURCE_ID).withFilter(role("preview")).withProperties(
+        fun flag(name: String) = Expression.toBool(Expression.coalesce(Expression.get(name), Expression.literal(false)))
+        fun line(id: String, filter: Expression, color: Expression, width: Float, opacity: Float, dashed: Boolean = false) = add(
+            LineLayer(id, SOURCE_ID).withFilter(filter).withProperties(
                 PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
                 PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
-                PropertyFactory.lineColor(REMOVED),
-                PropertyFactory.lineWidth(3f),
-                PropertyFactory.lineOpacity(0.55f),
-                PropertyFactory.lineDasharray(arrayOf(1.5f, 1.5f)),
+                PropertyFactory.lineColor(color),
+                PropertyFactory.lineWidth(width),
+                PropertyFactory.lineOpacity(opacity),
+                *(if (dashed) arrayOf(PropertyFactory.lineDasharray(arrayOf(1.5f, 1.5f))) else emptyArray()),
             ),
         )
-        add(
-            LineLayer(LINE_LAYER_ID, SOURCE_ID).withFilter(role("kept")).withProperties(
-                PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
-                PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
-                PropertyFactory.lineColor(ACCENT),
-                PropertyFactory.lineWidth(4f),
-                PropertyFactory.lineOpacity(0.95f),
-            ),
+        line(REMOVED_LAYER_ID, role("removed"), Expression.literal(ACCENT), 3f, 0.4f, dashed = true)
+        line(
+            LINE_LAYER_ID, Expression.any(role("kept"), role("second")),
+            Expression.switchCase(role("second"), Expression.literal(ADDED), Expression.literal(ACCENT)), 4f, 0.95f,
         )
-        add(
-            LineLayer(SECOND_LAYER_ID, SOURCE_ID).withFilter(role("second")).withProperties(
-                PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
-                PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
-                PropertyFactory.lineColor(SECOND),
-                PropertyFactory.lineWidth(4f),
-                PropertyFactory.lineOpacity(0.95f),
-            ),
-        )
+        line(ADDED_LAYER_ID, role("added"), Expression.literal(ADDED), 4f, 0.95f)
+        val removed = flag("removed")
         add(
             CircleLayer(POINTS_LAYER_ID, SOURCE_ID).withFilter(role("point")).withProperties(
                 PropertyFactory.circleRadius(
@@ -93,81 +87,82 @@ object RouteEditOverlay {
                     ),
                 ),
                 PropertyFactory.circleColor("#ffffff"),
-                PropertyFactory.circleStrokeColor(Expression.switchCase(removed, Expression.literal(REMOVED), Expression.literal(ACCENT))),
+                PropertyFactory.circleStrokeColor(ACCENT),
                 PropertyFactory.circleStrokeWidth(1.2f),
-                PropertyFactory.circleOpacity(Expression.switchCase(removed, Expression.literal(0.5f), Expression.literal(1f))),
-                PropertyFactory.circleStrokeOpacity(Expression.switchCase(removed, Expression.literal(0.5f), Expression.literal(1f))),
+                // Points Apply removes fade with the line under them.
+                PropertyFactory.circleOpacity(Expression.switchCase(removed, Expression.literal(0.4f), Expression.literal(1f))),
+                PropertyFactory.circleStrokeOpacity(Expression.switchCase(removed, Expression.literal(0.4f), Expression.literal(1f))),
             ),
         )
         add(
             CircleLayer(KNOBS_LAYER_ID, SOURCE_ID).withFilter(role("knob")).withProperties(
-                PropertyFactory.circleRadius(7f),
+                PropertyFactory.circleRadius(Expression.switchCase(flag("active"), Expression.literal(9f), Expression.literal(7f))),
                 PropertyFactory.circleColor(ACCENT),
                 PropertyFactory.circleStrokeColor("#ffffff"),
                 PropertyFactory.circleStrokeWidth(2.5f),
             ),
         )
+        add(
+            CircleLayer(GHOST_LAYER_ID, SOURCE_ID).withFilter(role("ghost")).withProperties(
+                PropertyFactory.circleRadius(7f),
+                PropertyFactory.circleColor("#ffffff"),
+                PropertyFactory.circleOpacity(0.85f),
+                PropertyFactory.circleStrokeColor(ADDED),
+                PropertyFactory.circleStrokeWidth(2.5f),
+            ),
+        )
+        // On top, not under the labels: the first symbol layer is what other overlays go under.
+        if (style.getLayer(CROSS_LAYER_ID) == null) style.addLayer(
+            SymbolLayer(CROSS_LAYER_ID, SOURCE_ID).withFilter(role("cross")).withProperties(
+                PropertyFactory.iconImage(CROSS_IMAGE),
+                PropertyFactory.iconAllowOverlap(true),
+                PropertyFactory.iconIgnorePlacement(true),
+            ),
+        )
     }
 
-    /**
-     * Draws [visible] — the recorded points as the session's edit leaves them, their stretches
-     * starting at [starts], no line crossing from one to the next (ADR-0050) — with the knobs at
-     * [lo] and [hi]: with [EditPreview.CHOP] the part between them kept and both sides dashed;
-     * with [EditPreview.BRIDGE] or [EditPreview.BREAK] the part between them dashed, and for
-     * Bridge a straight kept line joining the knobs, unless a gap already lies between them.
-     * With [split] — a split made, or the one Split would make — the track is its two parts
-     * instead, the second in blue, with the one knob between them (`docs/SPEC.md` FR-5.9).
-     */
-    fun set(style: Style, visible: List<RoutePoint>, starts: List<Int>, lo: Int, hi: Int, preview: EditPreview, split: Int?) {
-        ensure(style)
+    /** A ring with a cross in it: the point Delete point removes. */
+    private fun crossImage(density: Float): Bitmap {
+        val side = (18 * density).toInt()
+        val bitmap = createBitmap(side, side)
+        val canvas = Canvas(bitmap)
+        val c = side / 2f
+        val stroke = 2 * density
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+        val red = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = DELETED.toColorInt()
+            style = Paint.Style.STROKE
+            strokeWidth = stroke
+            strokeCap = Paint.Cap.ROUND
+        }
+        canvas.drawCircle(c, c, c - stroke, fill)
+        canvas.drawCircle(c, c, c - stroke, red)
+        val r = side / 5f
+        canvas.drawLine(c - r, c - r, c + r, c + r, red)
+        canvas.drawLine(c + r, c - r, c - r, c + r, red)
+        return bitmap
+    }
+
+    /** Draws [shape] (`RouteEditShape.of`). */
+    fun set(style: Style, shape: RouteEditShape, density: Float) {
+        ensure(style, density)
         val source = style.getSourceAs<GeoJsonSource>(SOURCE_ID) ?: return
         val features = mutableListOf<Feature>()
-        fun line(role: String, points: List<RoutePoint>) {
-            if (points.size < 2) return
-            features += Feature.fromGeometry(LineString.fromLngLats(points.map { Point.fromLngLat(it.lon, it.lat) }))
+        fun point(lon: Double, lat: Double, role: String) =
+            Feature.fromGeometry(Point.fromLngLat(lon, lat)).apply { addStringProperty("role", role) }
+        for ((role, coordinates) in shape.lines) {
+            features += Feature.fromGeometry(LineString.fromLngLats(coordinates.map { (lon, lat) -> Point.fromLngLat(lon, lat) }))
                 .apply { addStringProperty("role", role) }
         }
-        // Points from..to, a line per stretch.
-        fun lines(role: String, from: Int, to: Int) =
-            EditRouteOps.stretchRuns(starts, from, to).forEach { line(role, visible.subList(it.first, it.last + 1)) }
-        val last = visible.size - 1
-        if (split != null) {
-            lines("kept", 0, split)
-            lines("second", split, last)
-            visible.forEach { p ->
-                features += Feature.fromGeometry(Point.fromLngLat(p.lon, p.lat)).apply {
-                    addStringProperty("role", "point")
-                    addNumberProperty("t", p.t)
-                }
-            }
-            val at = visible[split]
-            features += Feature.fromGeometry(Point.fromLngLat(at.lon, at.lat)).apply { addStringProperty("role", "knob") }
-            source.setGeoJson(FeatureCollection.fromFeatures(features))
-            return
-        }
-        val between = (preview == EditPreview.BRIDGE && hi - lo >= 2) || (preview == EditPreview.BREAK && hi > lo)
-        if (between) {
-            lines("kept", 0, lo)
-            if (preview == EditPreview.BRIDGE && starts.none { it in (lo + 1)..hi }) line("kept", listOf(visible[lo], visible[hi]))
-            lines("kept", hi, last)
-            lines("preview", lo, hi)
-        } else {
-            lines("preview", 0, lo)
-            lines("kept", lo, hi)
-            lines("preview", hi, last)
-        }
-        visible.forEachIndexed { i, p ->
-            val removed = if (between) i in (lo + 1) until hi else i < lo || i > hi
-            features += Feature.fromGeometry(Point.fromLngLat(p.lon, p.lat)).apply {
-                addStringProperty("role", "point")
+        for ((p, removed) in shape.points) {
+            features += point(p.lon, p.lat, "point").apply {
                 addNumberProperty("t", p.t)
                 addBooleanProperty("removed", removed)
             }
         }
-        for (i in if (lo == hi) listOf(lo) else listOf(lo, hi)) {
-            val p = visible.getOrNull(i) ?: continue
-            features += Feature.fromGeometry(Point.fromLngLat(p.lon, p.lat)).apply { addStringProperty("role", "knob") }
-        }
+        for ((p, active) in shape.knobs) features += point(p.lon, p.lat, "knob").apply { addBooleanProperty("active", active) }
+        shape.ghost?.let { (lon, lat) -> features += point(lon, lat, "ghost") }
+        shape.cross?.let { features += point(it.lon, it.lat, "cross") }
         source.setGeoJson(FeatureCollection.fromFeatures(features))
     }
 
@@ -175,12 +170,8 @@ object RouteEditOverlay {
         style.getSourceAs<GeoJsonSource>(SOURCE_ID)?.setGeoJson(FeatureCollection.fromFeatures(emptyList()))
     }
 
-    /** The time of the point nearest a tap at [point], within a small tolerance — Delete
-     *  point's target — or null for a tap on none. */
-    fun pointAt(map: MapLibreMap, point: LatLng, density: Float): Long? =
-        pointAt(map, map.projection.toScreenLocation(point), density)
-
-    /** The same for a touch at [screen] on the map view — Move point's press. */
+    /** The time of the drawn point nearest a touch at [screen] on the map view, within a small
+     *  tolerance — Move point's press — or null for a touch on none. */
     fun pointAt(map: MapLibreMap, screen: PointF, density: Float): Long? {
         val r = TAP_TOLERANCE_DP * density
         val hits = map.queryRenderedFeatures(RectF(screen.x - r, screen.y - r, screen.x + r, screen.y + r), POINTS_LAYER_ID)

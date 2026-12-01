@@ -9,7 +9,6 @@ import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import androidx.appcompat.widget.TooltipCompat
 import dev.holdmytrack.android.R
-import dev.holdmytrack.android.map.EditPreview
 import dev.holdmytrack.android.map.PhotoMarkerOverlay
 import dev.holdmytrack.android.net.FailureText
 import dev.holdmytrack.android.net.Track
@@ -49,7 +48,7 @@ class EditTrackWindow(
     /** The Route tab opened on [Track] for the first time. */
     private val onStartRoute: (Track) -> Unit,
     /** The route editor's overlay — see [RouteEditor]. */
-    onDrawRoute: (visible: Stretched?, lo: Int, hi: Int, preview: EditPreview, split: Int?) -> Unit,
+    onDrawRoute: (RouteEditShape?) -> Unit,
     /** Add photos: open the system photo picker, and hand what's picked to [photosTab]. */
     onPickPhotos: () -> Unit,
     /** The Photos tab's draft on the map — see [PhotosTab]. */
