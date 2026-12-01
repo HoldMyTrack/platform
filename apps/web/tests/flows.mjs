@@ -149,22 +149,66 @@ describe('map flows', () => {
 
   it('3. the Trips tab opens the newest Trip in the URL, and Back returns to the area', async () => {
     await call('POST', '/trips', { name: 'Flows trip', track_ids: [ids['2026-10-01'], ids['2026-10-06']] });
-    await page.getByRole('tab', { name: 'Trips' }).click();
-    await page.waitForURL(/[?&]trip=/, { timeout: 30_000 });
-    await page.waitForFunction(() => document.querySelectorAll('li[data-track-id]').length === 2, undefined, { timeout: 30_000 });
-    await row(ids['2026-10-01']).waitFor({ timeout: 30_000 });
-    assert.equal(await row(ids['2026-10-05']).count(), 0);
-    // Back reads the area under the camera, so the camera has to finish framing the Trip first.
-    await page.waitForFunction(() => !window.__holdmytrack.isMoving(), undefined, { timeout: 10_000 });
-    await page.goBack();
-    await page.waitForURL((url) => !url.searchParams.has('trip'), { timeout: 30_000 });
-    assert.equal(await page.getByRole('tab', { name: 'Tracks' }).getAttribute('aria-selected'), 'true');
-    // The area is wherever the Trip left the camera, which frames both of its tracks.
-    await row(ids['2026-10-01']).waitFor({ timeout: 30_000 });
-    await row(ids['2026-10-06']).waitFor({ timeout: 30_000 });
-    // The Trips tab's first-time card floats over the list's top rows until put away.
-    const card = page.getByTestId('tour-card');
-    if (await card.count()) await card.locator('.tour-card__close').click();
+    // The flight onto the Trip starts in an effect after its list renders, so a still camera seen
+    // with the rows may be one that hasn't set off yet: watch for the move itself. Only the app's
+    // own flights (bbox.ts APP_FLIGHT) count, not a resize or another move.
+    await page.evaluate(() => {
+      const map = window.__holdmytrack;
+      const flight = { state: 'waiting', since: Date.now() };
+      const start = (e) => {
+        if (e.appFlight === true && flight.state === 'waiting') flight.state = 'moving';
+      };
+      const end = (e) => {
+        if (e.appFlight === true && flight.state === 'moving') flight.state = 'done';
+      };
+      flight.stop = () => {
+        map.off('movestart', start);
+        map.off('moveend', end);
+      };
+      map.on('movestart', start);
+      map.on('moveend', end);
+      window.__tripFlight = flight;
+    });
+    try {
+      await page.getByRole('tab', { name: 'Trips' }).click();
+      await page.waitForURL(/[?&]trip=/, { timeout: 30_000 });
+      await page.waitForFunction(() => document.querySelectorAll('li[data-track-id]').length === 2, undefined, { timeout: 30_000 });
+      await row(ids['2026-10-01']).waitFor({ timeout: 30_000 });
+      assert.equal(await row(ids['2026-10-05']).count(), 0);
+      // The grace period for a flight that never sets off starts once the rows are in.
+      await page.evaluate(() => (window.__tripFlight.since = Date.now()));
+      // Back reads the area under the camera, so the camera has to finish framing the Trip first:
+      // the flight done, or none set off a few seconds after the rows, the camera already framing it.
+      await page.waitForFunction(
+        () => {
+          const flight = window.__tripFlight;
+          if (window.__holdmytrack.isMoving()) return false;
+          return flight.state === 'done' || (flight.state === 'waiting' && Date.now() - flight.since > 3000);
+        },
+        undefined,
+        { timeout: 30_000 },
+      );
+      await page.goBack();
+      await page.waitForURL((url) => !url.searchParams.has('trip'), { timeout: 30_000 });
+      assert.equal(await page.getByRole('tab', { name: 'Tracks' }).getAttribute('aria-selected'), 'true');
+      // The area is wherever the Trip left the camera, which frames both of its tracks.
+      await row(ids['2026-10-01']).waitFor({ timeout: 30_000 });
+      await row(ids['2026-10-06']).waitFor({ timeout: 30_000 });
+    } finally {
+      await page.evaluate(() => {
+        window.__tripFlight?.stop();
+        delete window.__tripFlight;
+      });
+      // The Trips tab's first-time card floats over the list's top rows until put away, so it goes
+      // even when this flow fails, or every flow after it fails too. A failure here is reported
+      // without hiding the flow's own.
+      try {
+        const card = page.getByTestId('tour-card');
+        if (await card.count()) await card.locator('.tour-card__close').click({ timeout: 10_000 });
+      } catch (err) {
+        console.error('flow 3: the Trips tour card could not be put away:', err);
+      }
+    }
   });
 
   it('4. an applied track edit goes Pending, and the poll picks up the shorter track', async () => {
