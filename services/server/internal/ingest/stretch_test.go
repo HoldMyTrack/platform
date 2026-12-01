@@ -159,3 +159,36 @@ func lens(stretches [][]parse.Point) []int {
 	}
 	return out
 }
+
+// A split piece takes only the points added inside its own range: the other piece's would
+// otherwise join it at an end.
+func TestRouteEditForPiece(t *testing.T) {
+	t0 := time.Date(2026, 9, 1, 8, 0, 0, 0, time.UTC)
+	points := make([]parse.Point, 6)
+	for i := range points {
+		points[i] = pt(52+float64(i)*0.0001, 13.0, t0.Add(time.Duration(i)*10*time.Second))
+	}
+	at := points[3].Time.UnixMilli()
+	early, late := points[1].Time.UnixMilli()+5000, points[4].Time.UnixMilli()+5000
+	edit := RouteEdit{Add: map[int64][2]float64{early: {13.001, 52.0001}, late: {13.001, 52.0004}}}
+	for _, c := range []struct {
+		side SplitRange
+		want int64
+	}{{SplitRange{To: &at}, early}, {SplitRange{From: &at}, late}} {
+		own := c.side.Apply(points, nil)
+		kept := edit.ForPiece(c.side).Apply(own)
+		if len(kept) != len(own)+1 {
+			t.Fatalf("piece %+v kept %d points, want its %d and its own added one", c.side, len(kept), len(own))
+		}
+		found := false
+		for _, p := range kept {
+			found = found || p.Time.UnixMilli() == c.want
+		}
+		if !found {
+			t.Errorf("piece %+v lost its added point", c.side)
+		}
+	}
+	if len(edit.Add) != 2 {
+		t.Error("ForPiece must not change the edit it is called on")
+	}
+}

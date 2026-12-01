@@ -422,6 +422,10 @@ func prepareReprocess(ctx context.Context, pool *pgxpool.Pool, store *storage.St
 			return nil, fmt.Errorf("stored track edit unreadable: %w", err)
 		}
 	}
+	if edit != nil {
+		piece := edit.ForPiece(rng)
+		edit = &piece
+	}
 
 	// Clipped with the account's current Private locations — the same points the editor's own
 	// list was built from (handleTrackRoutePoints), so what the user saw is what's processed.
@@ -452,7 +456,7 @@ func prepareReprocess(ctx context.Context, pool *pgxpool.Pool, store *storage.St
 			return nil, err
 		}
 	}
-	if len(points) < 2 {
+	if len(points) < 2 || editJSON != nil && !parse.HasLine(points) {
 		points = nil // hidden by Private locations, or by a stored edit on top of them
 	}
 
