@@ -1,55 +1,43 @@
 package dev.holdmytrack.android.panel
 
-import android.annotation.SuppressLint
 import android.graphics.PointF
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.widget.TextView
 import androidx.appcompat.widget.TooltipCompat
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.slider.RangeSlider
+import com.google.android.material.slider.Slider
 import dev.holdmytrack.android.R
-import dev.holdmytrack.android.map.EditPreview
 import dev.holdmytrack.android.map.RouteEditOverlay
 import dev.holdmytrack.android.net.FailureText
-import dev.holdmytrack.android.net.Track
 import dev.holdmytrack.android.net.HoldMyTrackApi
 import dev.holdmytrack.android.net.RouteEdit
-import dev.holdmytrack.android.net.RoutePoint
+import dev.holdmytrack.android.net.Track
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import kotlin.math.hypot
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 import org.maplibre.android.maps.MapLibreMap
 
 /**
  * The Edit window's Route tab — the web's `apps/web/src/ui/RouteEditor.tsx` (`docs/SPEC.md`
- * FR-5.7): one track's recorded points and the edit already saved on them, a two-knob range
- * over the points as the edit leaves them, the range tools **Chop** (keep the range),
- * **Bridge** (take out what's between the knobs and join them) and **Break** (take it out and
- * leave a gap, ADR-0050), the point tools **Split** (split the track in two at the one knob
- * moved, FR-5.9), **Add point** (a toggle: a tap on the map adds a point there), **Move point**
- * (a toggle: a point pressed on the map follows the finger and stays where it's let go) and
- * **Delete point** (a toggle: a tap on the map takes out the point under it), then **Undo**
- * and **Reset**. A route is one or more stretches, each drawn and measured on its own. Nothing
- * is sent from here: [pending] is the
- * whole edit for the window's Save to send, and every change is drawn over the map through
- * [onDraw] — the points as they'd end up, the knobs, and the preview of what goes.
- *
- * The knobs are held as the times of the points they sit on, not as indices, so a deleted point
- * elsewhere never moves them; null is "at that end".
- *
- * Split is a step like the others, so Undo takes it back, but it isn't part of the edit: it's
- * [splitAt], beside [pending], and the window's Save sends both in one request. One split a
- * session; once it's made the other tools wait for Undo, since the edit applies to both parts.
+ * FR-5.7, FR-5.9): one track's recorded points and the edit already saved on them
+ * ([RouteEditSession]), the seven tools in a run, then the chosen tool's sentence, the readout,
+ * its knob or knobs between ‹ and ›, Apply with the reason it waits, if it does, and Undo and
+ * Reset. A tap on the map moves a knob ([tapped]); Move point's point is dragged there
+ * ([onMapTouch]). Nothing is sent from here: [pending] and [splitAt] are what the window's Save
+ * sends, and what Apply would do is drawn over the map through [onDraw], each stretch on its own
+ * (ADR-0050).
  */
 class RouteEditor(
     private val root: View,
-    /** Redraws the map overlay: the points as edited with their stretches, the knobs' indices,
-     *  what to preview, and the index the track splits at (made, or previewed), if any. Null
-     *  clears it. */
-    private val onDraw: (visible: Stretched?, lo: Int, hi: Int, preview: EditPreview, split: Int?) -> Unit,
+    /** Redraws the map overlay, or clears it with null. */
+    private val onDraw: (RouteEditShape?) -> Unit,
     /** The session changed, or finished loading — the window's tab dot and Save follow it. */
     private val onChange: () -> Unit,
 ) {
@@ -58,49 +46,48 @@ class RouteEditor(
 
     private val note: TextView = root.findViewById(R.id.edit_route_note)
     private val body: View = root.findViewById(R.id.edit_route_body)
+    private val about: TextView = root.findViewById(R.id.edit_route_about)
     private val readout: TextView = root.findViewById(R.id.edit_route_readout)
-    private val slider: RangeSlider = root.findViewById(R.id.edit_route_slider)
+    private val range: RangeSlider = root.findViewById(R.id.edit_route_slider)
+    private val knob: Slider = root.findViewById(R.id.edit_route_knob)
+    private val back: MaterialButton = root.findViewById(R.id.edit_route_step_back)
+    private val forward: MaterialButton = root.findViewById(R.id.edit_route_step_forward)
     private val start: TextView = root.findViewById(R.id.edit_route_start)
     private val count: TextView = root.findViewById(R.id.edit_route_count)
     private val end: TextView = root.findViewById(R.id.edit_route_end)
-    private val chop: MaterialButton = root.findViewById(R.id.edit_route_chop)
-    private val bridge: MaterialButton = root.findViewById(R.id.edit_route_bridge)
-    private val breakButton: MaterialButton = root.findViewById(R.id.edit_route_break)
-    private val split: MaterialButton = root.findViewById(R.id.edit_route_split)
-    private val addPoint: MaterialButton = root.findViewById(R.id.edit_route_add_point)
-    private val deletePoint: MaterialButton = root.findViewById(R.id.edit_route_delete_point)
-    private val movePoint: MaterialButton = root.findViewById(R.id.edit_route_move_point)
+    private val tapHint: TextView = root.findViewById(R.id.edit_route_tap_hint)
+    private val apply: MaterialButton = root.findViewById(R.id.edit_route_apply)
+    private val reason: TextView = root.findViewById(R.id.edit_route_reason)
     private val undo: MaterialButton = root.findViewById(R.id.edit_route_undo)
     private val reset: MaterialButton = root.findViewById(R.id.edit_route_reset)
-    private val modeNote: TextView = root.findViewById(R.id.edit_route_mode_note)
+    private val splitNote: TextView = root.findViewById(R.id.edit_route_split_note)
+    private val tools: Map<RouteTool, MaterialButton> = mapOf(
+        RouteTool.CHOP to R.id.edit_route_tool_chop,
+        RouteTool.BRIDGE to R.id.edit_route_tool_bridge,
+        RouteTool.BREAK to R.id.edit_route_tool_break,
+        RouteTool.SPLIT to R.id.edit_route_tool_split,
+        RouteTool.ADD to R.id.edit_route_tool_add,
+        RouteTool.MOVE to R.id.edit_route_tool_move,
+        RouteTool.DELETE to R.id.edit_route_tool_delete,
+    ).mapValues { root.findViewById(it.value) }
 
     private var trackId: String? = null
     /** The zone the open track was recorded in, which its points' times are shown in. */
     private var zone: ZoneId = ZoneId.systemDefault()
-    private var points: List<RoutePoint>? = null
-    /** Where each stretch starts in [points]. */
-    private var starts: List<Int> = listOf(0)
-    private var base: RouteEdit? = null
-    private var ops: List<EditOp> = emptyList()
-    private var knobLo: Long? = null
-    private var knobHi: Long? = null
-    private var preview = EditPreview.CHOP
+    private var session: RouteEditSession? = null
     private var generation = 0
+    /** The tab shows: the map's taps and drags reach it. */
+    private var shown = false
 
-    /** Delete point is on: a map tap on a point goes to [dropPoint]. */
-    var deleteMode = false
-        private set
-
-    /** Add point is on: a map tap goes to [addPoint]. */
-    var addMode = false
-        private set
-
-    /** Move point is on: a press on a point drags it ([onMapTouch]). At most one of the point
-     *  modes is on. */
-    private var moveMode = false
-
-    /** The point a Move point drag holds, drawn at the finger — nothing committed until let go. */
-    private var dragging: EditOp.Move? = null
+    /** The point a Move point drag holds, drawn at the finger; it goes to the session when let go. */
+    private var dragging: Triple<Long, Double, Double>? = null
+    /** The state when the drag's press landed, drawn under the finger for the whole drag. */
+    private var dragState: ToolState? = null
+    /** Where the press landed, and whether the finger has gone past the touch slop since: until
+     *  it does, letting go is a tap. */
+    private var pressedAt = PointF()
+    private var pressedUnmoved = false
+    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
 
     /** The window is saving: nothing here changes meanwhile. */
     var busy = false
@@ -109,84 +96,21 @@ class RouteEditor(
             render()
         }
 
-    private var visible: List<RoutePoint> = emptyList()
-    /** Where each stretch starts in [visible]. */
-    private var visibleStarts: List<Int> = listOf(0)
-    private var distances = DoubleArray(0)
-
     init {
-        slider.stepSize = 1f
-        slider.addOnChangeListener { s, _, fromUser ->
-            if (!fromUser || visible.isEmpty()) return@addOnChangeListener
-            val lo = s.values[0].roundToInt().coerceIn(0, visible.size - 1)
-            val hi = s.values[1].roundToInt().coerceIn(lo, visible.size - 1)
-            knobLo = if (lo == 0) null else visible[lo].t
-            knobHi = if (hi == visible.size - 1) null else visible[hi].t
-            render()
+        range.stepSize = 1f
+        range.addOnChangeListener { s, _, fromUser ->
+            if (fromUser) change { it.setKnobs(s.values[0].roundToInt(), s.values[1].roundToInt()) }
         }
-        chop.setOnClickListener {
-            val (lo, hi) = knobs()
-            push(EditRouteOps.chop(visible, lo, hi))
+        knob.addOnChangeListener { _, value, fromUser ->
+            if (!fromUser) return@addOnChangeListener
+            change { it.setAt(if (it.tool.isSmooth) value.toDouble() else value.roundToInt().toDouble()) }
         }
-        bridge.setOnClickListener {
-            val (lo, hi) = knobs()
-            preview = EditPreview.CHOP
-            push(EditRouteOps.bridge(visible, lo, hi))
-        }
-        breakButton.setOnClickListener {
-            val (lo, hi) = knobs()
-            preview = EditPreview.CHOP
-            push(EditRouteOps.breakAt(visible, visibleStarts, lo, hi))
-        }
-        split.setOnClickListener {
-            val (lo, hi) = knobs()
-            val at = EditRouteOps.splitIndex(visible, lo, hi) ?: return@setOnClickListener
-            preview = EditPreview.CHOP
-            pointModesOff()
-            push(EditOp.Split(visible[at].t))
-        }
-        holdToPreview(bridge, EditPreview.BRIDGE)
-        holdToPreview(breakButton, EditPreview.BREAK)
-        holdToPreview(split, EditPreview.SPLIT)
-        addPoint.addOnCheckedChangeListener { _, checked ->
-            addMode = checked
-            if (checked) {
-                movePoint.isChecked = false
-                deletePoint.isChecked = false
-            }
-            render()
-        }
-        deletePoint.addOnCheckedChangeListener { _, checked ->
-            deleteMode = checked
-            if (checked) {
-                addPoint.isChecked = false
-                movePoint.isChecked = false
-            }
-            render()
-        }
-        movePoint.addOnCheckedChangeListener { _, checked ->
-            moveMode = checked
-            if (checked) {
-                addPoint.isChecked = false
-                deletePoint.isChecked = false
-            } else {
-                dragging = null
-            }
-            render()
-        }
-        undo.setOnClickListener {
-            if (ops.isEmpty()) return@setOnClickListener
-            ops = ops.dropLast(1)
-            toEnds()
-        }
-        reset.setOnClickListener { push(EditOp.Reset) }
-        TooltipCompat.setTooltipText(chop, res.getString(R.string.edit_route_chop_title))
-        TooltipCompat.setTooltipText(bridge, res.getString(R.string.edit_route_bridge_title))
-        TooltipCompat.setTooltipText(breakButton, res.getString(R.string.edit_route_break_title))
-        TooltipCompat.setTooltipText(split, res.getString(R.string.edit_route_split_title))
-        TooltipCompat.setTooltipText(addPoint, res.getString(R.string.edit_route_add_point_title))
-        TooltipCompat.setTooltipText(deletePoint, res.getString(R.string.edit_route_delete_point_title))
-        TooltipCompat.setTooltipText(movePoint, res.getString(R.string.edit_route_move_point_title))
+        back.setOnClickListener { change { it.step(-1) } }
+        forward.setOnClickListener { change { it.step(1) } }
+        for ((tool, button) in tools) button.setOnClickListener { change { it.pick(tool) } }
+        apply.setOnClickListener { perform { it.apply() } }
+        undo.setOnClickListener { perform { it.undo() } }
+        reset.setOnClickListener { perform { it.reset() } }
         TooltipCompat.setTooltipText(undo, res.getString(R.string.edit_route_undo_title))
         TooltipCompat.setTooltipText(reset, res.getString(R.string.edit_route_reset_title))
     }
@@ -194,19 +118,15 @@ class RouteEditor(
     /** Loads [track]'s points the first time the tab opens; the session then lasts until
      *  [close], so switching back to the Track tab loses nothing. */
     fun open(track: Track) {
+        shown = true
         if (trackId == track.id) {
             render()
             return
         }
         trackId = track.id
         zone = PanelFormat.zone(track.timezone)
-        points = null
-        starts = listOf(0)
-        base = null
-        ops = emptyList()
-        knobLo = null
-        knobHi = null
-        pointModesOff()
+        session = null
+        dragging = null
         val gen = ++generation
         note.setText(R.string.edit_route_loading)
         note.setTextColor(context.getColor(R.color.hmt_ink_meta))
@@ -215,9 +135,7 @@ class RouteEditor(
         HoldMyTrackApi.trackPoints(track.id) { result ->
             if (gen != generation) return@trackPoints
             result.onSuccess {
-                points = it.points
-                starts = it.stretches
-                base = it.edit
+                session = RouteEditSession(it.points, it.stretches, it.edit)
                 note.visibility = View.GONE
                 render()
                 onChange()
@@ -228,90 +146,93 @@ class RouteEditor(
         }
     }
 
-    /** The tab is out of sight: the point modes go off, as the web's do when its tab does. */
+    /** The tab is out of sight: the map's taps and drags stop reaching it, and the map keeps the
+     *  route as it stands, without the tool's preview. */
     fun hide() {
-        pointModesOff()
-    }
-
-    private fun pointModesOff() {
-        addPoint.isChecked = false
-        deletePoint.isChecked = false
-        movePoint.isChecked = false
+        shown = false
+        dragging = null
+        val stretched = session?.stretched ?: return
+        if (stretched.points.size >= 2) onDraw(RouteEditShape.of(stretched.points, stretched.starts, ToolDrawing()))
     }
 
     /** The window closed: the session and the overlay go. */
     fun close() {
         generation += 1
         trackId = null
-        points = null
-        ops = emptyList()
-        pointModesOff()
-        onDraw(null, 0, 0, EditPreview.CHOP, null)
+        session = null
+        shown = false
+        dragging = null
+        onDraw(null)
     }
 
     /** Whether the session changed anything — what Save sends, and the tab's dot. */
-    val changed: Boolean
-        get() = ops.isNotEmpty()
+    val changed: Boolean get() = session?.changed == true
 
-    /** The whole edit to send — null to go back to the track as recorded. Only meaningful
-     *  when [changed]. */
-    val pending: RouteEdit?
-        get() = EditRouteOps.fold(base, ops).takeUnless { it.isEmpty }
+    /** The whole edit to send — null to go back to the track as recorded. Only meaningful when
+     *  [changed]. */
+    val pending: RouteEdit? get() = session?.pending
 
     /** The time to split the track at, sent beside [pending] — null for no split. */
-    val splitAt: Long?
-        get() = EditRouteOps.splitPoint(ops)
+    val splitAt: Long? get() = session?.splitAt
 
-    /** A map tap in Delete point mode, on the point at [t]; a track keeps a stretch of two. */
-    fun dropPoint(t: Long) {
-        if (!deleteMode || busy || splitAt != null) return
-        if (!EditRouteOps.hasLine(EditRouteOps.applyStretched(visible, visibleStarts, RouteEdit(drop = listOf(t))))) return
-        push(EditOp.Drop(t))
-    }
+    /** Whether the map's taps and drags edit the route now. */
+    private val takesMap: Boolean get() = shown && !busy && session?.locked == false
 
-    /** A map tap in Add point mode, at [lon]/[lat]: a point there, on the nearest line. */
-    fun addPoint(lon: Double, lat: Double) {
-        if (!addMode || busy || splitAt != null) return
-        push(EditRouteOps.add(visible, visibleStarts, lon, lat))
+    /** A tap on the map at [lon]/[lat]: a knob goes there. */
+    fun tapped(lon: Double, lat: Double) {
+        if (takesMap) change { it.tap(lon, lat) }
     }
 
     /**
-     * The map's own touches, before it pans, in Move point mode: a press on a point takes the
-     * gesture — the map stays put, as a Private location's handle drag does — each move draws the
-     * point under the finger, and letting go is one step; let go unmoved, or a second finger
-     * down, and nothing changes. Returns whether the touch was taken.
+     * The map's own touches, before it pans, while Move point is the tool: a press on a point takes
+     * the gesture — the map stays put, as a Private location's handle drag does — and once the
+     * finger passes the touch slop each move draws the point under it, letting go being where
+     * Apply moves it; let go before that, and it's a tap, which puts the knob on the point. A
+     * second finger down drops the drag. Returns whether the touch was taken.
      */
     fun onMapTouch(event: MotionEvent, map: MapLibreMap, density: Float): Boolean {
-        if (!moveMode || busy || points == null) return false
+        val s = session
+        if (!takesMap || s == null || s.tool != RouteTool.MOVE) {
+            dragging = null
+            return false
+        }
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 val t = RouteEditOverlay.pointAt(map, PointF(event.x, event.y), density) ?: return false
-                val p = visible.firstOrNull { it.t == t } ?: return false
-                dragging = EditOp.Move(t, p.lon, p.lat)
+                val state = s.state()
+                val p = state.visible.firstOrNull { it.t == t } ?: return false
+                dragging = Triple(t, p.lon, p.lat)
+                dragState = state
+                pressedAt = PointF(event.x, event.y)
                 pressedUnmoved = true
                 return true
             }
             MotionEvent.ACTION_POINTER_DOWN -> {
                 val was = dragging != null
                 dragging = null
-                if (was) draw()
+                if (was) render()
                 return false
             }
             MotionEvent.ACTION_MOVE -> {
                 val held = dragging ?: return false
+                if (pressedUnmoved && hypot(event.x - pressedAt.x, event.y - pressedAt.y) < touchSlop) return true
                 val at = map.projection.fromScreenLocation(PointF(event.x, event.y))
-                dragging = held.copy(lon = at.longitude, lat = at.latitude)
+                dragging = Triple(held.first, at.longitude, at.latitude)
                 pressedUnmoved = false
-                draw()
+                dragState?.let(::draw)
                 return true
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 val held = dragging ?: return false
                 dragging = null
-                if (event.actionMasked == MotionEvent.ACTION_UP && !pressedUnmoved) {
-                    push(EditRouteOps.move(held.t, held.lon, held.lat))
-                } else {
-                    draw()
+                dragState = null
+                when {
+                    event.actionMasked == MotionEvent.ACTION_CANCEL -> render()
+                    pressedUnmoved -> {
+                        val at = map.projection.fromScreenLocation(pressedAt)
+                        change { it.tap(at.longitude, at.latitude) }
+                    }
+                    else -> change { it.drag(held.first, held.second, held.third) }
                 }
                 return true
             }
@@ -319,121 +240,138 @@ class RouteEditor(
         return dragging != null
     }
 
-    /** No ACTION_MOVE since the press: a tap on a point, which moves nothing. */
-    private var pressedUnmoved = false
-
-    private fun push(op: EditOp?) {
-        if (op == null) return
-        ops = ops + op
-        toEnds()
-    }
-
-    /** Every step puts the knobs back at the ends, as the web's do. */
-    private fun toEnds() {
-        knobLo = null
-        knobHi = null
+    /** A step that changes the edit: the window's Save follows it. */
+    private fun perform(step: (RouteEditSession) -> Unit) {
+        val s = session ?: return
+        if (busy) return
+        step(s)
         render()
         onChange()
     }
 
-    /** The knobs' indices in [visible]: the first point at or after the low knob's time, the
-     *  last at or before the high one's. */
-    private fun knobs(): Pair<Int, Int> {
-        val last = visible.size - 1
-        val lo = knobLo?.let { t -> visible.indexOfFirst { it.t >= t }.coerceAtLeast(0) } ?: 0
-        val found = knobHi?.let { t -> visible.indexOfLast { it.t <= t } } ?: last
-        val hi = maxOf(lo, if (found < 0) last else found)
-        return lo to hi
+    /** A change to the tool or its knobs, which the window's Save doesn't see. */
+    private fun change(step: (RouteEditSession) -> Unit) {
+        val s = session ?: return
+        if (busy) return
+        step(s)
+        render()
     }
 
     private fun render() {
-        val recorded = points ?: return
-        val stretched = EditRouteOps.applyStretched(recorded, starts, EditRouteOps.fold(base, ops))
-        visible = stretched.points
-        visibleStarts = stretched.starts
+        val s = session ?: return
+        // One replay of the edit for the whole render: a slider drag renders on every step.
+        val state = s.state()
+        val visible = state.visible
         if (visible.size < 2) {
             body.visibility = View.GONE
-            onDraw(null, 0, 0, preview, null)
+            onDraw(null)
             return
         }
         body.visibility = View.VISIBLE
-        distances = EditRouteOps.cumulativeDistances(visible, visibleStarts)
         val last = visible.size - 1
-        val (lo, hi) = knobs()
-
-        slider.valueFrom = 0f
-        slider.valueTo = last.toFloat()
-        slider.setValues(lo.toFloat(), hi.toFloat())
-        slider.isEnabled = !busy
-        readout.text = res.getString(
-            R.string.edit_route_range_readout,
-            PanelFormat.distanceValue(res, distances[lo]),
-            PanelFormat.distanceValue(res, distances[hi]),
-            PanelFormat.unit(res),
-            clock(visible[lo].t),
-            clock(visible[hi].t),
+        val tool = s.tool
+        val distances = EditRouteOps.cumulativeDistances(visible, state.starts)
+        val outcome = RouteTools.outcome(state)
+        for ((each, button) in tools) {
+            button.isChecked = each == tool
+            button.isEnabled = !busy
+        }
+        about.setText(
+            when (tool) {
+                RouteTool.CHOP -> R.string.edit_route_about_chop
+                RouteTool.BRIDGE -> R.string.edit_route_about_bridge
+                RouteTool.BREAK -> R.string.edit_route_about_break
+                RouteTool.SPLIT -> R.string.edit_route_about_split
+                RouteTool.ADD -> R.string.edit_route_about_add
+                RouteTool.MOVE -> R.string.edit_route_about_move
+                RouteTool.DELETE -> R.string.edit_route_about_delete
+            },
         )
+        val movable = !busy && !s.locked
+        range.visibility = if (tool.isRange) View.VISIBLE else View.GONE
+        knob.visibility = if (tool.isRange) View.GONE else View.VISIBLE
+        range.valueFrom = 0f
+        range.valueTo = last.toFloat()
+        range.setValues(state.lo.toFloat(), state.hi.toFloat())
+        range.isEnabled = movable
+        knob.valueFrom = 0f
+        knob.valueTo = last.toFloat()
+        knob.stepSize = if (tool.isSmooth) 0f else 1f
+        knob.value = state.at.toFloat().coerceIn(0f, last.toFloat())
+        knob.isEnabled = movable
+        back.isEnabled = movable
+        forward.isEnabled = movable
+        back.contentDescription = res.getString(if (tool.isSmooth) R.string.edit_route_prev_segment else R.string.edit_route_prev_point)
+        forward.contentDescription = res.getString(if (tool.isSmooth) R.string.edit_route_next_segment else R.string.edit_route_next_point)
+        readout.text = if (tool.isRange) {
+            res.getString(
+                R.string.edit_route_range_readout,
+                PanelFormat.distanceValue(res, distances[state.lo]),
+                PanelFormat.distanceValue(res, distances[state.hi]),
+                PanelFormat.unit(res),
+                clock(visible[state.lo].t),
+                clock(visible[state.hi].t),
+                res.getQuantityString(R.plurals.edit_route_points, state.hi - state.lo + 1, state.hi - state.lo + 1),
+            )
+        } else {
+            val at = RouteTools.knobReadout(visible, distances, state.at)
+            val distance = PanelFormat.distanceValue(res, at.distance)
+            val time = clock(at.time.roundToLong())
+            if (tool.isSmooth) {
+                res.getString(R.string.edit_route_between_readout, distance, PanelFormat.unit(res), time, at.seg + 1, at.seg + 2)
+            } else {
+                res.getString(R.string.edit_route_point_readout, distance, PanelFormat.unit(res), time, state.at.toInt() + 1, visible.size)
+            }
+        }
         start.text = PanelFormat.distance(res, 0.0)
         count.text = res.getQuantityString(R.plurals.edit_route_points, visible.size, visible.size)
         end.text = PanelFormat.distance(res, distances[last])
-
-        val splitting = splitAt
-        chop.isEnabled = !busy && splitting == null && EditRouteOps.chop(visible, lo, hi) != null
-        bridge.isEnabled = !busy && splitting == null && EditRouteOps.bridge(visible, lo, hi) != null
-        breakButton.isEnabled = !busy && splitting == null && EditRouteOps.breakAt(visible, visibleStarts, lo, hi) != null
-        split.isEnabled = !busy && splitting == null && EditRouteOps.splitIndex(visible, lo, hi) != null
-        addPoint.isEnabled = !busy && splitting == null
-        deletePoint.isEnabled = !busy && splitting == null
-        movePoint.isEnabled = !busy && splitting == null
-        undo.isEnabled = !busy && ops.isNotEmpty()
-        reset.visibility = if (!EditRouteOps.fold(base, ops).isEmpty && splitting == null) View.VISIBLE else View.GONE
-        reset.isEnabled = !busy
         when {
-            splitting != null -> modeNote.text = res.getString(R.string.edit_route_split_note, clock(splitting))
-            addMode -> modeNote.setText(R.string.edit_route_add_point_note)
-            deleteMode -> modeNote.setText(R.string.edit_route_delete_point_note)
-            moveMode -> modeNote.setText(R.string.edit_route_move_point_note)
+            tool.isRange -> tapHint.setText(R.string.edit_route_tap_range)
+            !tool.isSmooth -> tapHint.setText(R.string.edit_route_tap_point)
         }
-        modeNote.visibility = if (splitting != null || addMode || deleteMode || moveMode) View.VISIBLE else View.GONE
-
-        draw()
+        tapHint.visibility = if (tool.isSmooth) View.GONE else View.VISIBLE
+        val why = (outcome as? ToolOutcome.Reason)?.reason
+        apply.isEnabled = !busy && why == null
+        reason.text = why?.let { res.getString(reasonText(it)) }
+        reason.visibility = if (why == null) View.INVISIBLE else View.VISIBLE
+        undo.isEnabled = !busy && s.changed
+        reset.visibility = if (s.canReset) View.VISIBLE else View.GONE
+        reset.isEnabled = !busy
+        val splitting = s.splitAt
+        splitNote.text = splitting?.let { res.getString(R.string.edit_route_split_note, clock(it)) }
+        splitNote.visibility = if (splitting != null) View.VISIBLE else View.GONE
+        draw(state, outcome)
     }
 
-    /** The overlay alone, for each step of a drag: the held point at the finger, so the line
-     *  through it follows, over the points as the edit leaves them. */
-    private fun draw() {
-        if (visible.size < 2) return
-        val (lo, hi) = knobs()
-        val held = dragging
-        val shown = if (held == null) visible else visible.map { if (it.t == held.t) it.copy(lon = held.lon, lat = held.lat) else it }
-        // The split made, else the one Split would make while it's held.
-        val splitIndex = splitAt?.let { t -> visible.indexOfFirst { it.t == t }.takeIf { it >= 0 } }
-            ?: if (preview == EditPreview.SPLIT && split.isEnabled) EditRouteOps.splitIndex(visible, lo, hi) else null
-        val shownPreview = when {
-            preview == EditPreview.BRIDGE && bridge.isEnabled -> EditPreview.BRIDGE
-            preview == EditPreview.BREAK && breakButton.isEnabled -> EditPreview.BREAK
-            else -> EditPreview.CHOP
-        }
-        onDraw(Stretched(shown, visibleStarts), lo, hi, shownPreview, splitIndex)
-    }
-
-    /** The web previews Bridge, Break and Split while their buttons are hovered or focused; on a
-     *  phone, while one is held — the tap that follows is the tool itself. */
-    @SuppressLint("ClickableViewAccessibility") // Only a preview; the click still performs it.
-    private fun holdToPreview(button: MaterialButton, what: EditPreview) {
-        button.setOnTouchListener { _, event ->
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    preview = what
-                    render()
-                }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    preview = EditPreview.CHOP
-                    render()
-                }
+    /** The overlay alone, for each step of a drag: the held point at the finger, with the lines
+     *  to its neighbours. */
+    private fun draw(state: ToolState, outcome: ToolOutcome = RouteTools.outcome(state)) {
+        val s = session ?: return
+        if (!shown || state.visible.size < 2) return
+        var drawing = RouteTools.drawing(state, outcome, s.active)
+        dragging?.let { (t, lon, lat) ->
+            val i = state.visible.indexOfFirst { it.t == t }
+            if (i >= 0) {
+                val to = lon to lat
+                drawing = drawing.copy(removed = listOf(i..i), added = listOf(RouteTools.movedLine(state.visible, state.starts, i, to)), ghost = to)
             }
-            false
         }
+        onDraw(RouteEditShape.of(state.visible, state.starts, drawing))
+    }
+
+    private fun reasonText(reason: ToolReason): Int = when (reason) {
+        ToolReason.KNOBS_TOGETHER -> R.string.edit_route_reason_knobs_together
+        ToolReason.WHOLE_TRACK -> R.string.edit_route_reason_whole_track
+        ToolReason.ALREADY_GAP -> R.string.edit_route_reason_already_gap
+        ToolReason.NO_LINE -> R.string.edit_route_reason_no_line
+        ToolReason.SPLIT_USED -> R.string.edit_route_reason_split_used
+        ToolReason.SPLIT_MADE -> R.string.edit_route_reason_split_made
+        ToolReason.SPLIT_END -> R.string.edit_route_reason_split_end
+        ToolReason.GAP -> R.string.edit_route_reason_gap
+        ToolReason.ON_POINT -> R.string.edit_route_reason_on_point
+        ToolReason.NO_ROOM -> R.string.edit_route_reason_no_room
+        ToolReason.MOVE_DRAG -> R.string.edit_route_reason_move_drag
     }
 
     /** A point's time of day in the zone the track was recorded in. */

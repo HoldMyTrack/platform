@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Edit window's Route tab (panel/RouteEditor), after the web's RouteEditor.tsx: RANGE with
-     the knobs' distances and times, a two-knob slider over the track's points — by point, not
-     distance, so a stretch of standing still gets room to be picked out — the ends and the
-     point count under it, Undo and Reset beside RANGE, and the tools under it all: the range
-     tools over the knobs, then the point tools. While points load, or when they can't be, a line
-     says so instead. -->
+<!-- The Edit window's Route tab (panel/RouteEditor), after the web's RouteEditor.tsx: the seven
+     tools in one run, three, two and two to a row, the chosen one checked; a split's note under
+     them; then what it does, the readout, its knob or knobs between ‹ and › over the track's points (by point, not distance,
+     so a stretch of standing still gets room to be picked out), the ends and the point count,
+     Apply with the reason it waits, if it does, beside Reset and Undo, and last how a tap on the
+     map moves a knob: the phone's capped window scrolls what's lowest out of sight.
+     Rows of tools aren't baseline-aligned: a label wrapped to two lines would otherwise push its
+     button down. While points load, or when they can't be, a line says so instead. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
@@ -27,58 +29,177 @@
         android:id="@+id/edit_route_body"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:contentDescription="@string/edit_route_tools"
         android:orientation="vertical">
 
-        <!-- RANGE and its readout, then Undo and — once anything differs from the recording —
-             Reset, beside the stretch they act on. -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:baselineAligned="false"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/edit_route_tool_chop"
+                style="@style/Widget.HoldMyTrack.Button.EditTool"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:checkable="true"
+                android:text="@string/edit_route_chop"
+                app:icon="@drawable/ic_crop" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/edit_route_tool_bridge"
+                style="@style/Widget.HoldMyTrack.Button.EditTool"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/hmt_space_6"
+                android:layout_weight="1"
+                android:checkable="true"
+                android:text="@string/edit_route_bridge"
+                app:icon="@drawable/ic_link" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/edit_route_tool_break"
+                style="@style/Widget.HoldMyTrack.Button.EditTool"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/hmt_space_6"
+                android:layout_weight="1"
+                android:checkable="true"
+                android:text="@string/edit_route_break"
+                app:icon="@drawable/ic_unlink" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/hmt_space_6"
+            android:baselineAligned="false"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/edit_route_tool_split"
+                style="@style/Widget.HoldMyTrack.Button.EditTool"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:checkable="true"
+                android:text="@string/edit_route_split"
+                app:icon="@drawable/ic_split" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/edit_route_tool_add"
+                style="@style/Widget.HoldMyTrack.Button.EditTool"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/hmt_space_6"
+                android:layout_weight="1"
+                android:checkable="true"
+                android:text="@string/edit_route_add_point"
+                app:icon="@drawable/ic_map_pin_plus" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/hmt_space_6"
+            android:baselineAligned="false"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/edit_route_tool_move"
+                style="@style/Widget.HoldMyTrack.Button.EditTool"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:checkable="true"
+                android:text="@string/edit_route_move_point"
+                app:icon="@drawable/ic_move" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/edit_route_tool_delete"
+                style="@style/Widget.HoldMyTrack.Button.EditTool"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/hmt_space_6"
+                android:layout_weight="1"
+                android:checkable="true"
+                android:text="@string/edit_route_delete_point"
+                app:icon="@drawable/ic_map_pin_x" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/edit_route_split_note"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/hmt_space_12"
+            android:textColor="@color/hmt_ink_meta"
+            android:textSize="@dimen/hmt_text_sm"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/edit_route_about"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/hmt_space_12"
+            android:textColor="@color/hmt_ink"
+            android:textSize="@dimen/hmt_text_sm"
+            tools:text="Keep the part between the knobs." />
+
+        <TextView
+            android:id="@+id/edit_route_readout"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/hmt_space_4"
+            android:textColor="@color/hmt_ink"
+            android:textSize="@dimen/hmt_text_xs"
+            tools:text="0.4 – 7.9 km · 07:02–08:31 · 412 points" />
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
-            <TextView
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/edit_route_step_back"
+                style="@style/Widget.HoldMyTrack.Button.RowIcon"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="@string/edit_route_range"
-                android:textAppearance="@style/TextAppearance.HoldMyTrack.PanelFilterLabel" />
+                android:contentDescription="@string/edit_route_prev_point"
+                app:icon="@drawable/ic_chevron_left" />
 
-            <TextView
-                android:id="@+id/edit_route_readout"
+            <FrameLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="@dimen/hmt_space_8"
-                android:layout_weight="1"
-                android:textColor="@color/hmt_ink"
-                android:textSize="@dimen/hmt_text_xs"
-                tools:text="0.4 – 7.9 km · 07:02–08:31" />
+                android:layout_weight="1">
+
+                <com.google.android.material.slider.RangeSlider
+                    android:id="@+id/edit_route_slider"
+                    style="@style/Widget.HoldMyTrack.PanelSlider"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:contentDescription="@string/edit_route_range" />
+
+                <com.google.android.material.slider.Slider
+                    android:id="@+id/edit_route_knob"
+                    style="@style/Widget.HoldMyTrack.PanelSlider"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:contentDescription="@string/edit_route_knob"
+                    android:visibility="gone"
+                    app:trackColorActive="@color/panel_track_inactive" />
+            </FrameLayout>
 
             <com.google.android.material.button.MaterialButton
-                android:id="@+id/edit_route_reset"
-                style="@style/Widget.HoldMyTrack.Button.EditTrack.Quiet"
+                android:id="@+id/edit_route_step_forward"
+                style="@style/Widget.HoldMyTrack.Button.RowIcon"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="@string/edit_route_reset"
-                android:visibility="gone" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/edit_route_undo"
-                style="@style/Widget.HoldMyTrack.Button.EditTrack.Quiet"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/edit_route_undo"
-                app:icon="@drawable/ic_undo_2"
-                app:iconSize="18dp" />
+                android:contentDescription="@string/edit_route_next_point"
+                app:icon="@drawable/ic_chevron_right" />
         </LinearLayout>
-
-        <com.google.android.material.slider.RangeSlider
-            android:id="@+id/edit_route_slider"
-            style="@style/Widget.HoldMyTrack.PanelSlider"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="-8dp"
-            android:layout_marginEnd="-8dp"
-            android:contentDescription="@string/edit_route_range" />
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -114,129 +235,56 @@
                 tools:text="8.4 km" />
         </LinearLayout>
 
-        <!-- What Split or a point tool does next, above the tools: below them, the phone's
-             capped window scrolled it out of sight. -->
-        <TextView
-            android:id="@+id/edit_route_mode_note"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/hmt_space_8"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/edit_route_apply"
+                style="@style/Widget.HoldMyTrack.Button"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/edit_route_apply" />
+
+            <TextView
+                android:id="@+id/edit_route_reason"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/hmt_space_8"
+                android:layout_weight="1"
+                android:textColor="@color/hmt_ink_meta"
+                android:textSize="@dimen/hmt_text_sm"
+                tools:text="Narrow the section to keep a part of it." />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/edit_route_reset"
+                style="@style/Widget.HoldMyTrack.Button.EditTrack.Quiet"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/edit_route_reset"
+                android:visibility="gone" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/edit_route_undo"
+                style="@style/Widget.HoldMyTrack.Button.EditTrack.Quiet"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/edit_route_undo"
+                app:icon="@drawable/ic_undo_2"
+                app:iconSize="18dp" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/edit_route_tap_hint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/hmt_space_6"
             android:textColor="@color/hmt_ink_meta"
             android:textSize="@dimen/hmt_text_sm"
-            android:visibility="gone" />
-
-        <!-- The tools in two groups. RANGE: Chop, Bridge and Break over the stretch between the
-             knobs. POINT: Split at the one knob moved, then Add point, Move point and Delete
-             point, toggles each turning the others off, over the map's points; two to a row,
-             since four across broke Russian labels mid-word. Not baseline-aligned: a label
-             wrapped to two lines would otherwise push its button down. -->
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/hmt_space_12"
-            android:text="@string/edit_route_tools_range"
-            android:textAppearance="@style/TextAppearance.HoldMyTrack.PanelFilterLabel" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/hmt_space_6"
-            android:baselineAligned="false"
-            android:orientation="horizontal">
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/edit_route_chop"
-                style="@style/Widget.HoldMyTrack.Button.EditTool"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="@string/edit_route_chop"
-                app:icon="@drawable/ic_crop" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/edit_route_bridge"
-                style="@style/Widget.HoldMyTrack.Button.EditTool"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="@dimen/hmt_space_6"
-                android:layout_weight="1"
-                android:text="@string/edit_route_bridge"
-                app:icon="@drawable/ic_link" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/edit_route_break"
-                style="@style/Widget.HoldMyTrack.Button.EditTool"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="@dimen/hmt_space_6"
-                android:layout_weight="1"
-                android:text="@string/edit_route_break"
-                app:icon="@drawable/ic_unlink" />
-        </LinearLayout>
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/hmt_space_12"
-            android:text="@string/edit_route_tools_point"
-            android:textAppearance="@style/TextAppearance.HoldMyTrack.PanelFilterLabel" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/hmt_space_6"
-            android:baselineAligned="false"
-            android:orientation="horizontal">
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/edit_route_split"
-                style="@style/Widget.HoldMyTrack.Button.EditTool"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="@string/edit_route_split"
-                app:icon="@drawable/ic_split" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/edit_route_add_point"
-                style="@style/Widget.HoldMyTrack.Button.EditTool"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="@dimen/hmt_space_6"
-                android:layout_weight="1"
-                android:checkable="true"
-                android:text="@string/edit_route_add_point"
-                app:icon="@drawable/ic_circle_plus" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/hmt_space_6"
-            android:baselineAligned="false"
-            android:orientation="horizontal">
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/edit_route_move_point"
-                style="@style/Widget.HoldMyTrack.Button.EditTool"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:checkable="true"
-                android:text="@string/edit_route_move_point"
-                app:icon="@drawable/ic_move" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/edit_route_delete_point"
-                style="@style/Widget.HoldMyTrack.Button.EditTool"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="@dimen/hmt_space_6"
-                android:layout_weight="1"
-                android:checkable="true"
-                android:text="@string/edit_route_delete_point"
-                app:icon="@drawable/ic_circle_x" />
-        </LinearLayout>
+            tools:text="Tap the map to move the nearer knob to the nearest point." />
 
     </LinearLayout>
 </LinearLayout>

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name" translatable="false">HoldMyTrack</string>
     <string name="map_load_failed">The map couldn\'t load.</string>
     <string name="map_unreachable">Couldn\'t reach HoldMyTrack, so your tracks aren\'t on the map yet.</string>
@@ -496,35 +496,53 @@
     <string name="edit_route_no_original">This track\'s original recording isn\'t stored, so its route can\'t be edited</string>
     <string name="edit_route_bad_times">This route\'s points have no usable times, so it can\'t be edited</string>
     <string name="edit_route_chop">Chop</string>
-    <string name="edit_route_chop_title">Keep only the part between the knobs</string>
     <string name="edit_route_bridge">Bridge</string>
     <string name="edit_route_break">Break</string>
     <string name="edit_route_add_point">Add point</string>
-    <string name="edit_route_tools_range">Range</string>
-    <string name="edit_route_tools_point">Point</string>
     <string name="edit_route_split">Split</string>
-    <string name="edit_route_split_title">Split the track in two at the knob you moved</string>
     <string name="edit_route_split_note">Saving splits this track in two at %1$s. The new part gets the same type, name and description.</string>
     <string name="edit_route_split_hidden_title">Split into a private location?</string>
     <string name="edit_route_split_hidden_confirm">Split anyway</string>
-    <string name="edit_route_bridge_title">Remove the part between the knobs and join its two ends. Hold to preview.</string>
-    <string name="edit_route_break_title">Remove the part between the knobs and leave a gap: one track, two stretches. Hold to preview.</string>
-    <string name="edit_route_add_point_title">Tap the map to add points to the nearest line</string>
-    <string name="edit_route_add_point_note">Tap the map to add a point between the two nearest points.</string>
     <string name="edit_route_delete_point">Delete point</string>
-    <string name="edit_route_delete_point_title">Tap points on the map to delete them</string>
-    <string name="edit_route_delete_point_note">Tap a point on the map to delete it.</string>
     <string name="edit_route_move_point">Move point</string>
-    <string name="edit_route_move_point_title">Drag points on the map to move them</string>
-    <string name="edit_route_move_point_note">Press a point on the map and drag it to move it.</string>
     <string name="edit_route_undo">Undo</string>
     <string name="edit_route_undo_title">Undo the last change</string>
     <string name="edit_route_reset">Reset</string>
     <string name="edit_route_reset_title">Go back to the route as it was recorded (Undo brings the edits back)</string>
     <string name="edit_route_range">Range</string>
-    <string name="edit_route_range_readout">%1$s – %2$s %3$s · %4$s–%5$s</string>
     <string name="edit_route_loading">Loading points…</string>
     <string name="edit_route_unsaved">Route, with unsaved changes</string>
+    <string name="edit_route_tools">Route tools</string>
+    <string name="edit_route_about_chop">Keep the part between the knobs.</string>
+    <string name="edit_route_about_bridge">Remove the part between the knobs and join its ends.</string>
+    <string name="edit_route_about_break">Remove the part between the knobs and leave a gap.</string>
+    <string name="edit_route_about_split">Split the track in two at the knob.</string>
+    <string name="edit_route_about_add">Add a point at the knob, or where you tap the map.</string>
+    <string name="edit_route_about_move">Pick a point with the knob, then drag it on the map to where it belongs.</string>
+    <string name="edit_route_about_delete">Delete the point at the knob.</string>
+    <string name="edit_route_apply">Apply</string>
+    <string name="edit_route_range_readout">%1$s – %2$s %3$s · %4$s–%5$s · %6$s</string>
+    <string name="edit_route_point_readout">%1$s %2$s · %3$s · point %4$d of %5$d</string>
+    <!-- The two numbers name points, not a count. -->
+    <string name="edit_route_between_readout" tools:ignore="PluralsCandidate">%1$s %2$s · %3$s · between points %4$d and %5$d</string>
+    <string name="edit_route_knob">Position on the track</string>
+    <string name="edit_route_prev_point">Previous point</string>
+    <string name="edit_route_next_point">Next point</string>
+    <string name="edit_route_prev_segment">Previous segment</string>
+    <string name="edit_route_next_segment">Next segment</string>
+    <string name="edit_route_tap_range">Tap the map to move the nearer knob to the nearest point.</string>
+    <string name="edit_route_tap_point">Tap the map to put the knob on the nearest point.</string>
+    <string name="edit_route_reason_knobs_together">Drag the knobs apart to pick a section.</string>
+    <string name="edit_route_reason_whole_track">Narrow the section to keep a part of it.</string>
+    <string name="edit_route_reason_already_gap">There is already a gap here.</string>
+    <string name="edit_route_reason_no_line">That would leave no part with two points.</string>
+    <string name="edit_route_reason_split_used">Split is already used in this edit.</string>
+    <string name="edit_route_reason_split_made">Undo the split to make other edits.</string>
+    <string name="edit_route_reason_split_end">A part needs at least two points. Move the knob inward.</string>
+    <string name="edit_route_reason_gap">There is a gap here. Move the knob onto the line.</string>
+    <string name="edit_route_reason_on_point">The knob is on a point. Move it between two points.</string>
+    <string name="edit_route_reason_no_room">There is no room for a point here. Move the knob to another segment.</string>
+    <string name="edit_route_reason_move_drag">Drag the point on the map to where it belongs.</string>
     <plurals name="edit_route_points">
         <item quantity="one">%1$d point</item>
         <item quantity="other">%1$d points</item>

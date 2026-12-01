@@ -14,8 +14,8 @@ import {
 /**
  * The Route tab's tools (IMPLEMENTATION.md §4.7.7): which knobs each one takes, where its knob
  * goes, and what Apply would do — pure functions, no React. Their cases are
- * `testdata/client-rules/edit-route-{step,nearest,tap-knob,tool}.json`, which iOS runs too and
- * Android doesn't yet (#984).
+ * `testdata/client-rules/edit-route-{step,nearest,tap-knob,tool}.json`, which Android and iOS run
+ * too.
  *
  * A knob's position counts points along `visible`, so a stationary stretch isn't squashed into
  * a pixel. The range tools take two knobs on points; Split, Move point and Delete point take one
