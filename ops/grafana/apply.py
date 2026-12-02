@@ -114,6 +114,7 @@ RULES = [
     # The daily statistics' heaviest account (IMPLEMENTATION.md §4.32) against the per-account
     # limits (ADR-0043, httpapi/account_limits.go, which these thresholds halve): a real person
     # nearing one is noticed long before they reach it. No data is fine: the snapshot is daily.
+    # The server exports only the keys listed in metrics.alertedStats (internal/metrics).
     dict(uid="hmt-account-tracks", title="An account holds half the track limit",
          expr=f'max(holdmytrack_stat{{{D}, key="tracks_per_account.max"}})',
          op=">", threshold=25000, for_="0m", nodata="OK",

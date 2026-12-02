@@ -429,7 +429,7 @@ Only 22, 80 and 443 reachable, SSH by key only, security updates automatic. Digi
 
 ## 13. Monitoring
 
-Grafana Cloud's free tier holds the logs, metrics, dashboard and alerts. The `alloy` service feeds it; `ops/alloy/config.alloy` says what it ships and what it scrubs first (email recipients, IP addresses). Every series and stream carries `deployment="<your-domain>"`. The stack sends about 1,400 series, plus a few hundred `holdmytrack_stat` ones, against the free tier's 10,000.
+Grafana Cloud's free tier holds the logs, metrics, dashboard and alerts. The `alloy` service feeds it; `ops/alloy/config.alloy` says what it ships and what it scrubs first (email recipients, IP addresses). Every series and stream carries `deployment="<your-domain>"`. The stack sends about 1,400 series, plus the two `holdmytrack_stat` ones the per-account alerts read, against the free tier's 10,000.
 
 **Set it up.**
 

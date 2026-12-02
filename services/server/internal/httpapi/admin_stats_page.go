@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -14,8 +15,8 @@ import (
 )
 
 // The admin panel's home, its statistics (docs/SPEC.md FR-11.4): a chart per daily_stats key
-// (IMPLEMENTATION.md §4.32), drawn on the server as inline SVG. Postgres is the record, so the
-// page reaches past the ~14 days Grafana keeps.
+// (IMPLEMENTATION.md §4.32), drawn on the server as inline SVG, and the newest snapshot's app
+// builds as tables.
 
 // adminStatsChart is one chart: a daily_stats key and its title. flow is a stat counted over
 // each day (internal/stats' flow kind), whose days add up to a total over the range. line
@@ -32,8 +33,17 @@ var adminStatsCharts = []adminStatsChart{
 	{titleKey: "admin.stats_visitors", key: "visitors", flow: true},
 	{titleKey: "admin.stats_active_1d", key: "active_1d"},
 	{titleKey: "admin.stats_tracks_added", key: "tracks_added", flow: true},
+	// Not flow: one account adding on several days would count once a day in a total.
+	{titleKey: "admin.stats_tracks_added_accounts", key: "tracks_added_accounts"},
 	{titleKey: "admin.stats_accounts", key: "accounts", line: true},
 	{titleKey: "admin.stats_active_30d", key: "active_30d", line: true},
+}
+
+// adminStatsBuilds are the app build tables: a grouped daily_stats prefix, one key per build,
+// read to decide when MIN_ANDROID_BUILD or MIN_IOS_BUILD can rise (IMPLEMENTATION.md §4.33).
+var adminStatsBuilds = []struct{ titleKey, prefix string }{
+	{titleKey: "admin.stats_android_builds", prefix: "android_builds_30d"},
+	{titleKey: "admin.stats_ios_builds", prefix: "ios_builds_30d"},
 }
 
 // adminStatsRanges are the page's ?days= choices, adminStatsDefaultDays when there's none.
@@ -51,8 +61,20 @@ const (
 type adminStatsView struct {
 	Ranges []adminStatsRange
 	Charts []adminStatsChartView
+	Builds []adminStatsBuildsView
 	// LastSnapshot says when the newest snapshot was taken, in the admin's timezone.
 	LastSnapshot string
+}
+
+// adminStatsBuildsView is one app's builds, newest first.
+type adminStatsBuildsView struct {
+	Title string
+	Rows  []adminStatsBuildRow
+}
+
+type adminStatsBuildRow struct {
+	Build    string
+	Accounts string
 }
 
 type adminStatsRange struct {
@@ -123,9 +145,21 @@ func (s *Server) handleAdminStatsPage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
+	newest, err := s.adminStatsNewest(r.Context())
+	if err != nil {
+		s.log.Error("admin stats page failed", "err", err)
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
 	view := adminStatsView{Ranges: statsRanges(days), LastSnapshot: statsLastSnapshot(l, takenAt, acct.info.timezone)}
 	for _, c := range adminStatsCharts {
 		view.Charts = append(view.Charts, statsChartView(l, c, buildSeries(values[c.key], from, days)))
+	}
+	// Before the first snapshot there are no builds to list, which isn't nobody using the apps.
+	if takenAt != nil {
+		for _, b := range adminStatsBuilds {
+			view.Builds = append(view.Builds, adminStatsBuildsView{Title: l.T(b.titleKey), Rows: statsBuildRows(l, newest, b.prefix)})
+		}
 	}
 	s.pages.Render(w, http.StatusOK, "admin-stats", web.PageData{Title: l.T("meta.admin_title"), Path: "/admin", NoIndex: true, User: acct.user, Page: view, Lang: lang})
 }
@@ -155,6 +189,64 @@ func (s *Server) adminStatsValues(ctx context.Context, from time.Time) (map[stri
 		values[key][utcDay(day)] = v
 	}
 	return values, rows.Err()
+}
+
+// adminStatsNewest is the newest snapshot's values, by key, of every adminStatsBuilds prefix.
+func (s *Server) adminStatsNewest(ctx context.Context) (map[string]float64, error) {
+	prefixes := make([]string, len(adminStatsBuilds))
+	for i, b := range adminStatsBuilds {
+		prefixes[i] = b.prefix + "."
+	}
+	rows, err := s.pool.Query(ctx, `
+		SELECT key, value FROM daily_stats
+		WHERE day = (SELECT max(day) FROM daily_stats)
+		  AND EXISTS (SELECT 1 FROM unnest($1::text[]) p WHERE starts_with(key, p))`, prefixes)
+	if err != nil {
+		return nil, fmt.Errorf("admin stats: newest: %w", err)
+	}
+	defer rows.Close()
+	values := map[string]float64{}
+	for rows.Next() {
+		var key string
+		var v float64
+		if err := rows.Scan(&key, &v); err != nil {
+			return nil, fmt.Errorf("admin stats: newest: scan: %w", err)
+		}
+		values[key] = v
+	}
+	return values, rows.Err()
+}
+
+// statsBuildRows is prefix's builds in values, newest build first. A build stored as "unset"
+// (an install that sent none, which the build gate counts as 0) reads "—" and comes last.
+func statsBuildRows(l *i18n.Localizer, values map[string]float64, prefix string) []adminStatsBuildRow {
+	type build struct {
+		name     string
+		number   int
+		accounts float64
+	}
+	var builds []build
+	for key, v := range values {
+		name, ok := strings.CutPrefix(key, prefix+".")
+		if !ok {
+			continue
+		}
+		n, err := strconv.Atoi(name)
+		if err != nil {
+			n = -1
+		}
+		builds = append(builds, build{name: name, number: n, accounts: v})
+	}
+	sort.Slice(builds, func(i, j int) bool { return builds[i].number > builds[j].number })
+	rows := make([]adminStatsBuildRow, len(builds))
+	for i, b := range builds {
+		label := b.name
+		if b.number < 0 {
+			label = "—"
+		}
+		rows[i] = adminStatsBuildRow{Build: label, Accounts: l.Int(int64(math.Round(b.accounts)))}
+	}
+	return rows
 }
 
 // adminStatsTakenAt is when the newest snapshot was taken, nil before the first. A snapshot

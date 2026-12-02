@@ -13,7 +13,8 @@ import (
 	"github.com/HoldMyTrack/platform/services/server/internal/db"
 )
 
-// The gauges report the newest day's rows and nothing from an older day. Runs in a transaction
+// The gauges report the newest day's alerted keys, nothing else from it and nothing from an
+// older day. Runs in a transaction
 // on TEST_DATABASE_URL, rolled back at the end (skipped without one; docs/DEVELOPMENT.md).
 func TestStatsCollector(t *testing.T) {
 	url := os.Getenv("TEST_DATABASE_URL")
@@ -36,8 +37,9 @@ func TestStatsCollector(t *testing.T) {
 	t.Cleanup(func() { tx.Rollback(context.Background()) })
 	if _, err := tx.Exec(ctx, `
 		INSERT INTO daily_stats (day, key, value) VALUES
-			('2999-01-01', 'accounts', 12), ('2999-01-01', 'active_30d', 7),
-			('2998-12-31', 'accounts', 11), ('2998-12-31', 'signups', 3)`); err != nil {
+			('2999-01-01', 'tracks_per_account.max', 12), ('2999-01-01', 'original_bytes_per_account.max', 7),
+			('2999-01-01', 'accounts', 5),
+			('2998-12-31', 'tracks_per_account.max', 11), ('2998-12-31', 'signups', 3)`); err != nil {
 		t.Fatal(err)
 	}
 
@@ -52,8 +54,8 @@ func TestStatsCollector(t *testing.T) {
 		}
 		got[d.GetLabel()[0].GetValue()] = d.GetGauge().GetValue()
 	}
-	want := map[string]float64{"accounts": 12, "active_30d": 7}
-	if len(got) != len(want) || got["accounts"] != 12 || got["active_30d"] != 7 {
+	want := map[string]float64{"tracks_per_account.max": 12, "original_bytes_per_account.max": 7}
+	if len(got) != len(want) || got["tracks_per_account.max"] != 12 || got["original_bytes_per_account.max"] != 7 {
 		t.Errorf("got %v, want %v", got, want)
 	}
 }

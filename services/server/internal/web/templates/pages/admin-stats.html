@@ -32,5 +32,27 @@
     </section>
     {{end}}
   </div>
+
+  {{if .Builds}}
+  <h2 class="admin-stats__heading">{{t "admin.stats_builds_title"}}</h2>
+  <p class="profile__subtext">{{t "admin.stats_builds_intro"}}</p>
+  <div class="admin-stats">
+    {{range .Builds}}
+    <section>
+      <h3 class="admin-stats__title">{{.Title}}</h3>
+      {{if .Rows}}
+      <div class="admin__scroll">
+        <table class="admin__table">
+          <thead><tr><th>{{t "admin.col_build"}}</th><th class="admin__num">{{t "admin.stats_accounts"}}</th></tr></thead>
+          <tbody>
+            {{range .Rows}}<tr><td>{{.Build}}</td><td class="admin__num">{{.Accounts}}</td></tr>{{end}}
+          </tbody>
+        </table>
+      </div>
+      {{else}}<p class="profile__subtext">{{t "admin.stats_builds_none"}}</p>{{end}}
+    </section>
+    {{end}}
+  </div>
+  {{end}}
 </main>
 {{end}}{{end}}

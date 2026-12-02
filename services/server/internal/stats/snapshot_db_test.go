@@ -178,6 +178,7 @@ func TestTake(t *testing.T) {
 		"active_30d":                      3,
 		"tracks":                          7,
 		"tracks_added":                    3,
+		"tracks_added_accounts":           1,
 		"tracks_by_source.upload":         3,
 		"tracks_by_source.healthconnect":  1,
 		"tracks_by_source.recorded":       3,

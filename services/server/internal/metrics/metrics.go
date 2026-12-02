@@ -206,11 +206,12 @@ func (c *queueCollector) Collect(ch chan<- prometheus.Metric) {
 	}
 }
 
-// statsCollector reports the newest day of daily_stats (internal/stats, IMPLEMENTATION.md
-// §4.32) as one gauge per key, so the dashboard can show the service's numbers. Grafana keeps
-// them about 14 days; daily_stats is the record. The keys are the catalogue's, folded small
-// country groups included, so the series stay a bounded set. `serve` registers it, like
-// queueCollector, so the series isn't sent twice.
+// alertedStats are the daily_stats keys an alert in ops/grafana/apply.py reads. Only these
+// leave the server: the admin page charts the rest (IMPLEMENTATION.md §4.32).
+var alertedStats = []string{"tracks_per_account.max", "original_bytes_per_account.max"}
+
+// statsCollector reports the newest day of daily_stats (internal/stats) for alertedStats, one
+// gauge per key. `serve` registers it, like queueCollector, so the series isn't sent twice.
 type statsCollector struct {
 	db   querier
 	log  *slog.Logger
@@ -222,7 +223,7 @@ type querier interface {
 	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
 }
 
-// RegisterStats adds the holdmytrack_stat gauges to Registry: the newest day's daily_stats, one
+// RegisterStats adds the holdmytrack_stat gauges to Registry: the newest day's alertedStats, one
 // gauge per key. Only `serve` registers them, so the series isn't sent twice.
 func RegisterStats(pool *pgxpool.Pool, log *slog.Logger) {
 	Registry.MustRegister(newStatsCollector(pool, log))
@@ -233,7 +234,7 @@ func newStatsCollector(db querier, log *slog.Logger) *statsCollector {
 		db:  db,
 		log: log,
 		stat: prometheus.NewDesc("holdmytrack_stat",
-			"The newest daily statistics snapshot's values, by key.", []string{"key"}, nil),
+			"The newest daily statistics snapshot's values an alert reads, by key.", []string{"key"}, nil),
 	}
 }
 
@@ -246,7 +247,8 @@ func (c *statsCollector) Collect(ch chan<- prometheus.Metric) {
 	defer cancel()
 	// The primary key (day, key) serves both the max and the day's rows.
 	rows, err := c.db.Query(ctx, `
-		SELECT key, value FROM daily_stats WHERE day = (SELECT max(day) FROM daily_stats)`)
+		SELECT key, value FROM daily_stats
+		WHERE day = (SELECT max(day) FROM daily_stats) AND key = ANY($1)`, alertedStats)
 	if err != nil {
 		c.log.Error("metrics: read daily stats", "err", err)
 		return

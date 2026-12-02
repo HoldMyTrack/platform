@@ -103,6 +103,11 @@ var catalogue = []stat{
 	{key: "tracks_added", query: `
 		SELECT count(*) FROM tracks a JOIN acct u ON u.id = a.user_id, p
 		WHERE a.created_at >= p.d0 AND a.created_at < p.d1`},
+	// How many accounts tracks_added came from: a hundred tracks from one account and from
+	// ten read differently.
+	{key: "tracks_added_accounts", query: `
+		SELECT count(DISTINCT a.user_id) FROM tracks a JOIN acct u ON u.id = a.user_id, p
+		WHERE a.created_at >= p.d0 AND a.created_at < p.d1`},
 	{prefix: "tracks_by_source", groups: sources, query: `
 		SELECT a.source, count(*) FROM tracks a JOIN acct u ON u.id = a.user_id GROUP BY a.source`},
 	{prefix: "tracks_added_by_source", groups: sources, query: `

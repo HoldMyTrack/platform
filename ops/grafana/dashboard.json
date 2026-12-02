@@ -749,331 +749,6 @@
       }
     },
     {
-      "id": 14,
-      "type": "logs",
-      "title": "Errors (api, worker, db)",
-      "datasource": {
-        "type": "loki",
-        "uid": "${LOKI}"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 28,
-        "w": 24,
-        "h": 10
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "loki",
-            "uid": "${LOKI}"
-          },
-          "expr": "{deployment=\"${DEPLOYMENT}\", service=~\"api|worker\", level=\"ERROR\"}"
-        },
-        {
-          "refId": "B",
-          "datasource": {
-            "type": "loki",
-            "uid": "${LOKI}"
-          },
-          "expr": "{deployment=\"${DEPLOYMENT}\", service=\"db\"} |~ \"ERROR|FATAL|PANIC\" !~ \"canceling statement due to user request\""
-        }
-      ],
-      "options": {
-        "showTime": true,
-        "wrapLogMessage": true,
-        "sortOrder": "Descending"
-      }
-    },
-    {
-      "id": 15,
-      "type": "row",
-      "title": "Service",
-      "collapsed": false,
-      "gridPos": {
-        "x": 0,
-        "y": 38,
-        "w": 24,
-        "h": 1
-      },
-      "panels": [],
-      "description": "The newest daily statistics snapshot (IMPLEMENTATION.md §4.32), one value per UTC day. Postgres's daily_stats is the record; this shows about 14 days."
-    },
-    {
-      "id": 16,
-      "type": "timeseries",
-      "title": "Active accounts",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${PROM}"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 39,
-        "w": 8,
-        "h": 8
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${PROM}"
-          },
-          "expr": "holdmytrack_stat{deployment=\"${DEPLOYMENT}\", key=~\"active_(1d|7d|30d)\"}",
-          "legendFormat": "{{key}}"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "multi"
-        }
-      },
-      "description": "Accounts with an authenticated request in the last 1, 7 and 30 days, as of the snapshot's day."
-    },
-    {
-      "id": 17,
-      "type": "timeseries",
-      "title": "Accounts and signups",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${PROM}"
-      },
-      "gridPos": {
-        "x": 8,
-        "y": 39,
-        "w": 8,
-        "h": 8
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${PROM}"
-          },
-          "expr": "holdmytrack_stat{deployment=\"${DEPLOYMENT}\", key=~\"accounts|signups\"}",
-          "legendFormat": "{{key}}"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "multi"
-        }
-      },
-      "description": "Accounts that exist, and accounts created on the day."
-    },
-    {
-      "id": 18,
-      "type": "timeseries",
-      "title": "Tracks by source",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${PROM}"
-      },
-      "gridPos": {
-        "x": 16,
-        "y": 39,
-        "w": 8,
-        "h": 8
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${PROM}"
-          },
-          "expr": "holdmytrack_stat{deployment=\"${DEPLOYMENT}\", key=~\"tracks_by_source\\\\..+\"}",
-          "legendFormat": "{{key}}"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "multi"
-        }
-      }
-    },
-    {
-      "id": 19,
-      "type": "timeseries",
-      "title": "Tracks per account",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${PROM}"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 47,
-        "w": 8,
-        "h": 8
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${PROM}"
-          },
-          "expr": "holdmytrack_stat{deployment=\"${DEPLOYMENT}\", key=~\"tracks_per_account\\\\..+\"}",
-          "legendFormat": "{{key}}"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "multi"
-        }
-      },
-      "description": "Over accounts with at least one track."
-    },
-    {
-      "id": 20,
-      "type": "timeseries",
-      "title": "Storage",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${PROM}"
-      },
-      "gridPos": {
-        "x": 8,
-        "y": 47,
-        "w": 8,
-        "h": 8
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${PROM}"
-          },
-          "expr": "holdmytrack_stat{deployment=\"${DEPLOYMENT}\", key=~\"storage_bytes\\\\..+\"}",
-          "legendFormat": "{{key}}"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "bytes"
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "multi"
-        }
-      },
-      "description": "What each kind of stored object adds up to, as the newest snapshot recorded it."
-    },
-    {
-      "id": 21,
-      "type": "table",
-      "title": "Accounts by country",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${PROM}"
-      },
-      "gridPos": {
-        "x": 16,
-        "y": 47,
-        "w": 8,
-        "h": 8
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${PROM}"
-          },
-          "expr": "holdmytrack_stat{deployment=\"${DEPLOYMENT}\", key=~\"accounts_by_country\\\\..+\"}",
-          "legendFormat": "{{key}}",
-          "instant": true,
-          "format": "table"
-        }
-      ],
-      "transformations": [
-        {
-          "id": "organize",
-          "options": {
-            "excludeByName": {
-              "Time": true,
-              "__name__": true,
-              "deployment": true,
-              "instance": true,
-              "job": true
-            },
-            "renameByName": {
-              "key": "Country",
-              "Value": "Accounts"
-            }
-          }
-        },
-        {
-          "id": "sortBy",
-          "options": {
-            "sort": [
-              {
-                "field": "Accounts",
-                "desc": true
-              }
-            ]
-          }
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
-        "overrides": []
-      },
-      "description": "Countries with fewer than 5 accounts are counted in other."
-    },
-    {
       "id": 22,
       "type": "stat",
       "title": "R2 budget used today",
@@ -1083,7 +758,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 55,
+        "y": 28,
         "w": 8,
         "h": 8
       },
@@ -1142,7 +817,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 55,
+        "y": 28,
         "w": 16,
         "h": 8
       },
@@ -1175,97 +850,42 @@
       "description": "Per 15 minutes, api and worker together. Class A (writes, listings) costs $4.50 a million, Class B (reads) $0.36; deletes are free."
     },
     {
-      "id": 24,
-      "type": "timeseries",
-      "title": "Clients (30 days)",
+      "id": 14,
+      "type": "logs",
+      "title": "Errors (api, worker, db)",
       "datasource": {
-        "type": "prometheus",
-        "uid": "${PROM}"
+        "type": "loki",
+        "uid": "${LOKI}"
       },
       "gridPos": {
         "x": 0,
-        "y": 63,
-        "w": 12,
-        "h": 8
+        "y": 36,
+        "w": 24,
+        "h": 10
       },
       "targets": [
         {
           "refId": "A",
           "datasource": {
-            "type": "prometheus",
-            "uid": "${PROM}"
+            "type": "loki",
+            "uid": "${LOKI}"
           },
-          "expr": "holdmytrack_stat{deployment=\"${DEPLOYMENT}\", key=~\"clients_30d\\\\..+\"}",
-          "legendFormat": "{{key}}"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "multi"
-        }
-      },
-      "description": "Accounts that used only the website, only the Android app, only the iOS app, or the website and an app, in the last 30 days, as of the snapshot's day."
-    },
-    {
-      "id": 25,
-      "type": "timeseries",
-      "title": "App builds (30 days)",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${PROM}"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 63,
-        "w": 12,
-        "h": 8
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${PROM}"
-          },
-          "expr": "holdmytrack_stat{deployment=\"${DEPLOYMENT}\", key=~\"android_builds_30d\\\\..+\"}",
-          "legendFormat": "{{key}}"
+          "expr": "{deployment=\"${DEPLOYMENT}\", service=~\"api|worker\", level=\"ERROR\"}"
         },
         {
           "refId": "B",
           "datasource": {
-            "type": "prometheus",
-            "uid": "${PROM}"
+            "type": "loki",
+            "uid": "${LOKI}"
           },
-          "expr": "holdmytrack_stat{deployment=\"${DEPLOYMENT}\", key=~\"ios_builds_30d\\\\..+\"}",
-          "legendFormat": "{{key}}"
+          "expr": "{deployment=\"${DEPLOYMENT}\", service=\"db\"} |~ \"ERROR|FATAL|PANIC\" !~ \"canceling statement due to user request\""
         }
       ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
-        "overrides": []
-      },
       "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "multi"
-        }
-      },
-      "description": "Accounts by the Android or iOS build they last used, among those that used that app in the last 30 days. MIN_ANDROID_BUILD or MIN_IOS_BUILD is safe to raise past a build once its line is at 0."
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending"
+      }
     }
   ]
 }
