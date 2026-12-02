@@ -138,8 +138,12 @@ final class SignInViewController: UIViewController, ASWebAuthenticationPresentat
     /// The password's show toggle, as Android's end icon. It holds nothing strongly: the field
     /// holds it.
     private func passwordToggle() -> UIButton {
-        let toggle = UIButton(type: .system)
-        toggle.tintColor = UIColor(resource: .inkSecondary)
+        // The padding lives in the configuration, so it counts whether the field sizes its right
+        // view by the frame or by the button's own size.
+        var config = UIButton.Configuration.plain()
+        config.baseForegroundColor = UIColor(resource: .inkSecondary)
+        config.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 19, bottom: 0, trailing: 19)
+        let toggle = UIButton(configuration: config)
         toggle.accessibilityIdentifier = "showPassword"
         Self.renderToggle(toggle, shown: false)
         toggle.addAction(UIAction { [weak self, weak toggle] _ in
@@ -147,13 +151,11 @@ final class SignInViewController: UIViewController, ASWebAuthenticationPresentat
             Self.flipSecure(self.password)
             Self.renderToggle(toggle, shown: !self.password.isSecureTextEntry)
         }, for: .primaryActionTriggered)
-        // Wider than tall: the centred icon keeps ~19pt from the field's edge, as on Android.
-        toggle.frame = CGRect(x: 0, y: 0, width: 56, height: 44)
         return toggle
     }
 
     private static func renderToggle(_ toggle: UIButton, shown: Bool) {
-        toggle.setImage(Controls.icon(UIImage(resource: shown ? .eyeOff : .eye), size: 18), for: .normal)
+        toggle.configuration?.image = Controls.icon(UIImage(resource: shown ? .eyeOff : .eye), size: 18)
         toggle.accessibilityLabel = shown ? String(localized: "signIn.hidePassword", defaultValue: "Hide password", comment: "Sign in: hide the password typed.")
             : String(localized: "signIn.showPassword", defaultValue: "Show password", comment: "Sign in: show the password typed.")
     }
