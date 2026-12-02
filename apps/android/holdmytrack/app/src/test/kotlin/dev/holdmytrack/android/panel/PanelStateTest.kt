@@ -169,4 +169,69 @@ class PanelStateTest {
         assertTrue(PanelRules.emptyListFiltered(hasActiveFilters = true, datesSet = false))
         assertTrue(PanelRules.emptyListFiltered(hasActiveFilters = false, datesSet = true))
     }
+
+    @Test
+    fun `a recreation keeps the selection, the group, Hidden and the filters, pruned by the next list`() {
+        val before = state(walk, run, ride)
+        before.toggleChecked("a")
+        before.toggleChecked("c")
+        before.toggleTargetVisibility()
+        before.toggleType("running")
+        before.setDistanceFilter(DistanceRange(0.0, 25000.0))
+
+        val after = PanelState().apply { restore(before.save()) }
+        after.setTracks(listOf(walk, run))
+        assertEquals(setOf("a"), after.checked)
+        assertEquals(setOf("a"), after.hidden)
+        assertEquals(setOf("running"), after.excludedTypes)
+        assertEquals(DistanceRange(0.0, 25000.0), after.distanceFilter)
+
+        val focused = state(walk, run).apply { focus("b") }
+        val restored = PanelState().apply { restore(focused.save()) }
+        restored.setTracks(listOf(walk, run))
+        assertEquals("b", restored.focused)
+        assertEquals(setOf("b"), restored.targetIds)
+    }
+
+    @Test
+    fun `a failed list drops a restored group and selection with no rows, and keeps Hidden`() {
+        val before = state(walk, run).apply {
+            toggleChecked("a")
+            toggleTargetVisibility()
+        }
+        val after = PanelState().apply { restore(before.save()) }
+        after.listFailed()
+        assertFalse(after.selecting)
+        assertEquals(emptySet<String>(), after.targetIds)
+        assertEquals(setOf("a"), after.hidden)
+
+        val loaded = state(walk, run).apply { toggleChecked("b") }
+        loaded.listFailed()
+        assertEquals(setOf("b"), loaded.checked)
+    }
+
+    @Test
+    fun `a saved Checked or Hidden set past the cap is left out, the rest kept`() {
+        val many = (0..PanelState.Saved.MAX_SAVED_IDS).mapTo(HashSet()) { "t$it" }
+        val saved = PanelState.Saved(many, "t1", setOf("t2"), setOf("running"), DistanceRange(0.0, 5000.0)).capped()
+        assertEquals(emptySet<String>(), saved.checked)
+        assertEquals(setOf("t2"), saved.hidden)
+        assertEquals("t1", saved.focused)
+        assertEquals(DistanceRange(0.0, 5000.0), saved.distanceFilter)
+        val atCap = many.drop(1).toSet()
+        assertEquals(atCap, PanelState.Saved(emptySet(), null, atCap, emptySet(), null).capped().hidden)
+    }
+
+    @Test
+    fun `a saved state reads back only with the panel's values, and a band only with both ends`() {
+        assertNull(PanelState.Saved.of(null, "a", listOf("b"), null, 0.0, 1.0))
+        assertEquals(
+            PanelState.Saved(setOf("a"), "b", emptySet(), emptySet(), null),
+            PanelState.Saved.of(listOf("a"), "b", null, null, 0.0, null),
+        )
+        assertEquals(
+            PanelState.Saved(emptySet(), null, setOf("c"), setOf("running"), DistanceRange(10.0, 20.0)),
+            PanelState.Saved.of(emptyList(), null, listOf("c"), listOf("running"), 10.0, 20.0),
+        )
+    }
 }

@@ -75,6 +75,8 @@
      "flows": [
        {"id": "demo-cant-change", "title": "The demo lists its tracks, focuses one and can't change it", "states": ["tracks-half", "track-focused"],
         "android": ["TracksFlowsTest.theDemoListsItsTracksAndCantChangeThem"], "ios": ["PanelTests.testTheDemoListsItsTracksAndCantChangeThem"]},
+       {"id": "panel-after-rotation", "title": "The focused track, the checked group and hidden tracks stay after a rotation or a theme change", "states": ["track-focused"],
+        "android": null, "ios": null},
        {"id": "edit-and-delete", "title": "A track is edited and deleted", "states": ["track-focused", "edit-window"],
         "android": ["TracksFlowsTest.editAndDeleteOnAFreshAccount"], "ios": ["PanelTests.testEditAndDeleteOnAFreshAccount"]},
        {"id": "dimmed-edit-tab", "title": "A dimmed Edit tab says why on a tap", "states": ["edit-window"],

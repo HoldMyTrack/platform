@@ -49,6 +49,7 @@ import dev.holdmytrack.android.panel.TrackTypes
 import dev.holdmytrack.android.panel.EditTrackWindow
 import dev.holdmytrack.android.panel.EditController
 import dev.holdmytrack.android.panel.PanelState
+import dev.holdmytrack.android.panel.PanelStateBundle
 import dev.holdmytrack.android.panel.PanelTab
 import dev.holdmytrack.android.panel.TrackDownload
 import dev.holdmytrack.android.panel.LibraryTab
@@ -344,6 +345,8 @@ class MapFragment : Fragment(R.layout.fragment_map) {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        // Before the panel is built, so its first render and the map's first filter have it.
+        savedInstanceState?.let(PanelStateBundle::restore)?.let(panelState::restore)
 
         val topChrome = findViewById<View>(R.id.top_chrome)
         val notices = NoticePanel(
@@ -1079,6 +1082,8 @@ class MapFragment : Fragment(R.layout.fragment_map) {
         outState.putString(STATE_MODE, pickedMode.name)
         recording.save(outState)
         AreaController.save(outState, session.dates)
+        // An open Trip isn't carried, and closing one starts the panel over (MapSession.exitTrip).
+        if (tripId == null) PanelStateBundle.save(outState, panelState.save())
         val v = views ?: return
         v.mapView.onSaveInstanceState(outState)
         // The camera MapLibre just saved is where the user left it, once it's been framed.
