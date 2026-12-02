@@ -105,20 +105,19 @@ extension MapViewController {
         drawRecording(lastRecordingPoints)
     }
 
-    /// The line from two fixes on and a point at the latest, straight onto the source rather than
+    /// A line per stretch and a point at the latest fix, straight onto the source rather than
     /// through MapState: a recording's points grow for hours, and the style's diff would compare
     /// them all on every fix.
     private func drawRecording(_ points: [RecordedPoint]) {
         lastRecordingPoints = recordingLive ? points : []
         guard let source = mapView.style?.source(withIdentifier: Self.liveSource) as? MLNShapeSource else { return }
-        var features: [MLNShape & MLNFeature] = []
-        var coordinates = lastRecordingPoints.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon) }
-        if coordinates.count >= 2 {
-            features.append(MLNPolylineFeature(coordinates: &coordinates, count: UInt(coordinates.count)))
+        var features: [MLNShape & MLNFeature] = Stretches.lines(lastRecordingPoints).map { line in
+            var coordinates = line.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon) }
+            return MLNPolylineFeature(coordinates: &coordinates, count: UInt(coordinates.count))
         }
-        if let last = coordinates.last {
+        if let last = lastRecordingPoints.last {
             let dot = MLNPointFeature()
-            dot.coordinate = last
+            dot.coordinate = CLLocationCoordinate2D(latitude: last.lat, longitude: last.lon)
             features.append(dot)
         }
         source.shape = MLNShapeCollectionFeature(shapes: features)

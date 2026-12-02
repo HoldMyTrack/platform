@@ -2,8 +2,8 @@ import { ROLE_METADATA, type GroupPart } from './mapLayers.ts';
 
 /**
  * A recording under way in the apps (apps/docs/SPEC.md FR-5.1) as the layers document's `live`
- * group: a GeoJSON source the app fills from the phone with the line so far and a point at its
- * latest position. The web records nothing, so its source stays empty. Over every mode and every
+ * group: a GeoJSON source the app fills from the phone with a line per stretch so far and a
+ * point at its latest position. The web records nothing, so its source stays empty. Over every mode and every
  * label, in a color no other line uses: red alone is the fastest pace band (bandsGroup.ts), so a
  * white casing sets it apart.
  */

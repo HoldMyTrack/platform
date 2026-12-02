@@ -14,6 +14,12 @@ public enum Stretches {
         return inside.enumerated().map { i, from in from..<(i + 1 < inside.count ? inside[i + 1] : count) }
     }
 
+    /// points cut where each point marked startsStretch begins, so no line crosses a pause; a
+    /// stretch of fewer than two points has no line.
+    public static func lines(_ points: [RecordedPoint]) -> [ArraySlice<RecordedPoint>] {
+        runs(starts(points), count: points.count).filter { $0.count >= 2 }.map { points[$0] }
+    }
+
     /// Where a health service's route starts each stretch, from its points' times (never falling)
     /// and its pauses (start, end, any order): the first point after a pause's start and the first
     /// at or after its end each start one, so points recorded during a pause are a stretch of

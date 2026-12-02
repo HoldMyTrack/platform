@@ -99,6 +99,12 @@ let rules: [String: @Sendable (RuleJSON) throws -> RuleJSON] = [
         let pauses = (input["pauses"].list ?? []).map { (start: Date(timeIntervalSince1970: $0.list![0].double! / 1000), end: Date(timeIntervalSince1970: $0.list![1].double! / 1000)) }
         return .array(Stretches.fromPauses(times, pauses).map { .num($0) })
     },
+    "stretchLines": { input in
+        let points = (input["marks"].list ?? []).enumerated().map { i, mark in
+            RecordedPoint(lat: Double(i), lon: 0, ele: nil, time: Date(timeIntervalSince1970: 0), startsStretch: mark.bool!)
+        }
+        return .array(Stretches.lines(points).map { line in .array(line.map { .num(Int($0.lat)) }) })
+    },
     "syncVerdicts": { input in
         let results = input["results"].list!.map { (id: $0["id"].string!, status: $0["status"].string!, error: $0["error"].string) }
         let verdicts = HealthSend.verdicts(input.strings("batch"), results: results)

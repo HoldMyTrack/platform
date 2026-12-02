@@ -7,6 +7,7 @@ import dev.holdmytrack.android.net.TrackMetricPoint
 import dev.holdmytrack.android.net.RouteMetrics
 import dev.holdmytrack.android.panel.EditRouteOps
 import dev.holdmytrack.android.recording.RecordedPoint
+import dev.holdmytrack.android.sync.Stretches
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import org.maplibre.android.maps.Style
@@ -231,15 +232,13 @@ object MapOverlays {
         MapLayers.attach(style, doc, doc.groups.map { it.id }.toSet() - LIVE_GROUP)
     }
 
-    /** Draws the recording under way from [points], the line from two on and a point at the
+    /** Draws the recording under way from [points], a line per stretch and a point at the
      *  latest; an empty list clears it. Before the document is on there's no source, and the
      *  caller draws again once it is. */
     fun updateLiveTrack(style: Style, points: List<RecordedPoint>) {
-        val coordinates = points.map { Point.fromLngLat(it.lon, it.lat) }
-        val features = listOfNotNull(
-            coordinates.takeIf { it.size >= 2 }?.let { Feature.fromGeometry(LineString.fromLngLats(it)) },
-            coordinates.lastOrNull()?.let { Feature.fromGeometry(it) },
-        )
+        fun at(p: RecordedPoint) = Point.fromLngLat(p.lon, p.lat)
+        val features = Stretches.lines(points).map { Feature.fromGeometry(LineString.fromLngLats(it.map(::at))) } +
+            listOfNotNull(points.lastOrNull()?.let { Feature.fromGeometry(at(it)) })
         style.getSourceAs<GeoJsonSource>(LIVE_SOURCE_ID)?.setGeoJson(FeatureCollection.fromFeatures(features))
     }
 

@@ -90,6 +90,7 @@ The geometric and numeric rules (`editRoute*`, `photoClusters`, `photoMarkerLayo
 | `photoMarkerSize` | `zoom` | `"hidden"`, `"small"` or `"full"` |
 | `photoMarkerLayout` | `points` (`{ id, x, y }`), `zoom`, `activeId`, `loneId`, `width`, `height`, `scale` | `[{ ids, x, y, diameter, active, small }]` |
 | `pauseStretches` (Android and iOS) | `times` (epoch ms), `pauses` (`[start, end]`) | each stretch's first index |
+| `stretchLines` (Android and iOS) | `marks` (each point's startsStretch, in order) | each line's point indices |
 | `photoRoutePoint` | `points` (`{ lon, lat, t }`), `stretches`, `fraction` | `{ lon, lat, t }` |
 | `photoRouteFraction` | `points`, `stretches`, `t` | a fraction |
 | `photoRouteStart` | `points`, `anchor` (`{ t }`, `{ waiting }` or `null`), `placed`, `anchors` | a fraction |

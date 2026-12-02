@@ -1,6 +1,7 @@
 package dev.holdmytrack.android.sync
 
 import dev.holdmytrack.android.map.Geo
+import dev.holdmytrack.android.recording.RecordedPoint
 
 /**
  * A route's stretches on the phone, before it's sent (ADR-0050): where each starts among its
@@ -36,4 +37,12 @@ object Stretches {
     /** Each stretch's first and last index among [count] points. */
     fun runs(starts: List<Int>, count: Int): List<IntRange> =
         starts.filter { it < count }.mapIndexed { i, from -> from until (starts.getOrNull(i + 1)?.coerceAtMost(count) ?: count) }
+
+    /** [points] cut where each point marked [RecordedPoint.startsStretch] begins, so no line
+     *  crosses a pause; a stretch of fewer than two points has no line. */
+    fun lines(points: List<RecordedPoint>): List<List<RecordedPoint>> =
+        runs(starts(points), points.size).filter { it.last > it.first }.map { points.subList(it.first, it.last + 1) }
+
+    /** Where each stretch starts in [points]: 0, and each point marked [RecordedPoint.startsStretch]. */
+    fun starts(points: List<RecordedPoint>): List<Int> = listOf(0) + points.indices.filter { it > 0 && points[it].startsStretch }
 }

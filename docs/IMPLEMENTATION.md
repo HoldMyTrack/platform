@@ -315,7 +315,7 @@ On the wire the version is prefixed with the start of the account id, so two acc
 
 A route has four looks (normal, Checked, Focused, hovered), each with and without imagery, so eight in all; a change to one is a decision about the other seven. The look is the layers document's, in both of its views, and a property one view sets the other sets too, or it stays on the map after a switch.
 
-An app's recording under way is the `live` group (`liveGroup.ts`), a GeoJSON source the app fills from the phone with the line and its latest position, drawn over every mode and label; the web leaves it empty.
+An app's recording under way is the `live` group (`liveGroup.ts`), a GeoJSON source the app fills from the phone with a line per stretch of two fixes or more (`testdata/client-rules/stretch-lines.json`) and its latest position, drawn over every mode and label; the web leaves it empty.
 
 #### 4.3.1 Pace-colored segments
 
