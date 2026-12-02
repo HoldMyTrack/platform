@@ -1528,6 +1528,13 @@ button.year-grid__cell:focus-visible {
   font-weight: 600;
 }
 
+/* The app builds' heading, below the charts. */
+.admin-stats__heading {
+  margin: var(--fm-space-24) 0 0;
+  font-size: var(--fm-text-lg);
+  font-weight: 600;
+}
+
 .admin-stats__figures {
   display: flex;
   gap: var(--fm-space-16);

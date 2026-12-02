@@ -119,6 +119,28 @@ func TestLineLayout(t *testing.T) {
 	}
 }
 
+func TestStatsBuildRowsNewestFirst(t *testing.T) {
+	values := map[string]float64{
+		"android_builds_30d.98":    2,
+		"android_builds_30d.1002":  1500,
+		"android_builds_30d.unset": 1,
+		"ios_builds_30d.40":        3,
+	}
+	got := statsBuildRows(i18n.Get(""), values, "android_builds_30d")
+	want := []adminStatsBuildRow{{Build: "1002", Accounts: "1,500"}, {Build: "98", Accounts: "2"}, {Build: "—", Accounts: "1"}}
+	if len(got) != len(want) {
+		t.Fatalf("got %+v, want %+v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("row %d = %+v, want %+v", i, got[i], want[i])
+		}
+	}
+	if rows := statsBuildRows(i18n.Get(""), nil, "ios_builds_30d"); len(rows) != 0 {
+		t.Errorf("no snapshot: got %+v", rows)
+	}
+}
+
 func TestStatsChartView(t *testing.T) {
 	l := i18n.Get("")
 	from := time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)
@@ -161,9 +183,11 @@ func TestAdminStatsPageRenders(t *testing.T) {
 	chart := statsChartView(l, adminStatsChart{titleKey: "admin.stats_signups", key: "signups", flow: true}, buildSeries(map[time.Time]float64{from: 3}, from, 2))
 	rec := httptest.NewRecorder()
 	s.pages.Render(rec, http.StatusOK, "admin-stats", web.PageData{Title: "Statistics", Path: "/admin", NoIndex: true, User: &web.User{Email: "admin@example.com", IsAdmin: true},
-		Page: adminStatsView{Ranges: statsRanges(30), Charts: []adminStatsChartView{chart}, LastSnapshot: "Last snapshot taken Nov 22, 01:04 (Europe/Berlin)."}})
+		Page: adminStatsView{Ranges: statsRanges(30), Charts: []adminStatsChartView{chart},
+			Builds: []adminStatsBuildsView{{Title: "Android", Rows: []adminStatsBuildRow{{Build: "1002", Accounts: "4"}}}, {Title: "iOS"}}, LastSnapshot: "Last snapshot taken Nov 22, 01:04 (Europe/Berlin)."}})
 	body := rec.Body.String()
-	for _, want := range []string{"Signups", "<title>2026-10-01: 3</title>", "<strong>30 days</strong>", `href="/admin?days=90"`, `href="/admin/users"`, `viewBox="0 0 720 160"`, "Last snapshot taken Nov 22, 01:04 (Europe/Berlin)."} {
+	for _, want := range []string{"Signups", "<title>2026-10-01: 3</title>", "<strong>30 days</strong>", `href="/admin?days=90"`, `href="/admin/users"`, `viewBox="0 0 720 160"`, "Last snapshot taken Nov 22, 01:04 (Europe/Berlin).",
+		"<td>1002</td><td class=\"admin__num\">4</td>", "Nobody used the app."} {
 		if !strings.Contains(body, want) {
 			t.Errorf("stats page: missing %q", want)
 		}
@@ -185,6 +209,19 @@ func TestStatsLastSnapshot(t *testing.T) {
 	} {
 		if got := statsLastSnapshot(l, c.at, c.zone); got != c.want {
 			t.Errorf("statsLastSnapshot(%v, %q) = %q, want %q", c.at, c.zone, got, c.want)
+		}
+	}
+}
+
+func TestAdminStatsPageWithoutSnapshotListsNoBuilds(t *testing.T) {
+	s := newPagesTestServer(t)
+	rec := httptest.NewRecorder()
+	s.pages.Render(rec, http.StatusOK, "admin-stats", web.PageData{Title: "Statistics", Path: "/admin", NoIndex: true, User: &web.User{Email: "admin@example.com", IsAdmin: true},
+		Page: adminStatsView{Ranges: statsRanges(30), LastSnapshot: "No snapshot taken yet."}})
+	body := rec.Body.String()
+	for _, absent := range []string{"App builds", "Nobody used the app."} {
+		if strings.Contains(body, absent) {
+			t.Errorf("stats page before any snapshot shows %q", absent)
 		}
 	}
 }
