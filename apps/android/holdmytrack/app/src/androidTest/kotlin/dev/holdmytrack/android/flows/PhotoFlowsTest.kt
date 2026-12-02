@@ -100,12 +100,21 @@ class PhotoFlowsTest {
         }
     }
 
-    /** The newest photo picked, then Done. The picker's bar sits in a window UI Automator's search
-     *  skips, so both are found in the dumped window tree; a tap while the grid settles is lost. */
+    /** The newest photo picked, then Done until the picker closes. The picker's bar sits in a
+     *  window UI Automator's search skips, so Done is found in the dumped window tree; a tap while
+     *  the grid settles, or while the bar slides in, is lost. */
     private fun pickNewestPhoto() {
         tapUntil({ need(By.pkg(PICKER).descStartsWith("Photo taken")) }) { pickerBounds("text=\"Done\"") != null }
-        val done = pickerBounds("text=\"Done\"")!!
-        device.click(done.centerX(), done.centerY())
+        // A dump taken while the bar redraws misses Done, so it's read again; each tap goes only
+        // while the picker is up, since one into a closing picker would reach the app under it.
+        val open = { device.hasObject(By.pkg(PICKER)) }
+        for (attempt in 1..3) {
+            var done: Rect? = null
+            waitUntil(SHORT_MS) { !open() || pickerBounds("text=\"Done\"").also { done = it } != null }
+            val at = done?.takeIf { open() } ?: return
+            device.click(at.centerX(), at.centerY())
+            if (device.wait(Until.gone(By.pkg(PICKER)), SHORT_MS)) return
+        }
     }
 
     /** Where the picker's node with [attribute] is on screen, from the dumped window tree. */

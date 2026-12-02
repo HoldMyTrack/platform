@@ -49,11 +49,24 @@ class TripsFlowsTest {
             openTrips()
             expect("no mode toggle on Trips", device.wait(Until.gone(id("mode_bar")), SHORT_MS))
             expandSheet()
-            val stats = need(id("trips_stats")).visibleBounds
-            val folder = need(id("trip_toggle")).visibleBounds
-            val row = need(id("track_text")).visibleBounds
-            expect("the numbers under the folder", stats.top >= folder.bottom)
-            expect("and above its rows", stats.bottom <= row.top)
+            // Read until two readings in a row agree and are in order: the list updates as the
+            // Trip's own copy and its rows arrive, and one reading taken across an update can
+            // be in order, or out of it, by chance.
+            need(id("trips_stats"))
+            need(id("track_text"))
+            var order = ""
+            var held = 0
+            val ordered = waitUntil(SHORT_MS) {
+                val stats = device.findObject(id("trips_stats"))?.visibleBounds
+                val folder = device.findObject(id("trip_toggle"))?.visibleBounds
+                val row = device.findObject(id("track_text"))?.visibleBounds
+                val now = "folder $folder, numbers $stats, first row $row"
+                val inOrder = stats != null && folder != null && row != null && stats.top >= folder.bottom && stats.bottom <= row.top
+                held = if (inOrder && now == order) held + 1 else 0
+                order = now
+                held >= 1
+            }
+            expect("the numbers between the folder and its rows: $order", ordered)
 
             // A tap on the open Trip folds its numbers and rows away, and back.
             tapUntil({ still(id("trip_toggle")) }) { !device.hasObject(id("trips_stats")) }

@@ -9,6 +9,7 @@ import org.junit.Before
 import org.junit.BeforeClass
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.regex.Pattern
 
 /**
  * End-to-end flows over what floats on the map, as [MapFlowsTest] runs its own: the mode toggle
@@ -34,9 +35,11 @@ class MapChromeFlowsTest {
         val unset = datesLabel()
         tapUntil({ still(id("panel_dates")) }) { device.hasObject(id("dates_before")) }
         tapUntil({ still(id("dates_before")) }) { device.hasObject(id("month_navigation_fragment_toggle")) }
-        // Day 3 of the month the calendar opens on: inside the account's span in August and October.
-        tapUntil({ need(By.descContains("${need(id("month_navigation_fragment_toggle")).text.substringBefore(' ')} 3")) }) {
-            device.findObject(id("mtrl_picker_header_selection_text"))?.text?.contains(Regex("""\b3\b""")) == true
+        // Day 1 of the month the calendar opens on, today's: a later day is after today on the 1st
+        // or 2nd, and the calendar greys it out.
+        val month = need(id("month_navigation_fragment_toggle")).text.substringBefore(' ')
+        tapUntil({ need(By.desc(Pattern.compile(""".*\b${Pattern.quote(month)} 1\b.*"""))) }) {
+            device.findObject(id("mtrl_picker_header_selection_text"))?.text?.contains(Regex("""\b1\b""")) == true
         }
         tapUntil({ need(id("confirm_button")) }) { !device.hasObject(id("confirm_button")) }
         expect("To is set", device.wait(Until.hasObject(id("dates_before_clear")), SHORT_MS))
