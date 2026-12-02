@@ -199,6 +199,9 @@ final class MapViewController: UIViewController, @preconcurrency MLNMapViewDeleg
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = UIColor(resource: .bg)
+        // A page sheet over the map turns the screen's tint grey, which greys the checked fill of
+        // the mode toggle and the rail; the checked state has to stay readable under it.
+        view.tintAdjustmentMode = .normal
         mapView = MLNMapView(frame: view.bounds)
         mapView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         mapView.delegate = self
