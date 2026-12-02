@@ -80,11 +80,6 @@
         <include layout="@layout/include_track_actions" />
     </LinearLayout>
 
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="@color/hmt_hairline" />
-
     <!-- The tabs' contents, one showing at a time. -->
     <FrameLayout
         android:layout_width="match_parent"

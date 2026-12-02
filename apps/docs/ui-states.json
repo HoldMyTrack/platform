@@ -51,7 +51,7 @@
     {"id": "library-collapsed", "setup": "default", "title": "Library, sheet closed",
      "expect": "The map with every track. The closed sheet shows only its grip."},
     {"id": "library-half", "setup": "default", "title": "Library, sheet half open",
-     "expect": "Search and + at the top, the sort with its sort icon in front and the Type, Dates, distance (\"Any distance\" or the band picked, in whole units, \"2 – 21 mi\") and Trip chips, all outlined with no fill as the Tracks tab's and ending in a ▾, a dot after the name while a filter is on, Trip dimmed with no Trip to pick and none set, the count, then the page's rows, each with a line under it across the sheet.",
+     "expect": "Search and + at the top, the + a white circle with the search's border and its height, the sort with its sort icon in front and the Type, Dates, distance (\"Any distance\" or the band picked, in whole units, \"2 – 21 mi\") and Trip chips, all outlined with no fill as the Tracks tab's and ending in a ▾, a dot after the name while a filter is on, Trip dimmed with no Trip to pick and none set, the count, then the page's rows, each with a line under it across the sheet.",
      "differences": [{"what": "Chips are capsules on iOS and rounded squares on Android.", "why": "Each platform's standard chip."}]},
     {"id": "library-expanded", "setup": "default", "title": "Library, sheet open all the way",
      "expect": "As half open, up to the status bar."},
