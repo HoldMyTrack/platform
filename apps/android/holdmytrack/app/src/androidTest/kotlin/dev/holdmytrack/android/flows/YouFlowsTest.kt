@@ -103,13 +103,15 @@ class YouFlowsTest {
         expect("Sign in says the account was deleted", need(id("notice")).text == context.getString(R.string.account_deleted))
     }
 
-    /** Whether a map screen is alive, in front or behind another. */
+    /** Whether a map screen is alive, in front or behind another. The map the sign-in opens finishes
+     *  as it opens Settings, and Android may destroy it up to seconds later, so a finishing one
+     *  doesn't count. */
     private fun mapAlive(): Boolean {
         var alive = false
         instrumentation.runOnMainSync {
             val monitor = ActivityLifecycleMonitorRegistry.getInstance()
             alive = Stage.entries.filter { it != Stage.DESTROYED }.any { stage ->
-                monitor.getActivitiesInStage(stage).any { it is MainActivity }
+                monitor.getActivitiesInStage(stage).any { it is MainActivity && !it.isFinishing }
             }
         }
         return alive
