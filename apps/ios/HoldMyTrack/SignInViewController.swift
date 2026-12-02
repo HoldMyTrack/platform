@@ -151,7 +151,6 @@ final class SignInViewController: UIViewController, ASWebAuthenticationPresentat
             Self.flipSecure(self.password)
             Self.renderToggle(toggle, shown: !self.password.isSecureTextEntry)
         }, for: .primaryActionTriggered)
-        toggle.frame = CGRect(x: 0, y: 0, width: 56, height: 44)
         return toggle
     }
 
