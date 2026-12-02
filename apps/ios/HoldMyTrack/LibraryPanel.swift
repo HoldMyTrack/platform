@@ -123,11 +123,13 @@ final class LibraryPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
     // MARK: Building
 
     private func buildHead() {
-        // As Android's: + in a round tinted button, the search in a bordered box.
-        var config = UIButton.Configuration.filled()
+        // As Android's: + in a round button, white with the search's border, both in a box 48pt tall.
+        var config = UIButton.Configuration.plain()
         config.image = UIImage(resource: .plus)
-        config.baseBackgroundColor = UIColor(resource: .surfaceTintStrong)
         config.baseForegroundColor = UIColor(resource: .ink)
+        config.background.backgroundColor = UIColor(resource: .surface)
+        config.background.strokeColor = UIColor(resource: .borderStrong)
+        config.background.strokeWidth = 1
         config.cornerStyle = .capsule
         config.imagePadding = DesignTokens.Space.s4
         addButton.configuration = config
