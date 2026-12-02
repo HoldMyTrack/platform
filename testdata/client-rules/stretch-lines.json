@@ -1,0 +1,14 @@
+{
+  "rule": "stretchLines",
+  "clients": ["android", "ios"],
+  "description": "A recording's line on the map, cut at each pause (ADR-0050): its points in order, each marked when it is the first fix after a pause (startsStretch), give each line's point indices. A marked point starts a new line, a first point marked starts nothing, and a stretch of fewer than two points has no line.",
+  "cases": [
+    { "name": "no pause, one line", "input": { "marks": [false, false, false] }, "expected": [[0, 1, 2]] },
+    { "name": "a pause cuts the line", "input": { "marks": [false, false, true, false] }, "expected": [[0, 1], [2, 3]] },
+    { "name": "a stretch of one point has no line", "input": { "marks": [false, false, true] }, "expected": [[0, 1]] },
+    { "name": "a one-point stretch between pauses has no line", "input": { "marks": [false, false, true, true, false] }, "expected": [[0, 1], [3, 4]] },
+    { "name": "a first point marked starts nothing", "input": { "marks": [true, false] }, "expected": [[0, 1]] },
+    { "name": "one point has no line", "input": { "marks": [false] }, "expected": [] },
+    { "name": "no points", "input": { "marks": [] }, "expected": [] }
+  ]
+}

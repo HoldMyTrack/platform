@@ -3,6 +3,7 @@ package dev.holdmytrack.android.recording.db
 import dev.holdmytrack.android.net.SyncTrackJson
 import dev.holdmytrack.android.net.SyncPointJson
 import dev.holdmytrack.android.recording.RecordedPoint
+import dev.holdmytrack.android.sync.Stretches
 
 /**
  * One GPS recording, persisted locally by `RecordingService` the moment it stops rather than
@@ -27,7 +28,7 @@ data class RecordedTrackRecord(
 )
 
 /** Where each stretch starts in [RecordedTrackRecord.points]: 0, and each first fix after a pause. */
-fun RecordedTrackRecord.stretches(): List<Int> = listOf(0) + points.indices.filter { it > 0 && points[it].startsStretch }
+fun RecordedTrackRecord.stretches(): List<Int> = Stretches.starts(points)
 
 /** The recording as one batch entry of `POST /v2/sync/tracks` (`docs/IMPLEMENTATION.md`
  *  §4.0.3/§4.0.4). */

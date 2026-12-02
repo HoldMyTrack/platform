@@ -82,12 +82,12 @@ public enum SyncLines {
     public static func features(_ shapes: [Shape], highlight: String?) -> JSONValue {
         let ordered = shapes.filter { $0.id != highlight } + shapes.filter { $0.id == highlight }
         let features: [JSONValue] = ordered.flatMap { shape -> [JSONValue] in
-            Stretches.runs(Stretches.starts(shape.drawn), count: shape.drawn.count).filter { $0.count >= 2 }.map { run -> JSONValue in
+            Stretches.lines(shape.drawn).map { line -> JSONValue in
                 .object([
                     "type": .string("Feature"),
                     "properties": .object(["role": .string(shape.id == highlight ? "highlight" : "line"), "key": .string(shape.id)]),
                     "geometry": .object(["type": .string("LineString"),
-                                         "coordinates": .array(shape.drawn[run].map { .array([.number($0.lon), .number($0.lat)]) })]),
+                                         "coordinates": .array(line.map { .array([.number($0.lon), .number($0.lat)]) })]),
                 ])
             }
         }
