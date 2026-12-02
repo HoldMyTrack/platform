@@ -468,110 +468,6 @@
       }
     },
     {
-      "id": 9,
-      "type": "timeseries",
-      "title": "Job queue",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${PROM}"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 12,
-        "w": 12,
-        "h": 8
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${PROM}"
-          },
-          "expr": "sum by (kind) (holdmytrack_jobs_runnable{deployment=\"${DEPLOYMENT}\"})",
-          "legendFormat": "{{kind}} runnable"
-        },
-        {
-          "refId": "B",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${PROM}"
-          },
-          "expr": "max by (kind) (holdmytrack_jobs_oldest_runnable_age_seconds{deployment=\"${DEPLOYMENT}\"}) / 60",
-          "legendFormat": "{{kind}} oldest, min"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "custom": {
-            "stacking": {
-              "mode": "none"
-            },
-            "fillOpacity": 0
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "multi"
-        }
-      }
-    },
-    {
-      "id": 10,
-      "type": "timeseries",
-      "title": "Jobs finished",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${PROM}"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 12,
-        "w": 12,
-        "h": 8
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${PROM}"
-          },
-          "expr": "sum by (kind, outcome, code) (increase(holdmytrack_jobs_finished_total{deployment=\"${DEPLOYMENT}\"}[15m]))",
-          "legendFormat": "{{kind}} {{outcome}} {{code}}"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "custom": {
-            "stacking": {
-              "mode": "normal"
-            },
-            "fillOpacity": 20
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "multi"
-        }
-      },
-      "description": "Per 15 minutes. A failed job with code internal is ours; any other code is the user's file."
-    },
-    {
       "id": 11,
       "type": "timeseries",
       "title": "Memory",
@@ -581,7 +477,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 20,
+        "y": 12,
         "w": 8,
         "h": 8
       },
@@ -646,7 +542,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 20,
+        "y": 12,
         "w": 8,
         "h": 8
       },
@@ -702,7 +598,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 20,
+        "y": 12,
         "w": 8,
         "h": 8
       },
@@ -758,7 +654,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 28,
+        "y": 20,
         "w": 8,
         "h": 8
       },
@@ -817,7 +713,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 28,
+        "y": 20,
         "w": 16,
         "h": 8
       },
@@ -828,13 +724,22 @@
             "type": "prometheus",
             "uid": "${PROM}"
           },
-          "expr": "sum by (class) (increase(holdmytrack_r2_operations_total{deployment=\"${DEPLOYMENT}\"}[15m]))",
+          "expr": "sum by (class) (clamp_min(holdmytrack_r2_operations_total{deployment=\"${DEPLOYMENT}\"} - (holdmytrack_r2_operations_total{deployment=\"${DEPLOYMENT}\"} offset $__interval or holdmytrack_r2_operations_total{deployment=\"${DEPLOYMENT}\"} * 0), 0))",
           "legendFormat": "Class {{class}}"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short"
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "normal"
+            }
+          }
         },
         "overrides": []
       },
@@ -847,7 +752,8 @@
           "mode": "multi"
         }
       },
-      "description": "Per 15 minutes, api and worker together. Class A (writes, listings) costs $4.50 a million, Class B (reads) $0.36; deletes are free."
+      "description": "Requests in each bar's time slice, api and worker together. Class A (writes, listings) costs $4.50 a million, Class B (reads) $0.36; deletes are free.",
+      "interval": "1m"
     },
     {
       "id": 14,
@@ -859,7 +765,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 36,
+        "y": 28,
         "w": 24,
         "h": 10
       },
@@ -886,6 +792,197 @@
         "wrapLogMessage": true,
         "sortOrder": "Descending"
       }
+    },
+    {
+      "id": 24,
+      "type": "row",
+      "title": "Jobs",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 38,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Jobs finished",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${PROM}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 39,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${PROM}"
+          },
+          "expr": "sum by (kind, outcome, code) (clamp_min(holdmytrack_jobs_finished_total{deployment=\"${DEPLOYMENT}\"} - (holdmytrack_jobs_finished_total{deployment=\"${DEPLOYMENT}\"} offset $__interval or holdmytrack_jobs_finished_total{deployment=\"${DEPLOYMENT}\"} * 0), 0))",
+          "legendFormat": "{{kind}} {{outcome}} {{code}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "normal"
+            }
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "description": "Jobs that finished in each bar's time slice. A failed job with code internal is ours; any other code is the user's file.",
+      "interval": "1m"
+    },
+    {
+      "id": 25,
+      "type": "timeseries",
+      "title": "$kind",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${PROM}"
+      },
+      "repeat": "kind",
+      "repeatDirection": "h",
+      "maxPerRow": 4,
+      "gridPos": {
+        "x": 0,
+        "y": 47,
+        "w": 6,
+        "h": 7
+      },
+      "description": "Jobs of this kind waiting for the worker, read once a minute, and how long the oldest has waited. A running job, or a retry whose time hasn't come, isn't waiting.",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${PROM}"
+          },
+          "expr": "sum(holdmytrack_jobs_runnable{deployment=\"${DEPLOYMENT}\", kind=\"$kind\"})",
+          "legendFormat": "Waiting"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${PROM}"
+          },
+          "expr": "max(holdmytrack_jobs_oldest_runnable_age_seconds{deployment=\"${DEPLOYMENT}\", kind=\"$kind\"})",
+          "legendFormat": "Oldest wait"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "custom": {
+            "lineInterpolation": "stepAfter",
+            "fillOpacity": 15
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Waiting"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "none"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Oldest wait"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
     }
-  ]
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "kind",
+        "label": "Job kind",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${PROM}"
+        },
+        "query": {
+          "query": "label_values(holdmytrack_jobs_runnable{deployment=\"${DEPLOYMENT}\"}, kind)",
+          "refId": "kind"
+        },
+        "definition": "label_values(holdmytrack_jobs_runnable{deployment=\"${DEPLOYMENT}\"}, kind)",
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "hide": 0,
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
+      }
+    ]
+  }
 }
