@@ -796,86 +796,32 @@
     {
       "id": 24,
       "type": "row",
-      "title": "Jobs",
+      "title": "Jobs: $kind",
+      "repeat": "kind",
       "collapsed": false,
+      "panels": [],
       "gridPos": {
         "x": 0,
         "y": 38,
         "w": 24,
         "h": 1
-      },
-      "panels": []
-    },
-    {
-      "id": 10,
-      "type": "timeseries",
-      "title": "Jobs finished",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${PROM}"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 39,
-        "w": 24,
-        "h": 8
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${PROM}"
-          },
-          "expr": "sum by (kind, outcome, code) (clamp_min(holdmytrack_jobs_finished_total{deployment=\"${DEPLOYMENT}\"} - (holdmytrack_jobs_finished_total{deployment=\"${DEPLOYMENT}\"} offset $__interval or holdmytrack_jobs_finished_total{deployment=\"${DEPLOYMENT}\"} * 0), 0))",
-          "legendFormat": "{{kind}} {{outcome}} {{code}}"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "custom": {
-            "drawStyle": "bars",
-            "fillOpacity": 80,
-            "lineWidth": 1,
-            "stacking": {
-              "mode": "normal"
-            }
-          },
-          "decimals": 0
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "multi"
-        }
-      },
-      "description": "Jobs that finished in each bar's time slice. A failed job with code internal is ours; any other code is the user's file.",
-      "interval": "1m"
+      }
     },
     {
       "id": 25,
       "type": "timeseries",
-      "title": "$kind",
+      "title": "Waiting",
       "datasource": {
         "type": "prometheus",
         "uid": "${PROM}"
       },
-      "repeat": "kind",
-      "repeatDirection": "h",
-      "maxPerRow": 4,
+      "description": "Jobs of this kind waiting for the worker, read once a minute. A running job, or a retry whose time hasn't come, isn't waiting.",
       "gridPos": {
         "x": 0,
-        "y": 47,
-        "w": 6,
-        "h": 7
+        "y": 39,
+        "w": 9,
+        "h": 6
       },
-      "description": "Jobs of this kind waiting for the worker, read once a minute, and how long the oldest has waited. A running job, or a retry whose time hasn't come, isn't waiting.",
       "targets": [
         {
           "refId": "A",
@@ -885,59 +831,101 @@
           },
           "expr": "sum(holdmytrack_jobs_runnable{deployment=\"${DEPLOYMENT}\", kind=\"$kind\"})",
           "legendFormat": "Waiting"
-        },
-        {
-          "refId": "B",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${PROM}"
-          },
-          "expr": "max(holdmytrack_jobs_oldest_runnable_age_seconds{deployment=\"${DEPLOYMENT}\", kind=\"$kind\"})",
-          "legendFormat": "Oldest wait"
         }
       ],
       "fieldConfig": {
         "defaults": {
+          "unit": "none",
+          "decimals": 0,
           "min": 0,
           "custom": {
             "lineInterpolation": "stepAfter",
             "fillOpacity": 15
           }
         },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": false,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      }
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Finished",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${PROM}"
+      },
+      "description": "Jobs of this kind that finished in each bar's time slice. A failed job with code internal is ours; any other code is the user's file.",
+      "gridPos": {
+        "x": 9,
+        "y": 39,
+        "w": 9,
+        "h": 6
+      },
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${PROM}"
+          },
+          "expr": "sum by (outcome, code) (clamp_min(holdmytrack_jobs_finished_total{deployment=\"${DEPLOYMENT}\", kind=\"$kind\"} - (holdmytrack_jobs_finished_total{deployment=\"${DEPLOYMENT}\", kind=\"$kind\"} offset $__interval or holdmytrack_jobs_finished_total{deployment=\"${DEPLOYMENT}\", kind=\"$kind\"} * 0), 0))",
+          "legendFormat": "{{outcome}} {{code}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "normal"
+            }
+          },
+          "noValue": "None finished"
+        },
         "overrides": [
           {
             "matcher": {
-              "id": "byName",
-              "options": "Waiting"
+              "id": "byRegexp",
+              "options": "^done.*"
             },
             "properties": [
               {
-                "id": "unit",
-                "value": "none"
-              },
-              {
-                "id": "decimals",
-                "value": 0
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
               }
             ]
           },
           {
             "matcher": {
-              "id": "byName",
-              "options": "Oldest wait"
+              "id": "byRegexp",
+              "options": "^failed.*"
             },
             "properties": [
               {
-                "id": "unit",
-                "value": "s"
-              },
-              {
-                "id": "custom.axisPlacement",
-                "value": "right"
-              },
-              {
-                "id": "custom.fillOpacity",
-                "value": 0
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
               }
             ]
           }
@@ -951,6 +939,71 @@
         "tooltip": {
           "mode": "multi"
         }
+      }
+    },
+    {
+      "id": 26,
+      "type": "stat",
+      "title": "Oldest wait",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${PROM}"
+      },
+      "description": "How long the oldest waiting job of this kind has waited. Red is where the Job queue stuck alert fires.",
+      "gridPos": {
+        "x": 18,
+        "y": 39,
+        "w": 6,
+        "h": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${PROM}"
+          },
+          "expr": "max(holdmytrack_jobs_oldest_runnable_age_seconds{deployment=\"${DEPLOYMENT}\", kind=\"$kind\"})"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 300
+              },
+              {
+                "color": "red",
+                "value": 1800
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "area",
+        "colorMode": "value",
+        "textMode": "value",
+        "justifyMode": "center"
       }
     }
   ],
