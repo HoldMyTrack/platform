@@ -320,7 +320,8 @@ class TracksPanel(
     fun setError(message: String) {
         loading = false
         error = message
-        render()
+        state.listFailed()
+        changed()
     }
 
     /** Selects [id] and scrolls its row to the middle of the list — without expanding a

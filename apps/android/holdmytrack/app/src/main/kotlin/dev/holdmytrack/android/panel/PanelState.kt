@@ -65,6 +65,60 @@ class PanelState {
         distanceFilter = null
     }
 
+    /** A list that didn't load leaves the rows there were: a group or selection restored with no
+     *  rows yet goes, so Back and the toolbar don't act on tracks nobody can see. */
+    fun listFailed() {
+        val ids = tracks.mapTo(HashSet()) { it.id }
+        checked = checked intersect ids
+        if (focused !in ids) focused = null
+    }
+
+    /** What a recreation carries: everything but the tracks, which the next list brings
+     *  back and prunes these against ([setTracks]). */
+    data class Saved(
+        val checked: Set<String>,
+        val focused: String?,
+        val hidden: Set<String>,
+        val excludedTypes: Set<String>,
+        val distanceFilter: DistanceRange?,
+    ) {
+        /** Without a Checked or Hidden set over [MAX_SAVED_IDS]: the saved state crosses Binder,
+         *  whose transaction limit a group of thousands of ids, beside MapLibre's own, can pass. */
+        fun capped(): Saved = copy(
+            checked = checked.takeIf { it.size <= MAX_SAVED_IDS }.orEmpty(),
+            hidden = hidden.takeIf { it.size <= MAX_SAVED_IDS }.orEmpty(),
+        )
+
+        companion object {
+            const val MAX_SAVED_IDS = 500
+
+            /** From a saved state's values; null when [checked] is, as a state without the panel's
+             *  has, and a Distance band only with both ends. */
+            fun of(
+                checked: List<String>?,
+                focused: String?,
+                hidden: List<String>?,
+                excludedTypes: List<String>?,
+                distanceMin: Double?,
+                distanceMax: Double?,
+            ): Saved? {
+                checked ?: return null
+                val band = if (distanceMin != null && distanceMax != null) DistanceRange(distanceMin, distanceMax) else null
+                return Saved(checked.toSet(), focused, hidden.orEmpty().toSet(), excludedTypes.orEmpty().toSet(), band)
+            }
+        }
+    }
+
+    fun save() = Saved(checked, focused, hidden, excludedTypes, distanceFilter)
+
+    fun restore(saved: Saved) {
+        checked = saved.checked
+        focused = saved.focused
+        hidden = saved.hidden
+        excludedTypes = saved.excludedTypes
+        distanceFilter = saved.distanceFilter
+    }
+
     /** The rows the panel lists: the range's tracks narrowed by TYPE and DISTANCE. */
     val listed: List<Track>
         get() = tracks.filter { TrackFacets.passesFilters(it, excludedTypes, distanceFilter) }
