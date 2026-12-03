@@ -28,8 +28,15 @@
 //	                for the area's track list on every view, as the web does after each settled
 //	                move, and Spots visitors at z10-12 also ask "Show in this area". Latency per
 //	                tile layer, tracks-area and spots-area every 30 s
+//	library VUS DUR VUS people in the Library for DUR, each paging, sorting and filtering from
+//	                the bounds the page reports; latency per move every 30 s
+//	gpx             every load account downloads its newest downloadable tracks, one page's
+//	                worth, all at once; the server takes 60 an hour from an account
 //	probe           upload one new track from the last account and time it until it's processed
 //	cleanup         delete every account in tokens.json
+//
+// browse, library and gpx use the first 20 accounts, the last being the probe's, or with
+// -account N only the Nth, for a session measuring one heavy account.
 //
 // Nothing it writes goes in the repo: tokens and track sets live in -dir.
 package main
@@ -64,6 +71,7 @@ var (
 	dir      = flag.String("dir", "", "working directory for tokens.json and track sets (required)")
 	demoDir  = flag.String("demo", "internal/httpapi/demo_data", "the demo tracks, relative to services/server")
 	emailFmt = flag.String("email", "loadtest+%02d@holdmytrack.com", "test account address, numbered from 1")
+	only     = flag.Int("account", 0, "browse, library, gpx: use only this account, numbered from 1 in tokens.json")
 	long     = flag.Bool("long", false, "gen: keep the long demo tracks (200+ z14 tiles each)")
 	client   = &http.Client{Timeout: 60 * time.Second, Transport: &http.Transport{MaxIdleConnsPerHost: 512}}
 	// noRedirect reads the /signup page's 303 itself: following it would load the page signed out.
@@ -87,6 +95,19 @@ func loadAccts() []acct {
 	return a
 }
 
+// people is the accounts browse, library and gpx act as: the -account one, or the load
+// accounts, which are all but the probe's last.
+func people() []acct {
+	a := loadAccts()
+	if *only > 0 {
+		if *only > len(a) {
+			must(fmt.Errorf("-account %d: tokens.json has %d", *only, len(a)))
+		}
+		return a[*only-1 : *only]
+	}
+	return a[:min(len(a), 20)]
+}
+
 func must(err error) {
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "fatal:", err)
@@ -100,7 +121,7 @@ func main() {
 	*base = strings.TrimRight(*base, "/")
 	args := flag.Args()
 	if len(args) < 1 || *dir == "" || (*base == "" && args[0] != "gen") {
-		fmt.Fprintln(os.Stderr, "usage: loadtest -base URL -dir DIR signup N | seed | gen K N | import K | browse VUS DUR | probe | cleanup")
+		fmt.Fprintln(os.Stderr, "usage: loadtest -base URL -dir DIR signup N | seed | gen K N | import K | browse VUS DUR | library VUS DUR | gpx | probe | cleanup")
 		os.Exit(2)
 	}
 	must(os.MkdirAll(*dir, 0o700))
@@ -119,6 +140,12 @@ func main() {
 		v, _ := strconv.Atoi(os.Args[2])
 		d, _ := time.ParseDuration(os.Args[3])
 		browse(v, d)
+	case "library":
+		v, _ := strconv.Atoi(os.Args[2])
+		d, _ := time.ParseDuration(os.Args[3])
+		library(v, d)
+	case "gpx":
+		gpxDownloads()
 	case "import":
 		k, _ := strconv.Atoi(os.Args[2])
 		importSets(k)
@@ -511,10 +538,7 @@ func (v *visitor) step() {
 var cold = flag.Bool("cold", false, "browse: no tile cache, every view fetches every tile")
 
 func browse(vus int, dur time.Duration) {
-	accts := loadAccts()
-	if len(accts) > 20 {
-		accts = accts[:20] // the last account is the probe's
-	}
+	accts := people()
 	cs := centres()
 	st := newStats()
 	ctx, cancel := context.WithTimeout(context.Background(), dur)
@@ -538,25 +562,33 @@ func browse(vus int, dur time.Duration) {
 			}
 		}(i)
 	}
-	tick := time.NewTicker(30 * time.Second)
-	done := make(chan struct{})
-	go func() { wg.Wait(); close(done) }()
 	t0 := time.Now()
-loop:
-	for {
-		select {
-		case <-tick.C:
-			fmt.Printf("--- %s  vus=%d views=%d cached tiles=%d\n", time.Since(t0).Round(time.Second), vus, views.Load(), hits.Load())
-			st.printInterval()
-		case <-done:
-			break loop
-		}
-	}
+	report(st, &wg, func() string {
+		return fmt.Sprintf("vus=%d views=%d cached tiles=%d", vus, views.Load(), hits.Load())
+	})
 	secs := time.Since(t0).Seconds()
 	reqs := st.total()
 	fmt.Printf("=== FINAL vus=%d dur=%s cold=%v views=%d (%.1f views/s) requests=%d (%.1f/s, %.1f a view) cached tiles=%d\n",
 		vus, dur, *cold, views.Load(), float64(views.Load())/secs, reqs, float64(reqs)/secs, float64(reqs)/math.Max(1, float64(views.Load())), hits.Load())
 	st.print()
+}
+
+// report prints the last 30 s's latencies, headed by progress(), until wg is done.
+func report(st *stats, wg *sync.WaitGroup, progress func() string) {
+	tick := time.NewTicker(30 * time.Second)
+	defer tick.Stop()
+	done := make(chan struct{})
+	go func() { wg.Wait(); close(done) }()
+	t0 := time.Now()
+	for {
+		select {
+		case <-tick.C:
+			fmt.Printf("--- %s  %s\n", time.Since(t0).Round(time.Second), progress())
+			st.printInterval()
+		case <-done:
+			return
+		}
+	}
 }
 
 // view requests the tiles the visitor's window shows at its zoom, in its mode, six at a time
@@ -696,7 +728,7 @@ func dump(lat map[string][]time.Duration, codes map[string]map[int]int) {
 	sort.Strings(names)
 	for _, n := range names {
 		d := lat[n]
-		fmt.Printf("  %-14s n=%-6d p50=%-8s p95=%-8s p99=%-8s max=%-8s codes=%v\n", n, len(d),
+		fmt.Printf("  %-16s n=%-6d p50=%-8s p95=%-8s p99=%-8s max=%-8s codes=%v\n", n, len(d),
 			pct(d, .5).Round(time.Millisecond), pct(d, .95).Round(time.Millisecond), pct(d, .99).Round(time.Millisecond), pct(d, 1).Round(time.Millisecond), codes[n])
 	}
 }
