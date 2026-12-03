@@ -5,6 +5,7 @@ package httpapi
 import (
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -119,25 +120,39 @@ func TestLineLayout(t *testing.T) {
 	}
 }
 
-func TestStatsBuildRowsNewestFirst(t *testing.T) {
-	values := map[string]float64{
-		"android_builds_30d.98":    2,
-		"android_builds_30d.1002":  1500,
-		"android_builds_30d.unset": 1,
-		"ios_builds_30d.40":        3,
+func TestStatsBuildRows(t *testing.T) {
+	seen := func(day, hour int) time.Time { return time.Date(2026, 12, day, hour, 0, 0, 0, time.UTC) }
+	builds := []appBuild{
+		{build: 3308, accounts: 2, lastSeen: seen(2, 23)},
+		{build: 3312, accounts: 1500, lastSeen: seen(3, 9)},
+		{build: 1983, accounts: 1, lastSeen: seen(3, 10)},
+		{build: 0, accounts: 1, lastSeen: seen(1, 8)},
 	}
-	got := statsBuildRows(i18n.Get(""), values, "android_builds_30d")
-	want := []adminStatsBuildRow{{Build: "1002", Accounts: "1,500"}, {Build: "98", Accounts: "2"}, {Build: "—", Accounts: "1"}}
-	if len(got) != len(want) {
-		t.Fatalf("got %+v, want %+v", got, want)
-	}
-	for i := range want {
-		if got[i] != want[i] {
-			t.Errorf("row %d = %+v, want %+v", i, got[i], want[i])
+	l := i18n.Get("")
+	for _, c := range []struct {
+		name string
+		min  int
+		want []adminStatsBuildRow
+	}{
+		{"below the minimum left out", 3308, []adminStatsBuildRow{
+			{Build: "3312", Accounts: "1,500", LastSeen: "2026-12-03"}, {Build: "3308", Accounts: "2", LastSeen: "2026-12-02"}}},
+		{"no minimum keeps every build, one sent without a build last", 0, []adminStatsBuildRow{
+			{Build: "3312", Accounts: "1,500", LastSeen: "2026-12-03"}, {Build: "3308", Accounts: "2", LastSeen: "2026-12-02"},
+			{Build: "1983", Accounts: "1", LastSeen: "2026-12-03"}, {Build: "—", Accounts: "1", LastSeen: "2026-12-01"}}},
+		{"every build refused", 4000, []adminStatsBuildRow{}},
+	} {
+		got := statsBuildRows(l, builds, c.min)
+		if !slices.Equal(got, c.want) {
+			t.Errorf("%s: got %+v, want %+v", c.name, got, c.want)
 		}
 	}
-	if rows := statsBuildRows(i18n.Get(""), nil, "ios_builds_30d"); len(rows) != 0 {
-		t.Errorf("no snapshot: got %+v", rows)
+	// A day stays the UTC one, whatever zone the time was read in.
+	berlin := time.FixedZone("CET", 3600)
+	if got := statsBuildRows(l, []appBuild{{build: 1, accounts: 1, lastSeen: seen(2, 23).In(berlin)}}, 0); got[0].LastSeen != "2026-12-02" {
+		t.Errorf("late UTC day read in Berlin: %q, want 2026-12-02", got[0].LastSeen)
+	}
+	if rows := statsBuildRows(l, nil, 3308); len(rows) != 0 {
+		t.Errorf("nobody on the app: got %+v", rows)
 	}
 }
 
@@ -184,10 +199,10 @@ func TestAdminStatsPageRenders(t *testing.T) {
 	rec := httptest.NewRecorder()
 	s.pages.Render(rec, http.StatusOK, "admin-stats", web.PageData{Title: "Statistics", Path: "/admin", NoIndex: true, User: &web.User{Email: "admin@example.com", IsAdmin: true},
 		Page: adminStatsView{Ranges: statsRanges(30), Charts: []adminStatsChartView{chart},
-			Builds: []adminStatsBuildsView{{Title: "Android", Rows: []adminStatsBuildRow{{Build: "1002", Accounts: "4"}}}, {Title: "iOS"}}, LastSnapshot: "Last snapshot taken Nov 22, 01:04 (Europe/Berlin)."}})
+			Builds: []adminStatsBuildsView{{Title: "Android", Rows: []adminStatsBuildRow{{Build: "1002", Accounts: "4", LastSeen: "2026-12-02"}}}, {Title: "iOS"}}, LastSnapshot: "Last snapshot taken Nov 22, 01:04 (Europe/Berlin)."}})
 	body := rec.Body.String()
 	for _, want := range []string{"Signups", "<title>2026-10-01: 3</title>", "<strong>30 days</strong>", `href="/admin?days=90"`, `href="/admin/users"`, `viewBox="0 0 720 160"`, "Last snapshot taken Nov 22, 01:04 (Europe/Berlin).",
-		"<td>1002</td><td class=\"admin__num\">4</td>", "Nobody used the app."} {
+		"<td>1002</td><td class=\"admin__num\">4</td><td>2026-12-02</td>", "<th>Last seen</th>", "Nobody used a build the server still answers."} {
 		if !strings.Contains(body, want) {
 			t.Errorf("stats page: missing %q", want)
 		}
@@ -209,19 +224,6 @@ func TestStatsLastSnapshot(t *testing.T) {
 	} {
 		if got := statsLastSnapshot(l, c.at, c.zone); got != c.want {
 			t.Errorf("statsLastSnapshot(%v, %q) = %q, want %q", c.at, c.zone, got, c.want)
-		}
-	}
-}
-
-func TestAdminStatsPageWithoutSnapshotListsNoBuilds(t *testing.T) {
-	s := newPagesTestServer(t)
-	rec := httptest.NewRecorder()
-	s.pages.Render(rec, http.StatusOK, "admin-stats", web.PageData{Title: "Statistics", Path: "/admin", NoIndex: true, User: &web.User{Email: "admin@example.com", IsAdmin: true},
-		Page: adminStatsView{Ranges: statsRanges(30), LastSnapshot: "No snapshot taken yet."}})
-	body := rec.Body.String()
-	for _, absent := range []string{"App builds", "Nobody used the app."} {
-		if strings.Contains(body, absent) {
-			t.Errorf("stats page before any snapshot shows %q", absent)
 		}
 	}
 }

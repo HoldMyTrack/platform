@@ -8,7 +8,7 @@ import (
 
 // The client census (IMPLEMENTATION.md §4.32): with last_seen_at, each account keeps the day it
 // last used the website and each app, and each app's build, so the daily snapshot can count who
-// uses which and which builds are still around. Folded into last_seen_at's write, so an account
+// uses which and /admin which builds are still around. Folded into last_seen_at's write, so an account
 // costs at most one write a day per client, plus one when an app updates.
 
 // client is which of HoldMyTrack's clients sent a request.

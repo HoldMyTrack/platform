@@ -573,7 +573,7 @@ A read-only view of every account, its tracks and the service's daily statistics
 
 ### FR-11.4 Service statistics
 
-`/admin` charts the daily statistics (`IMPLEMENTATION.md` §4.32), unique web visitors among them, per UTC day. A web visitor is a browser and address that opened a page that day, signed in or not, apps and crawlers aside; nothing that tells visitors apart outlives the day's snapshot. It also lists, from the newest snapshot, how many accounts used each Android and iOS app build in the 30 days before it.
+`/admin` charts the daily statistics (`IMPLEMENTATION.md` §4.32), unique web visitors among them, per UTC day. A web visitor is a browser and address that opened a page that day, signed in or not, apps and crawlers aside; nothing that tells visitors apart outlives the day's snapshot. It also lists how many accounts used each Android and iOS app build the API still answers in the last 30 days, and the newest day one of them did.
 
 ## 14. FR-12 — Language
 
