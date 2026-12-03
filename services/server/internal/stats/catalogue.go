@@ -25,7 +25,7 @@ type stat struct {
 const queryHead = `WITH p AS (SELECT $1::timestamptz AS d0, $2::timestamptz AS d1, $3::uuid AS demo),
 acct AS (
 	SELECT u.id, u.email_verified, u.password_hash IS NOT NULL AS has_password, u.locale, u.country, u.last_seen_at,
-	       u.web_seen_at, u.android_seen_at, u.android_build, u.ios_seen_at, u.ios_build
+	       u.web_seen_at, u.android_seen_at, u.ios_seen_at
 	FROM users u, p WHERE u.deleted_at IS NULL AND u.id <> p.demo
 )
 `
@@ -61,17 +61,12 @@ var catalogue = []stat{
 	{key: "visitors", query: `SELECT count(*) FROM visitor_days v, p WHERE v.day = (p.d0 AT TIME ZONE 'UTC')::date`},
 
 	// Clients: who used the website, an app or both in the last 30 days — someone on both apps
-	// counts as Android — and which builds of each app, so MIN_ANDROID_BUILD and MIN_IOS_BUILD
-	// can be raised once none below them is left.
+	// counts as Android.
 	{prefix: "clients_30d", groups: clients, query: `
 		, c AS (SELECT ` + seenSince("web_seen_at", 30) + ` AS web, ` + seenSince("android_seen_at", 30) + ` AS android,
 		               ` + seenSince("ios_seen_at", 30) + ` AS ios FROM acct)
 		SELECT CASE WHEN web AND (android OR ios) THEN 'both' WHEN web THEN 'web_only' WHEN android THEN 'android_only' ELSE 'ios_only' END, count(*)
 		FROM c WHERE web OR android OR ios GROUP BY 1`},
-	{prefix: "android_builds_30d", query: `
-		SELECT android_build::text, count(*) FROM acct WHERE ` + seenSince("android_seen_at", 30) + ` GROUP BY 1`},
-	{prefix: "ios_builds_30d", query: `
-		SELECT ios_build::text, count(*) FROM acct WHERE ` + seenSince("ios_seen_at", 30) + ` GROUP BY 1`},
 	{prefix: "signin_method", groups: []string{"password", "google", "facebook", "apple"}, query: `
 		SELECT 'password', count(*) FROM acct WHERE has_password
 		UNION ALL

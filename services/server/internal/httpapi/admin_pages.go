@@ -272,7 +272,8 @@ func (s *Server) adminUserRows(ctx context.Context, l *i18n.Localizer, imperial 
 		u.Tracks = l.Int(count)
 		u.Distance = web.FormatTotalDistance(l, meters, imperial)
 		if lastSeen != nil {
-			u.LastSeen = lastSeen.In(loc).Format("2006-01-02")
+			// A UTC day's first visit (lastSeenDue), so another zone could read a day early.
+			u.LastSeen = lastSeen.UTC().Format(time.DateOnly)
 		}
 		users = append(users, u)
 	}

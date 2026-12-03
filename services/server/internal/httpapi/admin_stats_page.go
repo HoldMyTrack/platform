@@ -15,8 +15,8 @@ import (
 )
 
 // The admin panel's home, its statistics (docs/SPEC.md FR-11.4): a chart per daily_stats key
-// (IMPLEMENTATION.md §4.32), drawn on the server as inline SVG, and the newest snapshot's app
-// builds as tables.
+// (IMPLEMENTATION.md §4.32), drawn on the server as inline SVG, and the app builds still in
+// use as tables.
 
 // adminStatsChart is one chart: a daily_stats key and its title. flow is a stat counted over
 // each day (internal/stats' flow kind), whose days add up to a total over the range. line
@@ -39,12 +39,8 @@ var adminStatsCharts = []adminStatsChart{
 	{titleKey: "admin.stats_active_30d", key: "active_30d", line: true},
 }
 
-// adminStatsBuilds are the app build tables: a grouped daily_stats prefix, one key per build,
-// read to decide when MIN_ANDROID_BUILD or MIN_IOS_BUILD can rise (IMPLEMENTATION.md §4.33).
-var adminStatsBuilds = []struct{ titleKey, prefix string }{
-	{titleKey: "admin.stats_android_builds", prefix: "android_builds_30d"},
-	{titleKey: "admin.stats_ios_builds", prefix: "ios_builds_30d"},
-}
+// adminStatsBuildDays is how far back the app build tables look for an app's use.
+const adminStatsBuildDays = 30
 
 // adminStatsRanges are the page's ?days= choices, adminStatsDefaultDays when there's none.
 var adminStatsRanges = []int{30, 90, 365}
@@ -75,6 +71,17 @@ type adminStatsBuildsView struct {
 type adminStatsBuildRow struct {
 	Build    string
 	Accounts string
+	// LastSeen is the newest UTC day any of the build's accounts used it: *_seen_at holds a UTC
+	// day's first visit, so in another zone it can read a day early.
+	LastSeen string
+}
+
+// appBuild is one app build in the users table: the accounts last on it and the newest day
+// one of them used it. build is 0 for an install that sent none.
+type appBuild struct {
+	build    int
+	accounts int64
+	lastSeen time.Time
 }
 
 type adminStatsRange struct {
@@ -145,7 +152,7 @@ func (s *Server) handleAdminStatsPage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
-	newest, err := s.adminStatsNewest(r.Context())
+	android, ios, err := s.adminAppBuilds(r.Context())
 	if err != nil {
 		s.log.Error("admin stats page failed", "err", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
@@ -155,11 +162,9 @@ func (s *Server) handleAdminStatsPage(w http.ResponseWriter, r *http.Request) {
 	for _, c := range adminStatsCharts {
 		view.Charts = append(view.Charts, statsChartView(l, c, buildSeries(values[c.key], from, days)))
 	}
-	// Before the first snapshot there are no builds to list, which isn't nobody using the apps.
-	if takenAt != nil {
-		for _, b := range adminStatsBuilds {
-			view.Builds = append(view.Builds, adminStatsBuildsView{Title: l.T(b.titleKey), Rows: statsBuildRows(l, newest, b.prefix)})
-		}
+	view.Builds = []adminStatsBuildsView{
+		{Title: l.T("admin.stats_android_builds"), Rows: statsBuildRows(l, android, s.minAndroidBuild)},
+		{Title: l.T("admin.stats_ios_builds"), Rows: statsBuildRows(l, ios, s.minIOSBuild)},
 	}
 	s.pages.Render(w, http.StatusOK, "admin-stats", web.PageData{Title: l.T("meta.admin_title"), Path: "/admin", NoIndex: true, User: acct.user, Page: view, Lang: lang})
 }
@@ -191,60 +196,55 @@ func (s *Server) adminStatsValues(ctx context.Context, from time.Time) (map[stri
 	return values, rows.Err()
 }
 
-// adminStatsNewest is the newest snapshot's values, by key, of every adminStatsBuilds prefix.
-func (s *Server) adminStatsNewest(ctx context.Context) (map[string]float64, error) {
-	prefixes := make([]string, len(adminStatsBuilds))
-	for i, b := range adminStatsBuilds {
-		prefixes[i] = b.prefix + "."
-	}
+// adminAppBuilds is each app's builds among the accounts that used it in the last
+// adminStatsBuildDays, read live: the daily snapshot doesn't know the build minimums, and a day
+// per build would date one account's visits in daily_stats. The demo account's visits are never
+// written (IMPLEMENTATION.md §4.32).
+func (s *Server) adminAppBuilds(ctx context.Context) (android, ios []appBuild, err error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT key, value FROM daily_stats
-		WHERE day = (SELECT max(day) FROM daily_stats)
-		  AND EXISTS (SELECT 1 FROM unnest($1::text[]) p WHERE starts_with(key, p))`, prefixes)
+		SELECT 'android', coalesce(android_build, 0), count(*), max(android_seen_at) FROM users
+		WHERE deleted_at IS NULL AND android_seen_at >= NOW() - make_interval(days => $1) GROUP BY 2
+		UNION ALL
+		SELECT 'ios', coalesce(ios_build, 0), count(*), max(ios_seen_at) FROM users
+		WHERE deleted_at IS NULL AND ios_seen_at >= NOW() - make_interval(days => $1) GROUP BY 2`, adminStatsBuildDays)
 	if err != nil {
-		return nil, fmt.Errorf("admin stats: newest: %w", err)
+		return nil, nil, fmt.Errorf("admin stats: builds: %w", err)
 	}
 	defer rows.Close()
-	values := map[string]float64{}
 	for rows.Next() {
-		var key string
-		var v float64
-		if err := rows.Scan(&key, &v); err != nil {
-			return nil, fmt.Errorf("admin stats: newest: scan: %w", err)
+		var app string
+		var b appBuild
+		if err := rows.Scan(&app, &b.build, &b.accounts, &b.lastSeen); err != nil {
+			return nil, nil, fmt.Errorf("admin stats: builds: scan: %w", err)
 		}
-		values[key] = v
+		if app == "android" {
+			android = append(android, b)
+		} else {
+			ios = append(ios, b)
+		}
 	}
-	return values, rows.Err()
+	return android, ios, rows.Err()
 }
 
-// statsBuildRows is prefix's builds in values, newest build first. A build stored as "unset"
-// (an install that sent none, which the build gate counts as 0) reads "—" and comes last.
-func statsBuildRows(l *i18n.Localizer, values map[string]float64, prefix string) []adminStatsBuildRow {
-	type build struct {
-		name     string
-		number   int
-		accounts float64
-	}
-	var builds []build
-	for key, v := range values {
-		name, ok := strings.CutPrefix(key, prefix+".")
-		if !ok {
-			continue
+// statsBuildRows is builds at or above min, the oldest the API answers (IMPLEMENTATION.md §4.33),
+// newest build first. A refused build is left
+// out: the table is read to decide when min can rise. A build of 0 (an install that sent none)
+// reads "—".
+func statsBuildRows(l *i18n.Localizer, builds []appBuild, min int) []adminStatsBuildRow {
+	kept := make([]appBuild, 0, len(builds))
+	for _, b := range builds {
+		if b.build >= min {
+			kept = append(kept, b)
 		}
-		n, err := strconv.Atoi(name)
-		if err != nil {
-			n = -1
-		}
-		builds = append(builds, build{name: name, number: n, accounts: v})
 	}
-	sort.Slice(builds, func(i, j int) bool { return builds[i].number > builds[j].number })
-	rows := make([]adminStatsBuildRow, len(builds))
-	for i, b := range builds {
-		label := b.name
-		if b.number < 0 {
+	sort.Slice(kept, func(i, j int) bool { return kept[i].build > kept[j].build })
+	rows := make([]adminStatsBuildRow, len(kept))
+	for i, b := range kept {
+		label := strconv.Itoa(b.build)
+		if b.build == 0 {
 			label = "—"
 		}
-		rows[i] = adminStatsBuildRow{Build: label, Accounts: l.Int(int64(math.Round(b.accounts)))}
+		rows[i] = adminStatsBuildRow{Build: label, Accounts: l.Int(b.accounts), LastSeen: b.lastSeen.UTC().Format(time.DateOnly)}
 	}
 	return rows
 }

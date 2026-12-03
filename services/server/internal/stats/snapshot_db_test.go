@@ -202,9 +202,6 @@ func TestTake(t *testing.T) {
 		"clients_30d.web_only":            1,
 		"clients_30d.android_only":        1,
 		"clients_30d.ios_only":            1,
-		"ios_builds_30d.1400":             1,
-		"android_builds_30d.9001":         1,
-		"android_builds_30d.9000":         1,
 	} {
 		if got := after[key] - before[key]; got != want {
 			t.Errorf("%s: went up by %v, want %v", key, got, want)
