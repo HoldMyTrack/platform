@@ -82,6 +82,7 @@ Earlier findings behind current choices:
 - 2026-10-09, `7d013f0`: redrawing 835 tracks' masks one at a time took about 0.4 s each, nearly all R2 round trips, which led to masks in Postgres and redraws side by side.
 - 2026-10-09, `f3f28d2`: a probe sent while four accounts' renders held all four worker loops waited 7 min 35 s, which led to the render lane.
 - 2026-10-10, `535cec9`: the same three scenarios before Fog vector tiles and Heatmap counts: Fog p95 0.67 s at 200 people, import ingested in 11 minutes and rendered 25 minutes later.
+- 2026-12-04, `d3d5c4a7`: the same browse ramp served 26 views/s at 200 people with every p95 near 7 s, Postgres at 166% CPU. Each Country and Region outline counted its explored places by reading every place under it: the world's Country tile took 450 ms on an idle server and 5.2 s beside the import's renders, 4.7 s of it counting. That led to counting the visited places per parent once per tile (#1005), 20 ms for the same tile on an idle server.
 
 ### Render round trips — 2026-10-10, dev stack
 

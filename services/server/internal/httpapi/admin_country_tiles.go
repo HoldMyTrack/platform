@@ -28,10 +28,11 @@ type adminLayer struct {
 	// is the region or county it comes from), its kind in its own country's words, and the
 	// places it lies in.
 	kind, localType, within string
-	// counts is the SQL for the columns the tooltip counts with, over o: of each level below, the
-	// places in it the account has been in and how many there are, and the words its country
-	// calls them by. A stand-in counts nothing, nor does a city, with nothing below it.
-	counts string
+	// below are the levels whose places in o the tooltip counts. A stand-in counts nothing, nor
+	// does a city, with nothing below it.
+	below []countBelow
+	// words is the SQL for the columns naming what o's country calls those places, or empty.
+	words string
 	// mergeBelow is the zoom below which a tile keeps only the places the account has been in,
 	// the rest joining the sea as one veil (mergedGeoms); 0 for a level that never merges.
 	mergeBelow int
@@ -72,13 +73,32 @@ func nameIn(table, idCol, cond string) string {
 	return fmt.Sprintf(`(SELECT COALESCE(x.names ->> $5::text, x.name) FROM %s x WHERE x.id = %s%s)`, table, idCol, cond)
 }
 
-// count is the SQL for the columns `name` and `name_total`: how many of the places in o of a level
-// below (`table`, its own places by `own`, under o by `parent`) are in `visited`, and how many
-// there are (`total`), when o is its level's own place (`when`) with any.
-func count(name, when, visited, table, own, parent, total string) string {
-	return fmt.Sprintf(`CASE WHEN %[2]s AND %[7]s > 0 THEN (SELECT count(*) FROM %[3]s v JOIN %[4]s x ON x.id = v.id
-			WHERE x.%[6]s = o.id AND %[5]s) END AS %[1]s,
-		CASE WHEN %[2]s AND %[7]s > 0 THEN %[7]s END AS %[1]s_total`, name, when, visited, table, own, parent, total)
+// countBelow is one level below a place whose places the tooltip counts, as the columns `name`
+// and `name_total`: how many of the places in o of that level (`table`, its own places by `own`,
+// under o by `parent`) are in `visited`, and how many there are (`total`), when o is its level's
+// own place (`when`) with any.
+type countBelow struct{ name, when, visited, table, own, parent, total string }
+
+// cte is the SQL for the visited places of this level counted per parent, once per tile and
+// from the account's few visited places: a count per outline reads every place under it, 2,355
+// cities a country (#1005).
+func (c countBelow) cte() string {
+	return fmt.Sprintf(`n_%[1]s AS MATERIALIZED (
+		SELECT x.%[5]s AS parent, count(*) AS n FROM %[2]s v JOIN %[3]s x ON x.id = v.id
+		WHERE %[4]s GROUP BY 1
+	)`, c.name, c.visited, c.table, c.own, c.parent)
+}
+
+// join is the SQL joining the per-parent counts to o, so they are read once per tile rather
+// than scanned once per outline.
+func (c countBelow) join() string {
+	return fmt.Sprintf(`LEFT JOIN n_%[1]s ON n_%[1]s.parent = o.id`, c.name)
+}
+
+// columns is the SQL for the columns, over o.
+func (c countBelow) columns() string {
+	return fmt.Sprintf(`CASE WHEN %[2]s AND %[3]s > 0 THEN COALESCE(n_%[1]s.n, 0) END AS %[1]s,
+		CASE WHEN %[2]s AND %[3]s > 0 THEN %[3]s END AS %[1]s_total`, c.name, c.when, c.total)
 }
 
 // countryWord is the SQL for what o's country calls its places of a level, from its `col`.
@@ -95,10 +115,12 @@ var (
 	countryLayer = adminLayer{
 		name: "countries", cache: "countries", outlines: "admin_countries", cacheMaxZoom: outlineMaxZoom,
 		visited: "v_country", kind: `'country'`, localType: `NULL`, within: `NULL`,
-		counts: count("regions", "true", "v_region", "admin_regions", ownRegion, "country_id", "o.regions_total") + `,
-			` + count("counties", "true", "v_county", "admin_counties", "x.kind = 'county'", "country_id", "o.counties_total") + `,
-			` + count("cities", "true", "v_city", "admin_cities", "x.kind = 'city'", "country_id", "o.cities_total") + `,
-			NULLIF(o.region_word, '') AS region_word, NULLIF(o.county_word, '') AS county_word`,
+		below: []countBelow{
+			{"regions", "true", "v_region", "admin_regions", ownRegion, "country_id", "o.regions_total"},
+			{"counties", "true", "v_county", "admin_counties", "x.kind = 'county'", "country_id", "o.counties_total"},
+			{"cities", "true", "v_city", "admin_cities", "x.kind = 'city'", "country_id", "o.cities_total"},
+		},
+		words: `NULLIF(o.region_word, '') AS region_word, NULLIF(o.county_word, '') AS county_word`,
 	}
 	regionLayer = adminLayer{
 		name: "regions", cache: "regions", outlines: "admin_regions", cacheMaxZoom: outlineMaxZoom,
@@ -106,9 +128,11 @@ var (
 		kind:      `CASE WHEN o.overture_id LIKE 'country:%' THEN 'country' ELSE 'region' END`,
 		localType: `o.local_type`,
 		within:    `CASE WHEN o.overture_id NOT LIKE 'country:%' THEN ` + nameIn("admin_countries", "o.country_id", "") + ` END`,
-		counts: count("counties", "true", "v_county", "admin_counties", "x.kind = 'county'", "region_id", "o.counties_total") + `,
-			` + count("cities", "true", "v_city", "admin_cities", "x.kind = 'city'", "region_id", "o.cities_total") + `,
-			` + countryWord("county_word") + ` AS county_word`,
+		below: []countBelow{
+			{"counties", "true", "v_county", "admin_counties", "x.kind = 'county'", "region_id", "o.counties_total"},
+			{"cities", "true", "v_city", "admin_cities", "x.kind = 'city'", "region_id", "o.cities_total"},
+		},
+		words: countryWord("county_word") + ` AS county_word`,
 	}
 	countyLayer = adminLayer{
 		name: "counties", cache: "counties", outlines: "admin_counties", cacheMaxZoom: outlineMaxZoom, mergeBelow: countyMergeBelow,
@@ -116,7 +140,7 @@ var (
 		within: `CASE o.kind
 			WHEN 'county' THEN COALESCE(` + nameIn("admin_regions", "o.region_id", realRegion) + `, ` + nameIn("admin_countries", "o.country_id", "") + `)
 			WHEN 'region' THEN ` + nameIn("admin_countries", "o.country_id", "") + ` END`,
-		counts: count("cities", "o.kind = 'county'", "v_city", "admin_cities", "x.kind = 'city'", "county_id", "o.cities_total"),
+		below: []countBelow{{"cities", "o.kind = 'county'", "v_city", "admin_cities", "x.kind = 'city'", "county_id", "o.cities_total"}},
 	}
 	cityLayer = adminLayer{
 		name: "cities", cache: "cities", outlines: "admin_cities", cacheMaxZoom: outlineMaxZoom, mergeBelow: cityMergeBelow,
@@ -234,9 +258,14 @@ func veilOutside(rows string) string {
 // the tile is in admin_tile_geoms yet (always true for a live one) and the tile itself, its
 // features in outline order whichever way it was drawn.
 func (l adminLayer) tileQuery(cached bool) string {
-	counts := ""
-	if l.counts != "" {
-		counts = l.counts + ",\n\t\t                   "
+	ctes, counts, joins := visitedCTEs("$4"), "", ""
+	for _, c := range l.below {
+		ctes += ",\n\t" + c.cte()
+		counts += c.columns() + ",\n\t\t                   "
+		joins += "\n\t\t            " + c.join()
+	}
+	if l.words != "" {
+		counts += l.words + ",\n\t\t                   "
 	}
 	built, geoms := "true", l.liveGeoms()
 	if cached {
@@ -266,9 +295,9 @@ func (l adminLayer) tileQuery(cached bool) string {
 		                   %[11]sg.geom
 		            FROM (%[4]s) g
 		            LEFT JOIN (SELECT DISTINCT id FROM %[10]s) v ON v.id = g.admin_id
-		            LEFT JOIN %[7]s o ON o.id = g.admin_id
+		            LEFT JOIN %[7]s o ON o.id = g.admin_id%[13]s
 		            ORDER BY g.admin_id
-		        ) t)`, visitedCTEs("$4"), built, l.name, geoms, l.kind, seaID, l.outlines, l.localType, l.within, l.visited, counts, exploredID)
+		        ) t)`, ctes, built, l.name, geoms, l.kind, seaID, l.outlines, l.localType, l.within, l.visited, counts, exploredID, joins)
 }
 
 // mergedGeoms is a tile's outlines `geoms` as a level that merges draws them: from mergeBelow up,
