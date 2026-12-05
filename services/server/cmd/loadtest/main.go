@@ -222,23 +222,36 @@ func cleanup() {
 
 // ---- uploads
 
+// busyRetries counts the uploads the server refused as busy and uploadFile sent again.
+var busyRetries atomic.Int64
+
+// uploadFile sends one file and returns the time from the first try. A refusal as busy, the
+// server checking as many files as it lets wait, is sent again after a pause, as the clients do:
+// many accounts seeding at once reach it, and a seed that gave up on it lost files.
 func uploadFile(c *http.Client, tok, name string, data []byte) (int, []byte, time.Duration, error) {
-	var buf bytes.Buffer
-	mw := multipart.NewWriter(&buf)
-	fw, _ := mw.CreateFormFile("file", name)
-	fw.Write(data)
-	mw.Close()
-	req, _ := http.NewRequest("POST", *base+"/v2/tracks/upload", &buf)
-	req.Header.Set("Authorization", "Bearer "+tok)
-	req.Header.Set("Content-Type", mw.FormDataContentType())
 	t := time.Now()
-	resp, err := c.Do(req)
-	if err != nil {
-		return 0, nil, time.Since(t), err
+	for {
+		var buf bytes.Buffer
+		mw := multipart.NewWriter(&buf)
+		fw, _ := mw.CreateFormFile("file", name)
+		fw.Write(data)
+		mw.Close()
+		req, _ := http.NewRequest("POST", *base+"/v2/tracks/upload", &buf)
+		req.Header.Set("Authorization", "Bearer "+tok)
+		req.Header.Set("Content-Type", mw.FormDataContentType())
+		resp, err := c.Do(req)
+		if err != nil {
+			return 0, nil, time.Since(t), err
+		}
+		rb, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if resp.StatusCode == http.StatusTooManyRequests && bytes.Contains(rb, []byte(`"upload_busy"`)) && time.Since(t) < 5*time.Minute {
+			busyRetries.Add(1)
+			time.Sleep(time.Second + time.Duration(mrand.Intn(2000))*time.Millisecond)
+			continue
+		}
+		return resp.StatusCode, rb, time.Since(t), nil
 	}
-	defer resp.Body.Close()
-	rb, _ := io.ReadAll(resp.Body)
-	return resp.StatusCode, rb, time.Since(t), nil
 }
 
 func demoFiles() []string {
@@ -268,7 +281,7 @@ func seed() {
 		}(a)
 	}
 	wg.Wait()
-	fmt.Printf("seed uploads done in %s\n", time.Since(t0).Round(time.Second))
+	fmt.Printf("seed uploads done in %s, %d sent again after a busy refusal\n", time.Since(t0).Round(time.Second), busyRetries.Load())
 	st.print()
 }
 

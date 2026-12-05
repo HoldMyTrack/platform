@@ -28,7 +28,7 @@ Afterwards `loadtest cleanup` deletes the accounts and the purge (`IMPLEMENTATIO
 
 ### Scenarios
 
-- **Seed**: `seed` uploads the 53 demo tracks (`internal/httpapi/demo_data`) to every account, 1,113 jobs, and the queue is timed to empty. Three tracks cross 200+ z14 tiles each (the "2026-01-22 Vietnam" drive 756).
+- **Seed**: `seed` uploads the 56 demo files (`internal/httpapi/demo_data`) to every account, 1,176 jobs, and the queue is timed to empty. 21 accounts at once pass the 8 uploads a 2-vCPU host lets wait for a check, so about one in ten is refused as busy and sent again, as the clients do. Three tracks cross 200+ z14 tiles each (the "2026-01-22 Vietnam" drive 756).
 - **Browse ramp**: `browse` with 10, 25, 50, 100 and 200 people for 3 minutes each, the worker idle. Each person mixes Normal and Fog and every 1.5–4 s pans, zooms or switches mode, requesting what the web client would for a 1280×800 window and keeping fetched tiles per tile version as a browser does (`IMPLEMENTATION.md` §4.2.6). `-cold` drops that cache; `-mode` keeps everyone in one mode. A Normal visitor from z4 asks for the area's track list on every view (`SPEC.md` FR-5.11), reported as `tracks-area`; a Spots visitor at z10–12 asks "Show in this area" on one view in three (`SPEC.md` FR-14.4), reported as `spots-area`. A view costs 2.3–4 requests with the cache, about 7.5 cold.
 - **Import**: `gen 5 1000` then `import 5`: five accounts each upload a 1,000-track set at once, one file at a time as the web's Upload menu does. Two minutes in, and again deep into the backlog, `probe` uploads one track from another account and times it to processed, the fairness check. A 12-person `browse` runs meanwhile.
 - **Library**: `library` with people in the Library (`SPEC.md` FR-17), each opening page 1 and every 2–5 s paging on or changing the sort, search, Distance, dates or type from the bounds the page reports, each move reported by name. `gpx` has every load account download its newest page of tracks at once; the server takes 60 downloads an hour from an account, so a run makes one each. `-account N` points `browse`, `library` and `gpx` at one account, such as a heavy one.
@@ -54,27 +54,26 @@ Two accounts seeded straight into the database with 5,000 and 20,000 tracks of 2
 - **In the browser** (Chrome with the GPU, the dev build, 6 pans at z10 over 1,000 listed): the map was never the cost, hiding every route changed nothing. Rendering 1,000 list rows on each reload was, 5.3 s of long tasks, the longest 254 ms: a new `Intl` formatter per date and number (1.8 s), then React. With formatters kept and only the rows in view rendered (`listWindow.ts`), no long task at all.
 - A 10-person `-mode normal` browse over these accounts (`browse 10 60s`, the demo tracks' centres): `tracks-area` p95 147 ms, `tracks` p95 117 ms, no errors.
 
-### Production load test — 2026-10-22, `9a298d5a`
+### Production load test — 2026-12-04, `bd35b87c`
 
-The production VPS (2 vCPU, 4 GB), two render loops beside four main ones (`IMPLEMENTATION.md` §4.1), Fog traced into vector tiles per request (`IMPLEMENTATION.md` §4.2), Heatmap as pass counts, and 2.4 million Spots places. All three scenarios, 21 accounts, driven from a laptop about 45 ms from the server, which every p50 below includes.
+The production VPS (2 vCPU, 4 GB), 21 accounts, driven from a laptop about 45 ms from the server, which every p50 below includes. Import, Library and GPX ran on `d3d5c4a7`, before #1005, which changed only Country and Region tiles. The heavy account was one load account with about 10,000 tracks imported afterwards, half the dev stack's: one account's import of 20,000 would have taken about 3.5 hours, past the purge's deadline.
 
-| People | Views/s | Fog p95 | Heatmap p95 | Tracks p95 | Region p95 | Country p95 | Show in this area p95 | Errors |
-| :-- | :-- | :-- | :-- | :-- | :-- | :-- | :-- | :-- |
-| 10 | 3.4 | 0.19 s | 0.47 s | 0.13 s | 0.91 s | 0.14 s | 0.13 s | 0 |
-| 25 | 8.6 | 0.19 s | 0.15 s | 0.17 s | 1.53 s | 0.13 s | 0.24 s | 0 |
-| 50 | 17.5 | 0.17 s | 0.16 s | 0.08 s | 0.27 s | 0.13 s | 0.13 s | 0 |
-| 100 | 35.0 | 0.20 s | 0.17 s | 0.11 s | 0.16 s | 0.12 s | 0.17 s | 0 |
-| 200 | 69.6 | 0.82 s | 0.32 s | 0.44 s | 0.12 s | 0.12 s | 0.14 s | 0 |
-| 200, Fog only | 69.6 | 0.49 s | – | – | 0.24 s | 0.37 s | 0.49 s | 0 |
+| People | Views/s | Fog p95 | Tracks p95 | Region p95 | Country p95 | Area list p95 | Show in this area p95 | Postgres CPU | Errors |
+| :-- | :-- | :-- | :-- | :-- | :-- | :-- | :-- | :-- | :-- |
+| 10 | 3.5 | 0.36 s | 0.10 s | 0.19 s | 0.18 s | 0.07 s | 0.12 s | 9% | 0 |
+| 25 | 8.8 | 0.28 s | 0.07 s | 0.16 s | 0.24 s | 0.07 s | 0.10 s | 20% | 0 |
+| 50 | 17.3 | 0.30 s | 0.11 s | 0.21 s | 0.21 s | 0.10 s | 0.23 s | 49% | 0 |
+| 100 | 33.9 | 0.58 s | 0.44 s | 0.46 s | 0.50 s | 0.36 s | 0.66 s | 78% | 0 |
+| 200 | 45.5 | 4.62 s | 3.24 s | 2.96 s | 3.05 s | 2.87 s | 4.46 s | 130% | 0 |
 
-- Views rose in step with people to 200; nothing saturated. Postgres averaged 18–39% CPU over the mixed steps and 56% Fog-only, with bursts to 193% at 25 people while its cache warmed, which is the Region p95 at 10 and 25. The API averaged 15% at 200 people and 21% Fog-only, peaking at 88% while many first views traced Fog at once. At least 2.3 GB of memory stayed free.
-- "Show in this area" (`SPEC.md` FR-14.4) stayed under 0.5 s p95 at every step.
-- Seed: 1,113 uploads accepted in 32 s, ingested in about 6.5 minutes; the renders' end went unrecorded.
-- Import: 5,000 files sent in 2 min 40 s without a failure, ingested in about 17 minutes (about 300 a minute), renders done 33 minutes later. Each importing account went through two or three renders, as more of its tracks landed while one ran.
-- Fairness: a `probe` upload was processed in 5 s both times, once with 3,363 ingests queued and once with eight renders waiting.
-- Browsing during the import: every 30-second p95 under 309 ms and no server error; 42 requests failed in one 30-second drop of the laptop's network.
-- The purge removed the 21 accounts in 22 minutes, about 3–4 minutes for each 1,000-track account, leaving no row, pending job or object. Its worker sat under 1% CPU, waiting on object deletes sent one at a time.
-- The run's object-store requests cost about $2.33, past the default daily budget, which `R2_DAILY_BUDGET_USD` was raised over.
+- Views kept pace with people to 100. At 200 Postgres ran out, on the outline tiles rebuilding each account's visited places for every tile (#1007); the API averaged 28%, and at least 1.3 GB of memory stayed free.
+- Seed: 1,176 uploads accepted in 45 s, 118 of them sent again after a busy refusal; ingested in about 7 minutes, renders done 21 minutes after the first upload.
+- Import: 5,000 files sent in 4 min 51 s without a failure, ingested in about 21 minutes, renders done 48 minutes later. Both `probe` uploads were processed in 5 s. The 12-person browse beside it kept Fog, Tracks and the area lists under 0.22 s p95.
+- Heavy account, one account importing alone: 9,951 files sent in 28 minutes, ingested at about 100 a minute in 101 minutes, with the host at load 1, the worker at 25–30% and Postgres at 10%: an account's ingests run one at a time, each waiting on its own writes. Its Fog render, the copies spread up to 7° round each demo origin, drew 71,000 of about 118,000 tiles in 91 minutes, 12–27 a second, and was cut off unfinished.
+- Heavy account's tracks tiles round Cleveland, server time less the 190 ms an empty tile took, gzipped: z4 520 ms and 155 KB, z5 480 ms and 136 KB, z6 200 ms and 57 KB, z7 110 ms, z8–z12 under 75 ms. Its area list for a 1280×800 window: 560 ms at z6, 140 ms at z8. A 10-person `-mode normal` browse of it: Tracks p95 0.16 s, area list 0.50 s, no errors.
+- Library: on 1,000-track accounts every move's p95 stayed under 0.12 s at 10, 25 and 50 people; on the heavy account under 0.34 s at 10 people and 0.52 s at 25, no errors.
+- GPX: one 100-track download, 1.7 MB, took 16.7 s alone, about 0.17 s a track; 20 accounts at once took p50 17 s and p95 42 s, all served.
+- Purge: the first run's 21 accounts, five of them with about 1,000 tracks, were gone within 5 minutes of `cleanup`. The heavy account's waited for its render, then hung 51 minutes on an object delete with no timeout until the worker restarted (#1008), and took 42 minutes after it for about 450,000 objects.
 
 Earlier findings behind current choices:
 - 2026-10-08: the API saturated at about 6 views/s decoding, colouring and encoding each Fog and Heatmap tile per request, which led to serving stored bytes. One first-in-first-out worker left another account's upload waiting over 55 minutes, which led to the fair worker (`IMPLEMENTATION.md` §4.1). Renders ran at about 1.3 tiles/s on sequential object-store round trips, which led to running them side by side (`IMPLEMENTATION.md` §4.2).
@@ -82,6 +81,7 @@ Earlier findings behind current choices:
 - 2026-10-09, `7d013f0`: redrawing 835 tracks' masks one at a time took about 0.4 s each, nearly all R2 round trips, which led to masks in Postgres and redraws side by side.
 - 2026-10-09, `f3f28d2`: a probe sent while four accounts' renders held all four worker loops waited 7 min 35 s, which led to the render lane.
 - 2026-10-10, `535cec9`: the same three scenarios before Fog vector tiles and Heatmap counts: Fog p95 0.67 s at 200 people, import ingested in 11 minutes and rendered 25 minutes later.
+- 2026-10-22, `9a298d5a`: the browse ramp held 69.6 views/s at 200 people with every p95 under 0.82 s and Postgres at 18–39% CPU, before the County and City levels.
 - 2026-12-04, `d3d5c4a7`: the same browse ramp served 26 views/s at 200 people with every p95 near 7 s, Postgres at 166% CPU. Each Country and Region outline counted its explored places by reading every place under it: the world's Country tile took 450 ms on an idle server and 5.2 s beside the import's renders, 4.7 s of it counting. That led to counting the visited places per parent once per tile (#1005), 20 ms for the same tile on an idle server.
 
 ### Render round trips — 2026-10-10, dev stack
