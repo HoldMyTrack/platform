@@ -66,7 +66,7 @@ holdmytrack/
 │   ├── PERFORMANCE.md           # how to run a load test or benchmark, and the latest result per area
 │   └── DPIA.md                  # the data protection impact assessment
 ├── AGENTS.md                    # orientation for coding agents
-├── brand/                       # logo.svg, the mark's master; make_icons.py renders every logo and icon from it, the README's included
+├── brand/                       # logo.svg, the mark's master; make_icons.py renders every logo and icon from it, the README's included; play/ and app-store/ hold the store listings' screenshots
 │   └── play/                    # the Play store listing per language: feature-graphic.png and the phone screenshots uploaded (phone-NN-<what>.png); source/ holds shoot.mjs, which retakes the raw captures, and render.mjs, which draws the callouts
 ├── apps/
 │   ├── android/                 # Kotlin. Health Connect sync + in-app GPS recording; own docs/
