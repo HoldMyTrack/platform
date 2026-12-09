@@ -1,0 +1,9 @@
+[
+{"name": "iphone-01-map", "callouts": [{"x": 50, "y": 1640, "w": 760, "to": [925, 1060], "en": {"title": "Every journey, one map", "body": "Walks, rides and drives from Apple Watch, your iPhone and files, together."}}]},
+{"name": "iphone-02-fog", "callouts": [{"x": 60, "y": 1880, "w": 800, "to": [660, 1060], "en": {"title": "Clear the fog of war", "body": "Zoomed out, every town you've been to clears. The rest stays under the fog."}}]},
+{"name": "iphone-03-fog-exact", "callouts": [{"x": 60, "y": 1720, "w": 800, "to": [560, 1160], "en": {"title": "Down to every street", "body": "Zoom in and the fog lifts exactly where you've walked, ridden or driven."}}]},
+{"name": "iphone-04-trip", "callouts": [{"x": 40, "y": 330, "w": 600, "to": [800, 770], "en": {"title": "Gather tracks into Trips", "body": "A holiday's tracks and photos in one place, with their own totals."}}]},
+{"name": "iphone-05-track", "callouts": [{"x": 60, "y": 2600, "w": 1000, "to": [1050, 2495], "en": {"title": "How each one went", "body": "Distance, time and pace, the route colored from slower to faster."}}]},
+{"name": "iphone-06-spots", "callouts": [{"x": 560, "y": 1750, "w": 700, "to": [1126, 1290], "en": {"title": "Places worth a visit", "body": "Playgrounds, viewpoints and monuments from OpenStreetMap."}}, {"x": 40, "y": 880, "w": 560, "to": [752, 1430], "en": {"title": "Capture them", "body": "Get there and the place is marked as captured."}}]},
+{"name": "iphone-07-you", "callouts": [{"x": 520, "y": 190, "w": 760, "to": [990, 690], "en": {"title": "Your numbers at a glance", "body": "Tracks, distance, active days, and every setting in one place."}}]}
+]
