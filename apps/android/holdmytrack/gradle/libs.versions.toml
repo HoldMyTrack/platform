@@ -47,7 +47,7 @@ junit = "4.13.2"
 # built-in one (2.2.10 in AGP 9.5). Change it on purpose, never as a plugin bump in passing.
 # The serialization runtime (net/Wire.kt's bodies) and googleId need a compiler at least as new
 # as the Kotlin they were built with.
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 serialization = "1.13.0"
 # The test that holds net/Wire.kt to the API contract reads services/server/api's YAML.
 snakeyaml = "2.7"
