@@ -158,10 +158,8 @@ export function MapView({ initialPrivateLocationsOpen = false, initialTrack = nu
   const editIdsRef = useRef(edit.ids);
   editIdsRef.current = edit.ids;
   useEffect(() => {
-    if (trackQuery !== null && tracksLoadedKey === JSON.stringify(trackQuery)) {
-      dispatch({ type: 'listLoaded', ids: selectionKept(listedTrackIds, editIdsRef.current) });
-    }
-  }, [listedTrackIds, tracksLoadedKey, trackQuery]);
+    if (tracksLoadedKey !== null) dispatch({ type: 'listLoaded', ids: selectionKept(listedTrackIds, editIdsRef.current) });
+  }, [listedTrackIds, tracksLoadedKey]);
   const editingRoute = edit.editingId !== null;
   const spotsShown = useMemo<readonly SpotCategory[]>(
     () => (editingRoute || !overlays.placesEnabled ? [] : overlays.spots),

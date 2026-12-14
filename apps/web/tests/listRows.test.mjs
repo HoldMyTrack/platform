@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rowsStandFor } from '../src/ui/listRows.ts';
+import { landedKey, rowsStandFor } from '../src/ui/listRows.ts';
 
 const area = (west) => JSON.stringify({ area: { bbox: [west, 0, west + 1, 1] } });
 const trip = (id) => JSON.stringify({ trip: { trip: id } });
@@ -22,4 +22,15 @@ test("a Trip opened, switched or closed shows none of the last list's rows", () 
 
 test('nothing read yet stands for nothing', () => {
   assert.equal(rowsStandFor(area(0), null), false);
+});
+
+test("a list landed for the query it was read for (#1032)", () => {
+  assert.equal(landedKey(trip('s1'), trip('s1')), trip('s1'));
+  assert.equal(landedKey(area(0), area(0)), area(0));
+});
+
+test("an area's read landing after a Trip opened is no Trip list (#1032)", () => {
+  assert.equal(landedKey(trip('s1'), area(0)), null);
+  assert.equal(landedKey(area(1), area(0)), null);
+  assert.equal(landedKey(area(0), null), null);
 });
