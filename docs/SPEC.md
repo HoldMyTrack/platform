@@ -191,6 +191,7 @@ A pause the source records leaves a gap, as Break does (FR-5.7): a GPX `<trkseg>
 - Each file is processed on its own; one failing doesn't affect the others.
 - At most 100 files an hour per account, refused and duplicate ones included, checked before the file is read.
 - A file is refused at once with the reason when it is empty, another type, too large or past the account's limits (FR-1.14), or when it can't become a track: it can't be read, has no timestamps (a planned route), has no positioned point, has fewer than 2 points or more than 200,000, crosses more than 20,000 map squares of about 2.4 km, names a type over 50 characters, or has a distance, climb or duration beyond any real track. Untimed points inside a timed route are dropped.
+- A GPX file names and describes the track: its track's own `<name>` and `<desc>`, else its `<metadata>`'s, cut to 200 and 2,000 characters. The filename never names a track, and a name or description typed later is never replaced by the file's.
 - A file taken becomes a track. A failure on the server's side is retried while the import stays processing; only a server fault no retry can mend fails it, with the reason in the Upload menu.
 - The track reaches the list, map and totals without a reload; Fog follows once redrawn (FR-4.2).
 
@@ -353,7 +354,7 @@ The same paths for every account, behind the session and cached like every map t
 ### FR-5.1 Track list
 
 - Lists the tracks in the visible area (FR-5.11), that pass the Type and Distance filters, newest first by start time, not paginated. Count and total distance cover every listed track.
-- A row shows the track's name, which exists only once a person types one (FR-5.5), else its local start time.
+- A row shows the track's name, from its GPX file (FR-3.1) or typed (FR-5.5), else its local start time.
 - A row's time is moving time, as Trends counts it (FR-8.1), so a Trip's total is its rows' sum.
 - How a type shows is the server's to say, in the app's language, and never changes the track: its name, from a catalog of common types, else the type spaced out and capitalized; and its kind (on foot, on wheels, motor, solowheel, e-scooter or other), from the words in it, which picks the row's icon and whether pace or speed shows.
 - Badges: Pending and Hidden (FR-5.8); Trip, naming its Trips; Private, for a track entirely inside Private locations (FR-7.1), which has no route, distance or duration.
@@ -764,7 +765,7 @@ Every track the account keeps, as one list not tied to the map's area.
 ### FR-17.2 Download tracks as GPX
 
 - Up to 100 tracks at once: one as a GPX file, several as a zip of them. A demo session can download.
-- Each file is the track as the map shows it: route edits applied and the ends inside Private locations removed, with the account's Private locations as they are at download (FR-7.1). Positions, elevation, times and the type, nothing else.
+- Each file is the track as the map shows it: route edits applied and the ends inside Private locations removed, with the account's Private locations as they are at download (FR-7.1). Positions, elevation, times, the type, the name and the description, nothing else.
 - A request is refused whole, naming the track, when any of them is Pending, entirely inside Private locations, or has no readable original; and when their originals hold more than 2,000,000 points together.
 - At most 60 downloads an hour per account.
 

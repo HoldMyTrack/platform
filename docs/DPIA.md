@@ -54,7 +54,7 @@ HoldMyTrack keeps the outdoor tracks a user chooses to bring in and draws them a
 | Track routes: points, times, elevation, derived stats, the places they pass through (country to city) | Uploads, Health Connect, Apple Health, recording | Database, map tiles in R2 | Until the track or account is deleted |
 | Original uploads, unclipped, points inside Private locations included | Uploads, Health Connect, Apple Health, recording | Cloudflare R2 | Until the track or account is deleted; no expiry yet |
 | Private locations (circles around home, work) | User | Database | Until deleted |
-| Trips, names, descriptions | User | Database | Until deleted |
+| Trips, names, descriptions | User; a track's also from its GPX upload | Database | Until deleted |
 | Photos, resized and stripped of EXIF | User | Cloudflare R2 | Until deleted |
 | Spot captures (place and time, not position) | The apps | Database | Until deleted |
 | Import records | System | Database | 30 days after the import finishes |

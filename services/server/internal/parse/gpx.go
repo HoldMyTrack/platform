@@ -1,6 +1,7 @@
 package parse
 
 import (
+	"cmp"
 	"encoding/xml"
 	"fmt"
 	"io"
@@ -24,6 +25,11 @@ import (
 //     its start in the middle, where no clip reaches. Each segment after the first starts a
 //     stretch (Point.Break): GPX starts a new one where recording stopped.
 //   - A point whose lat or lon is missing or unreadable is skipped, not read as 0.
+//
+// Name and Description are the first <trk>'s that has one (the <rte>'s for a file read from
+// its route points), else the file's <metadata>'s, the name on one line, cut to MaxNameLen
+// and MaxDescriptionLen. Ingest stores them only when it inserts the track, so a re-parse of
+// the original never overwrites what the person typed.
 func ParseGPX(r io.Reader) (Track, error) { return parseGPX(r, 0) }
 
 // parseGPX is ParseGPX refusing a file past maxPoints positioned points, 0 for no cap.
@@ -39,6 +45,11 @@ func parseGPX(r io.Reader, maxPoints int) (Track, error) {
 	var curField string // which child element of the current trkpt we're inside, if any
 	var inType bool     // inside a <trk>'s or <rte>'s own <type>
 	var open []string   // the elements the decoder is inside, innermost last
+	// The text of a <name> or <desc> being read, at most maxTextBytes of it, and whose: "trk",
+	// "rte" or "metadata".
+	var text *strings.Builder
+	var textOwner string
+	names, descs := map[string]string{}, map[string]string{}
 
 	for {
 		tok, err := dec.Token()
@@ -89,8 +100,16 @@ func parseGPX(r io.Reader, maxPoints int) (Track, error) {
 				// vocabulary. Only a <trk>'s or <rte>'s own: a <wpt> has a <type> too
 				// ("Summit"), and extension schemas add per-point ones.
 				inType = parent == "trk" || parent == "rte"
+			case "name", "desc":
+				if parent == "trk" || parent == "rte" || parent == "metadata" {
+					text, textOwner = &strings.Builder{}, parent
+				}
 			}
 		case xml.CharData:
+			if text != nil {
+				text.Write(t[:min(len(t), maxTextBytes-text.Len())])
+				continue
+			}
 			if inType {
 				if v := strings.TrimSpace(string(t)); v != "" {
 					act.TrackType = strings.ToLower(v)
@@ -121,6 +140,20 @@ func parseGPX(r io.Reader, maxPoints int) (Track, error) {
 				curField = ""
 			case "type":
 				inType = false
+			case "name", "desc":
+				if text != nil {
+					found := names
+					if t.Name.Local == "desc" {
+						found = descs
+					}
+					// The first of its owner's kind with text counts: a second <trk> doesn't
+					// rename the track.
+					// The cap at maxTextBytes may have split a character; its bytes go.
+					if v := strings.TrimSpace(strings.ToValidUTF8(text.String(), "")); v != "" && found[textOwner] == "" {
+						found[textOwner] = v
+					}
+					text = nil
+				}
 			case "trkpt", "rtept":
 				if cur != nil && curValid {
 					segs := &trkSegs
@@ -143,15 +176,30 @@ func parseGPX(r io.Reader, maxPoints int) (Track, error) {
 		}
 	}
 
-	segs := trkSegs
+	segs, owner := trkSegs, "trk"
 	if countPoints(segs) == 0 {
-		segs = rteSegs
+		segs, owner = rteSegs, "rte"
 	}
+	act.Name = cutRunes(strings.Join(strings.Fields(cmp.Or(names[owner], names["metadata"])), " "), MaxNameLen)
+	act.Description = cutRunes(cmp.Or(descs[owner], descs["metadata"]), MaxDescriptionLen)
 	act.Points = inTimeOrder(segs)
 	if len(act.Points) == 0 {
 		return Track{}, fmt.Errorf("parse gpx: %w", ErrNoPoints)
 	}
 	return act, nil
+}
+
+// maxTextBytes bounds the text of a <name> or <desc> read before it is cut to MaxNameLen or
+// MaxDescriptionLen runes: room for the longest description in 4-byte runes with as much
+// whitespace again, and far less than a 16 MiB file of one name would cost.
+const maxTextBytes = 2 * MaxDescriptionLen * 4
+
+// cutRunes is s cut to at most n runes, without the whitespace the cut leaves at its end.
+func cutRunes(s string, n int) string {
+	if r := []rune(s); len(r) > n {
+		return strings.TrimSpace(string(r[:n]))
+	}
+	return s
 }
 
 func countPoints(segs [][]Point) int {

@@ -222,7 +222,7 @@ func copyTrack(ctx context.Context, pool *pgxpool.Pool, store *storage.Store, re
 		return false, nil
 	}
 	var gpx bytes.Buffer
-	if err := export.WriteGPX(&gpx, src.trackType, points); err != nil {
+	if err := export.WriteGPX(&gpx, export.GPXTrack{Name: valueOf(src.name), Description: valueOf(src.description), Type: src.trackType, Points: points}); err != nil {
 		return false, err
 	}
 	rawKey := fmt.Sprintf("raw/%s/%s/%s.gpx", recipientID, Source, src.origin)
@@ -271,4 +271,12 @@ func copyTrack(ctx context.Context, pool *pgxpool.Pool, store *storage.Store, re
 		return false, err
 	}
 	return true, tx.Commit(ctx)
+}
+
+// valueOf is *s, or "" for nil.
+func valueOf(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }

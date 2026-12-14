@@ -184,7 +184,7 @@ func exportDemoTrack(ctx context.Context, pool *pgxpool.Pool, store *storage.Sto
 	if err != nil {
 		return "", demoManifestEntry{}, "", demoSpan{}, err
 	}
-	if err := export.WriteGPX(f, trackType, points); err != nil {
+	if err := export.WriteGPX(f, export.GPXTrack{Name: entry.Name, Description: entry.Description, Type: trackType, Points: points}); err != nil {
 		f.Close()
 		os.Remove(f.Name())
 		return "", demoManifestEntry{}, "", demoSpan{}, err

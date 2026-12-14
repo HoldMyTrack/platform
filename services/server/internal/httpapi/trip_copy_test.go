@@ -27,7 +27,7 @@ func (d *dbTest) recorded(s3 *memS3, owner account, name string, start time.Time
 		points[i] = parse.Point{Lat: 50, Lon: lon + float64(i)*0.001, Time: start.Add(time.Duration(i) * time.Minute)}
 	}
 	var gpx bytes.Buffer
-	if err := export.WriteGPX(&gpx, "walking", points); err != nil {
+	if err := export.WriteGPX(&gpx, export.GPXTrack{Type: "walking", Points: points}); err != nil {
 		d.t.Fatal(err)
 	}
 	key := fmt.Sprintf("raw/%s/%s.gpx", owner.id, name)

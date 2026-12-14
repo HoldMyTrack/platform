@@ -23,7 +23,7 @@ func TestSlug(t *testing.T) {
 	}
 }
 
-// A written GPX must parse back to exactly the points it was written from, or a re-ingest
+// A written GPX must parse back to its name, description, type and exactly the points it was written from, or a re-ingest
 // would drift from what the owner sees.
 func TestWriteGPXRoundTrip(t *testing.T) {
 	ele := float32(187.4)
@@ -33,22 +33,36 @@ func TestWriteGPXRoundTrip(t *testing.T) {
 		{Lat: 41.32141, Lon: -81.61229, Time: t0.Add(time.Second)},
 	}
 	var buf bytes.Buffer
-	if err := WriteGPX(&buf, "hiking & walking", points); err != nil {
+	in := GPXTrack{Name: "Klippern <loop>", Description: "Snow & ice\nall day", Type: "hiking & walking", Points: points}
+	if err := WriteGPX(&buf, in); err != nil {
 		t.Fatal(err)
 	}
 	act, err := parse.ParseGPX(&buf)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if act.TrackType != "hiking & walking" {
-		t.Errorf("type = %q", act.TrackType)
+	if act.Name != in.Name || act.Description != in.Description || act.TrackType != in.Type {
+		t.Errorf("got %q, %q, %q", act.Name, act.Description, act.TrackType)
 	}
+
 	if !reflect.DeepEqual(act.Points, points) {
 		t.Fatalf("got %+v, want %+v", act.Points, points)
 	}
 }
 
 // Each stretch is a segment of its own, and reads back as one.
+// A track with no name or description writes neither, so it reads back with none.
+func TestWriteGPXWithoutNameOrDescription(t *testing.T) {
+	t0 := time.Date(2026, 9, 26, 14, 0, 0, 0, time.UTC)
+	var buf bytes.Buffer
+	if err := WriteGPX(&buf, GPXTrack{Type: "walking", Points: []parse.Point{{Lat: 41, Lon: -81, Time: t0}}}); err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(buf.Bytes(), []byte("<name>")) || bytes.Contains(buf.Bytes(), []byte("<desc>")) {
+		t.Errorf("wrote an empty name or description:\n%s", buf.String())
+	}
+}
+
 func TestWriteGPXSegmentPerStretch(t *testing.T) {
 	t0 := time.Date(2026, 9, 26, 14, 0, 0, 0, time.UTC)
 	points := []parse.Point{
@@ -58,7 +72,7 @@ func TestWriteGPXSegmentPerStretch(t *testing.T) {
 		{Lat: 42.001, Lon: -81, Time: t0.Add(time.Hour + time.Second)},
 	}
 	var buf bytes.Buffer
-	if err := WriteGPX(&buf, "cycling", points); err != nil {
+	if err := WriteGPX(&buf, GPXTrack{Type: "cycling", Points: points}); err != nil {
 		t.Fatal(err)
 	}
 	if n := bytes.Count(buf.Bytes(), []byte("<trkseg>")); n != 2 {
