@@ -67,7 +67,7 @@ The Android and iOS apps show Settings, Profile, Sync and About as these pages i
 
 ### Dev uses the planet basemap from `tiles.holdmytrack.com`
 
-Set `VITE_BASEMAP_ORIGIN=https://tiles.holdmytrack.com/<YYYYMMDD>` (production's dated prefix, `docs/DEPLOY.md` §5) in `apps/web/.env.local`, which is gitignored, and restart `web`. The zone answers with `Access-Control-Allow-Origin: *` and the bucket's CORS lists `http://localhost:5173` for preflights; any other `Origin` gets `403`. Each tile counts as a production R2 request.
+Set `VITE_BASEMAP_ORIGIN=https://tiles.holdmytrack.com/<YYYYMMDD>` (production's dated prefix, `docs/DEPLOY.md` §5) in `apps/web/.env.local`, which is gitignored, and `BASEMAP_ORIGIN` to the same value in the root `.env`, then run `docker compose up -d web api`. Without `BASEMAP_ORIGIN`, the API's Content-Security-Policy allows only `localhost` and the browser blocks every tile. The zone answers with `Access-Control-Allow-Origin: *` and the bucket's CORS lists `http://localhost:5173` for preflights; any other `Origin` gets `403`. Each tile counts as a production R2 request.
 
 The Playwright suites use a regional extract, `apps/web/public/basemap/basemap.pmtiles` (Ohio, z0–14, cut by `make basemap`). The `test` service bind-mounts `apps/web`, so Vite would read `.env.local` there; `compose.yaml` pins `VITE_BASEMAP_ORIGIN` (empty) and `VITE_API_BASE_URL` on that service, and real env vars outrank `.env` files.
 

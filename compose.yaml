@@ -142,6 +142,9 @@ services:
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_FROM: ${SMTP_FROM:-}
       APP_BASE_URL: ${APP_BASE_URL:-http://localhost:5173}
+      # The basemap's origin, which the pages' Content-Security-Policy allows; empty is
+      # APP_BASE_URL's. Set with the web's VITE_BASEMAP_ORIGIN (docs/DEVELOPMENT.md).
+      BASEMAP_ORIGIN: ${BASEMAP_ORIGIN:-}
       # Email verification (docs/ROADMAP.md) defaults to skipped in local dev, same
       # dev-convenience reasoning as SMTP_HOST's empty default above — apps/web/tests/
       # smoke.mjs and build.mjs sign up a fixture account and expect the map to mount
