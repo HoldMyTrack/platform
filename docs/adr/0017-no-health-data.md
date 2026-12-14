@@ -18,13 +18,13 @@ The question came up while looking at whether to also read heart rate from Healt
 - The profile card goes on both clients, with its toggle and readout.
 - Pace stays, as route context: the focused track's route is colored by pace (`SPEC.md` FR-4.6), and moving time is computed. `GET /v2/tracks/{id}/route-metrics` returns position and speed per vertex and nothing else.
 - Elevation stays as route data: per-point `elevation_m`, elevation gain, the Trends totals and GPX export.
-- The original upload is kept as-is. It can contain heart rate, but it is only ever read for its route (to rebuild the track after a route edit or a Private location change), and it is deleted with the track. The About and Help pages say so.
+- The original upload is kept as-is. It can contain heart rate, but it is only ever read for its route, and a GPX file's name and description (to rebuild the track after a route edit or a Private location change), and it is deleted with the track. The About and Help pages say so. A name and description are read as the person's own text, like typed ones, and kept as written: a device that writes heart rate into a GPX description brings it in as text, since telling it apart would be a heuristic over the person's words (ADR-0039).
 
 ## Alternatives considered
 
 - **Keep the card and add Health Connect heart rate.** Rejected. The probe showed it would work, which is exactly why it had to be decided on scope rather than feasibility: it adds a health permission to the Android app, a Play health-data declaration, and more sensitive data held per user, for a view that serves training analysis rather than exploration.
 - **Remove only the UI, keep parsing and storing heart rate.** Rejected. Data kept "in case" is still data held, and the promise on the About page would not be true.
-- **Strip heart rate from stored originals too** — store a canonical, route-only copy of each upload instead of the original bytes, and backfill existing blobs. Rejected for now: the raw key is content-addressed, feeds re-derivation and the demo export, and a rewrite of every stored blob is a larger, riskier change than the benefit. The docs are worded honestly instead: the file is kept, only the route is read from it.
+- **Strip heart rate from stored originals too** — store a canonical, route-only copy of each upload instead of the original bytes, and backfill existing blobs. Rejected for now: the raw key is content-addressed, feeds re-derivation and the demo export, and a rewrite of every stored blob is a larger, riskier change than the benefit. The docs are worded honestly instead: the file is kept, only the route, name and description are read from it.
 - **Keep the card without heart rate** (pace strip plus elevation curve). Rejected: it is still a fitness instrument, and the pace-colored route on the map already answers "where was I faster or slower".
 
 ## Consequences

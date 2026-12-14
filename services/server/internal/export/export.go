@@ -129,7 +129,9 @@ func Build(ctx context.Context, pool *pgxpool.Pool, store *storage.Store, userID
 			act.GPXUnavailable = true
 		case points != nil:
 			file := "tracks/" + base + ".gpx"
-			if err := a.add(file, true, func(w io.Writer) error { return WriteGPX(w, act.Type, points) }); err != nil {
+			if err := a.add(file, true, func(w io.Writer) error {
+				return WriteGPX(w, GPXTrack{Name: act.Name, Description: act.Description, Type: act.Type, Points: points})
+			}); err != nil {
 				return nil, fmt.Errorf("track %s: route: %w", act.ID, err)
 			}
 			act.GPX = file

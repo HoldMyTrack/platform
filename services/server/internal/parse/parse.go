@@ -76,9 +76,9 @@ func Filter(points []Point, keep func(*Point) bool) []Point {
 type Track struct {
 	TrackType string // 'run' | 'ride' | 'hike' | ... — best-effort from the source file
 	Points    []Point
-	// Name and Description are empty from every file format and from Health Connect sync. Only
-	// the app's own recording sets them, through Path 2's JSON wire format (IMPLEMENTATION.md
-	// §4.0.4); ingest.Process stores them when non-empty.
+	// Name and Description come from a GPX file's own (ParseGPX) and from the app's own
+	// recording, through Path 2's JSON wire format (IMPLEMENTATION.md §4.0.4); they are empty
+	// from TCX, FIT and health-service sync. ingest.Process stores them when non-empty.
 	Name        string
 	Description string
 }
@@ -93,6 +93,13 @@ var (
 	ErrNoPoints          = errors.New("no track points with a position")
 	ErrUnsupportedFormat = errors.New("unrecognized extension")
 	ErrTooManyPoints     = fmt.Errorf("more than %d track points", MaxPoints)
+)
+
+// MaxNameLen is tracks.name's varchar(200), and MaxDescriptionLen the longest description a
+// person can type: the bounds a track's name and description are held to.
+const (
+	MaxNameLen        = 200
+	MaxDescriptionLen = 2000
 )
 
 // MaxPoints bounds a new upload's positioned points (ByExtensionUpTo): two days at one a

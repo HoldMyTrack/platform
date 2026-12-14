@@ -13,6 +13,7 @@ import (
 
 	"github.com/HoldMyTrack/platform/services/server/internal/fog"
 	"github.com/HoldMyTrack/platform/services/server/internal/ingest"
+	"github.com/HoldMyTrack/platform/services/server/internal/parse"
 )
 
 // trackFilter is the from/to/types/trip filter shape shared by §4.3's tracks tiles and
@@ -140,11 +141,11 @@ const maxTrackTypeLen = ingest.MaxTrackTypeLen
 // maxTrackDescriptionLen is a generous free-text bound (about the length of a couple of
 // paragraphs), not a claim that anyone needs that much — the same "reject an obvious mistake,
 // not opine on reasonable length" reasoning.
-const maxTrackDescriptionLen = 2000
+const maxTrackDescriptionLen = parse.MaxDescriptionLen
 
 // maxTrackNameLen matches tracks.name's varchar(200): a single-line title, shorter than
 // maxTrackDescriptionLen, since anything longer belongs in the description.
-const maxTrackNameLen = 200
+const maxTrackNameLen = parse.MaxNameLen
 
 // trackByIDQuery is the single-row counterpart to listTracksQuery, same column order
 // (scanTrackRow's Scan call is shared between both), scoped by id and owner exactly like

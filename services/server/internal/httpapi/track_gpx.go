@@ -18,6 +18,7 @@ import (
 
 	"github.com/HoldMyTrack/platform/services/server/internal/export"
 	"github.com/HoldMyTrack/platform/services/server/internal/ingest"
+	"github.com/HoldMyTrack/platform/services/server/internal/parse"
 	"github.com/HoldMyTrack/platform/services/server/internal/zoneinfo"
 )
 
@@ -35,11 +36,18 @@ type gpxTrack struct {
 	Timezone  string
 	Type      string
 	Name      string
-	Pending   bool
-	Private   bool
-	Original  bool
+	// Description is the track's, empty for none.
+	Description string
+	Pending     bool
+	Private     bool
+	Original    bool
 	// RawPoints is the original's point count, nil until counted (migration 0064).
 	RawPoints *int
+}
+
+// gpx is t with points, as export.WriteGPX writes it.
+func (t gpxTrack) gpx(points []parse.Point) export.GPXTrack {
+	return export.GPXTrack{Name: t.Name, Description: t.Description, Type: t.Type, Points: points}
 }
 
 // label names the track in a refusal: its name, else its type, then its local start.
@@ -126,12 +134,12 @@ func (s *Server) handleTracksGPX(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	tracks, err := readRows(ctx, s, `
-		SELECT id, started_at, timezone, track_type, COALESCE(name, ''), edit_pending, trajectory IS NULL,
+		SELECT id, started_at, timezone, track_type, COALESCE(name, ''), COALESCE(description, ''), edit_pending, trajectory IS NULL,
 		       raw_payload_key IS NOT NULL, raw_points
 		FROM tracks WHERE user_id = $1 AND id = ANY($2::uuid[])
 		ORDER BY started_at, id`, func(row rowScanner) (gpxTrack, error) {
 		var t gpxTrack
-		err := row.Scan(&t.ID, &t.StartedAt, &t.Timezone, &t.Type, &t.Name, &t.Pending, &t.Private, &t.Original, &t.RawPoints)
+		err := row.Scan(&t.ID, &t.StartedAt, &t.Timezone, &t.Type, &t.Name, &t.Description, &t.Pending, &t.Private, &t.Original, &t.RawPoints)
 		return t, err
 	}, userIDFromContext(ctx), ids)
 	if err != nil {
@@ -253,13 +261,13 @@ func (s *Server) writeGPXDownload(ctx context.Context, f io.Writer, tracks []gpx
 		}
 		file := export.UniqueName(files, export.TrackFileBase(t.StartedAt.In(zoneinfo.LoadOr(t.Timezone, time.UTC)), t.Name, t.Type)) + ".gpx"
 		if zw == nil {
-			return file, "application/gpx+xml", export.WriteGPX(f, t.Type, points)
+			return file, "application/gpx+xml", export.WriteGPX(f, t.gpx(points))
 		}
 		entry, err := zw.CreateHeader(&zip.FileHeader{Name: file, Method: zip.Deflate, Modified: time.Now()})
 		if err != nil {
 			return "", "", err
 		}
-		if err := export.WriteGPX(entry, t.Type, points); err != nil {
+		if err := export.WriteGPX(entry, t.gpx(points)); err != nil {
 			return "", "", err
 		}
 	}
