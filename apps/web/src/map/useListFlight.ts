@@ -6,7 +6,7 @@ import type { Track } from '../api.ts';
 
 interface ListFlightInputs {
   tracks: readonly Track[];
-  /** The query the list was fetched for; null before the first. */
+  /** The query the list was fetched for, null while its read is in flight (useTrackList.ts). */
   loadedKey: string | null;
   tripId: string | null;
   /** The session asked for a flight onto the next list ([onFlown] consumes it). */

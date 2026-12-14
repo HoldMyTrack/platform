@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { listTracks, listArea, type Track } from '../api.ts';
 import type { ListRequest } from '../map/trackQuery.ts';
-import { rowsStandFor } from './listRows.ts';
+import { landedKey, rowsStandFor } from './listRows.ts';
 
 const NO_ROWS: Track[] = [];
 
@@ -13,8 +13,8 @@ interface TrackList {
   error: string | null;
   /** Re-reads the list; the upload widget calls this once a job actually finishes. */
   reload: () => void;
-  /** The query `tracks` was fetched for (serialised), null before the first fetch lands —
-   *  lets a caller tell a new query's first list from a reload of the same one. */
+  /** The query (serialised) once its read has landed, null while it is in flight: lets a caller
+   *  tell a new query's first list from a reload of the same one (listRows.ts `landedKey`). */
   loadedKey: string | null;
 }
 
@@ -43,6 +43,7 @@ export function useTrackList(query: ListRequest | null): TrackList {
     const request = JSON.parse(queryKey) as ListRequest;
     ('trip' in request ? listTracks(request.trip, controller.signal) : listArea(request.area, controller.signal))
       .then((page) => {
+        if (controller.signal.aborted) return;
         setTracks(page.tracks);
         setTotal(page.total);
         setLoadedKey(queryKey);
@@ -62,5 +63,5 @@ export function useTrackList(query: ListRequest | null): TrackList {
   const reload = useCallback(() => setNonce((n) => n + 1), []);
   // A Trip's first read shows no rows until it lands, never the last list's (listRows.ts).
   const shown = rowsStandFor(queryKey, loadedKey) ? tracks : NO_ROWS;
-  return { tracks: shown, total, loading, error, reload, loadedKey };
+  return { tracks: shown, total, loading, error, reload, loadedKey: landedKey(queryKey, loadedKey) };
 }
