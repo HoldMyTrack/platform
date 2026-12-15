@@ -135,6 +135,9 @@ func main() {
 			KeyID: cfg.AppleKeyID, PrivateKey: cfg.ApplePrivateKey, RedirectURL: cfg.AppleRedirectURL,
 		}, pages)
 		srv.SetUploadsPerHour(cfg.UploadsPerHour)
+		if err := srv.AdoptImports(ctx); err != nil {
+			log.Error("imports without a notification not adopted", "err", err)
+		}
 		srv.SetTilesPerMinute(cfg.TilesPerMinute)
 		srv.SetSignupsPerHour(cfg.SignupsPerHour)
 		srv.SetTurnstile(cfg.TurnstileSiteKey, cfg.TurnstileSecretKey)

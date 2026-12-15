@@ -80,7 +80,7 @@ type syncTracksResponse struct {
 
 // handleSyncTracks serves IMPLEMENTATION.md §4.0's `POST /v2/sync/tracks` — Path 2's
 // batched normalized points. Like handleUpload (§4.1 step 1), this only validates and
-// enqueues an `ingest` job per track with its raw payload inline (ingest.EnqueueRaw), two
+// enqueues an `ingest` job per track with its raw payload inline (ingest.EnqueueRaw), a few
 // queries however large the batch; no parsing or privacy clipping happens inline.
 // ingest.Process needs no Path-2-specific branch at all: each track's raw payload is
 // stored as JSON and read back through parse.ByExtensionUpTo's ".json" case
@@ -166,7 +166,7 @@ func (s *Server) handleSyncTracks(w http.ResponseWriter, r *http.Request) {
 		}
 		items, slots = items[:fit], slots[:fit]
 	}
-	enqueued, err := ingest.EnqueueRaw(ctx, s.pool, userID, items)
+	enqueued, err := s.enqueueNotified(ctx, userID, pick{batch: batch}, items)
 	if err != nil {
 		// Nothing was enqueued, and nothing is wrong with the tracks: "rejected" would have the
 		// phone keep them unsent until the user asks again.

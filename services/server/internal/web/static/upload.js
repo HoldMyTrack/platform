@@ -2,16 +2,17 @@
 // chosen here — or dropped on the map, which sends them here as an `hmt:upload-files` event —
 // upload one at a time with their progress, then show as "Processing…" until the server has
 // finished them. A .zip is refused here, with a note: archives aren't imported (ADR-0039). A
-// finished import leaves the menu; one that failed comes back as a note with its reason, until
-// that note is dismissed (POST /v2/uploads/seen), and lights the menu's dot.
+// finished import leaves the menu; how it went is under the bell (notifications.js). Notes, and
+// the menu's dot for one that is an error, are only for what the bell doesn't have: a file not
+// sent, or turned away unread.
 //
-// The server's GET /v2/uploads/active is the list of what's still processing — a phone sync's
-// too — and the failures the account hasn't dismissed, read every POLL_MS while anything is in flight and
-// every IDLE_MS otherwise. Whenever an import finishes, or a file's upload lands, the menu
-// fires `hmt:imports-changed` on window, which the map listens to (MapView.tsx) to redraw its
-// list and tracks. How many are in flight, uploading or processing, it keeps in its
-// `data-in-flight` attribute and announces as `hmt:imports-in-flight`, for the map's first-run
-// panel (apps/web's ui/useImportsInFlight.ts).
+// The server's GET /v2/uploads/active is the list of what's still processing, a phone sync's
+// too, read every POLL_MS while anything is in flight and every IDLE_MS otherwise. Whenever an
+// import finishes, or a file's upload lands, the menu fires `hmt:imports-changed` on window,
+// which the map listens to (MapView.tsx) to redraw its list and tracks. How many are in flight,
+// uploading or processing, it keeps in its `data-in-flight` attribute and announces as
+// `hmt:imports-in-flight`, for the map's first-run panel (apps/web's ui/useImportsInFlight.ts)
+// and the bell.
 //
 // Both page shells load this one plain script (layout.html, app/app.html), so the menu works the
 // same on the map and on every server-rendered page.
@@ -22,6 +23,8 @@
 
   var POLL_MS = 2000;
   var IDLE_MS = 20000;
+  // How often a pick says it is still being sent: well inside the server's importQuiet.
+  var ALIVE_MS = 60000;
   // How many files one pick or drop may bring (docs/SPEC.md FR-3.1).
   var MAX_FILES = 20;
   var ACCEPT = /\.(gpx|fit|tcx)$/i;
@@ -41,8 +44,6 @@
 
   var transfers = []; // { id, name, progress, sending } — files still to send, or being sent
   var active = []; // GET /v2/uploads/active's imports
-  var failures = []; // GET /v2/uploads/active's failures the account hasn't dismissed
-  var dismissed = {}; // failure ids dismissed here, kept out of a read that started before
   var inFlight = -1; // the last count announced; -1 until the first render
   var noteList = []; // { id, text, error } — this page's own messages, dismissed one by one
   var uid = 0;
@@ -130,40 +131,19 @@
       window.dispatchEvent(new CustomEvent('hmt:imports-in-flight', { detail: busy }));
     }
 
-    // The server's failures first, then this page's own notes.
-    var shown = failures.filter(function (f) { return !dismissed[f.id]; }).map(function (f) {
-      return { key: 'f' + f.id, text: fill(strings.failed_transfer, { filename: f.title, error: f.reason }), error: true, dismiss: function () { dismissFailure(f.id); } };
-    }).concat(noteList.map(function (n) {
-      return { key: 'n' + n.id, text: n.text, error: n.error, dismiss: function () {
-        noteList = noteList.filter(function (x) { return x.id !== n.id; });
-        render();
-      } };
-    }));
-    syncList(notes, shown, function (n) { return n.key; }, function (n) {
+    syncList(notes, noteList, function (n) { return String(n.id); }, function (n) {
       var li = el('li', 'upload-menu__note' + (n.error ? ' upload-menu__note--error' : ''));
       li.appendChild(el('span', '', n.text));
-      li.appendChild(dismissButton(n.dismiss));
+      li.appendChild(dismissButton(function () {
+        noteList = noteList.filter(function (x) { return x.id !== n.id; });
+        render();
+      }));
       return li;
     }, function () {
       // A note never changes once shown.
     });
 
-    alertDot.hidden = !shown.some(function (n) { return n.error; });
-  }
-
-  // Hides the failure at once and for good on this page; one the server didn't record comes back
-  // with the next page load, to dismiss again.
-  function dismissFailure(id) {
-    dismissed[id] = true;
-    render();
-    fetch('/v2/uploads/seen', {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: id }),
-    }).catch(function () {
-      // Kept hidden here; the next page load lists it again.
-    });
+    alertDot.hidden = !noteList.some(function (n) { return n.error; });
   }
 
   function note(text, error) {
@@ -204,7 +184,6 @@
           return !(k in now) || now[k] > before[k];
         });
         active = body.imports;
-        failures = body.failures || [];
         render();
         if (finishedSome) changed();
       })
@@ -244,7 +223,9 @@
   }
 
   // One XMLHttpRequest per file, for the upload-progress event fetch doesn't reliably have.
-  function send(file, transfer) {
+  // `batch` and `remaining` tell the server which files were picked together and when the last has
+  // come, for their one notification. Resolves to whether the server has the file's outcome.
+  function send(file, transfer, batch, remaining) {
     return new Promise(function (resolve) {
       var xhr = new XMLHttpRequest();
       xhr.open('POST', '/v2/tracks/upload');
@@ -255,27 +236,42 @@
         render();
       };
       xhr.onload = function () {
-        if (xhr.status < 200 || xhr.status >= 300) {
+        // 422, a file that can't become a track, is the one refusal the bell has too.
+        var recorded = (xhr.status >= 200 && xhr.status < 300) || xhr.status === 422;
+        if (!recorded) {
           note(fill(strings.failed_transfer, { filename: file.name, error: errorMessage(xhr) }), true);
-          return resolve();
         }
-        var body = {};
-        try {
-          body = JSON.parse(xhr.responseText);
-        } catch (e) {
-          // An upload the server took; nothing more to say about it.
-        }
-        if (body.status === 'already_processed') note(fill(strings.already, { filename: file.name }));
-        resolve();
+        resolve(recorded);
       };
       xhr.onerror = function () {
         note(fill(strings.failed_transfer, { filename: file.name, error: strings.network_error }), true);
-        resolve();
+        resolve(false);
       };
       var form = new FormData();
+      form.append('batch', batch);
+      form.append('remaining', String(remaining));
       form.append('file', file);
       xhr.send(form);
     });
+  }
+
+  // Between files: that the pick is still being sent, or with `done` that nothing more will come.
+  function tellBatch(batch, done) {
+    return fetch('/v2/uploads/batch', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ batch: batch, done: done }),
+    }).catch(function () {
+      // The server announces a pick gone quiet by itself.
+    });
+  }
+
+  // Not crypto.randomUUID, which a plain-http origin (a phone on the dev stack) doesn't have.
+  function newBatch() {
+    return Array.prototype.map.call(crypto.getRandomValues(new Uint8Array(16)), function (b) {
+      return ('0' + b.toString(16)).slice(-2);
+    }).join('');
   }
 
   function enqueue(fileList) {
@@ -301,17 +297,30 @@
     schedule();
     // One at a time: per-file progress stays one XHR to follow, and a batch of a few files
     // against a personal server gains nothing from a pool.
-    queued.reduce(function (chain, t) {
+    var batch = newBatch();
+    var sending = setInterval(function () { tellBatch(batch, false); }, ALIVE_MS);
+    var lastRecorded = true;
+    queued.reduce(function (chain, t, i) {
       return chain.then(function () {
         t.sending = true;
         render();
-        return send(t.file, t).then(function () {
+        return send(t.file, t, batch, queued.length - 1 - i).then(function (recorded) {
+          lastRecorded = recorded;
           transfers = transfers.filter(function (x) { return x.id !== t.id; });
           guardUnload();
           return refresh().then(changed);
         });
       });
-    }, Promise.resolve()).then(schedule);
+    }, Promise.resolve()).then(function () {
+      clearInterval(sending);
+      // The bell read when the menu emptied, before the server knew the pick was over.
+      if (!lastRecorded) {
+        tellBatch(batch, true).then(function () {
+          window.dispatchEvent(new CustomEvent('hmt:notifications-changed'));
+        });
+      }
+      schedule();
+    });
   }
 
   // Uploads live in this page's memory: leaving it (Library, the logo, a language) drops the rest,

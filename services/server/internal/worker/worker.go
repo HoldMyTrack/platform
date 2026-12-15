@@ -182,6 +182,9 @@ func runSweeps(ctx context.Context, pool *pgxpool.Pool, store *storage.Store, wa
 	if err := sweepJobHistory(ctx, pool, log); err != nil {
 		log.Error("job history sweep error", "err", err)
 	}
+	if err := sweepNotifications(ctx, pool); err != nil {
+		log.Error("notification sweep error", "err", err)
+	}
 	sweepAuth(ctx, pool, log)
 	watch.Check(ctx, time.Now())
 
@@ -202,6 +205,9 @@ func runSweeps(ctx context.Context, pool *pgxpool.Pool, store *storage.Store, wa
 		case <-jobHistoryTicker.C:
 			if err := sweepJobHistory(ctx, pool, log); err != nil {
 				log.Error("job history sweep error", "err", err)
+			}
+			if err := sweepNotifications(ctx, pool); err != nil {
+				log.Error("notification sweep error", "err", err)
 			}
 		case <-authTicker.C:
 			sweepAuth(ctx, pool, log)

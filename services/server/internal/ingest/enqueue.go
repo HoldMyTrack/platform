@@ -32,6 +32,9 @@ type RawItem struct {
 	ExternalID string
 	// Batch is Job's — set when one request enqueues many items.
 	Batch string
+	// NotificationID is the notification the job's outcome belongs to (jobs.notification_id); 0
+	// for none.
+	NotificationID int64
 }
 
 // Enqueued is what EnqueueRaw did with one item.
@@ -106,6 +109,7 @@ func EnqueueRaw(ctx context.Context, db Querier, userID string, items []RawItem)
 
 	var payloads []string
 	var raws [][]byte
+	var notifications []int64
 	for i, it := range items {
 		if have[[2]string{sources[i], ids[i]}] {
 			out[i].AlreadyProcessed = true
@@ -126,14 +130,16 @@ func EnqueueRaw(ctx context.Context, db Querier, userID string, items []RawItem)
 		}
 		payloads = append(payloads, string(payload))
 		raws = append(raws, it.Data)
+		notifications = append(notifications, it.NotificationID)
 	}
 	if len(payloads) == 0 {
 		return out, nil
 	}
 	if _, err := db.Exec(ctx, `
-		INSERT INTO jobs (kind, user_id, payload, raw)
-		SELECT 'ingest', $1, p::jsonb, r FROM unnest($2::text[], $3::bytea[]) AS t(p, r)`,
-		userID, payloads, raws); err != nil {
+		INSERT INTO jobs (kind, user_id, payload, raw, notification_id)
+		SELECT 'ingest', $1, p::jsonb, r, NULLIF(n, 0)
+		FROM unnest($2::text[], $3::bytea[], $4::bigint[]) AS t(p, r, n)`,
+		userID, payloads, raws, notifications); err != nil {
 		return nil, fmt.Errorf("ingest: enqueue: %w", err)
 	}
 	return out, nil

@@ -42,3 +42,32 @@ func TestSweepJobHistoryRemovesOldFinishedJobs(t *testing.T) {
 		}
 	}
 }
+
+// A notification goes 30 days after it was made, and its jobs stay until their own time.
+func TestSweepNotifications(t *testing.T) {
+	pool, userID := testPool(t)
+	ctx := context.Background()
+	if _, err := pool.Exec(ctx, `
+		WITH n AS (
+			INSERT INTO notifications (user_id, kind, batch, created_at)
+			VALUES ($1, 'import', 'old', NOW() - interval '31 days'), ($1, 'import', 'recent', NOW() - interval '29 days')
+			RETURNING id
+		)
+		INSERT INTO jobs (kind, user_id, payload, state, finished_at, notification_id)
+		SELECT 'test_unknown', $1, '{}', 'done', NOW(), id FROM n`, userID); err != nil {
+		t.Fatal(err)
+	}
+	if err := sweepNotifications(ctx, pool); err != nil {
+		t.Fatal(err)
+	}
+	var left string
+	var jobs int
+	if err := pool.QueryRow(ctx, `
+		SELECT (SELECT string_agg(batch, ' ') FROM notifications WHERE user_id = $1), (SELECT count(*) FROM jobs WHERE user_id = $1)`,
+		userID).Scan(&left, &jobs); err != nil {
+		t.Fatal(err)
+	}
+	if left != "recent" || jobs != 2 {
+		t.Errorf("left %q and %d jobs, want recent and 2", left, jobs)
+	}
+}

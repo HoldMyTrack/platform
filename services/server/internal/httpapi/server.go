@@ -217,8 +217,13 @@ func New(pool *pgxpool.Pool, store *storage.Store, log *slog.Logger, mailer mail
 	s.mux.HandleFunc(route("GET", "/photos/{id}/thumb"), s.requireVerified(s.budgeted(budget.ReadsPaused, s.handleGetPhotoThumb)))
 	s.mux.HandleFunc(route("PATCH", "/photos/{id}"), s.requireNotDemo(s.handleUpdatePhoto))
 	s.mux.HandleFunc(route("DELETE", "/photos/{id}"), s.requireNotDemo(s.handleDeletePhoto))
+	// The header's bell (notifications.go).
+	s.mux.HandleFunc(route("GET", "/notifications"), s.requireNotDemo(s.handleListNotifications))
+	s.mux.HandleFunc(route("POST", "/notifications/seen"), s.requireNotDemo(s.handleNotificationsSeen))
+	s.mux.HandleFunc(route("POST", "/notifications/read"), s.requireNotDemo(s.handleNotificationsRead))
 	s.mux.HandleFunc(route("GET", "/uploads/active"), s.requireVerified(s.handleActiveUploads))
 	s.mux.HandleFunc(route("POST", "/uploads/seen"), s.requireNotDemo(s.handleUploadsSeen))
+	s.mux.HandleFunc(route("POST", "/uploads/batch"), s.requireNotDemo(s.handleUploadBatch))
 	s.mux.HandleFunc(route("GET", "/uploads/{external_id}"), s.requireVerified(s.handleUploadStatus))
 	s.mux.HandleFunc(route("GET", "/coverage/status"), s.requireVerified(s.handleCoverageStatus))
 	s.mux.HandleFunc(route("GET", "/map/layers"), s.requireVerified(s.handleMapLayers))

@@ -56,6 +56,11 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer file.Close()
+	pick, ok := parsePick(r.FormValue("batch"), r.FormValue("remaining"))
+	if !ok {
+		writeAPIError(w, `invalid "batch" or "remaining"`, http.StatusBadRequest)
+		return
+	}
 
 	ext := strings.ToLower(filepath.Ext(header.Filename))
 	if ext == ".zip" {
@@ -94,14 +99,17 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, "internal error", http.StatusInternalServerError)
 		return
 	} else if done {
+		if !s.recordOutcome(w, r, pick, importOutcome{Title: header.Filename, ExternalID: ingest.FileID(data)}) {
+			return
+		}
 		writeJSON(w, http.StatusOK, uploadResponse{Status: "already_processed", ExternalID: ingest.FileID(data), Filename: header.Filename})
 		return
 	}
-	if !s.checkUpload(w, r, header.Filename, ext, data) {
+	if !s.checkUpload(w, r, pick, header.Filename, ext, data) {
 		return
 	}
 
-	res, err := ingest.EnqueueRaw(r.Context(), s.pool, userIDFromContext(r.Context()), []ingest.RawItem{
+	res, err := s.enqueueNotified(r.Context(), userIDFromContext(r.Context()), pick, []ingest.RawItem{
 		{Source: "upload", Filename: header.Filename, Ext: ext, Data: data},
 	})
 	if err != nil {
@@ -110,6 +118,9 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if res[0].AlreadyProcessed {
+		if !s.recordOutcome(w, r, pick, importOutcome{Title: header.Filename, ExternalID: res[0].ExternalID}) {
+			return
+		}
 		writeJSON(w, http.StatusOK, uploadResponse{Status: "already_processed", ExternalID: res[0].ExternalID, Filename: header.Filename})
 		return
 	}
@@ -129,7 +140,7 @@ func (s *Server) SetUploadsPerHour(n int) {
 // a 200,000-point GPX, so s.fileChecks lets one upload per CPU parse at a time. Each waiting
 // one holds its body, up to 17 MiB, so past s.fileWaits more are refused as busy: every client
 // sends one file at a time, so only many accounts at once reach it.
-func (s *Server) checkUpload(w http.ResponseWriter, r *http.Request, filename, ext string, data []byte) bool {
+func (s *Server) checkUpload(w http.ResponseWriter, r *http.Request, pick pick, filename, ext string, data []byte) bool {
 	// A busy refusal is ours, so it doesn't count against the account's hourly uploads.
 	busy := func() bool {
 		s.uploadLimiter.refund(userIDFromContext(r.Context()))
@@ -155,6 +166,9 @@ func (s *Server) checkUpload(w http.ResponseWriter, r *http.Request, filename, e
 		return true
 	}
 	code := s.refused(err, strings.TrimPrefix(ext, "."))
+	if !s.recordOutcome(w, r, pick, importOutcome{Title: filename, Code: code}) {
+		return false
+	}
 	writeError(w, http.StatusUnprocessableEntity, refusalCode(err, code), refusalMessage(i18n.Get(requestLang(r)), err, code))
 	return false
 }

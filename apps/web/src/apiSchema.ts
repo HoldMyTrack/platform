@@ -1323,6 +1323,10 @@ export interface paths {
                          * @description A .gpx, .tcx or .fit file; the extension decides.
                          */
                         file: string;
+                        /** @description The client's own id for files picked together, which share one notification. A file without one has its own. */
+                        batch?: string;
+                        /** @description How many files of the batch are still to come after this one; only with batch. */
+                        remaining?: number;
                     };
                 };
             };
@@ -1351,7 +1355,7 @@ export interface paths {
                 409: components["responses"]["OverLimit"];
                 413: components["responses"]["Error"];
                 415: components["responses"]["Error"];
-                /** @description The file can't become a track; error says why: unreadable_file, no_track, no_timestamps, too_few_points, too_many_points, too_large, implausible or track_type_too_long. */
+                /** @description The file can't become a track; error says why: unreadable_file, no_track, no_timestamps, too_few_points, too_many_points, too_large, implausible or track_type_too_long. The only refusal also recorded in the file's notification. */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -1361,6 +1365,15 @@ export interface paths {
                     };
                 };
                 429: components["responses"]["Error"];
+                /** @description Among other faults, a duplicate or a refusal that couldn't be recorded in its notification; send the file again. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
                 503: components["responses"]["DailyCapacity"];
             };
         };
@@ -3191,6 +3204,179 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What finished for the account in the last 30 days, newest first, and the bell's counter */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description The previous page's next. */
+                    before?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Up to 20 notifications */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @description Unread ones announced since the list was last opened (POST /notifications/seen). */
+                            unseen: number;
+                            /** @description All unread ones, on later pages too. */
+                            unread: number;
+                            /**
+                             * Format: date-time
+                             * @description The newest announcement in this answer, for POST /notifications/read's through; absent when there is none.
+                             */
+                            latest?: string;
+                            /** @description Whether any unread one has a failure. */
+                            unread_failure: boolean;
+                            notifications: {
+                                /** @description What POST /notifications/read takes. */
+                                id: number;
+                                /** @description import: files picked together, or a phone sync. More will come. */
+                                kind: string;
+                                /**
+                                 * Format: date-time
+                                 * @description When its last file ended; what the list is ordered by.
+                                 */
+                                at: string;
+                                /**
+                                 * Format: date-time
+                                 * @description When it was first listed, or listed again for a later failure. What came since the last read is later than that read's newest.
+                                 */
+                                announced_at: string;
+                                /** @description In the request's language. */
+                                text: string;
+                                failed: boolean;
+                                read: boolean;
+                                /** @description Counted in unseen. */
+                                new: boolean;
+                                target?: components["schemas"]["target"];
+                                /** @description The files that failed or were here already; the rest are only counted in text. */
+                                items: {
+                                    title: string;
+                                    /** @enum {string} */
+                                    status: "failed" | "duplicate";
+                                    /** @description The reason, in the request's language. */
+                                    text: string;
+                                    target?: components["schemas"]["target"];
+                                }[];
+                            }[];
+                            /** @description The next page's before; absent on the last page. */
+                            next?: string;
+                        };
+                    };
+                };
+                400: components["responses"]["Error"];
+                401: components["responses"]["Unauthenticated"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The list was opened; the counter starts again and nothing is marked read */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Seen */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                401: components["responses"]["Unauthenticated"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark one notification read, or all of them */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description Absent for all; one that isn't the account's changes nothing. */
+                        id?: number;
+                        /**
+                         * Format: date-time
+                         * @description The announced_at of the one shown, or for all the list's latest: what was announced since stays unread.
+                         */
+                        through?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Read */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["Error"];
+                401: components["responses"]["Unauthenticated"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/uploads/active": {
         parameters: {
             query?: never;
@@ -3276,6 +3462,54 @@ export interface paths {
             };
             responses: {
                 /** @description Seen */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["Error"];
+                401: components["responses"]["Unauthenticated"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/uploads/batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say a batch of files is still being sent, or that no more of it will come
+         * @description For the batch's notification, which otherwise waits for its remaining files until nothing has come for 3 minutes. Send it every minute while a file uploads, and with done when the last file got any answer but 200, 202 or 422.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description What POST /tracks/upload was sent; an unknown one changes nothing. */
+                        batch: string;
+                        done?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Noted */
                 204: {
                     headers: {
                         [name: string]: unknown;
@@ -4242,6 +4476,18 @@ export interface components {
         TripTracksInput: {
             /** @description Duplicates are ignored. */
             track_ids: string[];
+        };
+        /** @description What it opens; absent when there is nothing to open, as for a track deleted since. */
+        target: {
+            /** @description track, or library (by date added). A client that doesn't know one shows the text alone. */
+            kind: string;
+            /** @description The track's. */
+            id?: string;
+            /**
+             * Format: date
+             * @description The track's local day.
+             */
+            day?: string;
         };
         /** @enum {string} */
         SyncSource: "healthconnect" | "healthkit" | "recorded";

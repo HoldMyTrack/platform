@@ -57,6 +57,30 @@ uploads_seen:
       "400": { $ref: "../components/responses.yaml#/Error" }
       "401": { $ref: "../components/responses.yaml#/Unauthenticated" }
       "403": { $ref: "../components/responses.yaml#/Forbidden" }
+uploads_batch:
+  post:
+    summary: Say a batch of files is still being sent, or that no more of it will come
+    description: >-
+      For the batch's notification, which otherwise waits for its remaining files until nothing has
+      come for 3 minutes. Send it every minute while a file uploads, and with done when the last
+      file got any answer but 200, 202 or 422.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [batch]
+            properties:
+              batch: { type: string, pattern: "^[A-Za-z0-9_-]{1,64}$", description: "What POST /tracks/upload was sent; an unknown one changes nothing." }
+              done: { type: boolean }
+    responses:
+      "204":
+        description: Noted
+      "400": { $ref: "../components/responses.yaml#/Error" }
+      "401": { $ref: "../components/responses.yaml#/Unauthenticated" }
+      "403": { $ref: "../components/responses.yaml#/Forbidden" }
 uploads_external_id:
   parameters:
     - name: external_id

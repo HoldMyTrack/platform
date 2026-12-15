@@ -1,0 +1,429 @@
+// The header's bell (templates/header.html, docs/SPEC.md FR-9.7), on every page: what finished
+// for the account, from GET /v2/notifications, and a pop-up for each one that finishes while the
+// site is open. Read every POLL_MS while imports are in flight (upload.js's `data-in-flight`),
+// at once when the last of them ends, and every IDLE_MS otherwise.
+//
+// Opening the list clears the counter (POST /v2/notifications/seen) and leaves each row's unread
+// mark, which a click on the row clears (POST /v2/notifications/read).
+//
+// SINCE_KEY holds when the newest notification this tab knows of was announced, in sessionStorage: it
+// lasts from page to page but not past the tab or a sign-out, so what finished on the way to another page still
+// pops up, and what finished while the site was closed doesn't.
+//
+// The words are the server's: the notifications' own from the API, the rest rendered into
+// <script class="bell-menu__strings">.
+(function () {
+  'use strict';
+
+  var POLL_MS = 2000;
+  var IDLE_MS = 20000;
+  var TOAST_MS = 6000;
+  var MAX_TOASTS = 3;
+  var SINCE_KEY = 'hmt.notificationsSince';
+
+  // Signed out, nothing is known: what finishes until the next sign-in finished while away.
+  function forgetSince() {
+    try {
+      sessionStorage.removeItem(SINCE_KEY);
+    } catch (e) {
+      // Storage is blocked, so nothing was kept.
+    }
+  }
+
+  var menu = document.querySelector('[data-bell-menu]');
+  if (!menu) {
+    forgetSince();
+    return;
+  }
+  var uploads = document.querySelector('[data-upload-menu]');
+  var strings = JSON.parse(menu.querySelector('.bell-menu__strings').textContent);
+  var trigger = menu.querySelector('.bell-menu__trigger');
+  var count = menu.querySelector('.bell-menu__count');
+  var alertDot = menu.querySelector('.bell-menu__alert');
+  var list = menu.querySelector('.bell-menu__list');
+  var empty = menu.querySelector('.bell-menu__empty');
+  var readAll = menu.querySelector('.bell-menu__read-all');
+  var more = menu.querySelector('.bell-menu__more');
+
+  var first = []; // the newest page, as last read
+  var older = []; // the pages Show more added
+  var next = ''; // what the page after the last one shown is asked by
+  var unread = 0; // how many are unread, on every page
+  var latest; // the newest announcement read, what Mark all as read reaches to
+  var loading = false; // Show more has been asked and not answered
+  var starts = 0; // how often the list has started again from its newest page
+  var expanded = {}; // ids of the rows whose files are shown
+  var drawn = ''; // what the list was last drawn from
+  var since = readSince();
+  var timer = null;
+  var busy = false;
+  var again = false;
+
+  var toasts = document.createElement('div');
+  toasts.className = 'toasts';
+  toasts.setAttribute('role', 'status');
+  document.body.appendChild(toasts);
+
+  function readSince() {
+    try {
+      return sessionStorage.getItem(SINCE_KEY);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function keepSince(at) {
+    since = at;
+    try {
+      sessionStorage.setItem(SINCE_KEY, at);
+    } catch (e) {
+      // Storage is blocked: pop-ups then start afresh on every page.
+    }
+  }
+
+  function el(tag, className, text) {
+    var e = document.createElement(tag);
+    if (className) e.className = className;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+
+  // Where a target leads on the web; null for a kind this page doesn't know.
+  function href(target) {
+    if (!target) return null;
+    if (target.kind === 'library') return '/library?sort=added_desc';
+    if (target.kind === 'track') return '/?track=' + encodeURIComponent(target.id) + (target.day ? '&day=' + encodeURIComponent(target.day) : '');
+    return null;
+  }
+
+  // Reads the list again once the server has taken the write, and not when it hasn't: with the
+  // list open and something new, a failing write would otherwise repeat as fast as it's refused.
+  function post(path, body) {
+    return fetch(path, {
+      method: 'POST',
+      credentials: 'same-origin',
+      keepalive: true, // a click that marks read may be leaving the page
+      headers: { 'Content-Type': 'application/json' },
+      body: body && JSON.stringify(body),
+    }).then(function (res) {
+      if (res.ok) refresh();
+    }).catch(function () {
+      // The next read shows it as it was.
+    });
+  }
+
+  // `n` is as it was drawn. Each poll brings new objects and an unchanged list isn't drawn again,
+  // so the one to change is looked up; one announced again since has more to show than `n` did,
+  // and is left to the server.
+  function markRead(n) {
+    var current = shown().filter(function (x) { return x.id === n.id; })[0] || n;
+    if (current.read) return;
+    if (current.announced_at === n.announced_at) {
+      current.read = true;
+      current.new = false;
+      unread = Math.max(0, unread - 1);
+      render();
+    }
+    post('/v2/notifications/read', { id: n.id, through: n.announced_at });
+  }
+
+  // ---- The list ---------------------------------------------------------------------------
+
+  function when(at) {
+    return new Date(at).toLocaleString(document.documentElement.lang || undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  }
+
+  function details(n) {
+    var box = el('div', 'notice__details');
+    var items = el('ul', 'notice__items');
+    n.items.forEach(function (item) {
+      var li = el('li', 'notice__item notice__item--' + item.status);
+      var to = href(item.target);
+      var title = el(to ? 'a' : 'span', '', item.title);
+      if (to) title.href = to;
+      li.appendChild(title);
+      li.appendChild(el('span', 'notice__reason', item.text));
+      items.appendChild(li);
+    });
+    box.appendChild(items);
+    var to = href(n.target);
+    if (to && n.target.kind === 'library') {
+      var link = el('a', 'notice__link', strings.library);
+      link.href = to;
+      box.appendChild(link);
+    }
+    return box;
+  }
+
+  // A row with files to name opens them in place; one without opens its target.
+  function main(n) {
+    var to = href(n.target);
+    var expands = n.items.length > 0;
+    var m = el(expands ? 'button' : to ? 'a' : 'div', 'notice__main');
+    if (expands) {
+      m.type = 'button';
+      m.setAttribute('aria-expanded', String(!!expanded[n.id]));
+    } else if (to) m.href = to;
+    m.appendChild(el('span', 'notice__text', n.text));
+    var time = el('time', 'notice__time', when(n.at));
+    time.dateTime = n.at;
+    m.appendChild(time);
+    m.addEventListener('click', function () {
+      if (expands) expanded[n.id] = !expanded[n.id];
+      markRead(n);
+      render();
+    });
+    return m;
+  }
+
+  var CHECK = 'M20 6 9 17l-5-5';
+  function checkIcon() {
+    var ns = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(ns, 'svg');
+    var attrs = { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' };
+    Object.keys(attrs).forEach(function (k) { svg.setAttribute(k, attrs[k]); });
+    var path = document.createElementNS(ns, 'path');
+    path.setAttribute('d', CHECK);
+    svg.appendChild(path);
+    return svg;
+  }
+
+  function row(n) {
+    var li = el('li', 'notice' + (n.read ? '' : ' notice--unread') + (n.failed ? ' notice--failed' : ''));
+    li.dataset.id = n.id;
+    var line = el('div', 'notice__row');
+    line.appendChild(main(n));
+    if (!n.read) {
+      var read = el('button', 'notice__read');
+      read.type = 'button';
+      read.title = strings.read;
+      read.setAttribute('aria-label', strings.read + ': ' + n.text);
+      read.appendChild(checkIcon());
+      read.addEventListener('click', function () { markRead(n); });
+      line.appendChild(read);
+    }
+    li.appendChild(line);
+    if (expanded[n.id]) li.appendChild(details(n));
+    return li;
+  }
+
+  function shown() {
+    var ids = {};
+    first.forEach(function (n) { ids[n.id] = true; });
+    return first.concat(older.filter(function (n) { return !ids[n.id]; }));
+  }
+
+  function render() {
+    var rows = shown();
+    empty.hidden = rows.length > 0;
+    readAll.hidden = unread === 0;
+    more.hidden = !next;
+    // Drawn again only when something changed, so a poll never takes the focus or a click away;
+    // a change gives the focus back to the same row.
+    var now = JSON.stringify([rows, expanded]);
+    if (now === drawn) return;
+    drawn = now;
+    var held = document.activeElement && list.contains(document.activeElement) ? document.activeElement.closest('.notice').dataset.id : null;
+    list.replaceChildren.apply(list, rows.map(row));
+    if (held) {
+      var back = list.querySelector('.notice[data-id="' + held + '"] .notice__main');
+      if (back) back.focus();
+    }
+  }
+
+  function renderBell(unseen, failure) {
+    count.hidden = unseen === 0;
+    count.textContent = unseen > 99 ? '99+' : String(unseen);
+    count.classList.toggle('bell-menu__count--failed', failure);
+    alertDot.hidden = !failure || unseen > 0;
+    var label = failure ? strings.failure : strings.label;
+    if (unseen > 0) label = strings.counter.replace('{n}', String(unseen)) + (failure ? '. ' + strings.failure : '');
+    trigger.setAttribute('aria-label', label);
+  }
+
+  // ---- The pop-ups ------------------------------------------------------------------------
+
+  // A success goes after TOAST_MS of being looked at: the time stands still while the pointer or
+  // the focus is on it, and while the tab is hidden. A failure stays until closed.
+  function toast(n) {
+    var box = el('div', 'toast' + (n.failed ? ' toast--failed' : ''));
+    box.dataset.id = n.id;
+    var to = href(n.target);
+    // One with files to name opens the list, where they are.
+    var opensList = n.items.length > 0;
+    var m = el(opensList ? 'button' : to ? 'a' : 'div', 'notice__main', n.text);
+    if (opensList) m.type = 'button';
+    else if (to) m.href = to;
+    m.addEventListener('click', function () {
+      if (!opensList && !to) return;
+      if (opensList) {
+        expanded[n.id] = true;
+        menu.open = true;
+      }
+      markRead(n);
+      close();
+    });
+    box.appendChild(m);
+    var x = el('button', 'toast__close', '×');
+    x.type = 'button';
+    x.setAttribute('aria-label', strings.close);
+    x.addEventListener('click', close);
+    box.appendChild(x);
+
+    var left = TOAST_MS;
+    var ticking = n.failed ? null : setInterval(function () {
+      if (document.hidden || box.matches(':hover') || box.contains(document.activeElement)) return;
+      left -= 250;
+      if (left <= 0) close();
+    }, 250);
+    function close() {
+      clearInterval(ticking);
+      box.remove();
+    }
+    box.closeToast = close;
+    toasts.appendChild(box);
+    // The oldest success gives way first: a failure is only pushed out by other failures.
+    while (toasts.children.length > MAX_TOASTS) (toasts.querySelector('.toast:not(.toast--failed)') || toasts.firstElementChild).closeToast();
+  }
+
+  function popUp(notifications) {
+    var newest = notifications.reduce(function (latest, n) {
+      return !latest || Date.parse(n.announced_at) > Date.parse(latest) ? n.announced_at : latest;
+    }, '');
+    // Another page of this tab may have read since: Back can restore this one as it was left.
+    var kept = readSince();
+    if (kept !== null) since = kept;
+    if (since === null) {
+      // The tab's first read: all of it finished before the site was opened.
+      keepSince(newest);
+      return;
+    }
+    var known = since ? Date.parse(since) : 0;
+    // Oldest first, so the newest ends up lowest; toast keeps to MAX_TOASTS.
+    notifications.filter(function (n) { return n.new && Date.parse(n.announced_at) > known; }).reverse().forEach(function (n) {
+      if (!menu.open) toast(n);
+    });
+    if (newest && Date.parse(newest) > known) keepSince(newest);
+  }
+
+  // ---- Reading ----------------------------------------------------------------------------
+
+  // The newest page, read again. What it pushes off moves to the pages Show more added; with
+  // more new than a page holds nothing joins up, so the list starts again from it.
+  function takeNewest(body) {
+    var ids = {};
+    body.notifications.forEach(function (n) { ids[n.id] = true; });
+    var joins = first.length === 0 || first.some(function (n) { return ids[n.id]; });
+    if (!joins) {
+      older = [];
+      loading = false;
+      starts += 1;
+    } else if (older.length > 0 || loading) {
+      first.forEach(function (n) { if (!ids[n.id]) ids[n.id] = 'pushed'; });
+      older = first.filter(function (n) { return ids[n.id] === 'pushed'; }).concat(older.filter(function (n) { return !ids[n.id]; }));
+    }
+    first = body.notifications;
+    if (older.length === 0 && !loading) next = body.next || '';
+  }
+
+  function read(before) {
+    return fetch('/v2/notifications' + (before ? '?before=' + encodeURIComponent(before) : ''), { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+      .then(function (res) {
+        // Signed out in another tab, or the session ended.
+        if (res.status === 401) {
+          forgetSince();
+          since = null;
+        }
+        return res.ok ? res.json() : null;
+      });
+  }
+
+  // One read at a time; one asked for meanwhile runs after it, so it sees what prompted it.
+  function refresh() {
+    if (busy) {
+      again = true;
+      return;
+    }
+    busy = true;
+    clearTimeout(timer);
+    read('').then(function (body) {
+      if (!body) return;
+      takeNewest(body);
+      unread = body.unread;
+      latest = body.latest;
+      popUp(first);
+      render();
+      renderBell(body.unseen, body.unread_failure);
+      // What lands while the list is open has been seen.
+      if (menu.open && body.unseen > 0) seen();
+    }).catch(function () {
+      // The next tick tries again.
+    }).then(function () {
+      busy = false;
+      if (again) {
+        again = false;
+        refresh();
+      } else schedule();
+    });
+  }
+
+  function seen() {
+    post('/v2/notifications/seen');
+  }
+
+  function inFlight() {
+    return uploads ? Number(uploads.getAttribute('data-in-flight')) > 0 : false;
+  }
+
+  function schedule() {
+    clearTimeout(timer);
+    timer = setTimeout(function () {
+      if (document.hidden) schedule();
+      else refresh();
+    }, inFlight() ? POLL_MS : IDLE_MS);
+  }
+
+  more.addEventListener('click', function () {
+    more.disabled = true;
+    loading = true;
+    var asked = starts;
+    read(next).then(function (body) {
+      // An answer to a list that has started again since would leave a gap.
+      if (!body || asked !== starts) return;
+      older = older.concat(body.notifications);
+      next = body.next || '';
+      render();
+    }).catch(function () {
+      // The button stays, to try again.
+    }).then(function () {
+      if (asked === starts) loading = false;
+      more.disabled = false;
+    });
+  });
+
+  readAll.addEventListener('click', function () {
+    first.concat(older).forEach(function (n) {
+      n.read = true;
+      n.new = false;
+    });
+    unread = 0;
+    render();
+    trigger.focus();
+    post('/v2/notifications/read', { through: latest });
+  });
+
+  menu.addEventListener('toggle', function () {
+    if (!menu.open) return;
+    while (toasts.firstElementChild) toasts.firstElementChild.closeToast();
+    seen();
+  });
+
+  window.addEventListener('hmt:imports-in-flight', refresh);
+  window.addEventListener('hmt:notifications-changed', refresh);
+
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) refresh();
+  });
+
+  refresh();
+})();

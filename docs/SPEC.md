@@ -192,14 +192,14 @@ A pause the source records leaves a gap, as Break does (FR-5.7): a GPX `<trkseg>
 - At most 100 files an hour per account, refused and duplicate ones included, checked before the file is read.
 - A file is refused at once with the reason when it is empty, another type, too large or past the account's limits (FR-1.14), or when it can't become a track: it can't be read, has no timestamps (a planned route), has no positioned point, has fewer than 2 points or more than 200,000, crosses more than 20,000 map squares of about 2.4 km, names a type over 50 characters, or has a distance, climb or duration beyond any real track. Untimed points inside a timed route are dropped.
 - A GPX file names and describes the track: its track's own `<name>` and `<desc>`, else its `<metadata>`'s, cut to 200 and 2,000 characters. The filename never names a track, and a name or description typed later is never replaced by the file's.
-- A file taken becomes a track. A failure on the server's side is retried while the import stays processing; only a server fault no retry can mend fails it, with the reason in the Upload menu.
+- A file taken becomes a track. A failure on the server's side is retried while the import stays processing; only a server fault no retry can mend fails it, with the reason in its notification (FR-9.7).
 - The track reaches the list, map and totals without a reload; Fog follows once redrawn (FR-4.2).
 
 ### FR-3.2 Import status
 
 - Files come in through the header's Upload menu, which shows each one queued, uploading or processing, and a phone sync's tracks still processing. What came in is Library sorted by date added (FR-17.1); no list of imports is shown on the web or in the apps.
-- A failed import is listed in the Upload menu with its reason, marking the menu, until it is dismissed there, each on its own. The apps show it in an alert, which dismisses it (`apps/docs/SPEC.md` FR-3.4).
-- A finished import is kept 30 days, so a failure not dismissed leaves the Upload menu then.
+- How an import ended is a notification on the web (FR-9.7). The apps show a failed one in an alert, which dismisses it (`apps/docs/SPEC.md` FR-3.4).
+- A file the server never took in (another type, too large, the connection lost) is named in the Upload menu instead, until dismissed or the page is left.
 - A phone sync of several tracks is one import. The web can't start a phone sync.
 
 ### FR-3.3 Duplicate detection
@@ -546,6 +546,16 @@ Server-rendered pages that need no JavaScript, with the shared header (FR-9.4).
 - The apps show Settings, Profile and About as web pages; the `hmt_app` cookie drops their header and footer.
 - For the app, pages leave out what the app has natively. Signed out, the app's About is cached apart from the browser's.
 - The cookie's value names the app, `android` or `ios`, and a page names that platform's app and health store; any value but `ios` counts as Android.
+
+### FR-9.7 Notifications
+
+The header's bell lists what finished for the account, newest first, for 30 days. The demo account has none, and the apps don't show them.
+
+- Files picked together on the web are one notification, as are the tracks of one sync request; each file uploaded in an app has its own. It says how many were added, were here already and failed, and for each failed or repeated file its name and the reason or the existing track. A file refused because it can't become a track counts as failed (FR-3.1). The same file picked again before its first copy is processed is said to be added both times, though it makes one track.
+- It comes once all of its files have ended, and carries the time the last one did. When the page was closed before sending them all, or a file is being retried, it comes after 3 minutes with nothing new, the retried ones counted as still processing and the unsent ones left out. A later failure makes it unread again.
+- The counter is what came since the list was last opened. A notification stays unread until opened or marked read, which leaves a failure that came after what was on screen unread, and a failure keeps the bell marked until then. All of this belongs to the account, not the browser.
+- One that comes while the site is open also pops up, a success for 6 seconds and a failure until closed or the list is opened. Three show at once, and the oldest success gives way before a failure. What came while it was closed only counts.
+- Reading one dismisses its failures in the apps' alert, and dismissing all of them there marks it read, unless it also has a refused file.
 
 ## 12. FR-10 — Payments
 
