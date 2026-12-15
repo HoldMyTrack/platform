@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"net/http"
 	"time"
 
@@ -20,8 +21,9 @@ type activeImport struct {
 	SubmittedAt time.Time `json:"submitted_at"`
 }
 
-// importFailure is an import that failed and hasn't been dismissed (jobs.seen_at). The Upload
-// menu lists it with its reason until dismissed (POST /v2/uploads/seen).
+// importFailure is an import that failed and hasn't been dismissed (jobs.seen_at). The apps list
+// it with its reason until dismissed (POST /v2/uploads/seen); the web has it under the bell
+// (notifications.go).
 type importFailure struct {
 	ID         int64     `json:"id"`
 	Title      string    `json:"title"`
@@ -177,24 +179,52 @@ type uploadsSeenRequest struct {
 	ID int64 `json:"id"`
 }
 
-// handleUploadsSeen serves `POST /v2/uploads/seen`: one of the Upload menu's failures was
-// dismissed. Only that one: a failure the menu hasn't shown yet stays listed. An id that isn't
-// one of the account's failed imports changes nothing.
+// handleUploadsSeen serves `POST /v2/uploads/seen`: one failure was dismissed. Only that one: a
+// failure not shown yet stays listed. An id that isn't one of the account's failed imports
+// changes nothing. Once every failure of a notification is dismissed the notification is read;
+// one not announced yet is left to announceQuery.
 func (s *Server) handleUploadsSeen(w http.ResponseWriter, r *http.Request) {
 	var req uploadsSeenRequest
 	if err := decodeJSON(r.Body, &req); err != nil {
 		writeAPIError(w, bodyError(err, "invalid request body"), http.StatusBadRequest)
 		return
 	}
-	if _, err := s.pool.Exec(r.Context(), `
-		UPDATE jobs SET seen_at = NOW()
-		WHERE id = $1 AND user_id = $2 AND kind = 'ingest' AND state = 'failed' AND seen_at IS NULL`,
-		req.ID, userIDFromContext(r.Context())); err != nil {
+	if err := s.dismissFailure(r.Context(), userIDFromContext(r.Context()), req.ID); err != nil {
 		s.log.Error("mark import seen failed", "err", err)
 		writeAPIError(w, "internal error", http.StatusInternalServerError)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// dismissFailure locks the notification before its job, the order every writer of both keeps, and
+// before it looks at either: an announcement under way is then waited for, not missed.
+func (s *Server) dismissFailure(ctx context.Context, userID string, jobID int64) error {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck // no-op if already committed
+	if _, err := tx.Exec(ctx, `
+		SELECT 1 FROM notifications
+		WHERE id = (SELECT notification_id FROM jobs WHERE id = $1 AND user_id = $2) FOR UPDATE`, jobID, userID); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `
+		WITH dismissed AS (
+			UPDATE jobs SET seen_at = NOW()
+			WHERE id = $1 AND user_id = $2 AND kind = 'ingest' AND state = 'failed' AND seen_at IS NULL
+			RETURNING notification_id
+		)
+		UPDATE notifications n SET read_at = NOW() FROM dismissed d
+		WHERE n.id = d.notification_id AND n.announced_at IS NOT NULL AND n.read_at IS NULL
+		  AND NOT jsonb_path_exists(n.outcomes, '$[*].code') AND NOT EXISTS (
+			SELECT 1 FROM jobs j
+			WHERE j.notification_id = n.id AND j.id <> $1 AND j.state = 'failed' AND j.seen_at IS NULL)`,
+		jobID, userID); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }
 
 // newBatchID names one request's jobs as a batch (ingest.Job.Batch). An empty id — random bytes

@@ -63,9 +63,9 @@ func TestActiveImports(t *testing.T) {
 	}
 }
 
-// The Upload menu lists unseen failures with their reason, and dismissing one marks only that
+// The apps get unseen failures with their reason, and dismissing one marks only that
 // one seen: the other stays listed.
-func TestUploadMenuFailuresUntilDismissed(t *testing.T) {
+func TestFailuresListedUntilDismissed(t *testing.T) {
 	d := newDBTest(t)
 	me := d.newAccount(false)
 	ctx := context.Background()

@@ -2,7 +2,7 @@
  * End-to-end flows over the map's state rules: an upload reaching an empty account, Dates
  * narrowing the list and keeping the selection, a Trip opened and closed by Back, a route edit's
  * reprocess, a delete, the list following the map from zoom 4, the Dates menu, the Edit window
- * outliving its track's row, the header's menus closing, and the tour's offer and header link.
+ * outliving its track's row, the header's menus closing, the tour's offer and header link, and the bell.
  * Each run signs up a fresh account, uploads the sample files, and deletes the account at the end.
  *
  *   npm run verify:map
@@ -10,7 +10,7 @@
  * Needs the API and the worker running: uploads are parsed by a job.
  */
 import { spawn } from 'node:child_process';
-import { after, before, describe, it } from 'node:test';
+import { after, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { signUpAndIn } from './signUp.mjs';
@@ -428,5 +428,214 @@ describe('map flows', () => {
     await info.waitFor();
     await page.locator('.maplibregl-canvas').click({ position: { x: 100, y: 650 } });
     await info.waitFor({ state: 'detached', timeout: 10_000 });
+  });
+
+  it('12. the bell has one notification per pick, pops it up, and keeps a failure marked until it is read', async () => {
+    const gpx = (lat) => Buffer.from(`<gpx><trk><trkseg>${[0, 1, 2].map((i) => `<trkpt lat="${lat + i / 1000}" lon="-81.7"><time>2026-10-0${i + 1}T10:00:00Z</time></trkpt>`).join('')}</trkseg></trk></gpx>`);
+    const file = (name, buffer) => ({ name, mimeType: 'application/gpx+xml', buffer });
+    await page.goto(`${BASE}/help`);
+    const bell = page.locator('[data-bell-menu]');
+    const toast = page.locator('.toast');
+    const choose = (files) => page.locator('.upload-menu__input').setInputFiles(files);
+    // The bell's first read, which no pop-up may come from.
+    await page.waitForFunction(() => sessionStorage.getItem('hmt.notificationsSince') !== null);
+    assert.equal(await toast.count(), 0);
+    // What the uploads of flow 1 left: read, so the counts below are this flow's.
+    await call('POST', '/notifications/read', {});
+
+    const lone = gpx(41.2);
+    await choose([file('lone.gpx', lone)]);
+    await toast.filter({ hasText: 'lone.gpx added' }).waitFor({ timeout: 30_000 });
+    assert.equal(await toast.count(), 1);
+    await toast.waitFor({ state: 'detached', timeout: 15_000 });
+
+    await choose([file('new.gpx', gpx(41.3)), file('again.gpx', lone), file('broken.gpx', Buffer.from('<gpx'))]);
+    await toast.filter({ hasText: '1 track added, 1 already uploaded, 1 failed' }).waitFor({ timeout: 30_000 });
+    assert.equal(await page.locator('.upload-menu__note').count(), 0, 'the Upload menu says nothing the bell does');
+    assert.equal(await bell.locator('.bell-menu__count').textContent(), '2');
+
+    // The pop-up opens the list on its files, which is reading it.
+    await toast.locator('.notice__main').click();
+    const rows = bell.locator('.notice');
+    await rows.first().locator('.notice__item--failed').waitFor();
+    assert.match(await rows.first().locator('.notice__item--failed').textContent(), /^broken\.gpx/);
+    assert.ok(await rows.first().locator('.notice__item--duplicate a').getAttribute('href'));
+    await bell.locator('.bell-menu__count').waitFor({ state: 'hidden' });
+    assert.equal(await bell.locator('.notice--unread').count(), 1, 'opening the list leaves the other one unread');
+
+    // A failure closed unread keeps the bell marked, on the next page too, where nothing pops up again.
+    await page.keyboard.press('Escape');
+    await choose([file('bad.gpx', Buffer.from('<gpx'))]);
+    await toast.filter({ hasText: "bad.gpx couldn't be added" }).waitFor({ timeout: 30_000 });
+    await toast.locator('.toast__close').click();
+    await bell.locator('summary').click();
+    await bell.locator('.bell-menu__alert').waitFor();
+    await page.goto(`${BASE}/about`);
+    await bell.locator('.bell-menu__alert').waitFor();
+    assert.equal(await toast.count(), 0);
+    await bell.locator('summary').click();
+    await bell.locator('.bell-menu__read-all').click();
+    await bell.locator('.bell-menu__alert').waitFor({ state: 'hidden' });
+    assert.equal(await bell.locator('.notice--unread').count(), 0);
+
+    await bell.locator('.notice', { hasText: 'lone.gpx' }).locator('a.notice__main').click();
+    await page.waitForFunction(() => Boolean(window.__holdmytrack), undefined, { timeout: 60_000 });
+    assert.equal(new URL(page.url()).pathname, '/');
+  });
+
+  it('13. a pick whose last file is turned away is announced at once, and a slow one says it is still sending', async () => {
+    await page.clock.install();
+    await page.goto(`${BASE}/help`);
+    await page.waitForFunction(() => sessionStorage.getItem('hmt.notificationsSince') !== null);
+    const told = [];
+    page.on('request', (r) => {
+      if (r.url().endsWith('/v2/uploads/batch')) told.push(r.postDataJSON().done);
+    });
+    let uploads = 0;
+    let turnAway;
+    const held = new Promise((resolve) => { turnAway = resolve; });
+    await page.route('**/v2/tracks/upload', async (route) => {
+      uploads += 1;
+      if (uploads === 1) return route.continue();
+      await held;
+      return route.fulfill({ status: 429, json: { error: 'rate_limited', message: 'Too many files this hour.' } });
+    });
+    const track = '<gpx><trk><trkseg><trkpt lat="41.5" lon="-81.7"><time>2026-10-01T10:00:00Z</time></trkpt><trkpt lat="41.501" lon="-81.7"><time>2026-10-01T10:05:00Z</time></trkpt></trkseg></trk></gpx>';
+    await page.locator('.upload-menu__input').setInputFiles(['first.gpx', 'second.gpx'].map((name) => ({ name, mimeType: 'application/gpx+xml', buffer: Buffer.from(track) })));
+    while (uploads < 2) await page.waitForTimeout(100);
+    const stillSending = page.waitForRequest('**/v2/uploads/batch', { timeout: 5000 });
+    await page.clock.runFor(61_000);
+    await stillSending;
+    assert.deepEqual(told, [false], 'still sending');
+    assert.equal(await page.locator('.toast').count(), 0);
+    turnAway();
+    await page.locator('.upload-menu__note', { hasText: 'Too many files this hour.' }).waitFor();
+    // Sooner than the bell's idle poll, 20 seconds apart.
+    await page.locator('.toast', { hasText: 'first.gpx added' }).waitFor({ timeout: 5000 });
+    assert.deepEqual(told, [false, true]);
+    await page.unroute('**/v2/tracks/upload');
+  });
+
+  describe('the bell over a list of its own', () => {
+    let all; // newest first
+    let from; // the first one the server has yet
+    let holdMore; // what a Show more waits for
+    let signedOut = false;
+    const bell = () => page.locator('[data-bell-menu]');
+    const toasts = () => page.locator('.toast');
+    const made = (i, over) => {
+      // Later than any real one the tab remembers from the flows before.
+      const at = new Date(Date.UTC(2040, 0, 1, 0, i)).toISOString();
+      return { id: i, kind: 'import', at, announced_at: at, text: `n${i}`, failed: false, read: true, new: false, items: [], ...over };
+    };
+    const poll = () => page.evaluate(() => window.dispatchEvent(new Event('hmt:notifications-changed')));
+    const texts = () => bell().locator('.notice__text').allTextContents();
+
+    before(async () => {
+      await page.route('**/v2/notifications**', async (route) => {
+        if (route.request().method() !== 'GET') return route.fulfill({ status: 500 });
+        if (signedOut) return route.fulfill({ status: 401, json: { error: 'unauthenticated', message: '' } });
+        const cursor = new URL(route.request().url()).searchParams.get('before');
+        if (cursor) await holdMore;
+        const start = cursor ? all.findIndex((n) => String(n.id) === cursor) + 1 : from;
+        const rows = all.slice(start, start + 20);
+        const left = all.slice(from).filter((n) => !n.read);
+        const next = start + 20 < all.length ? { next: String(rows.at(-1).id) } : {};
+        return route.fulfill({
+          json: { unseen: 0, unread: left.length, unread_failure: left.some((n) => n.failed), latest: all[from]?.announced_at, notifications: rows, ...next },
+        });
+      });
+    });
+    beforeEach(async () => {
+      holdMore = undefined;
+      from = 1;
+      all = Array.from({ length: 31 }, (_, i) => made(31 - i));
+      await page.goto(`${BASE}/help`);
+      await page.waitForFunction(() => document.querySelectorAll('.notice').length === 20);
+    });
+    after(() => page.unroute('**/v2/notifications**'));
+
+    it('14. a new notification pushes no row out, after Show more or during it', async () => {
+      await bell().locator('summary').click();
+      let answer;
+      holdMore = new Promise((resolve) => { answer = resolve; });
+      await bell().locator('.bell-menu__more').click();
+      from = 0;
+      await poll();
+      await bell().locator('.notice__text', { hasText: /^n31$/ }).waitFor();
+      answer();
+      await page.waitForFunction(() => document.querySelectorAll('.notice').length === 31);
+      assert.deepEqual(await texts(), all.map((n) => n.text));
+      all.unshift(made(32));
+      await poll();
+      await page.waitForFunction(() => document.querySelectorAll('.notice').length === 32);
+      assert.deepEqual(await texts(), all.map((n) => n.text));
+    });
+
+    it('15. Mark all as read is offered for an unread one further down than the rows shown', async () => {
+      Object.assign(all.at(-1), { read: false, failed: true });
+      await poll();
+      await bell().locator('.bell-menu__alert').waitFor();
+      await bell().locator('summary').click();
+      assert.equal(await bell().locator('.notice--unread').count(), 0);
+      await bell().locator('.bell-menu__read-all').waitFor();
+    });
+
+    it("16. successes don't push a failure's pop-up out, and one another page showed doesn't come back", async () => {
+      from = 0;
+      for (const [i, failed] of [[40, true], [41, false], [42, false], [43, false]]) {
+        all.unshift(made(i, { failed, new: true, read: false }));
+        await poll();
+        await toasts().filter({ hasText: `n${i}` }).waitFor();
+      }
+      assert.deepEqual(await toasts().locator('.notice__main').allTextContents(), ['n40', 'n42', 'n43']);
+      all.unshift(made(44, { new: true, read: false }));
+      // As the page Back left would have: this one still remembers n43.
+      await page.evaluate((at) => sessionStorage.setItem('hmt.notificationsSince', at), all[0].announced_at);
+      await poll();
+      await bell().locator('.notice__text', { hasText: /^n44$/ }).waitFor({ state: 'attached' });
+      assert.equal(await toasts().filter({ hasText: 'n44' }).count(), 0);
+    });
+
+    it('17. Mark as read works after a poll that changed nothing, and again after the server failed it', async () => {
+      from = 0;
+      Object.assign(all[0], { read: false });
+      await poll();
+      const unread = bell().locator('.notice--unread');
+      await bell().locator('summary').click();
+      await unread.waitFor();
+      for (let i = 0; i < 2; i += 1) {
+        const same = page.waitForResponse('**/v2/notifications');
+        await poll();
+        await same;
+        await page.waitForTimeout(200);
+        // The mock refuses every write, so only the page itself can have marked it.
+        await bell().locator('.notice__read').click();
+        assert.equal(await unread.count(), 0, `click ${i + 1}`);
+        await poll();
+        await unread.waitFor();
+      }
+    });
+
+    it('18. what finished while signed out only counts after signing in again in the same tab', async () => {
+      const kept = () => page.evaluate(() => sessionStorage.getItem('hmt.notificationsSince'));
+      assert.notEqual(await kept(), null);
+      signedOut = true;
+      await poll();
+      await page.waitForFunction(() => sessionStorage.getItem('hmt.notificationsSince') === null);
+      signedOut = false;
+      all.unshift(made(59, { new: true, read: false }));
+      from = 0;
+      await poll();
+      await bell().locator('.notice__text', { hasText: /^n59$/ }).waitFor({ state: 'attached' });
+      assert.equal(await toasts().count(), 0);
+      // A signed-out page forgets it too.
+      const visitor = await browser.newContext();
+      const signedOutPage = await visitor.newPage();
+      await signedOutPage.addInitScript(() => sessionStorage.setItem('hmt.notificationsSince', '2026-01-01T00:00:00Z'));
+      await signedOutPage.goto(`${BASE}/help`);
+      assert.equal(await signedOutPage.evaluate(() => sessionStorage.getItem('hmt.notificationsSince')), null);
+      await visitor.close();
+    });
   });
 });

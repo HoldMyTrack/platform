@@ -129,10 +129,18 @@ paths:
     $ref: "paths/trips.yaml#/trip-sends_id_accept"
   /trip-sends/{id}:
     $ref: "paths/trips.yaml#/trip-sends_id"
+  /notifications:
+    $ref: "paths/notifications.yaml#/notifications"
+  /notifications/seen:
+    $ref: "paths/notifications.yaml#/notifications_seen"
+  /notifications/read:
+    $ref: "paths/notifications.yaml#/notifications_read"
   /uploads/active:
     $ref: "paths/uploads.yaml#/uploads_active"
   /uploads/seen:
     $ref: "paths/uploads.yaml#/uploads_seen"
+  /uploads/batch:
+    $ref: "paths/uploads.yaml#/uploads_batch"
   /uploads/{external_id}:
     $ref: "paths/uploads.yaml#/uploads_external_id"
   /coverage/status:

@@ -95,6 +95,15 @@ tracks_upload:
                 type: string
                 format: binary
                 description: A .gpx, .tcx or .fit file; the extension decides.
+              batch:
+                type: string
+                pattern: "^[A-Za-z0-9_-]{1,64}$"
+                description: The client's own id for files picked together, which share one notification. A file without one has its own.
+              remaining:
+                type: integer
+                minimum: 0
+                maximum: 100
+                description: How many files of the batch are still to come after this one; only with batch.
     responses:
       "200":
         description: This exact file was imported already
@@ -115,11 +124,17 @@ tracks_upload:
       "422":
         description: >-
           The file can't become a track; error says why: unreadable_file, no_track, no_timestamps,
-          too_few_points, too_many_points, too_large, implausible or track_type_too_long.
+          too_few_points, too_many_points, too_large, implausible or track_type_too_long. The only
+          refusal also recorded in the file's notification.
         content:
           application/json:
             schema: { $ref: "../components/schemas.yaml#/Error" }
       "429": { $ref: "../components/responses.yaml#/Error" }
+      "500":
+        description: Among other faults, a duplicate or a refusal that couldn't be recorded in its notification; send the file again.
+        content:
+          application/json:
+            schema: { $ref: "../components/schemas.yaml#/Error" }
       "503": { $ref: "../components/responses.yaml#/DailyCapacity" }
 tracks_area:
   get:

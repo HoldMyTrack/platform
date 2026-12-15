@@ -74,7 +74,7 @@ Private locations (FR-7.1). `salt` seeds each clipped end's stretch (§4.1); onl
 
 ### 3.8 `jobs`
 
-The queue (§4.1); there is no broker. A running job stays `pending`, with `locked_at` marking it taken. Finished rows stay for 30 days (§4.0), so partial indexes keep the claim and per-account reads cheap. `raw` holds an ingest's payload until the worker stores it. `error_code` is a failed ingest's reason, translated when read (§4.21); `last_error` is an English diagnostic; `seen_at` is when the Upload menu's note of a failed ingest was dismissed. `attempts` counts claims, `retries` the reruns scheduled after a failure and `releases` the claims a shutdown handed back; the rest of `attempts` is the runs a worker died in.
+The queue (§4.1); there is no broker. A running job stays `pending`, with `locked_at` marking it taken. Finished rows stay for 30 days (§4.0), so partial indexes keep the claim and per-account reads cheap. `raw` holds an ingest's payload until the worker stores it. `error_code` is a failed ingest's reason, translated when read (§4.21); `last_error` is an English diagnostic; `seen_at` is when a failed ingest was dismissed in an app or its notification read; `notification_id` is the notification an ingest belongs to (§3.33). `attempts` counts claims, `retries` the reruns scheduled after a failure and `releases` the claims a shutdown handed back; the rest of `attempts` is the runs a worker died in.
 
 ### 3.9 `sessions`
 
@@ -168,6 +168,10 @@ One row: whether Satellite's imagery is offered to everyone, why not, and the us
 
 The County and City levels' outlines in the same two forms, pieces in `admin_county_parts` and `admin_city_parts`, matched into `track_county` and `track_city`. The `*_total` columns here and on the regions and countries count each level's own places below a place, for its tooltip; a country's `region_word` and `county_word` are what most of its regions and counties are. Each row is a place on its level, or the place above standing in for land the level's own leave uncovered (`kind`, §4.2.4). `region_id` and a city's `county_id` are the places it lies in; a stand-in's `county_id` is the County-level row it stands in for.
 
+### 3.33 `notifications`
+
+What finished for an account (§4.36), deleted 30 days after it was made. `batch` is the client's id for files picked together and `remaining` how many are still to come. `outcomes` holds the files that never became a job, duplicates and refusals; the rest of an import's outcome is read from its jobs. `ended_at` is when its last file ended, `announced_at` when a read first listed it, `failures` how many it had then, and `settled_at` when nothing in it can change any more. `users.notifications_seen_at` is when the list was last opened.
+
 ## 4. Core Technical Workflows
 
 ### 4.0 The three ingest paths
@@ -192,7 +196,7 @@ flowchart LR
 
 **All three are idempotent on `(user_id, source, external_id)`**, under concurrent duplicates too. The check at receive time is a fast path; the guarantee is `idx_tracks_dedupe` plus the persist step's `ON CONFLICT DO NOTHING` (§4.1 step 6).
 
-**Imports are rows of the `jobs` table** (`kind = 'ingest'`): every file and synced track is a job carrying its file name, source, state and error, so the Upload menu reads imports with no uploads table (`imports.go`). A failed one stays listed until its `jobs.seen_at` is set by a dismissal. A daily sweep deletes finished jobs 30 days after they finish (`worker/job_history.go`). `GET /v2/uploads/{external_id}` answers only from the caller's own jobs: an upload's id is its file's hash, which would otherwise tell anyone holding a file whether someone uploaded it. Clients refresh the map when an import finishes, not when its request returns, since the request only enqueued it.
+**Imports are rows of the `jobs` table** (`kind = 'ingest'`): every file and synced track is a job carrying its file name, source, state and error, so the Upload menu and the bell (§4.36) read imports with no uploads table (`imports.go`). The apps list a failed one until its `jobs.seen_at` is set. A daily sweep deletes finished jobs 30 days after they finish (`worker/job_history.go`). `GET /v2/uploads/{external_id}` answers only from the caller's own jobs: an upload's id is its file's hash, which would otherwise tell anyone holding a file whether someone uploaded it. Clients refresh the map when an import finishes, not when its request returns, since the request only enqueued it.
 
 #### 4.0.3 `POST /v2/sync/tracks`
 
@@ -459,9 +463,11 @@ sequenceDiagram
 sequenceDiagram
     participant M as Map app (React)
     participant U as Upload menu (upload.js)
+    participant B as Bell (notifications.js)
     M->>U: hmt:upload-files (a drop on the map, or the first-run panel's picker)
     U->>U: data-in-flight = imports in flight
     U-->>M: hmt:imports-in-flight (count, for the first-run panel)
+    U-->>B: hmt:imports-in-flight, hmt:notifications-changed (read again)
     U-->>M: hmt:imports-changed (an import finished)
     M->>M: reload the list and the days
 ```
@@ -623,6 +629,32 @@ Traps:
 ### 4.35 GPX download (FR-17.2)
 
 `GET /v2/tracks/gpx` writes each track from `DisplayedPoints` with the data download's `WriteGPX` and file names, so the two can't differ. **Every check needing no parse runs before any original is read**: ownership, state and size, and only a request passing them counts against the hourly limit. Size is `tracks.raw_points`, the original's point count, since parsing originals is the cost and the simplified `trajectory` undercounts it. Ingest sets it and a split piece copies it. A track kept before it existed is counted as the download parses it, the count stored for every track sharing the original, and the request refused once the total passes the cap; a `count_points` job per account (migration 0064, main lane) counts the rest in the background, skipping an original it can't read. **The file is built in a temporary file and sent with its length**, so an original that no longer reads refuses the whole request instead of cutting a download short, and memory holds one track's points at a time. The server deletes a temporary file a crash left behind when it next starts. It is a GET, so a browser can download it with the session cookie and no script.
+
+### 4.36 Notifications (FR-9.7)
+
+```mermaid
+stateDiagram-v2
+    [*] --> Open: first file of a pick, or a sync request
+    Open --> Settled: last file came and every job ended
+    Open --> Announced: quiet for 3 minutes, something ended
+    Announced --> Announced: a job fails or a file is refused (announced again, unread)
+    Announced --> Settled: every job ended
+    Settled --> Open: another file of the same pick
+```
+
+**Reading the list is what announces** (`announceQuery` in `httpapi/notifications.go`): the jobs already record an import's outcome, so the worker writes nothing for it, and a second copy of the outcome can't disagree with the first. A kind whose outcome no job keeps is inserted already announced and settled, in the transaction that ends its work.
+
+**Files come one request each**, so the server can't tell a finished pick from a slow one. Each request says how many are still to come; a closed tab never sends them, hence the quiet time, which also counts from the last job to end so a long queue isn't announced piecemeal. Between files the page speaks through `POST /v2/uploads/batch`: every minute that it is still sending, and that it is done when the last file was turned away unrecorded.
+
+**A notification is locked before its jobs, several in id order, and before anything is decided** (`announce`, `markRead`, `dismissFailure`), so two windows announce once, a file can't join a notification being settled, a dismissal doesn't miss an announcement under way, and none of them deadlock. Later failures are told by their count, never by `finished_at`, which is when the job's transaction began and can precede an announcement that didn't see it.
+
+**An ingest job with no notification would fail unseen**, so `serve` gives each one its own as it starts (`AdoptImports`): during a deploy the previous release takes files until it is replaced.
+
+**The client gets a target's kind and id, never an address**, so each client opens its own screen and one it doesn't know shows as text. Of the upload refusals only a 422 is recorded, so `upload.js` shows a note for every other one and none for that: a new recorded refusal has to leave the notes too, or it is shown twice. An outcome that can't be recorded is answered 500, so the note comes back.
+
+**Marking read says what was on screen** (`through`), and skips a notification with more failures than it was announced with: reading one dismisses its failures everywhere, and the person may have clicked before the last one showed.
+
+`static/notifications.js` keeps the time of the newest notification it has seen in `sessionStorage`, which lasts from page to page but not past the tab or a sign-out: what finishes during a page load still pops up, and what finished while the site was closed doesn't.
 
 ## 5. Engineering Risks & Mitigations
 
