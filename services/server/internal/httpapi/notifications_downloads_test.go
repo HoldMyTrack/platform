@@ -41,7 +41,7 @@ func TestDataDownloadNotifies(t *testing.T) {
 	if got := d.notifications(me, ""); len(got.Notifications) != 1 || got.Unseen != 1 || got.UnreadFailure {
 		t.Fatalf("ready: %+v", got)
 	}
-	if n := newest(); n.Kind != "data_download" || n.Text != "Your data is ready to download until Mar 8 (3 MB)" || n.Target == nil || n.Target.Kind != "data_download" {
+	if n := newest(); n.Kind != "data_download" || n.Text != "Your data is ready to download until Mar 8 (3 MB)" || n.Target == nil || *n.Target != (notificationTarget{Kind: "data_download"}) {
 		t.Errorf("ready: %+v", n)
 	}
 	// The last day is the account's, and UTC's in a zone that isn't known.
@@ -78,8 +78,13 @@ func TestDataDownloadNotifies(t *testing.T) {
 	if got := d.notifications(me, ""); len(got.Notifications) != 2 || got.Unread != 1 || got.UnreadFailure {
 		t.Errorf("ready after a failure: %+v", got)
 	}
-	if n := newest(); n.Failed || n.Text != "Your data is ready to download until Mar 8 (1 MB)" {
-		t.Errorf("ready after a failure: %+v", n)
+	// One file can be fetched from the notification, while it can be at all.
+	if n := newest(); n.Failed || n.Text != "Your data is ready to download until Mar 8 (1 MB)" || *n.Target != (notificationTarget{Kind: "data_download", ID: failed}) {
+		t.Errorf("ready after a failure: %+v, %+v", n, n.Target)
+	}
+	d.exec(`UPDATE exports SET expires_at = NOW() WHERE id = $1`, failed)
+	if n := newest(); n.Target.ID != "" {
+		t.Errorf("expired, it still names %q", n.Target.ID)
 	}
 	if got := d.notifications(other, ""); len(got.Notifications) != 0 {
 		t.Errorf("another account sees %+v", got)

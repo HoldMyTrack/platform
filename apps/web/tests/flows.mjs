@@ -544,7 +544,16 @@ describe('map flows', () => {
     await page.unroute('**/v2/tracks/upload');
   });
 
-  it('a data download says when it is ready, and opens Settings on it, from Settings too', async () => {
+  it('a data download says when it is ready, and downloads, or opens Settings on it when it is several files', async () => {
+    // The server names only one that is a single file, as this account's is.
+    const several = async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      for (const n of body.notifications ?? []) if (n.kind === 'data_download') delete n.target.id;
+      return route.fulfill({ response, json: body });
+    };
+    const list = /\/v2\/notifications(\?|$)/;
+    await page.route(list, several);
     await page.goto(`${BASE}/settings`);
     await page.waitForFunction(() => sessionStorage.getItem('hmt.notificationsSince') !== null);
     const section = page.locator('#download-data');
@@ -592,6 +601,23 @@ describe('map flows', () => {
     page.off('request', note);
     await page.unroute('**/settings', refused);
     assert.deepEqual(methods, ['GET', 'GET']);
+
+    // One file comes by the click itself, and the page stays where it is.
+    await page.unroute(list, several);
+    await page.goto(`${BASE}/help`);
+    await page.locator('.bell-menu__trigger').click();
+    const coming = page.waitForEvent('download');
+    await page.locator('.bell-menu__list a', { hasText: 'Your data is ready to download until' }).click();
+    const download = await coming;
+    assert.match(download.suggestedFilename(), /\.zip$/);
+    assert.equal(await download.failure(), null);
+    assert.equal(page.url(), `${BASE}/help`);
+    // One refused, as when it expired meanwhile, opens Settings, which says what became of it.
+    const gone = (route) => route.fulfill({ status: 404, json: { error: 'not_found', message: 'not found' } });
+    await page.route('**/v2/account/exports/**', gone);
+    await page.locator('.bell-menu__list a', { hasText: 'Your data is ready to download until' }).click();
+    await page.waitForURL(/settings\?at=\d+#download-data$/);
+    await page.unroute('**/v2/account/exports/**', gone);
   });
 
   it('a Trip copy someone sends opens the inbox, and answering it there marks it read', async () => {

@@ -4452,7 +4452,7 @@ export interface components {
         target: {
             /** @description track, library (by date added), private_locations (the Privacy tab), data_download (its place in Settings), trips (the Trips tab, with its inbox), or page (a page of the site). A client that doesn't know one shows the text alone. */
             kind: string;
-            /** @description The track's; for page, its path on the site, such as /privacy. */
+            /** @description The track's; for page, its path on the site, such as /privacy; for data_download, the export's while it can be downloaded as one file, its part 1. */
             id?: string;
             /**
              * Format: date
