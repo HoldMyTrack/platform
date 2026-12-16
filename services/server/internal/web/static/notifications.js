@@ -117,6 +117,7 @@
     // The time makes it a page load from Settings too, asked for again at each click: to the
     // address it is at, a browser would only scroll, to what the page said before.
     if (target.kind === 'data_download') return '/settings?at=' + Date.now() + '#download-data';
+    if (target.kind === 'trips') return '/?tab=trips';
     if (target.kind === 'private_locations') return '/?private-locations';
     if (target.kind === 'library') return '/library?sort=added_desc';
     if (target.kind === 'track') return '/?track=' + encodeURIComponent(target.id) + (target.day ? '&day=' + encodeURIComponent(target.day) : '');

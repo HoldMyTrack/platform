@@ -62,6 +62,8 @@ export function useTripInbox(enabled: boolean, onArrived: () => void): TripInbox
       await answerTripSend(id, accept);
     } finally {
       setNonce((n) => n + 1);
+      // The server has marked the copy's notification read.
+      window.dispatchEvent(new Event('hmt:notifications-changed'));
     }
   }, []);
   return useMemo(() => ({ ...inbox, answer }), [inbox, answer]);

@@ -64,7 +64,7 @@ notification:
   additionalProperties: false
   properties:
     id: { type: integer, description: "What POST /notifications/read takes." }
-    kind: { type: string, description: "import: files picked together, or a phone sync. route_edit: a route edit or split. private_location: a Private location saved, moved or deleted. data_download: a data download ready or failed. More will come." }
+    kind: { type: string, description: "import: files picked together, or a phone sync. route_edit: a route edit or split. private_location: a Private location saved, moved or deleted. data_download: a data download ready or failed. trip_copy: a copy of a Trip sent to the account. More will come." }
     at: { type: string, format: date-time, description: "When it, or its last file, ended; what the list is ordered by." }
     announced_at: { type: string, format: date-time, description: "When it was first listed, or listed again for a later failure. What came since the last read is later than that read's newest." }
     text: { type: string, description: "In the request's language." }
@@ -90,6 +90,6 @@ target:
   required: [kind]
   additionalProperties: false
   properties:
-    kind: { type: string, description: "track, library (by date added), private_locations (the Privacy tab), or data_download (its place in Settings). A client that doesn't know one shows the text alone." }
+    kind: { type: string, description: "track, library (by date added), private_locations (the Privacy tab), data_download (its place in Settings), or trips (the Trips tab, with its inbox). A client that doesn't know one shows the text alone." }
     id: { type: string, description: "The track's." }
     day: { type: string, format: date, description: "The track's local day." }

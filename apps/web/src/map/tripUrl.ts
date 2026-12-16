@@ -7,17 +7,25 @@ export function tripParam(search: string): string | null {
   return new URLSearchParams(search).get('trip') || null;
 }
 
-/** `?tab=trips` opens the Trips tab with no Trip picked; the copy-arrived email links here (FR-13.7). */
-export function tripsTabParam(search: string): boolean {
-  return new URLSearchParams(search).get('tab') === 'trips';
+/** The tab a link to the map named, `?tab=trips` or `?private-locations`, taken from the URL on
+ *  arrival (App.tsx). */
+export interface ArrivalTab {
+  trips: boolean;
+  private: boolean;
 }
 
-/** The panel's tab on mount: Tracks for an arriving track, Trips for `?trip=` or
- *  `?tab=trips`, Privacy for `/?private-locations` (FR-7.1). */
-export function initialPanelTab(search: string, arrivingOnTrack: boolean, privateLocationsOpen: boolean): PanelTab {
+/** The panel's tab on mount: Tracks for an arriving track, Trips for `?trip=` or a link to it,
+ *  Privacy for a link to it (FR-7.1). */
+export function initialPanelTab(search: string, arrivingOnTrack: boolean, linked: ArrivalTab): PanelTab {
   if (arrivingOnTrack) return 'tracks';
-  if (tripParam(search) !== null || tripsTabParam(search)) return 'trips';
-  return privateLocationsOpen ? 'private' : 'tracks';
+  if (tripParam(search) !== null || linked.trips) return 'trips';
+  return linked.private ? 'private' : 'tracks';
+}
+
+/** Whether a phone's panel opens with it: a link to a tab is to what it lists, a waiting Trip copy
+ *  or the Private locations, while one to a track or a Trip is to its route on the map. */
+export function initialSheetOpen(search: string, arrivingOnTrack: boolean, linked: ArrivalTab): boolean {
+  return !arrivingOnTrack && tripParam(search) === null && (linked.trips || linked.private);
 }
 
 /** The URL with `?trip=` set, or removed for null; the hash and other parameters kept. */

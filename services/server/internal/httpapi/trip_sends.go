@@ -28,8 +28,9 @@ type tripSendRequest struct {
 // handleSendTrip serves `POST /v2/trips/{id}/send` with `{email}`. The answer is `204`
 // whether or not the address belongs to an account that can receive it — anything else would
 // tell the sender who has an account. Only a verified real account other than the sender's
-// own gets the copy, and an email saying so (sendTripCopyEmail); a repeat send while the last
-// one still waits refreshes it rather than adding another, and emails again.
+// own gets the copy, a notification of it (sendTripSQL) and an email saying so
+// (sendTripCopyEmail); a repeat send while the last one still waits refreshes it rather than adding
+// another, and notifies and emails again.
 func (s *Server) handleSendTrip(w http.ResponseWriter, r *http.Request) {
 	tripID, ok := tripIDFromPath(w, r)
 	if !ok {
@@ -62,13 +63,7 @@ func (s *Server) handleSendTrip(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var lang string
-	err = s.pool.QueryRow(ctx, `
-		INSERT INTO trip_sends (trip_id, recipient_id)
-		SELECT $1, id FROM users
-		WHERE email = $2 AND id <> $3 AND id <> $4 AND email_verified AND deleted_at IS NULL
-		ON CONFLICT (trip_id, recipient_id) DO UPDATE SET sent_at = NOW()
-		RETURNING (SELECT COALESCE(locale, '') FROM users WHERE id = recipient_id)
-	`, tripID, email, userID, DemoCustomerUserID).Scan(&lang)
+	err = s.pool.QueryRow(ctx, sendTripSQL, tripID, email, userID, DemoCustomerUserID).Scan(&lang)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		s.log.Error("trip send failed", "err", err)
 		writeAPIError(w, "internal error", http.StatusInternalServerError)
@@ -235,7 +230,7 @@ func (s *Server) handleAcceptTripSend(w http.ResponseWriter, r *http.Request) {
 	if s.refuseOverLimit(w, r, userIDFromContext(r.Context()), 0) {
 		return
 	}
-	s.answerTripSend(w, r, func(ctx context.Context, tx pgx.Tx, userID, tripID string) error {
+	s.answerTripSend(w, r, tripCopyAccepted, func(ctx context.Context, tx pgx.Tx, userID, tripID string) error {
 		return tripcopy.Enqueue(ctx, tx, tripcopy.Job{TripID: tripID, RecipientID: userID}, 0)
 	}, http.StatusAccepted)
 }
@@ -243,10 +238,12 @@ func (s *Server) handleAcceptTripSend(w http.ResponseWriter, r *http.Request) {
 // handleDeclineTripSend serves `DELETE /v2/trip-sends/{id}`: the copy leaves the inbox and
 // nothing is copied.
 func (s *Server) handleDeclineTripSend(w http.ResponseWriter, r *http.Request) {
-	s.answerTripSend(w, r, nil, http.StatusNoContent)
+	s.answerTripSend(w, r, tripCopyDeclined, nil, http.StatusNoContent)
 }
 
-func (s *Server) answerTripSend(w http.ResponseWriter, r *http.Request,
+// answerTripSend takes the copy out of the inbox with the answer given, and runs then, if any, in
+// the same transaction.
+func (s *Server) answerTripSend(w http.ResponseWriter, r *http.Request, answer string,
 	then func(ctx context.Context, tx pgx.Tx, userID, tripID string) error, status int) {
 	sendID := r.PathValue("id")
 	if !uuidPattern.MatchString(sendID) {
@@ -257,7 +254,10 @@ func (s *Server) answerTripSend(w http.ResponseWriter, r *http.Request,
 	userID := userIDFromContext(ctx)
 	err := s.inTx(ctx, func(tx pgx.Tx) error {
 		tripID, err := takeTripSend(ctx, tx, userID, sendID)
-		if err != nil || then == nil {
+		if err != nil {
+			return err
+		}
+		if err := answerTripNotification(ctx, tx, userID, sendID, answer); err != nil || then == nil {
 			return err
 		}
 		return then(ctx, tx, userID, tripID)
