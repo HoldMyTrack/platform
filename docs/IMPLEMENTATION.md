@@ -170,7 +170,7 @@ The County and City levels' outlines in the same two forms, pieces in `admin_cou
 
 ### 3.33 `notifications`
 
-What finished for an account (§4.36), deleted 30 days after it was made. `batch` is the client's id for files picked together and `remaining` how many are still to come. `outcomes` holds the files that never became a job, duplicates and refusals; the rest of an import's outcome is read from its jobs. `ended_at` is when its last file ended, `announced_at` when a read first listed it, `failures` how many it had then, and `settled_at` when nothing in it can change any more. `users.notifications_seen_at` is when the list was last opened.
+What finished for an account (§4.36), deleted 30 days after it was made. `batch` is the client's id for files picked together and `remaining` how many are still to come. `outcomes` holds an import's files that never became a job, duplicates and refusals, the rest of its outcome being read from its jobs; or how a route edit ended (`ingest.EditOutcome`). `listed` is false for one that only pops up. `ended_at` is when its last file ended, `announced_at` when a read first listed it, `failures` how many it had then, and `settled_at` when nothing in it can change any more. `users.notifications_seen_at` is when the list was last opened.
 
 ## 4. Core Technical Workflows
 
@@ -369,14 +369,15 @@ flowchart TD
     R1 --> RE["reprocess from raw: clip,<br/>narrow to piece, apply edit, clip again"]
     RE --> U["UPDATE row, overwrite masks,<br/>rematch regions, old and new tiles dirty"]
     U --> C[clear edit_pending]
-    RE -.->|edit failed| C
+    RE -.->|edit failed| F["clear edit_pending,<br/>old tiles dirty"]
+    F --> R3["render: back as it was"]
     RE -.->|reprivacy failed| Q["stays Pending,<br/>rerun after a delay"]
     C --> R2["render: back with new masks"]
 ```
 
 **The edit is a spec replayed over the raw payload** (`tracks.route_edit`, `ingest.RouteEdit`): add, keep, remove, break, drop and move, every point named by its unix-ms timestamp. Break keeps the knob points and the later one starts a stretch (ADR-0050); an added point takes a time between its neighbours', since a timestamp is its name. The original is untouched, so Reset is a NULL spec. Timestamps rather than indices, since indices into the clipped list shift when a Private location changes and `reprivacy` replays the stored edit over a differently clipped list; so a route without forward-running timestamps can't be edited.
 
-**Reprocessing is ingest's own pipeline ending in an UPDATE** (`reprocessTrack`, shared by the `edit_route` and `reprivacy` jobs): the same load and clip (§4.1 steps 2–3), the edit, and **a second clip**, because chopping away the first point outside a zone would otherwise expose the points behind it. It clears region rows before re-matching, since matching only inserts, and overwrites masks in place so a tile the route still crosses never lacks one. `edit_pending` is set with the enqueue, guarded by `AND NOT edit_pending` so a track can't be edited twice at once, and cleared on any failure, leaving the previous route. Each reprocess is worked out and checked, the tile limit included, before anything is written (`prepareReprocess`), and an edit job prepares every piece of a split before applying any, so a refused edit leaves every piece as it was.
+**Reprocessing is ingest's own pipeline ending in an UPDATE** (`reprocessTrack`, shared by the `edit_route` and `reprivacy` jobs): the same load and clip (§4.1 steps 2–3), the edit, and **a second clip**, because chopping away the first point outside a zone would otherwise expose the points behind it. It clears region rows before re-matching, since matching only inserts, and overwrites masks in place so a tile the route still crosses never lacks one. `edit_pending` is set with the enqueue, guarded by `AND NOT edit_pending` so a track can't be edited twice at once, and cleared on any failure, leaving the previous route (`FailRouteEdit`), a job that panicked or was abandoned included. Each reprocess is worked out and checked, the tile limit included, before anything is written (`prepareReprocess`), and an edit job prepares every piece of a split before applying any, so a refused edit leaves every piece as it was.
 
 **The editor's points** (`GET /v2/tracks/{id}/route-points`) are re-parsed from the raw payload and clipped as the job will clip them, since the raw payload still holds the hidden ends. Each client's editing session folds its ops with the server's predicate, stretches included (`testdata/client-rules/edit-route-*.json`, which the server runs too: `edit_rules_test.go`). Ingest and every reprocess store whether those points' timestamps run forward (`editable_times`), so the list can say so (`route_edit`); NULL, not yet looked at, passes.
 
@@ -643,6 +644,8 @@ stateDiagram-v2
 ```
 
 **Reading the list is what announces** (`announceQuery` in `httpapi/notifications.go`): the jobs already record an import's outcome, so the worker writes nothing for it, and a second copy of the outcome can't disagree with the first. A kind whose outcome no job keeps is inserted already announced and settled, in the transaction that ends its work.
+
+**A route edit's notification is written as Pending clears** (`notifyEdit`), so the map, which sees the badge go, finds it at once. Its batch is the job's id: a run handed back by a shutdown after that only renders, since the track may be Pending for a newer edit. A failure is written in the transaction that marks the job failed (`settleFailedEdit`), since a failed job is never claimed again and nothing else would clear Pending. The track stays Pending while a `reprivacy` job is queued for it, as after an applied edit, because its route isn't clipped for the new location. The worker then renders its Fog in the main lane, since the render lane may be paused for the day (§5.7); a `render_fog` job queued in the transaction keeps the coverage status busy meanwhile and stands in if that render fails. An applied edit is written unlisted and read, and sent as `passing` for 10 minutes, which every count and list query leaves out.
 
 **Files come one request each**, so the server can't tell a finished pick from a slow one. Each request says how many are still to come; a closed tab never sends them, hence the quiet time, which also counts from the last job to end so a long queue isn't announced piecemeal. Between files the page speaks through `POST /v2/uploads/batch`: every minute that it is still sending, and that it is done when the last file was turned away unrecorded.
 

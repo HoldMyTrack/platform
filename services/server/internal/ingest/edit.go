@@ -225,26 +225,24 @@ func (j EditJob) trackIDs() []string {
 
 // ProcessRouteEdit reprocesses one track with a new edit spec: the same parse → clip →
 // metrics → simplify → masks pipeline as Process, ending in an UPDATE of the existing row
-// instead of an INSERT. On any failure the track's edit_pending flag is cleared again and
-// its tiles re-rendered, so a failed edit leaves the track as it was — back in Fog
-// with its old masks — rather than stuck showing Pending.
-func ProcessRouteEdit(ctx context.Context, pool *pgxpool.Pool, store *storage.Store, job EditJob) error {
-	err := processRouteEdit(ctx, pool, store, job)
+// instead of an INSERT. An applied edit is recorded as Pending clears, so a client that sees the
+// badge go finds the notification there. On an error the track is still Pending: the caller gives
+// it back with FailRouteEdit, in the transaction that marks the job failed.
+//
+// A job handed back by a shutdown after its edit was recorded doesn't edit again: the track may
+// be Pending for a newer edit.
+func ProcessRouteEdit(ctx context.Context, pool *pgxpool.Pool, store *storage.Store, jobID int64, job EditJob) error {
+	recorded, err := editRecorded(ctx, pool, jobID, job)
 	if err != nil {
-		if _, uerr := pool.Exec(ctx,
-			`UPDATE tracks SET edit_pending = false WHERE id = ANY($1::uuid[]) AND user_id = $2`,
-			job.trackIDs(), job.UserID,
-		); uerr != nil {
-			return fmt.Errorf("%w (and clearing edit_pending failed: %v)", err, uerr)
-		}
-		if rerr := fog.RenderUser(ctx, pool, store, job.UserID); rerr != nil {
-			return fmt.Errorf("%w (and re-rendering fog failed: %v)", err, rerr)
-		}
+		return fmt.Errorf("edit: %w", err)
 	}
-	return err
-}
-
-func processRouteEdit(ctx context.Context, pool *pgxpool.Pool, store *storage.Store, job EditJob) error {
+	if recorded {
+		// What the shutdown may have cut off.
+		if err := fog.RenderUser(ctx, pool, store, job.UserID); err != nil {
+			return fmt.Errorf("edit: render fog: %w", err)
+		}
+		return nil
+	}
 	edit := job.Edit
 	if edit == nil {
 		edit = &RouteEdit{} // reset: an explicitly empty spec, not "keep the stored one"
@@ -268,23 +266,16 @@ func processRouteEdit(ctx context.Context, pool *pgxpool.Pool, store *storage.St
 			prepared = append(prepared, r)
 		}
 	}
-	for _, r := range prepared {
+	for i, r := range prepared {
 		if err := r.apply(ctx, pool); err != nil {
+			if i > 0 {
+				err = routeSavedError{err} // an earlier piece's
+			}
 			return fmt.Errorf("edit: %w", err)
 		}
 	}
-	// A Private location change queued while this edit ran reprocesses the track again;
-	// its badge stays on until that lands.
-	if _, err := pool.Exec(ctx, `
-		UPDATE tracks a SET edit_pending = false
-		WHERE a.id = ANY($1::uuid[]) AND a.user_id = $2
-		  AND NOT EXISTS (
-			SELECT 1 FROM jobs j
-			WHERE j.user_id = $2 AND j.kind = 'reprivacy' AND j.state = 'pending'
-			  AND j.payload->'track_ids' ? a.id::text
-		  )
-	`, job.trackIDs(), job.UserID); err != nil {
-		return fmt.Errorf("edit: clear edit_pending: %w", err)
+	if err := finishRouteEdit(ctx, pool, jobID, job); err != nil {
+		return fmt.Errorf("edit: %w", routeSavedError{err})
 	}
 	// Then again once Pending is cleared, which brings it back with its new masks. The badge
 	// clears a moment before these tiles land, so the client refreshes Fog off the
@@ -294,6 +285,22 @@ func processRouteEdit(ctx context.Context, pool *pgxpool.Pool, store *storage.St
 		return fmt.Errorf("edit: render fog: %w", err)
 	}
 	return nil
+}
+
+// finishRouteEdit clears Pending and records that the edit was applied, in one transaction.
+func finishRouteEdit(ctx context.Context, pool *pgxpool.Pool, jobID int64, job EditJob) error {
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck // no-op once committed
+	if err := clearEditPending(ctx, tx, job); err != nil {
+		return err
+	}
+	if err := notifyEdit(ctx, tx, jobID, job, "", false); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }
 
 // DisplayedPoints returns a track's points as its owner sees them: parsed from the raw
@@ -507,11 +514,21 @@ func prepareReprocess(ctx context.Context, pool *pgxpool.Pool, store *storage.St
 }
 
 // apply writes a prepared reprocess: the row and its place matches in one transaction, then
-// the masks, the matches and the dirty tiles.
+// the masks, the matches and the dirty tiles. An error from the row's commit on is a routeSavedError.
 func (r *reprocess) apply(ctx context.Context, pool *pgxpool.Pool) error {
-	trackID, userID, points, pp, m := r.trackID, r.userID, r.points, r.pp, r.pp.m
+	if err := r.applyRow(ctx, pool); err != nil {
+		return err
+	}
+	if err := r.applyCoverage(ctx, pool); err != nil {
+		return routeSavedError{err}
+	}
+	return nil
+}
+
+func (r *reprocess) applyRow(ctx context.Context, pool *pgxpool.Pool) error {
+	trackID, userID, pp, m := r.trackID, r.userID, r.pp, r.pp.m
 	startedAt, editJSON, userEdit, zonePoint := r.startedAt, r.editJSON, r.userEdit, r.zonePoint
-	recStart, recEnd, editable, oldTiles, newTiles := r.recStart, r.recEnd, r.editable, r.oldTiles, r.newTiles
+	recStart, recEnd, editable := r.recStart, r.recEnd, r.editable
 	hiddenBy := r.hiddenBy
 	tx, err := pool.Begin(ctx)
 	if err != nil {
@@ -559,9 +576,13 @@ func (r *reprocess) apply(ctx context.Context, pool *pgxpool.Pool) error {
 		return err
 	}
 	if err := tx.Commit(ctx); err != nil {
-		return err
+		return routeSavedError{err} // Postgres may have committed it all the same
 	}
+	return nil
+}
 
+func (r *reprocess) applyCoverage(ctx context.Context, pool *pgxpool.Pool) error {
+	trackID, userID, points, oldTiles, newTiles := r.trackID, r.userID, r.points, r.oldTiles, r.newTiles
 	// Masks: re-render every tile the new track touches (overwriting in place), then drop
 	// the ones it no longer touches. Overwriting rather than clearing first means a tile the
 	// track still crosses never goes through a moment with no mask for this track.

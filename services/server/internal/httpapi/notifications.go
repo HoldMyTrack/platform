@@ -17,9 +17,12 @@ import (
 )
 
 // The header's bell (docs/SPEC.md FR-9.7, IMPLEMENTATION.md §4.36): what finished for the account.
-// Its one kind is "import", one pick of files or one phone sync. An import's jobs hold its
-// outcome, so nothing here is written as a job finishes: a read announces what has finished
-// since the last one (announceQuery).
+// An "import" is one pick of files or one phone sync. Its jobs hold its outcome, so nothing is
+// written as they finish: a read announces what has finished since the last one (announceQuery).
+// A "route_edit" is written announced by the job that ends it (ingest.EditOutcome).
+
+// kindRouteEdit is a route edit or split, as ingest writes it.
+const kindRouteEdit = "route_edit"
 
 const (
 	// notificationPage is how many notifications one response lists.
@@ -30,6 +33,9 @@ const (
 	// end is announced all the same: a closed tab never sends the rest, and a job can stay in
 	// retries for hours.
 	importQuiet = 3 * time.Minute
+	// passingFor is how long a notification that isn't listed is sent, for the pop-up: longer
+	// than a hidden tab or a slow page goes without reading.
+	passingFor = 10 * time.Minute
 	// maxPickRemaining bounds a pick's `remaining`; the clients send at most 20 files at a time.
 	maxPickRemaining = 100
 )
@@ -286,6 +292,8 @@ type notificationsResponse struct {
 	Notifications []notification `json:"notifications"`
 	// Next is the `before` of the next page, absent on the last.
 	Next string `json:"next,omitempty"`
+	// Passing is what only pops up, newest first: neither listed nor counted.
+	Passing []notification `json:"passing"`
 }
 
 const notificationCountsQuery = `
@@ -293,13 +301,21 @@ SELECT count(*) FILTER (WHERE n.read_at IS NULL AND n.announced_at > COALESCE(u.
        count(*) FILTER (WHERE n.read_at IS NULL),
        COALESCE(bool_or(n.failures > 0 AND n.read_at IS NULL), false), max(n.announced_at)
 FROM notifications n JOIN users u ON u.id = n.user_id
-WHERE n.user_id = $1 AND n.announced_at IS NOT NULL AND n.created_at > NOW() - make_interval(days => $2)`
+WHERE n.user_id = $1 AND n.listed AND n.announced_at IS NOT NULL AND n.created_at > NOW() - make_interval(days => $2)`
 
-const notificationListQuery = `
+const notificationColumns = `
 SELECT n.id, n.kind, n.ended_at, n.announced_at, n.failures > 0, n.read_at IS NOT NULL,
        n.read_at IS NULL AND n.announced_at > COALESCE(u.notifications_seen_at, '-infinity'), n.outcomes
 FROM notifications n JOIN users u ON u.id = n.user_id
-WHERE n.user_id = $1 AND n.announced_at IS NOT NULL AND n.created_at > NOW() - make_interval(days => $2)
+`
+
+const notificationPassingQuery = notificationColumns + `
+WHERE n.user_id = $1 AND NOT n.listed AND n.announced_at > NOW() - make_interval(secs => $2)
+ORDER BY n.ended_at DESC, n.id DESC
+LIMIT $3`
+
+const notificationListQuery = notificationColumns + `
+WHERE n.user_id = $1 AND n.listed AND n.announced_at IS NOT NULL AND n.created_at > NOW() - make_interval(days => $2)
   AND ($3::timestamptz IS NULL OR (n.ended_at, n.id) < ($3, $4::bigint))
 ORDER BY n.ended_at DESC, n.id DESC
 LIMIT $5`
@@ -346,186 +362,102 @@ func cursorAfter(n notification) string {
 }
 
 func (s *Server) listNotifications(ctx context.Context, l *i18n.Localizer, userID string, before *time.Time, beforeID int64) (notificationsResponse, error) {
-	resp := notificationsResponse{Notifications: []notification{}}
+	resp := notificationsResponse{Notifications: []notification{}, Passing: []notification{}}
 	if err := s.announce(ctx, userID); err != nil {
 		return resp, fmt.Errorf("announce: %w", err)
 	}
 	if err := s.pool.QueryRow(ctx, notificationCountsQuery, userID, notificationDays).Scan(&resp.Unseen, &resp.Unread, &resp.UnreadFailure, &resp.Latest); err != nil {
 		return resp, fmt.Errorf("count: %w", err)
 	}
+	outcomes := map[int64]json.RawMessage{}
+	var err error
 	// One more than a page, to know whether there is another.
-	rows, err := s.pool.Query(ctx, notificationListQuery, userID, notificationDays, before, beforeID, notificationPage+1)
-	if err != nil {
-		return resp, fmt.Errorf("list: %w", err)
-	}
-	defer rows.Close()
-	files := map[int64][]importFile{}
-	for rows.Next() {
-		n := notification{Items: []notificationItem{}}
-		var outcomes []importOutcome
-		if err := rows.Scan(&n.ID, &n.Kind, &n.At, &n.AnnouncedAt, &n.Failed, &n.Read, &n.New, &outcomes); err != nil {
-			return resp, fmt.Errorf("list: %w", err)
-		}
-		resp.Notifications = append(resp.Notifications, n)
-		for _, o := range outcomes {
-			files[n.ID] = append(files[n.ID], o.file())
-		}
-	}
-	if err := rows.Err(); err != nil {
+	if resp.Notifications, err = s.readNotifications(ctx, outcomes, notificationListQuery, userID, notificationDays, before, beforeID, notificationPage+1); err != nil {
 		return resp, fmt.Errorf("list: %w", err)
 	}
 	if len(resp.Notifications) > notificationPage {
 		resp.Notifications = resp.Notifications[:notificationPage]
 		resp.Next = cursorAfter(resp.Notifications[notificationPage-1])
 	}
-	if err := s.readImportFiles(ctx, userID, resp.Notifications, files); err != nil {
-		return resp, err
+	if before == nil {
+		if resp.Passing, err = s.readNotifications(ctx, outcomes, notificationPassingQuery, userID, passingFor.Seconds(), notificationPage); err != nil {
+			return resp, fmt.Errorf("passing: %w", err)
+		}
 	}
-	for i := range resp.Notifications {
-		describeImport(l, &resp.Notifications[i], files[resp.Notifications[i].ID])
+	for _, listed := range [][]notification{resp.Notifications, resp.Passing} {
+		if err := s.describe(ctx, l, userID, listed, outcomes); err != nil {
+			return resp, err
+		}
 	}
 	return resp, nil
 }
 
-// importFile is one file or synced track of an import and how it ended.
-type importFile struct {
-	Source, Title, ExternalID string
-	// State is "added", "duplicate", "failed" or "pending".
-	State string
-	Code  string
-	// Track and Day are its track and that track's local day, empty when it has none.
-	Track, Day string
-}
-
-func (o importOutcome) file() importFile {
-	f := importFile{Source: "upload", Title: o.Title, ExternalID: o.ExternalID, State: "duplicate", Code: o.Code}
-	if o.Code != "" {
-		f.State = "failed"
-	}
-	return f
-}
-
-// readImportFiles adds the jobs of the notifications listed to files, and every file's track.
-func (s *Server) readImportFiles(ctx context.Context, userID string, listed []notification, files map[int64][]importFile) error {
-	ids := make([]int64, len(listed))
-	for i, n := range listed {
-		ids[i] = n.ID
-	}
-	rows, err := s.pool.Query(ctx, `
-		SELECT notification_id, payload->>'source', COALESCE(payload->>'source_detail', ''),
-		       COALESCE(payload->>'external_id', ''), state, COALESCE(error_code, '')
-		FROM jobs WHERE notification_id = ANY($1) ORDER BY id`, ids)
+// readNotifications runs a query over notificationColumns, putting each row's outcomes in
+// outcomes by its id.
+func (s *Server) readNotifications(ctx context.Context, outcomes map[int64]json.RawMessage, query string, args ...any) ([]notification, error) {
+	list := []notification{}
+	rows, err := s.pool.Query(ctx, query, args...)
 	if err != nil {
-		return fmt.Errorf("import jobs: %w", err)
+		return list, err
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var id int64
-		var f importFile
-		if err := rows.Scan(&id, &f.Source, &f.Title, &f.ExternalID, &f.State, &f.Code); err != nil {
-			return fmt.Errorf("import jobs: %w", err)
+		n := notification{Items: []notificationItem{}}
+		var o []byte
+		if err := rows.Scan(&n.ID, &n.Kind, &n.At, &n.AnnouncedAt, &n.Failed, &n.Read, &n.New, &o); err != nil {
+			return list, err
 		}
-		if f.State == "done" {
-			f.State = "added"
-		}
-		files[id] = append(files[id], f)
+		list = append(list, n)
+		outcomes[n.ID] = o
 	}
-	if err := rows.Err(); err != nil {
-		return fmt.Errorf("import jobs: %w", err)
-	}
+	return list, rows.Err()
+}
 
-	var sources, externalIDs []string
-	for _, id := range ids {
-		for _, f := range files[id] {
-			sources, externalIDs = append(sources, f.Source), append(externalIDs, f.ExternalID)
+// describe gives each notification its words, items and target, by its kind.
+func (s *Server) describe(ctx context.Context, l *i18n.Localizer, userID string, list []notification, outcomes map[int64]json.RawMessage) error {
+	var imports []notification
+	files := map[int64][]importFile{}
+	edits := map[int64]ingest.EditOutcome{}
+	for _, n := range list {
+		switch n.Kind {
+		case kindRouteEdit:
+			var e []ingest.EditOutcome
+			if err := json.Unmarshal(outcomes[n.ID], &e); err != nil {
+				return fmt.Errorf("notification %d: %w", n.ID, err)
+			}
+			if len(e) != 1 {
+				return fmt.Errorf("notification %d: %d route edit outcomes", n.ID, len(e))
+			}
+			edits[n.ID] = e[0]
+		default:
+			var refused []importOutcome
+			if err := json.Unmarshal(outcomes[n.ID], &refused); err != nil {
+				return fmt.Errorf("notification %d: %w", n.ID, err)
+			}
+			for _, o := range refused {
+				files[n.ID] = append(files[n.ID], o.file())
+			}
+			imports = append(imports, n)
 		}
 	}
-	rows, err = s.pool.Query(ctx, `
-		SELECT a.source, a.external_id, a.id::text, COALESCE((`+localStartedAt+`)::date::text, '')
-		FROM tracks a JOIN (SELECT DISTINCT * FROM unnest($2::text[], $3::text[]) AS t(source, external_id)) t
-		  ON a.source = t.source AND a.external_id = t.external_id
-		WHERE a.user_id = $1 AND a.ingest_complete`, userID, sources, externalIDs)
+	if len(imports) > 0 {
+		if err := s.readImportFiles(ctx, userID, imports, files); err != nil {
+			return err
+		}
+	}
+	days, err := s.editedTrackDays(ctx, userID, edits)
 	if err != nil {
-		return fmt.Errorf("import tracks: %w", err)
+		return err
 	}
-	defer rows.Close()
-	tracks := map[[2]string][2]string{}
-	for rows.Next() {
-		var key, track [2]string
-		if err := rows.Scan(&key[0], &key[1], &track[0], &track[1]); err != nil {
-			return fmt.Errorf("import tracks: %w", err)
-		}
-		tracks[key] = track
-	}
-	for _, id := range ids {
-		added := map[[2]string]bool{}
-		for i, f := range files[id] {
-			// The same file picked twice, its first copy not ingested yet when the second came:
-			// both jobs end done, over one track.
-			if key := [2]string{f.Source, f.ExternalID}; f.State == "added" {
-				if added[key] {
-					files[id][i].State = "duplicate"
-				}
-				added[key] = true
-			}
-			track := tracks[[2]string{f.Source, f.ExternalID}]
-			files[id][i].Track, files[id][i].Day = track[0], track[1]
+	for i := range list {
+		if e, ok := edits[list[i].ID]; ok {
+			day, exists := days[e.TrackID]
+			describeRouteEdit(l, &list[i], e, day, exists)
+		} else {
+			describeImport(l, &list[i], files[list[i].ID])
 		}
 	}
-	return rows.Err()
-}
-
-func (f importFile) target() *notificationTarget {
-	if f.Track == "" {
-		return nil
-	}
-	return &notificationTarget{Kind: "track", ID: f.Track, Day: f.Day}
-}
-
-// describeImport fills n's words, items and target from its files. A single uploaded file is
-// named; anything else is counted, a phone sync after its source.
-func describeImport(l *i18n.Localizer, n *notification, files []importFile) {
-	counts := map[string]int64{}
-	for _, f := range files {
-		counts[f.State]++
-		switch f.State {
-		case "failed":
-			// A failure stored without a code reads as ours, as in unseenFailures.
-			if f.Code == "" {
-				f.Code = ingest.FailInternal
-			}
-			n.Items = append(n.Items, notificationItem{
-				Title: importTitle(l, f.Source, f.Title), Status: "failed", Text: l.T("ingest_error." + f.Code),
-			})
-		case "duplicate":
-			n.Items = append(n.Items, notificationItem{
-				Title: importTitle(l, f.Source, f.Title), Status: "duplicate", Text: l.T("notification.import.duplicate_item"), Target: f.target(),
-			})
-		}
-	}
-	if len(files) == 1 && files[0].Source == "upload" {
-		n.Text = l.T("notification.import.file_"+files[0].State, "filename", files[0].Title)
-		if files[0].State != "failed" {
-			n.Target = files[0].target()
-		}
-		return
-	}
-	var parts []string
-	for _, state := range []string{"added", "duplicate", "failed", "pending"} {
-		if counts[state] > 0 {
-			parts = append(parts, l.N("notification.import."+state, counts[state]))
-		}
-	}
-	n.Text = strings.Join(parts, ", ")
-	if len(files) > 0 && files[0].Source != "upload" {
-		n.Text = l.T("notification.import.from", "source", sourceLabel(l, files[0].Source), "text", n.Text)
-	}
-	switch {
-	case len(files) == 1:
-		n.Target = files[0].target()
-	case counts["added"] > 0:
-		n.Target = &notificationTarget{Kind: "library"}
-	}
+	return nil
 }
 
 // handleNotificationsSeen serves `POST /v2/notifications/seen`: the list was opened, so the

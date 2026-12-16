@@ -1,14 +1,17 @@
 // The header's bell (templates/header.html, docs/SPEC.md FR-9.7), on every page: what finished
 // for the account, from GET /v2/notifications, and a pop-up for each one that finishes while the
-// site is open. Read every POLL_MS while imports are in flight (upload.js's `data-in-flight`),
-// at once when the last of them ends, and every IDLE_MS otherwise.
+// site is open; `passing` holds those that only pop up, such as a saved route edit. Read every POLL_MS while imports are in flight (upload.js's `data-in-flight`),
+// at once when the last of them ends or a track stops being Pending (the map's useDataRefresh.ts),
+// and every IDLE_MS otherwise.
 //
 // Opening the list clears the counter (POST /v2/notifications/seen) and leaves each row's unread
 // mark, which a click on the row clears (POST /v2/notifications/read).
 //
 // SINCE_KEY holds when the newest notification this tab knows of was announced, in sessionStorage: it
 // lasts from page to page but not past the tab or a sign-out, so what finished on the way to another page still
-// pops up, and what finished while the site was closed doesn't.
+// pops up, and what finished while the site was closed doesn't. PASSING_KEY is the same for those
+// that only pop up, as the highest id: one can be read after a newer announcement was, and
+// unlike a listed one it would then show nowhere.
 //
 // The words are the server's: the notifications' own from the API, the rest rendered into
 // <script class="bell-menu__strings">.
@@ -20,11 +23,13 @@
   var TOAST_MS = 6000;
   var MAX_TOASTS = 3;
   var SINCE_KEY = 'hmt.notificationsSince';
+  var PASSING_KEY = 'hmt.notificationsPassing';
 
   // Signed out, nothing is known: what finishes until the next sign-in finished while away.
   function forgetSince() {
     try {
       sessionStorage.removeItem(SINCE_KEY);
+      sessionStorage.removeItem(PASSING_KEY);
     } catch (e) {
       // Storage is blocked, so nothing was kept.
     }
@@ -55,6 +60,7 @@
   var expanded = {}; // ids of the rows whose files are shown
   var drawn = ''; // what the list was last drawn from
   var since = readSince();
+  var passed = readPassed(); // the highest id of a `passing` one known
   var timer = null;
   var busy = false;
   var again = false;
@@ -78,6 +84,23 @@
       sessionStorage.setItem(SINCE_KEY, at);
     } catch (e) {
       // Storage is blocked: pop-ups then start afresh on every page.
+    }
+  }
+
+  function readPassed() {
+    try {
+      return Number(sessionStorage.getItem(PASSING_KEY));
+    } catch (e) {
+      return 0;
+    }
+  }
+
+  function keepPassed(passing) {
+    passed = passing.reduce(function (top, n) { return Math.max(top, n.id); }, passed);
+    try {
+      sessionStorage.setItem(PASSING_KEY, String(passed));
+    } catch (e) {
+      // Storage is blocked, as in keepSince.
     }
   }
 
@@ -245,8 +268,9 @@
 
   // A success goes after TOAST_MS of being looked at: the time stands still while the pointer or
   // the focus is on it, and while the tab is hidden. A failure stays until closed.
-  function toast(n) {
-    var box = el('div', 'toast' + (n.failed ? ' toast--failed' : ''));
+  // `passing` is one the bell doesn't list.
+  function toast(n, passing) {
+    var box = el('div', 'toast' + (n.failed ? ' toast--failed' : '') + (passing ? ' toast--passing' : ''));
     box.dataset.id = n.id;
     var to = href(n.target);
     // One with files to name opens the list, where they are.
@@ -282,27 +306,36 @@
     }
     box.closeToast = close;
     toasts.appendChild(box);
-    // The oldest success gives way first: a failure is only pushed out by other failures.
-    while (toasts.children.length > MAX_TOASTS) (toasts.querySelector('.toast:not(.toast--failed)') || toasts.firstElementChild).closeToast();
+    // The oldest success the bell lists gives way first, then the oldest failure, which the bell
+    // keeps marked; one shown nowhere else goes last.
+    while (toasts.children.length > MAX_TOASTS) {
+      (toasts.querySelector('.toast:not(.toast--failed):not(.toast--passing)') || toasts.querySelector('.toast--failed') || toasts.firstElementChild).closeToast();
+    }
   }
 
-  function popUp(notifications) {
-    var newest = notifications.reduce(function (latest, n) {
+  function popUp(listed, passing) {
+    var newest = listed.reduce(function (latest, n) {
       return !latest || Date.parse(n.announced_at) > Date.parse(latest) ? n.announced_at : latest;
     }, '');
     // Another page of this tab may have read since: Back can restore this one as it was left.
     var kept = readSince();
     if (kept !== null) since = kept;
+    passed = Math.max(passed, readPassed());
+    var fresh = passing.filter(function (n) { return n.id > passed; });
+    keepPassed(passing);
     if (since === null) {
       // The tab's first read: all of it finished before the site was opened.
       keepSince(newest);
       return;
     }
     var known = since ? Date.parse(since) : 0;
-    // Oldest first, so the newest ends up lowest; toast keeps to MAX_TOASTS.
-    notifications.filter(function (n) { return n.new && Date.parse(n.announced_at) > known; }).reverse().forEach(function (n) {
-      if (!menu.open) toast(n);
-    });
+    // The open list shows what it lists, and only a pop-up shows the rest.
+    var due = listed.filter(function (n) { return n.new && !menu.open && Date.parse(n.announced_at) > known; }).concat(fresh);
+    // Oldest first, so the newest ends up lowest; toast keeps to MAX_TOASTS. Those one read
+    // announced share its time.
+    due.sort(function (a, b) {
+      return Date.parse(a.announced_at) - Date.parse(b.announced_at) || Date.parse(a.at) - Date.parse(b.at) || a.id - b.id;
+    }).forEach(function (n) { toast(n, fresh.indexOf(n) >= 0); });
     if (newest && Date.parse(newest) > known) keepSince(newest);
   }
 
@@ -333,6 +366,7 @@
         if (res.status === 401) {
           forgetSince();
           since = null;
+          passed = 0;
         }
         return res.ok ? res.json() : null;
       });
@@ -351,7 +385,7 @@
       takeNewest(body);
       unread = body.unread;
       latest = body.latest;
-      popUp(first);
+      popUp(first, body.passing);
       render();
       renderBell(body.unseen, body.unread_failure);
       // What lands while the list is open has been seen.
@@ -414,7 +448,7 @@
 
   menu.addEventListener('toggle', function () {
     if (!menu.open) return;
-    while (toasts.firstElementChild) toasts.firstElementChild.closeToast();
+    toasts.querySelectorAll('.toast:not(.toast--passing)').forEach(function (box) { box.closeToast(); });
     seen();
   });
 

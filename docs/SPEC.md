@@ -402,7 +402,7 @@ Between two points: Chop (keep the part between them), Bridge (remove it and joi
 - A Bridge counts its join like any other part of the route, the same as deleting each point inside it. A Break leaves one track of two stretches: across the gap only elapsed time counts, not distance, moving time, elevation gain, pace, coverage or the places it clears, and nothing is drawn there.
 - Saving reprocesses the track from its original: distance, duration, moving time, elevation gain, start time, route, coverage, the places it clears (FR-4.2).
 - The result is clipped against Private locations again, so an edit can't uncover an end inside one; the editor's preview doesn't show that clip.
-- Pending until reprocessed; on failure it keeps its previous route and numbers.
+- Pending until reprocessed; on failure it keeps its previous route and numbers. Either way the web says so (FR-9.7).
 - An edit is stored by recording time, so it keeps meaning the same points when a Private location changes.
 - At most 120 editor openings an hour per account.
 
@@ -413,9 +413,9 @@ A track's state has three independent parts: lifecycle, on the server; Hidden; a
 ```mermaid
 stateDiagram-v2
     [*] --> Normal: ingested
-    Normal --> Pending: route edit, split, merge, privacy change
+    Normal --> Pending: route edit, split, privacy change
     Pending --> Normal: reprocess done, or an edit failed
-    Normal --> Deleted: delete, or merged away
+    Normal --> Deleted: delete
     Deleted --> [*]
     state "Visibility, this tab only" as Visibility {
         Shown --> Hidden: hide
@@ -553,8 +553,9 @@ The header's bell lists what finished for the account, newest first, for 30 days
 
 - Files picked together on the web are one notification, as are the tracks of one sync request; each file uploaded in an app has its own. It says how many were added, were here already and failed, and for each failed or repeated file its name and the reason or the existing track. A file refused because it can't become a track counts as failed (FR-3.1). The same file picked again before its first copy is processed is said to be added both times, though it makes one track.
 - It comes once all of its files have ended, and carries the time the last one did. When the page was closed before sending them all, or a file is being retried, it comes after 3 minutes with nothing new, the retried ones counted as still processing and the unsent ones left out. A later failure makes it unread again.
+- A failed route edit or split is a notification naming the track, the reason and, for an edit known to have changed nothing, that the previous route is kept. An applied one only pops up, at most 10 minutes late, and is neither listed nor counted.
 - The counter is what came since the list was last opened. A notification stays unread until opened or marked read, which leaves a failure that came after what was on screen unread, and a failure keeps the bell marked until then. All of this belongs to the account, not the browser.
-- One that comes while the site is open also pops up, a success for 6 seconds and a failure until closed or the list is opened. Three show at once, and the oldest success gives way before a failure. What came while it was closed only counts.
+- One that comes while the site is open also pops up, a success for 6 seconds and a failure until closed or the list is opened, which leaves an applied route edit's up. Three show at once, and the oldest success gives way before a failure, except an applied route edit, which goes last. What came while it was closed only counts.
 - Reading one dismisses its failures in the apps' alert, and dismissing all of them there marks it read, unless it also has a refused file.
 
 ## 12. FR-10 — Payments

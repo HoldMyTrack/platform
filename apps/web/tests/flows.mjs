@@ -214,6 +214,11 @@ describe('map flows', () => {
   it('4. an applied track edit goes Pending, and the poll picks up the shorter track', async () => {
     const id = ids['2026-10-05'];
     await viewAll();
+    // Flow 1's three uploads pop up first: read together with the edit, they would push it out.
+    const count = page.locator('.bell-menu__count');
+    await page.evaluate(() => window.dispatchEvent(new Event('hmt:notifications-changed')));
+    await count.waitFor();
+    const listed = await count.textContent();
     const before = (await call('GET', '/tracks')).tracks.find((a) => a.id === id).distance_meters;
     const metaBefore = await row(id).locator('.tracks-panel__meta').textContent();
     await row(id).locator('.tracks-panel__text').click();
@@ -226,6 +231,7 @@ describe('map flows', () => {
     const max = Number(await startKnob.getAttribute('max'));
     await startKnob.fill(String(Math.round(max / 2)));
     await page.getByTestId('edit-route-apply').click();
+    const saved = page.locator('.toast', { hasText: 'Route edit saved' }).waitFor({ timeout: 60_000 });
     await page.getByTestId('edit-save').click();
     await page.getByTestId('edit-track-window').waitFor({ state: 'detached', timeout: 30_000 });
     // The row comes back from Pending on its own, with the shorter distance.
@@ -244,6 +250,8 @@ describe('map flows', () => {
       { rowId: id, text: metaBefore },
       { timeout: 30_000 },
     );
+    await saved;
+    assert.equal(await count.textContent(), listed, 'a saved edit is not counted');
   });
 
   it('5. a deleted track leaves the list, the map and the selection', async () => {
@@ -521,6 +529,7 @@ describe('map flows', () => {
     let from; // the first one the server has yet
     let holdMore; // what a Show more waits for
     let signedOut = false;
+    let passing = []; // what only pops up, with ids past any real one the tab remembers
     const bell = () => page.locator('[data-bell-menu]');
     const toasts = () => page.locator('.toast');
     const made = (i, over) => {
@@ -542,7 +551,7 @@ describe('map flows', () => {
         const left = all.slice(from).filter((n) => !n.read);
         const next = start + 20 < all.length ? { next: String(rows.at(-1).id) } : {};
         return route.fulfill({
-          json: { unseen: 0, unread: left.length, unread_failure: left.some((n) => n.failed), latest: all[from]?.announced_at, notifications: rows, ...next },
+          json: { unseen: 0, unread: left.length, unread_failure: left.some((n) => n.failed), latest: all[from]?.announced_at, notifications: rows, passing: from === 0 ? passing : [], ...next },
         });
       });
     });
@@ -554,6 +563,53 @@ describe('map flows', () => {
       await page.waitForFunction(() => document.querySelectorAll('.notice').length === 20);
     });
     after(() => page.unroute('**/v2/notifications**'));
+
+    it('a notification that only pops up does so once, over an open list too, and is never listed', async () => {
+      await bell().locator('summary').click();
+      passing = [made(99, { id: 1e9, kind: 'route_edit', text: 'Route edit saved: Ridge', target: { kind: 'track', id: 't1', day: '2026-05-01' } })];
+      from = 0;
+      await poll();
+      const saved = toasts().filter({ hasText: 'Route edit saved: Ridge' });
+      await saved.waitFor();
+      assert.equal(await saved.locator('a').getAttribute('href'), '/?track=t1&day=2026-05-01');
+      assert.equal(await bell().locator('.bell-menu__count').isVisible(), false);
+      assert.ok(!(await texts()).includes('Route edit saved: Ridge'));
+      await saved.locator('.toast__close').click();
+      const again = page.waitForResponse('**/v2/notifications');
+      await poll();
+      await again;
+      assert.equal(await saved.count(), 0);
+      passing = [];
+      // The flows after this one start from what is older than it.
+      await page.evaluate(() => ['hmt.notificationsSince', 'hmt.notificationsPassing'].forEach((k) => sessionStorage.removeItem(k)));
+    });
+
+    it("pop-ups announced together keep their order, and failures don't push out one shown nowhere else", async () => {
+      const at = made(90).at;
+      const over = { read: false, new: true, announced_at: at };
+      all = [made(89, over), made(88, over), made(87, over), made(86, over), ...all];
+      from = 0;
+      await poll();
+      await toasts().filter({ hasText: 'n89' }).waitFor();
+      assert.deepEqual(await toasts().locator('.notice__main').allTextContents(), ['n87', 'n88', 'n89']);
+      all = [93, 92, 91].map((i) => made(i, { read: false, new: true, failed: true })).concat(all);
+      await poll();
+      await toasts().filter({ hasText: 'n93' }).waitFor();
+      passing = [made(99, { id: 1e9, kind: 'route_edit', text: 'Route edit saved: Ridge' })];
+      await poll();
+      await toasts().filter({ hasText: 'Route edit saved: Ridge' }).waitFor();
+      assert.deepEqual(await toasts().locator('.notice__main').allTextContents(), ['n92', 'n93', 'Route edit saved: Ridge']);
+      // Opening the list closes the pop-ups it shows, and leaves the one it doesn't.
+      await bell().locator('summary').click();
+      await toasts().filter({ hasText: 'n93' }).waitFor({ state: 'detached' });
+      assert.deepEqual(await toasts().locator('.notice__main').allTextContents(), ['Route edit saved: Ridge']);
+      // One read late, its time before the newest known, still pops up.
+      passing = [made(100, { id: 1e9 + 1, kind: 'route_edit', text: 'Track split: Ridge', announced_at: made(50).at }), ...passing];
+      await poll();
+      await toasts().filter({ hasText: 'Track split: Ridge' }).waitFor();
+      passing = [];
+      await page.evaluate(() => ['hmt.notificationsSince', 'hmt.notificationsPassing'].forEach((k) => sessionStorage.removeItem(k)));
+    });
 
     it('14. a new notification pushes no row out, after Show more or during it', async () => {
       await bell().locator('summary').click();
