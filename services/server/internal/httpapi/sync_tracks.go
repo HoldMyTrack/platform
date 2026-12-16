@@ -31,6 +31,10 @@ var syncExternalIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-][A-Za-z0-9._-]{0,1
 // several requests, each retried on its own when interrupted (IMPLEMENTATION.md §4.0).
 const maxSyncBatchTracks = 100
 
+// maxSyncRemaining bounds a sync's `remaining`: like maxKnownIDs, well above the few hundred
+// sessions a phone lists.
+const maxSyncRemaining = 5000
+
 // maxSyncPointsPerTrack bounds one synced track: nearly 14 hours at a point a second,
 // with room above a 100-mile ride's 36,000. A file upload's bound is parse.MaxPoints.
 const maxSyncPointsPerTrack = 50000
@@ -64,6 +68,19 @@ func (t syncTrackRequest) payload() parse.JSONTrack {
 type syncTracksRequest struct {
 	Source string             `json:"source"`
 	Tracks []syncTrackRequest `json:"tracks"`
+	// Batch is the client's id for a sync sent in several requests, and Remaining how many of
+	// its tracks are still to come after this one. Without a Batch the request is a sync of its own.
+	Batch     string `json:"batch,omitempty"`
+	Remaining int    `json:"remaining,omitempty"`
+}
+
+// pick is the sync the request belongs to.
+func (r syncTracksRequest) pick() (p pick, ok bool) {
+	if r.Batch == "" {
+		return pick{batch: newBatchID()}, r.Remaining == 0
+	}
+	return pick{batch: r.Batch, remaining: r.Remaining},
+		batchPattern.MatchString(r.Batch) && r.Remaining >= 0 && r.Remaining <= maxSyncRemaining
 }
 
 // syncTrackResult reports what happened to one track in the batch — a batch is never
@@ -111,6 +128,11 @@ func (s *Server) handleSyncTracks(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, `invalid "source", want "healthconnect", "healthkit" or "recorded"`, http.StatusBadRequest)
 		return
 	}
+	pick, ok := req.pick()
+	if !ok {
+		writeAPIError(w, `invalid "batch" or "remaining"`, http.StatusBadRequest)
+		return
+	}
 	if len(req.Tracks) == 0 {
 		writeAPIError(w, "tracks must not be empty", http.StatusBadRequest)
 		return
@@ -126,8 +148,6 @@ func (s *Server) handleSyncTracks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	batch := newBatchID()
-
 	ctx := r.Context()
 	userID := userIDFromContext(ctx)
 	l := i18n.Get(requestLang(r))
@@ -135,7 +155,7 @@ func (s *Server) handleSyncTracks(w http.ResponseWriter, r *http.Request) {
 	var items []ingest.RawItem
 	var slots []int // results index of each item
 	for i, act := range req.Tracks {
-		item, rejection, err := s.syncItem(l, req.Source, batch, act)
+		item, rejection, err := s.syncItem(l, req.Source, pick.batch, act)
 		if err != nil {
 			httpErrorT(w, r, http.StatusInternalServerError, "error.internal")
 			return
@@ -166,7 +186,7 @@ func (s *Server) handleSyncTracks(w http.ResponseWriter, r *http.Request) {
 		}
 		items, slots = items[:fit], slots[:fit]
 	}
-	enqueued, err := s.enqueueNotified(ctx, userID, pick{batch: batch}, items)
+	enqueued, err := s.enqueueNotified(ctx, userID, pick, items)
 	if err != nil {
 		// Nothing was enqueued, and nothing is wrong with the tracks: "rejected" would have the
 		// phone keep them unsent until the user asks again.

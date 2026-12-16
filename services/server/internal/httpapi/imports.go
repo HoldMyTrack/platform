@@ -43,13 +43,13 @@ type activeImportsResponse struct {
 // listed ones are dismissed.
 const maxListedFailures = 20
 
-// activeImportsQuery groups the account's ingest jobs by batch — a job with none is a group of
-// its own — and keeps the groups that still have a pending job. The title is the job's file
+// activeImportsQuery groups the account's ingest jobs by batch and source, since a phone sync can
+// send from two — a job with no batch is a group of its own — and keeps the groups that still have a pending job. The title is the job's file
 // name; a phone sync has none worth showing (its source_detail is a platform id), so
 // importTitle names it after its source instead.
 const activeImportsQuery = `
 WITH grouped AS (
-  SELECT COALESCE(NULLIF(payload->>'batch', ''), id::text) AS grp, payload, state, created_at
+  SELECT (COALESCE(NULLIF(payload->>'batch', ''), id::text), payload->>'source') AS grp, payload, state, created_at
   FROM jobs
   WHERE kind = 'ingest' AND user_id = $1
 )

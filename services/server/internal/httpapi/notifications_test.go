@@ -9,6 +9,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -71,6 +72,7 @@ func TestDescribeImport(t *testing.T) {
 		{"none added", []importFile{dup, failed}, "1 already uploaded, 1 failed", "", 2},
 		{"still running", []importFile{added, {Source: "upload", State: "pending"}}, "1 track added, 1 still processing", "library", 0},
 		{"one synced track", []importFile{synced}, "Health Connect: 1 track added", "track", 0},
+		{"a sync of two sources", []importFile{synced, {Source: "recorded", State: "added"}}, "2 tracks added", "library", 0},
 	} {
 		n := notification{}
 		describeImport(i18n.Get("en"), &n, c.files)
@@ -300,6 +302,186 @@ func TestSyncNotification(t *testing.T) {
 	got := d.notifications(me, "")
 	if len(got.Notifications) != 1 || got.Notifications[0].Text != "Health Connect: 1 track added" || got.Notifications[0].Target == nil {
 		t.Errorf("notifications %+v", got)
+	}
+}
+
+// A sync sent in several requests under one batch is one notification, announced once the last has
+// come, also when that one adds nothing: its track is here already, or rejected.
+func TestSyncInSeveralRequests(t *testing.T) {
+	for _, last := range []string{"new", "known", "rejected"} {
+		t.Run(last, func(t *testing.T) {
+			d := newDBTestWithS3(t, newMemS3())
+			me := d.newAccount(false)
+			add := func(id string, remaining int) {
+				t.Helper()
+				d.syncTrack(me, id, "s1", remaining)
+				if _, err := ingest.Process(context.Background(), d.pool, d.srv.store, d.latestIngestJob(me)); err != nil {
+					t.Fatal(err)
+				}
+				d.endJobs(me, "done")
+			}
+			add("r1", 2)
+			add("r2", 1)
+			if got := d.notifications(me, ""); len(got.Notifications) != 0 {
+				t.Fatalf("announced with a track to come: %+v", got)
+			}
+			want := "2 tracks added"
+			switch last {
+			case "new":
+				add("r3", 0)
+				want = "3 tracks added"
+			case "known":
+				d.syncTrack(me, "r1", "s1", 0)
+			case "rejected":
+				d.syncTrack(me, "no spaces", "s1", 0)
+			}
+			got := d.notifications(me, "")
+			if len(got.Notifications) != 1 || !strings.HasSuffix(got.Notifications[0].Text, ": "+want) {
+				t.Errorf("notifications %+v, want one of %q", got, want)
+			}
+		})
+	}
+}
+
+// syncTrack sends one recording under batch.
+func (d *dbTest) syncTrack(as account, id, batch string, remaining int) syncTracksResponse {
+	d.t.Helper()
+	var resp syncTracksResponse
+	d.decode(d.do(as, "POST", "/v2/sync/tracks", map[string]any{
+		"source": "recorded", "batch": batch, "remaining": remaining,
+		"tracks": []any{map[string]any{"external_id": id, "track_type": "walking", "points": []any{
+			map[string]any{"lat": 50.0, "lon": 10.0, "time": "2026-05-01T10:00:00Z"},
+			map[string]any{"lat": 50.001, "lon": 10.001, "time": "2026-05-01T10:01:00Z"},
+		}}},
+	}), http.StatusOK, &resp)
+	return resp
+}
+
+// A request sent again because its answer was lost is answered as the first was, and its track
+// counts once. One that failed is taken again.
+func TestSyncRequestSentAgain(t *testing.T) {
+	d := newDBTest(t)
+	me := d.newAccount(false)
+	for range 2 {
+		if got := d.syncTrack(me, "r1", "s1", 0).Results; len(got) != 1 || got[0].Status != "enqueued" || got[0].ExternalID != "r1" {
+			t.Fatalf("results %+v", got)
+		}
+	}
+	d.endJobs(me, "failed")
+	if got := d.notifications(me, ""); len(got.Notifications) != 1 || len(got.Notifications[0].Items) != 1 {
+		t.Fatalf("sent twice: %+v", got)
+	}
+	d.syncTrack(me, "r1", "s1", 0)
+	d.endJobs(me, "done")
+	if got := d.notifications(me, ""); !strings.HasSuffix(got.Notifications[0].Text, ": 1 track added, 1 failed") {
+		t.Errorf("after the failure was sent again: %+v", got)
+	}
+}
+
+// Tracks that come after their sync was announced announce it again, unread, once they have ended,
+// also when its failures were dismissed before.
+func TestLateTracksAreUnreadAgain(t *testing.T) {
+	for _, first := range []string{"done", "failed"} {
+		t.Run(first, func(t *testing.T) {
+			d := newDBTest(t)
+			me := d.newAccount(false)
+			d.syncTrack(me, "r1", "s1", 1)
+			d.endJobs(me, first)
+			d.exec(`UPDATE notifications SET touched_at = NOW() - interval '5 minutes' WHERE user_id = $1`, me.id)
+			d.exec(`UPDATE jobs SET finished_at = NOW() - interval '5 minutes' WHERE user_id = $1`, me.id)
+			was := d.notifications(me, "")
+			if len(was.Notifications) != 1 {
+				t.Fatalf("not announced once quiet: %+v", was)
+			}
+			d.do(me, "POST", "/v2/notifications/seen", nil)
+			d.do(me, "POST", "/v2/notifications/read", map[string]any{})
+
+			d.syncTrack(me, "r2", "s1", 0)
+			if got := d.notifications(me, ""); !got.Notifications[0].Read {
+				t.Errorf("unread before the late track ended: %+v", got)
+			}
+			d.endJobs(me, "done")
+			got := d.notifications(me, "")
+			if n := got.Notifications[0]; n.Read || !n.New || got.Unseen != 1 || !n.AnnouncedAt.After(was.Notifications[0].AnnouncedAt) {
+				t.Errorf("after the late track: %+v", got)
+			}
+			d.do(me, "POST", "/v2/notifications/read", map[string]any{})
+			if got := d.notifications(me, ""); !got.Notifications[0].Read {
+				t.Errorf("announced a third time: %+v", got)
+			}
+		})
+	}
+}
+
+// A late track is announced when it has ended, whatever was announced while it was pending: a failure
+// beside it is at once, and a long wait in the queue isn't.
+func TestLateTrackPendingIsNotAnnounced(t *testing.T) {
+	d := newDBTest(t)
+	me := d.newAccount(false)
+	old := func() {
+		d.exec(`UPDATE notifications SET touched_at = NOW() - interval '5 minutes' WHERE user_id = $1`, me.id)
+		d.exec(`UPDATE jobs SET finished_at = NOW() - interval '5 minutes' WHERE user_id = $1 AND state <> 'pending'`, me.id)
+	}
+	unread := func(when string, want bool) {
+		t.Helper()
+		got := d.notifications(me, "")
+		if len(got.Notifications) != 1 || got.Notifications[0].Read == want {
+			t.Fatalf("%s: %+v, want unread %v", when, got, want)
+		}
+		d.do(me, "POST", "/v2/notifications/read", map[string]any{})
+	}
+	d.syncTrack(me, "r1", "s1", 2)
+	d.endJobs(me, "done")
+	old()
+	unread("announced once quiet", true)
+
+	d.syncTrack(me, "r2", "s1", 1)
+	d.syncTrack(me, "r3", "s1", 0)
+	old()
+	unread("both waiting in the queue", false)
+	d.exec(`UPDATE jobs SET state = 'failed', finished_at = NOW() WHERE user_id = $1 AND payload->>'external_id' = 'r2'`, me.id)
+	unread("one failed", true)
+	old()
+	unread("the other still waiting", false)
+	d.endJobs(me, "done")
+	unread("the other added", true)
+	unread("read since", false)
+}
+
+// A request committed after the ones sent since doesn't make the sync wait for them again.
+func TestRemainingOnlyGoesDown(t *testing.T) {
+	d := newDBTest(t)
+	me := d.newAccount(false)
+	d.syncTrack(me, "r1", "s1", 2)
+	d.syncTrack(me, "r3", "s1", 0)
+	d.syncTrack(me, "r2", "s1", 1)
+	d.endJobs(me, "done")
+	if got := d.notifications(me, ""); len(got.Notifications) != 1 || !strings.HasSuffix(got.Notifications[0].Text, ": 3 tracks added") {
+		t.Errorf("notifications %+v", got)
+	}
+}
+
+func TestSyncPick(t *testing.T) {
+	for _, c := range []struct {
+		batch     string
+		remaining int
+		ok        bool
+	}{
+		{"", 0, true},
+		{"a1-B_2", 0, true},
+		{"a", maxSyncRemaining, true},
+		{"a", maxSyncRemaining + 1, false},
+		{"a", -1, false},
+		{"a b", 0, false},
+		{"", 2, false}, // a count of nothing
+	} {
+		p, ok := syncTracksRequest{Batch: c.batch, Remaining: c.remaining}.pick()
+		if ok != c.ok {
+			t.Errorf("pick of %q, %d: ok %v", c.batch, c.remaining, ok)
+		}
+		if ok && (p.batch == "" || c.batch != "" && p != pick{batch: c.batch, remaining: c.remaining}) {
+			t.Errorf("pick of %q, %d: %+v", c.batch, c.remaining, p)
+		}
 	}
 }
 

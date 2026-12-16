@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/HoldMyTrack/platform/services/server/internal/i18n"
@@ -106,7 +107,7 @@ func (f importFile) target() *notificationTarget {
 
 // describeImport fills n's words, items and target from its files. A single uploaded file is
 // named, and its item doesn't name it again: one uploaded before needs none, as the row opens its
-// track. Anything else is counted, a phone sync after its source.
+// track. Anything else is counted, a phone sync after its source unless it had several.
 func describeImport(l *i18n.Localizer, n *notification, files []importFile) {
 	counts := map[string]int64{}
 	for _, f := range files {
@@ -142,7 +143,8 @@ func describeImport(l *i18n.Localizer, n *notification, files []importFile) {
 		}
 	}
 	n.Text = strings.Join(parts, ", ")
-	if len(files) > 0 && files[0].Source != "upload" {
+	mixed := slices.ContainsFunc(files, func(f importFile) bool { return f.Source != files[0].Source })
+	if len(files) > 0 && files[0].Source != "upload" && !mixed {
 		n.Text = l.T("notification.import.from", "source", sourceLabel(l, files[0].Source), "text", n.Text)
 	}
 	switch {

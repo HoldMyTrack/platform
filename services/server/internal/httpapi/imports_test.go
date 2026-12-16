@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"testing"
+
+	"github.com/HoldMyTrack/platform/services/server/internal/i18n"
 )
 
 // insertImportJob adds an ingest job the way ingest.EnqueueRaw would, in the given state; a
@@ -38,6 +40,7 @@ func TestActiveImports(t *testing.T) {
 	d.insertImportJob(me, "failed", "healthconnect", "b.json", "b1")
 	d.insertImportJob(me, "pending", "healthconnect", "c.json", "b1")
 	d.insertImportJob(me, "done", "recorded", "d.json", "b2")
+	d.insertImportJob(me, "pending", "recorded", "e.json", "b1") // one sync of both sources
 
 	var resp activeImportsResponse
 	d.decode(d.do(me, "GET", "/v2/uploads/active", nil), http.StatusOK, &resp)
@@ -45,7 +48,7 @@ func TestActiveImports(t *testing.T) {
 	for _, a := range resp.Imports {
 		got[a.Title] = [2]int64{a.Done, a.Total}
 	}
-	want := map[string][2]int64{"walk.gpx": {0, 1}, "Health Connect": {2, 3}}
+	want := map[string][2]int64{"walk.gpx": {0, 1}, "Health Connect": {2, 3}, i18n.Get("en").T("imports.source.recorded"): {0, 1}}
 	if len(got) != len(want) {
 		t.Fatalf("imports: %v, want %v", got, want)
 	}

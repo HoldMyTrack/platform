@@ -51,8 +51,9 @@ const (
 	maxPickRemaining = 100
 )
 
-// pick is one choice of files, sent one request each: the id its client gave it, and how many of
-// its files are still to come after this one. An empty batch is a request on its own.
+// pick is one choice of files, sent one request each, or one phone sync: the id its client gave it,
+// and how many of its files or tracks are still to come after this request. An empty batch is a
+// request on its own.
 type pick struct {
 	batch     string
 	remaining int
@@ -84,7 +85,8 @@ type importOutcome struct {
 	ExternalID string `json:"external_id,omitempty"`
 }
 
-// touchImport finds or makes p's notification, adds outcomes to it and returns its id.
+// touchImport finds or makes p's notification, adds outcomes to it and returns its id. remaining only
+// goes down: a request that timed out for its client can commit after the ones sent since.
 func touchImport(ctx context.Context, db ingest.Querier, userID string, p pick, outcomes ...importOutcome) (int64, error) {
 	if p.batch == "" {
 		p.batch = newBatchID()
@@ -97,7 +99,7 @@ func touchImport(ctx context.Context, db ingest.Querier, userID string, p pick, 
 		INSERT INTO notifications AS n (user_id, kind, batch, remaining, outcomes)
 		VALUES ($1, 'import', NULLIF($2, ''), $3, $4::jsonb)
 		ON CONFLICT (user_id, batch) DO UPDATE
-		SET remaining = EXCLUDED.remaining, outcomes = n.outcomes || EXCLUDED.outcomes,
+		SET remaining = LEAST(n.remaining, EXCLUDED.remaining), outcomes = n.outcomes || EXCLUDED.outcomes,
 		    touched_at = NOW(), settled_at = NULL
 		RETURNING id`, userID, p.batch, p.remaining, string(added))
 	if err != nil {
@@ -140,10 +142,13 @@ func (s *Server) handleUploadBatch(w http.ResponseWriter, r *http.Request) {
 }
 
 // enqueueNotified is ingest.EnqueueRaw with the jobs under p's notification, in one transaction.
-// When every item is here already there is no job and no notification.
+// When every item is here already there is no job, and only a notification p already has is told
+// how much of it is still to come: a sync's last request may add nothing. A synced track p is still
+// processing counts as enqueued and gets no second job, which would report it as a duplicate: a phone
+// sends a request again when its answer was lost.
 func (s *Server) enqueueNotified(ctx context.Context, userID string, p pick, items []ingest.RawItem) ([]ingest.Enqueued, error) {
 	if len(items) == 0 {
-		return []ingest.Enqueued{}, nil
+		return []ingest.Enqueued{}, s.passPick(ctx, userID, p)
 	}
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -154,19 +159,73 @@ func (s *Server) enqueueNotified(ctx context.Context, userID string, p pick, ite
 	if err != nil {
 		return nil, err
 	}
-	for i := range items {
-		items[i].NotificationID = id
-	}
-	res, err := ingest.EnqueueRaw(ctx, tx, userID, items)
+	// touchImport holds the notification's lock, so a request sent twice at once sees the other's jobs.
+	pending, err := pendingTracks(ctx, tx, id)
 	if err != nil {
 		return nil, err
 	}
-	for _, e := range res {
-		if !e.AlreadyProcessed {
-			return res, tx.Commit(ctx)
+	res := make([]ingest.Enqueued, len(items))
+	var fresh []ingest.RawItem
+	var slots []int // res index of each fresh item
+	for i, it := range items {
+		if it.ExternalID != "" && pending[[2]string{it.Source, it.ExternalID}] {
+			res[i].ExternalID = it.ExternalID
+			continue
 		}
+		it.NotificationID = id
+		fresh = append(fresh, it)
+		slots = append(slots, i)
 	}
-	return res, nil
+	enqueued, err := ingest.EnqueueRaw(ctx, tx, userID, fresh)
+	if err != nil {
+		return nil, err
+	}
+	added := false
+	for k, e := range enqueued {
+		res[slots[k]] = e
+		added = added || !e.AlreadyProcessed
+	}
+	if added {
+		return res, tx.Commit(ctx)
+	}
+	if err := tx.Rollback(ctx); err != nil {
+		return nil, err
+	}
+	return res, s.passPick(ctx, userID, p)
+}
+
+// pendingTracks is the source and external id of each of a notification's files still processing.
+func pendingTracks(ctx context.Context, db ingest.Querier, notification int64) (map[[2]string]bool, error) {
+	rows, err := db.Query(ctx, `
+		SELECT payload->>'source', COALESCE(payload->>'external_id', '')
+		FROM jobs WHERE notification_id = $1 AND state = 'pending'`, notification)
+	if err != nil {
+		return nil, fmt.Errorf("notification jobs: %w", err)
+	}
+	defer rows.Close()
+	out := map[[2]string]bool{}
+	for rows.Next() {
+		var k [2]string
+		if err := rows.Scan(&k[0], &k[1]); err != nil {
+			return nil, fmt.Errorf("notification jobs: %w", err)
+		}
+		out[k] = true
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("notification jobs: %w", err)
+	}
+	return out, nil
+}
+
+// passPick notes a request of p that added nothing, on the notification p has, if any.
+func (s *Server) passPick(ctx context.Context, userID string, p pick) error {
+	if _, err := s.pool.Exec(ctx, `
+		UPDATE notifications SET touched_at = NOW(), remaining = LEAST(remaining, $3)
+		WHERE user_id = $1 AND batch = $2 AND kind = 'import' AND settled_at IS NULL`,
+		userID, p.batch, p.remaining); err != nil {
+		return fmt.Errorf("notification: %w", err)
+	}
+	return nil
 }
 
 // recordOutcome adds a file that won't become a job to its pick's notification. When it can't, it
@@ -188,11 +247,14 @@ func (s *Server) recordOutcome(w http.ResponseWriter, r *http.Request, p pick, o
 // One quiet for importQuiet is announced with the rest still processing, if anything in it has
 // ended; it isn't settled while a job is pending. More failures than it was last announced with
 // announce it again, unread, counted rather than dated: a job's finished_at is when its
-// transaction began, which can be before an announcement that didn't see it. One whose failures
-// were all dismissed in an app already comes read.
+// transaction began, which can be before an announcement that didn't see it. So do files that came
+// after it was announced, counted too, once nothing in it is pending: a failure announced before then
+// leaves them to be announced. One whose failures were
+// all dismissed in an app already comes read, unless such files announce it.
 const announceQuery = `
 WITH state AS (
   SELECT n.id, n.remaining = 0 AS sent, n.announced_at IS NULL AS fresh, n.failures AS known,
+         jsonb_array_length(n.outcomes) + count(j.id) AS files, n.files AS known_files,
          n.outcomes <> '[]' OR count(j.id) FILTER (WHERE j.state <> 'pending') > 0 AS ended,
          count(j.id) FILTER (WHERE j.state = 'pending') > 0 AS busy,
          refused.n + count(j.id) FILTER (WHERE j.state = 'failed') AS failures,
@@ -204,16 +266,23 @@ WITH state AS (
   WHERE n.id = ANY($1)
   GROUP BY n.id, refused.n
 ), due AS (
-  SELECT *, NOT busy AND (sent OR quiet) AS settles, fresh OR failures > known AS announces
-  FROM (SELECT *, last < NOW() - make_interval(secs => $2) AS quiet FROM state) s
+  SELECT *, fresh OR failures > known OR grown AS announces
+  FROM (
+    SELECT *, NOT fresh AND settles AND files > known_files AS grown
+    FROM (
+      SELECT *, NOT busy AND (sent OR quiet) AS settles
+      FROM (SELECT *, last < NOW() - make_interval(secs => $2) AS quiet FROM state) q
+    ) t
+  ) s
   WHERE ended
 )
 UPDATE notifications n SET
   failures = d.failures,
+  files = CASE WHEN d.fresh OR d.grown THEN d.files ELSE n.files END,
   settled_at = CASE WHEN d.settles THEN NOW() END,
   announced_at = CASE WHEN d.announces THEN NOW() ELSE n.announced_at END,
   ended_at = CASE WHEN d.announces THEN d.last ELSE n.ended_at END,
-  read_at = CASE WHEN NOT d.announces THEN n.read_at WHEN d.failures > 0 AND d.undismissed = 0 THEN NOW() END
+  read_at = CASE WHEN NOT d.announces THEN n.read_at WHEN d.failures > 0 AND d.undismissed = 0 AND NOT d.grown THEN NOW() END
 FROM due d
 WHERE n.id = d.id AND (d.settles OR (d.fresh AND d.quiet) OR (NOT d.fresh AND d.announces))`
 
