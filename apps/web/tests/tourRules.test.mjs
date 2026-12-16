@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CAMERA_UNMOVED, DEMO_VIEWS, NOTHING_SEEN, cameraStep, cardFor, unionOf, isPlainClick, nextStep, onScreen, placePopover, readTourSeen, stepsFor, tourStart, withCard } from '../src/ui/tour/tourRules.ts';
+import { CAMERA_UNMOVED, DEMO_VIEWS, NOTHING_SEEN, cameraStep, cardFor, unionOf, isPlainClick, nextStep, onScreen, placePopover, readTourSeen, sheetShown, stepsFor, tourStart, withCard } from '../src/ui/tour/tourRules.ts';
 
 const start = (over) => tourStart({ requested: false, isDemo: false, hasTracks: true, seen: NOTHING_SEEN, ...over });
 
@@ -187,4 +187,12 @@ test('only a plain primary click is taken over from the header link', () => {
   assert.equal(isPlainClick(click), true);
   assert.equal(isPlainClick({ ...click, metaKey: true }), false);
   assert.equal(isPlainClick({ ...click, button: 1 }), false);
+});
+
+test("a phone's panel is open for the steps about it alone, and as the user left it outside the tour", () => {
+  for (const asLeft of [true, false]) {
+    assert.equal(sheetShown(null, asLeft), asLeft);
+    const open = stepsFor({ isDemo: false, narrow: true }).filter((s) => sheetShown(s, asLeft));
+    assert.deepEqual(open.map((s) => s.id), ['tracks', 'trips']);
+  }
 });

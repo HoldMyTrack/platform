@@ -619,7 +619,17 @@ describe('map flows', () => {
       await page.locator('.tracks-panel').waitFor({ timeout: 30_000 });
       await page.waitForFunction(() => Boolean(window.__holdmytrack), undefined, { timeout: 60_000 });
       assert.equal(await page.locator('.tracks-panel--sheet-expanded').count(), 0);
-      await page.goto(`${BASE}/?tab=trips`);
+      // The tour closes it over the map's controls, and leaves it as it was.
+      await page.goto(`${BASE}/?tab=trips&tour`);
+      const tourStep = () => page.locator('[data-testid="tour"]').getAttribute('data-step', { timeout: 60_000 });
+      for (let at = await tourStep(); at !== 'layers'; at = await tourStep()) {
+        await page.locator('[data-testid="tour-next"]').click();
+        await page.waitForFunction((was) => document.querySelector('[data-testid="tour"]')?.getAttribute('data-step') !== was, at);
+      }
+      await page.locator('[data-testid="map-overlays"] .overlays-menu__panel').waitFor();
+      assert.equal(await page.locator('.tracks-panel--sheet-expanded').count(), 0);
+      await page.locator('[data-testid="tour-skip"]').click();
+      await page.locator('.tracks-panel--sheet-expanded').waitFor();
       await waiting.waitFor({ timeout: 30_000 });
       await page.setViewportSize({ width: 1280, height: 800 });
       // It went with the click that opened it; sent again, it is unread until answered.

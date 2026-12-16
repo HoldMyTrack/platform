@@ -5,6 +5,7 @@ import type { Track, Trip } from '../api.ts';
 import { TracksToolbar } from './TracksToolbar.tsx';
 import { TrackFilters, type DatesProps } from './TrackFilters.tsx';
 import { TrackRow, rowLabel } from './TrackRow.tsx';
+import { sheetShown, type TourStep } from './tour/tourRules.ts';
 import { targetSummaryKind } from '../map/selection.ts';
 import { useListWindow } from './useListWindow.ts';
 import { FirstRunPanel } from './FirstRunPanel.tsx';
@@ -129,8 +130,8 @@ interface TracksPanelProps {
   trips: TripsPanel;
   tab: PanelTab;
   onTabChange: (tab: PanelTab) => void;
-  /** Holds a phone's sheet open from outside: the tour's panel steps. */
-  sheetOpen?: boolean;
+  /** The tour's step, which says whether a phone's sheet is open while it runs. */
+  tourStep?: TourStep | null;
   /** Mounts with a phone's sheet open, for a link to a tab. */
   sheetStartsOpen?: boolean;
   /** The Privacy tab's map, for its overlay — null until MapView's map has loaded. */
@@ -200,7 +201,7 @@ export function TracksPanel({
   trips,
   tab,
   onTabChange: setTab,
-  sheetOpen = false,
+  tourStep = null,
   sheetStartsOpen = false,
   map,
   onPrivateLocationsChanged,
@@ -247,7 +248,7 @@ export function TracksPanel({
   // not a behavior change — safe to leave wired unconditionally rather than gated behind a JS
   // media-query check.
   const [sheetPicked, setSheetExpanded] = useState(sheetStartsOpen);
-  const sheetExpanded = sheetPicked || sheetOpen;
+  const sheetExpanded = sheetShown(tourStep, sheetPicked);
   // An empty account's sheet opens onto the first-run panel, which the peek strip would hide,
   // and closes again when the first track lands, so its track is in view.
   const wasFirstRun = useRef(false);

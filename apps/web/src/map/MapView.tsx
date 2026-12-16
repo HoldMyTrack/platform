@@ -439,7 +439,7 @@ export function MapView({ initialPrivateLocationsOpen = false, initialTripsOpen 
               trips={trips.tripsPanel}
               tab={panelTab}
               onTabChange={changePanelTab}
-              sheetOpen={tour.open.sheet === true}
+              tourStep={tour.step}
               sheetStartsOpen={sheetStartsOpen}
               map={map}
               onPrivateLocationsChanged={refresh.afterPrivateLocations}

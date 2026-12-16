@@ -119,6 +119,12 @@ export function stepsFor({ isDemo, narrow = false }: { isDemo: boolean; narrow?:
   ];
 }
 
+/** Whether the panel's sheet is open on a phone: as the step has it while the tour runs, since it
+ *  would cover the map's controls and their menus, else as the user left it. */
+export function sheetShown(step: TourStep | null, asLeft: boolean): boolean {
+  return step === null ? asLeft : step.open.sheet === true;
+}
+
 function sameView(a: TourView, b: TourView): boolean {
   return a.center[0] === b.center[0] && a.center[1] === b.center[1] && a.zoom === b.zoom;
 }
