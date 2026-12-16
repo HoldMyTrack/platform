@@ -45,7 +45,8 @@ func TestDescribeRouteEdit(t *testing.T) {
 		if n.Text != c.text || reason != c.reason {
 			t.Errorf("%s: %q, %q; want %q, %q", c.name, n.Text, reason, c.text, c.reason)
 		}
-		if (n.Target != nil) != c.exists || (c.exists && *n.Target != notificationTarget{Kind: "track", ID: "t1", Day: "2026-05-02"}) {
+		opens := c.exists && c.reason != ""
+		if (n.Target != nil) != opens || (opens && *n.Target != notificationTarget{Kind: "track", ID: "t1", Day: "2026-05-02"}) {
 			t.Errorf("%s: target %+v", c.name, n.Target)
 		}
 	}
@@ -96,7 +97,7 @@ func TestRouteEditNotifies(t *testing.T) {
 	if len(got.Notifications) != 0 || got.Unseen != 0 || got.Unread != 0 || len(got.Passing) != 1 {
 		t.Fatalf("after an edit: %+v", got)
 	}
-	if n := got.Passing[0]; n.Kind != "route_edit" || n.Text != "Route edit saved: Ridge" || n.Failed || n.Target == nil || n.Target.ID != res.TrackID {
+	if n := got.Passing[0]; n.Kind != "route_edit" || n.Text != "Route edit saved: Ridge" || n.Failed || n.Target != nil {
 		t.Errorf("passing %+v", n)
 	}
 	d.exec(`UPDATE notifications SET announced_at = NOW() - interval '11 minutes' WHERE user_id = $1`, me.id)

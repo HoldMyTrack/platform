@@ -226,7 +226,7 @@
   "admin.announcement_withdraw_hint": "Оно исчезнет из уведомлений у всех и останется в этом списке. Отменить это нельзя.",
   "admin.announcement_send": "Отправить всем",
   "admin.announcement_save": "Сохранить изменения",
-  "admin.announcement_back": "Вернуться к тексту",
+  "admin.announcement_back": "Вернуться к редактированию",
   "admin.announcement_error_text": "Напишите текст на каждом языке, не длиннее {n} символов.",
   "admin.announcement_error_link": "Ссылка должна вести на страницу этого сайта и начинаться с «/».",
   "admin.announcement_error_withdrawn": "Эта форма уже отправлена, а то объявление отозвано. Откройте предпросмотр ещё раз, чтобы отправить это как новое.",

@@ -500,6 +500,11 @@ describe('map flows', () => {
     await bell.locator('.bell-menu__read-all').click();
     await bell.locator('.bell-menu__alert').waitFor({ state: 'hidden' });
     assert.equal(await bell.locator('.notice--unread').count(), 0);
+    // A file on its own is named by its row, so what it expands to is the reason alone.
+    const bad = bell.locator('.notice', { hasText: "bad.gpx couldn't be added" });
+    await bad.locator('.notice__main').click();
+    await bad.locator('.notice__reason').waitFor();
+    assert.doesNotMatch(await bad.locator('.notice__details').textContent(), /bad\.gpx/);
 
     await bell.locator('.notice', { hasText: 'lone.gpx' }).locator('a.notice__main').click();
     await page.waitForFunction(() => Boolean(window.__holdmytrack), undefined, { timeout: 60_000 });
@@ -708,15 +713,18 @@ describe('map flows', () => {
 
     it('a notification that only pops up does so once, over an open list too, and is never listed', async () => {
       await bell().locator('summary').click();
-      passing = [made(99, { id: 1e9, kind: 'route_edit', text: 'Route edit saved: Ridge', target: { kind: 'track', id: 't1', day: '2026-05-01' } })];
+      passing = [made(99, { id: 1e9, kind: 'route_edit', text: 'Route edit saved: Ridge' })];
       from = 0;
       await poll();
       const saved = toasts().filter({ hasText: 'Route edit saved: Ridge' });
       await saved.waitFor();
-      assert.equal(await saved.locator('a').getAttribute('href'), '/?track=t1&day=2026-05-01');
       assert.equal(await bell().locator('.bell-menu__count').isVisible(), false);
       assert.ok(!(await texts()).includes('Route edit saved: Ridge'));
-      await saved.locator('.toast__close').click();
+      // It leads nowhere: a click only closes it.
+      const at = page.url();
+      await saved.locator('.notice__main').click();
+      await saved.waitFor({ state: 'detached' });
+      assert.equal(page.url(), at);
       const again = page.waitForResponse('**/v2/notifications');
       await poll();
       await again;

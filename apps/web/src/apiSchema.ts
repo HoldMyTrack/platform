@@ -4448,7 +4448,7 @@ export interface components {
             /** @description Duplicates are ignored. */
             track_ids: string[];
         };
-        /** @description What it opens; absent when there is nothing to open, as for a track deleted since. */
+        /** @description What it opens; absent when there is nothing to open, as for a track deleted since or an applied route edit. */
         target: {
             /** @description track, library (by date added), private_locations (the Privacy tab), data_download (its place in Settings), trips (the Trips tab, with its inbox), or page (a page of the site). A client that doesn't know one shows the text alone. */
             kind: string;
@@ -4486,6 +4486,7 @@ export interface components {
             target?: components["schemas"]["target"];
             /** @description The files that failed or were here already, the rest being only counted in text; or the track whose edit failed, or up to 20 a Private location change failed on. */
             items: {
+                /** @description Empty when the notification's text names the only file. */
                 title: string;
                 /** @enum {string} */
                 status: "failed" | "duplicate";

@@ -597,6 +597,7 @@ An admin can tell every account about a change that affects people's own data or
 
 - The text is plain, up to 300 characters, and needed in every language of FR-12; each account reads its own. It can link to a page of the site, never to another site.
 - It is sent only from a preview, which says how many accounts it goes to: every one there is then but the demo's. An account made later doesn't get it.
+- Leaving one that isn't sent makes the browser ask first.
 - An edit changes it in every bell and leaves it read or unread as it was. Withdrawing it removes it from every bell, for good. Both are possible while the bell lists it.
 - Every announcement stays in the admin's list, with when and by whom it was sent.
 

@@ -7,7 +7,7 @@
   {{if eq .Step "write"}}
   <p class="settings__hint">{{t "admin.announcement_rule"}}</p>
   {{with .Error}}<p class="settings__error" role="alert">{{.}}</p>{{end}}
-  <form method="get" action="{{$base}}/preview">
+  <form method="get" action="{{$base}}/preview" data-announcement{{if .Draft}} data-draft{{end}}>
     <input type="hidden" name="form_id" value="{{.FormID}}" />
     <input type="hidden" name="token" value="{{.Token}}" />
     {{$max := .MaxChars}}{{range .Texts}}
@@ -39,7 +39,7 @@
   </form>
   {{else}}
   <p class="settings__hint">{{if .ID}}{{t "admin.announcement_edit_hint"}}{{else}}{{.Recipients}}{{end}}</p>
-  <form method="post" action="{{$base}}">
+  <form method="post" action="{{$base}}" data-announcement data-draft>
     <input type="hidden" name="form_id" value="{{.FormID}}" />
     <input type="hidden" name="token" value="{{.Token}}" />
     {{range .Texts}}<input type="hidden" name="text_{{.Lang}}" value="{{.Text}}" />{{end}}
@@ -49,5 +49,6 @@
   </form>
   {{end}}
   {{end}}
+  <script src="{{asset "announcement.js"}}" defer></script>
 </main>
 {{end}}{{end}}

@@ -663,6 +663,10 @@ button.notice__main:hover {
   pointer-events: auto;
 }
 
+.toast .notice__main {
+  cursor: pointer;
+}
+
 .toast--failed {
   border-left-color: var(--fm-danger);
 }

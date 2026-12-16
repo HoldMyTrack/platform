@@ -64,7 +64,7 @@ func TestDescribeImport(t *testing.T) {
 		items  int
 	}{
 		{"one file", []importFile{added}, "a.gpx added", "track", 0},
-		{"one duplicate", []importFile{dup}, "b.gpx was already uploaded", "track", 1},
+		{"one duplicate", []importFile{dup}, "b.gpx was already uploaded", "track", 0},
 		{"one failure", []importFile{failed}, "c.gpx couldn't be added", "", 1},
 		{"one, deleted since", []importFile{gone}, "d.gpx added", "", 0},
 		{"a mixed pick", []importFile{added, added, dup, failed}, "2 tracks added, 1 already uploaded, 1 failed", "library", 2},
@@ -80,6 +80,11 @@ func TestDescribeImport(t *testing.T) {
 		}
 		if n.Text != c.text || target != c.target || len(n.Items) != c.items {
 			t.Errorf("%s: %q, target %q, %d items; want %q, %q, %d", c.name, n.Text, target, len(n.Items), c.text, c.target, c.items)
+		}
+		for _, item := range n.Items {
+			if (item.Title == "") != (len(c.files) == 1) {
+				t.Errorf("%s: an item titled %q", c.name, item.Title)
+			}
 		}
 	}
 }

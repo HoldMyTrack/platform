@@ -168,10 +168,12 @@
     var items = el('ul', 'notice__items');
     n.items.forEach(function (item) {
       var li = el('li', 'notice__item notice__item--' + item.status);
-      var to = href(item.target);
-      var title = el(to ? 'a' : 'span', '', item.title);
-      if (to) title.href = to;
-      li.appendChild(title);
+      if (item.title) {
+        var to = href(item.target);
+        var title = el(to ? 'a' : 'span', '', item.title);
+        if (to) title.href = to;
+        li.appendChild(title);
+      }
       li.appendChild(el('span', 'notice__reason', item.text));
       items.appendChild(li);
     });
@@ -281,17 +283,16 @@
     var box = el('div', 'toast' + (n.failed ? ' toast--failed' : '') + (passing ? ' toast--passing' : ''));
     box.dataset.id = n.id;
     var to = href(n.target);
-    // One with files to name opens the list, where they are.
+    // One with files to name opens the list, where they are; one that leads nowhere only closes.
     var opensList = n.items.length > 0;
     var m = el(opensList ? 'button' : to ? 'a' : 'div', 'notice__main', n.text);
     if (opensList) m.type = 'button';
     else if (to) m.href = to;
     m.addEventListener('click', function () {
-      if (!opensList && !to) return;
       if (opensList) {
         expanded[n.id] = true;
         menu.open = true;
-      } else m.href = href(n.target);
+      } else if (to) m.href = href(n.target);
       markRead(n);
       close();
     });

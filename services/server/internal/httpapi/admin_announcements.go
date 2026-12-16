@@ -46,6 +46,7 @@ type adminAnnouncementView struct {
 	ID     int64  // 0 for a new one
 	FormID string
 	Token  string // draftToken
+	Draft  bool   // the words are a draft, saved nowhere but in the page's address
 	Texts  []adminAnnouncementText
 	Link   string
 	Error  string
@@ -226,6 +227,7 @@ func (s *Server) handleAdminAnnouncementPreview(w http.ResponseWriter, r *http.R
 		}
 		view.ID = a.ID
 	}
+	view.Draft = r.URL.RawQuery != ""
 	why, back := draftBack[r.FormValue("back")]
 	switch {
 	case back:

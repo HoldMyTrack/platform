@@ -81,13 +81,13 @@ notification:
         required: [title, status, text]
         additionalProperties: false
         properties:
-          title: { type: string }
+          title: { type: string, description: "Empty when the notification's text names the only file." }
           status: { type: string, enum: [failed, duplicate] }
           text: { type: string, description: "The reason, in the request's language." }
           target: { $ref: "#/target" }
 target:
   type: object
-  description: What it opens; absent when there is nothing to open, as for a track deleted since.
+  description: What it opens; absent when there is nothing to open, as for a track deleted since or an applied route edit.
   required: [kind]
   additionalProperties: false
   properties:

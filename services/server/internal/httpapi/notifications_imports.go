@@ -105,7 +105,8 @@ func (f importFile) target() *notificationTarget {
 }
 
 // describeImport fills n's words, items and target from its files. A single uploaded file is
-// named; anything else is counted, a phone sync after its source.
+// named, and its item doesn't name it again: one uploaded before needs none, as the row opens its
+// track. Anything else is counted, a phone sync after its source.
 func describeImport(l *i18n.Localizer, n *notification, files []importFile) {
 	counts := map[string]int64{}
 	for _, f := range files {
@@ -127,8 +128,10 @@ func describeImport(l *i18n.Localizer, n *notification, files []importFile) {
 	}
 	if len(files) == 1 && files[0].Source == "upload" {
 		n.Text = l.T("notification.import.file_"+files[0].State, "filename", files[0].Title)
-		if files[0].State != "failed" {
-			n.Target = files[0].target()
+		if files[0].State == "failed" {
+			n.Items[0].Title = ""
+		} else {
+			n.Items, n.Target = []notificationItem{}, files[0].target()
 		}
 		return
 	}
