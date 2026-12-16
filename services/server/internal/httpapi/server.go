@@ -298,6 +298,16 @@ func (s *Server) registerPages() {
 	s.mux.HandleFunc("GET /admin", s.handleAdminStatsPage)  // admin_stats_page.go
 	s.mux.HandleFunc("GET /admin/users", s.handleAdminPage) // admin_pages.go
 	s.mux.HandleFunc("GET /admin/users/{id}", s.handleAdminUserPage)
+	// admin_announcements.go.
+	s.mux.HandleFunc("GET /admin/announcements", s.handleAdminAnnouncements)
+	s.mux.HandleFunc("GET /admin/announcements/new", s.handleAdminAnnouncementNew)
+	s.mux.HandleFunc("GET /admin/announcements/{id}/edit", s.handleAdminAnnouncementStep("write"))
+	s.mux.HandleFunc("GET /admin/announcements/{id}/withdraw", s.handleAdminAnnouncementStep("withdraw"))
+	s.mux.HandleFunc("POST /admin/announcements", s.sameOrigin(s.handleAdminAnnouncementSend))
+	s.mux.HandleFunc("GET /admin/announcements/preview", s.handleAdminAnnouncementPreview)
+	s.mux.HandleFunc("POST /admin/announcements/{id}", s.sameOrigin(s.handleAdminAnnouncementSave))
+	s.mux.HandleFunc("GET /admin/announcements/{id}/preview", s.handleAdminAnnouncementPreview)
+	s.mux.HandleFunc("POST /admin/announcements/{id}/withdraw", s.sameOrigin(s.handleAdminAnnouncementWithdraw))
 	// The React app — the map (pages.go's appShell). `/{$}` is the root alone; "/" below is
 	// everything else nothing more specific claims.
 	s.mux.HandleFunc("GET /{$}", s.appShell("meta.home_title"))

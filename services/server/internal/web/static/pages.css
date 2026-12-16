@@ -1506,6 +1506,44 @@ button.year-grid__cell:focus-visible {
   font-size: var(--fm-text-md);
 }
 
+.admin__table .admin__text {
+  min-width: 280px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.admin__text p {
+  margin: 0 0 var(--fm-space-6);
+}
+
+.admin__new {
+  display: inline-block;
+  text-decoration: none;
+}
+
+.admin--form {
+  max-width: 560px;
+}
+
+.admin--form form,
+.admin--form .settings__error {
+  margin-top: var(--fm-space-16);
+}
+
+.admin__textarea {
+  height: auto;
+  resize: vertical;
+}
+
+/* A row of the bell (header.css), in a frame of its own. */
+.admin__preview {
+  position: relative;
+  padding-left: var(--fm-space-12);
+  background: var(--fm-surface);
+  border: 1px solid var(--fm-border);
+  border-radius: var(--fm-radius-md);
+}
+
 /* The admin statistics page (templates/pages/admin-stats.html): one bar chart per stat; the SVG
    scales to the column, and the tick labels are HTML so they keep their size. */
 .admin-stats {

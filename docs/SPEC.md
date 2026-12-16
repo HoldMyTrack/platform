@@ -549,7 +549,7 @@ Server-rendered pages that need no JavaScript, with the shared header (FR-9.4).
 
 ### FR-9.7 Notifications
 
-The header's bell lists what finished for the account or was sent to it, newest first, for 30 days. The demo account has none, and the apps don't show them.
+The header's bell lists what finished for the account, was sent to it or announced to everyone, newest first, for 30 days. The demo account has none, and the apps don't show them.
 
 - Files picked together on the web are one notification, as are the tracks of one sync request; each file uploaded in an app has its own. It says how many were added, were here already and failed, and for each failed or repeated file its name and the reason or the existing track. A file refused because it can't become a track counts as failed (FR-3.1). The same file picked again before its first copy is processed is said to be added both times, though it makes one track.
 - It comes once all of its files have ended, and carries the time the last one did. When the page was closed before sending them all, or a file is being retried, it comes after 3 minutes with nothing new, the retried ones counted as still processing and the unsent ones left out. A later failure makes it unread again.
@@ -557,6 +557,7 @@ The header's bell lists what finished for the account or was sent to it, newest 
 - A saved, moved or deleted Private location is one notification however many tracks it reaches: how many were checked against it, then those being retried, as still processing. It becomes an unread failure, naming up to 20 of them, once a track's last retry fails; that track stays off the map, and stops counting as failed once a later change brings it back. A change that reaches no track, such as a rename, has none. The notification shows the location's present name, which goes when the location is deleted.
 - A data download is a notification once it is ready, with its size and last day, or once its last retry fails. It says so when the download has expired or a newer request has ended it.
 - A Trip copy sent to the account (FR-13.7) is a notification naming the sender and the Trip while it waits, and unread again each time it is sent again. Answering it, in the apps too, marks it read. Answered or withdrawn, it names neither.
+- An announcement (FR-11.5) is listed and counted like any other, and never pops up.
 - The counter is what came since the list was last opened. A notification stays unread until opened or marked read, which leaves a failure that came after what was on screen unread, and a failure keeps the bell marked until then. All of this belongs to the account, not the browser.
 - One that comes while the site is open also pops up, a success for 6 seconds and a failure until closed or the list is opened, which leaves an applied route edit's up. Three show at once, and the oldest success gives way before a failure, except an applied route edit, which goes last. What came while it was closed only counts.
 - Reading one dismisses its failures in the apps' alert, and dismissing all of them there marks it read, unless it also has a refused file.
@@ -569,7 +570,7 @@ No feature is paid for, and no payment details are stored (`VISION.md` §6.1).
 
 ## 13. FR-11 — Admin panel
 
-A read-only view of every account, its tracks and the service's daily statistics for the operators, at `/admin` (the statistics), `/admin/users` and `/admin/users/{id}`, `noindex`.
+For the operators: a read-only view of every account, its tracks and the service's daily statistics, at `/admin` (the statistics), `/admin/users` and `/admin/users/{id}`, and the announcements (FR-11.5), at `/admin/announcements`. All `noindex`.
 
 ### FR-11.1 Access
 
@@ -589,6 +590,15 @@ A read-only view of every account, its tracks and the service's daily statistics
 ### FR-11.4 Service statistics
 
 `/admin` charts the daily statistics (`IMPLEMENTATION.md` §4.32), unique web visitors among them, per UTC day. A web visitor is a browser and address that opened a page that day, signed in or not, apps and crawlers aside; nothing that tells visitors apart outlives the day's snapshot. It also lists how many accounts used each Android and iOS app build the API still answers in the last 30 days, and the newest day one of them did.
+
+### FR-11.5 Announcements
+
+An admin can tell every account about a change that affects people's own data or tracks, in the bell (FR-9.7).
+
+- The text is plain, up to 300 characters, and needed in every language of FR-12; each account reads its own. It can link to a page of the site, never to another site.
+- It is sent only from a preview, which says how many accounts it goes to: every one there is then but the demo's. An account made later doesn't get it.
+- An edit changes it in every bell and leaves it read or unread as it was. Withdrawing it removes it from every bell, for good. Both are possible while the bell lists it.
+- Every announcement stays in the admin's list, with when and by whom it was sent.
 
 ## 14. FR-12 — Language
 

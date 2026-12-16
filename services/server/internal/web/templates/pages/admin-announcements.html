@@ -1,0 +1,36 @@
+{{define "content"}}
+<main class="page-main admin">
+  <a class="settings__back" href="/admin">{{t "admin.back_to_stats"}}</a>
+  <h1 class="settings__title">{{t "admin.announcements_title"}}</h1>
+  <p class="profile__subtext">{{t "admin.announcements_intro"}}</p>
+  <p><a class="settings__submit admin__new" href="/admin/announcements/new">{{t "admin.announcement_new"}}</a></p>
+
+  {{if .Page}}
+  <div class="admin__scroll">
+    <table class="admin__table">
+      <thead>
+        <tr><th>{{t "admin.col_announcement"}}</th><th>{{t "admin.col_sent"}}</th><th>{{t "admin.col_state"}}</th><th></th></tr>
+      </thead>
+      <tbody>
+        {{range .Page}}
+        <tr>
+          <td class="admin__text">
+            {{range .Texts}}<p lang="{{.Lang}}">{{.Text}}</p>{{end}}
+            {{with .Link}}<a href="{{.}}">{{.}}</a>{{end}}
+          </td>
+          <td>{{.Sent}}<span class="admin__muted">{{.SentBy}}</span><span class="admin__muted">{{.Recipients}}</span></td>
+          <td>
+            {{if .Withdrawn}}<span class="admin__badge admin__badge--warn">{{t "admin.announcement_withdrawn"}}</span>{{else if .Live}}<span class="admin__badge">{{t "admin.announcement_live"}}</span>{{else}}<span class="admin__badge">{{t "admin.announcement_expired"}}</span>{{end}}
+            {{with .Edited}}<span class="admin__muted">{{t "admin.announcement_edited" "time" .}}</span>{{end}}
+          </td>
+          <td>{{if .Live}}<a href="/admin/announcements/{{.ID}}/edit">{{t "admin.announcement_edit"}}</a> · <a href="/admin/announcements/{{.ID}}/withdraw">{{t "admin.announcement_withdraw"}}</a>{{end}}</td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{else}}
+  <p class="settings__hint">{{t "admin.announcements_none"}}</p>
+  {{end}}
+</main>
+{{end}}

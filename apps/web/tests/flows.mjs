@@ -677,7 +677,7 @@ describe('map flows', () => {
     const made = (i, over) => {
       // Later than any real one the tab remembers from the flows before.
       const at = new Date(Date.UTC(2040, 0, 1, 0, i)).toISOString();
-      return { id: i, kind: 'import', at, announced_at: at, text: `n${i}`, failed: false, read: true, new: false, items: [], ...over };
+      return { id: i, kind: 'import', at, announced_at: at, text: `n${i}`, failed: false, read: true, new: false, quiet: false, items: [], ...over };
     };
     const poll = () => page.evaluate(() => window.dispatchEvent(new Event('hmt:notifications-changed')));
     const texts = () => bell().locator('.notice__text').allTextContents();
@@ -724,6 +724,32 @@ describe('map flows', () => {
       passing = [];
       // The flows after this one start from what is older than it.
       await page.evaluate(() => ['hmt.notificationsSince', 'hmt.notificationsPassing'].forEach((k) => sessionStorage.removeItem(k)));
+    });
+
+    it('an announcement is listed and counted without a pop-up, and a withdrawn one leaves the list', async () => {
+      await bell().locator('summary').click();
+      await bell().locator('.bell-menu__more').click();
+      await page.waitForFunction(() => document.querySelectorAll('.notice').length === 30);
+      await bell().locator('summary').click();
+      all[0] = made(31, { kind: 'announcement', text: 'New privacy policy', target: { kind: 'page', id: '/privacy' }, read: false, new: true, quiet: true });
+      from = 0;
+      await poll();
+      const listed = bell().locator('a.notice__main', { hasText: 'New privacy policy' });
+      await listed.waitFor({ state: 'attached' });
+      assert.equal(await listed.getAttribute('href'), '/privacy');
+      assert.equal(await toasts().count(), 0);
+      all.splice(0, 1);
+      await poll();
+      await listed.waitFor({ state: 'detached' });
+      assert.equal((await texts()).length, 30);
+      // Further down too, on the pages Show more added: one changed and one withdrawn.
+      Object.assign(all[25], { text: 'n5, corrected' });
+      const gone = all.splice(27, 1)[0].text;
+      await bell().locator('summary').click();
+      await poll();
+      await bell().locator('.notice__text', { hasText: 'n5, corrected' }).waitFor();
+      assert.ok(!(await texts()).includes(gone));
+      assert.deepEqual(await texts(), all.map((n) => n.text));
     });
 
     it("pop-ups announced together keep their order, and failures don't push out one shown nowhere else", async () => {

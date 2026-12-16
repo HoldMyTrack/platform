@@ -1,0 +1,51 @@
+{{define "content"}}{{with .Page}}
+{{/* base is where the form's buttons post: a new announcement, or the one being edited. */}}
+{{$base := "/admin/announcements"}}{{if .ID}}{{$base = printf "/admin/announcements/%d" .ID}}{{end}}
+<main class="page-main admin admin--form">
+  <a class="settings__back" href="/admin/announcements">{{t "admin.back_to_announcements"}}</a>
+  <h1 class="settings__title">{{if eq .Step "withdraw"}}{{t "admin.announcement_withdraw_title"}}{{else if .ID}}{{t "admin.announcement_edit_title"}}{{else}}{{t "admin.announcement_new"}}{{end}}</h1>
+  {{if eq .Step "write"}}
+  <p class="settings__hint">{{t "admin.announcement_rule"}}</p>
+  {{with .Error}}<p class="settings__error" role="alert">{{.}}</p>{{end}}
+  <form method="get" action="{{$base}}/preview">
+    <input type="hidden" name="form_id" value="{{.FormID}}" />
+    {{$max := .MaxChars}}{{range .Texts}}
+    <label class="settings__section">
+      <span class="settings__label">{{.Name}}</span>
+      <textarea class="settings__input admin__textarea" name="text_{{.Lang}}" lang="{{.Lang}}" rows="3" maxlength="{{$max}}" required>{{.Text}}</textarea>
+    </label>
+    {{end}}
+    <label class="settings__section">
+      <span class="settings__label">{{t "admin.announcement_link"}}</span>
+      <input class="settings__input" type="text" name="link" value="{{.Link}}" placeholder="/privacy" maxlength="400" />
+      <span class="settings__hint">{{t "admin.announcement_link_hint"}}</span>
+    </label>
+    <button type="submit" class="settings__submit">{{t "admin.announcement_preview"}}</button>
+  </form>
+  {{else}}
+  {{$link := .Link}}{{range .Texts}}
+  <section class="settings__section">
+    <h2 class="settings__label">{{.Name}}</h2>
+    <div class="notice notice--unread admin__preview" lang="{{.Lang}}"><div class="notice__row">
+      {{if $link}}<a class="notice__main" href="{{$link}}" target="_blank" rel="noopener"><span class="notice__text">{{.Text}}</span><span class="notice__time">{{$link}}</span></a>{{else}}<div class="notice__main"><span class="notice__text">{{.Text}}</span></div>{{end}}
+    </div></div>
+  </section>
+  {{end}}
+  {{if eq .Step "withdraw"}}
+  <p class="settings__hint">{{t "admin.announcement_withdraw_hint"}}</p>
+  <form method="post" action="{{$base}}/withdraw">
+    <button type="submit" class="settings__submit settings__submit--danger">{{t "admin.announcement_withdraw"}}</button>
+  </form>
+  {{else}}
+  <p class="settings__hint">{{if .ID}}{{t "admin.announcement_edit_hint"}}{{else}}{{.Recipients}}{{end}}</p>
+  <form method="post" action="{{$base}}">
+    <input type="hidden" name="form_id" value="{{.FormID}}" />
+    {{range .Texts}}<input type="hidden" name="text_{{.Lang}}" value="{{.Text}}" />{{end}}
+    <input type="hidden" name="link" value="{{.Link}}" />
+    <button type="submit" class="settings__submit">{{if .ID}}{{t "admin.announcement_save"}}{{else}}{{t "admin.announcement_send"}}{{end}}</button>
+    <button type="submit" class="settings__button" formaction="{{$base}}/preview" formmethod="get" name="back" value="edit">{{t "admin.announcement_back"}}</button>
+  </form>
+  {{end}}
+  {{end}}
+</main>
+{{end}}{{end}}

@@ -56,6 +56,7 @@
   var unread = 0; // how many are unread, on every page
   var latest; // the newest announcement read, what Mark all as read reaches to
   var loading = false; // Show more has been asked and not answered
+  var olderRead = 0; // when the pages Show more added were last read
   var starts = 0; // how often the list has started again from its newest page
   var expanded = {}; // ids of the rows whose files are shown
   var drawn = ''; // what the list was last drawn from
@@ -117,6 +118,7 @@
     // The time makes it a page load from Settings too, asked for again at each click: to the
     // address it is at, a browser would only scroll, to what the page said before.
     if (target.kind === 'data_download') return '/settings?at=' + Date.now() + '#download-data';
+    if (target.kind === 'page') return target.id;
     if (target.kind === 'trips') return '/?tab=trips';
     if (target.kind === 'private_locations') return '/?private-locations';
     if (target.kind === 'library') return '/library?sort=added_desc';
@@ -336,7 +338,7 @@
     }
     var known = since ? Date.parse(since) : 0;
     // The open list shows what it lists, and only a pop-up shows the rest.
-    var due = listed.filter(function (n) { return n.new && !menu.open && Date.parse(n.announced_at) > known; }).concat(fresh);
+    var due = listed.filter(function (n) { return n.new && !n.quiet && !menu.open && Date.parse(n.announced_at) > known; }).concat(fresh);
     // Oldest first, so the newest ends up lowest; toast keeps to MAX_TOASTS. Those one read
     // announced share its time.
     due.sort(function (a, b) {
@@ -348,7 +350,8 @@
   // ---- Reading ----------------------------------------------------------------------------
 
   // The newest page, read again. What it pushes off moves to the pages Show more added; with
-  // more new than a page holds nothing joins up, so the list starts again from it.
+  // more new than a page holds nothing joins up, so the list starts again from it. One gone from
+  // among the rest was withdrawn, not pushed off.
   function takeNewest(body) {
     var ids = {};
     body.notifications.forEach(function (n) { ids[n.id] = true; });
@@ -358,7 +361,10 @@
       loading = false;
       starts += 1;
     } else if (older.length > 0 || loading) {
-      first.forEach(function (n) { if (!ids[n.id]) ids[n.id] = 'pushed'; });
+      var last = body.notifications[body.notifications.length - 1];
+      first.forEach(function (n) {
+        if (!ids[n.id] && (Date.parse(n.at) - Date.parse(last.at) || n.id - last.id) < 0) ids[n.id] = 'pushed';
+      });
       older = first.filter(function (n) { return ids[n.id] === 'pushed'; }).concat(older.filter(function (n) { return !ids[n.id]; }));
     }
     first = body.notifications;
@@ -376,6 +382,41 @@
         }
         return res.ok ? res.json() : null;
       });
+  }
+
+  // Reads the pages Show more added again, from the cursor after the newest one, so what was edited
+  // or withdrawn there shows: at most every IDLE_MS, and whenever the list opens. What was read
+  // here and the server hasn't heard of yet stays read. Dropped if Show more, or a list that
+  // started again, changed them meanwhile.
+  function readOlder(cursor) {
+    if (older.length === 0 || loading || Date.now() - olderRead < IDLE_MS) return null;
+    var was = older;
+    var asked = starts;
+    var rows = [];
+    function page(before) {
+      if (!before) return done('');
+      return read(before).then(function (body) {
+        if (!body) return;
+        rows = rows.concat(body.notifications);
+        return rows.length < was.length ? page(body.next) : done(body.next || '');
+      });
+    }
+    function done(after) {
+      if (older !== was || asked !== starts || loading) return;
+      var known = {};
+      was.forEach(function (n) { known[n.id] = n; });
+      rows.forEach(function (n) {
+        var k = known[n.id];
+        if (!k || !k.read || k.announced_at !== n.announced_at) return;
+        n.read = true;
+        n.new = false;
+      });
+      older = rows;
+      next = after;
+      olderRead = Date.now();
+      render();
+    }
+    return page(cursor);
   }
 
   // One read at a time; one asked for meanwhile runs after it, so it sees what prompted it.
@@ -396,6 +437,7 @@
       renderBell(body.unseen, body.unread_failure);
       // What lands while the list is open has been seen.
       if (menu.open && body.unseen > 0) seen();
+      return readOlder(body.next);
     }).catch(function () {
       // The next tick tries again.
     }).then(function () {
@@ -432,6 +474,7 @@
       if (!body || asked !== starts) return;
       older = older.concat(body.notifications);
       next = body.next || '';
+      olderRead = Date.now();
       render();
     }).catch(function () {
       // The button stays, to try again.
@@ -454,6 +497,7 @@
 
   menu.addEventListener('toggle', function () {
     if (!menu.open) return;
+    olderRead = 0;
     toasts.querySelectorAll('.toast:not(.toast--passing)').forEach(function (box) { box.closeToast(); });
     seen();
   });

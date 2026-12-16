@@ -4450,9 +4450,9 @@ export interface components {
         };
         /** @description What it opens; absent when there is nothing to open, as for a track deleted since. */
         target: {
-            /** @description track, library (by date added), private_locations (the Privacy tab), data_download (its place in Settings), or trips (the Trips tab, with its inbox). A client that doesn't know one shows the text alone. */
+            /** @description track, library (by date added), private_locations (the Privacy tab), data_download (its place in Settings), trips (the Trips tab, with its inbox), or page (a page of the site). A client that doesn't know one shows the text alone. */
             kind: string;
-            /** @description The track's. */
+            /** @description The track's; for page, its path on the site, such as /privacy. */
             id?: string;
             /**
              * Format: date
@@ -4463,7 +4463,7 @@ export interface components {
         notification: {
             /** @description What POST /notifications/read takes. */
             id: number;
-            /** @description import: files picked together, or a phone sync. route_edit: a route edit or split. private_location: a Private location saved, moved or deleted. data_download: a data download ready or failed. trip_copy: a copy of a Trip sent to the account. More will come. */
+            /** @description import: files picked together, or a phone sync. route_edit: a route edit or split. private_location: a Private location saved, moved or deleted. data_download: a data download ready or failed. trip_copy: a copy of a Trip sent to the account. announcement: an announcement to every account. More will come. */
             kind: string;
             /**
              * Format: date-time
@@ -4481,6 +4481,8 @@ export interface components {
             read: boolean;
             /** @description Counted in unseen. */
             new: boolean;
+            /** @description Listed and counted without a pop-up. */
+            quiet: boolean;
             target?: components["schemas"]["target"];
             /** @description The files that failed or were here already, the rest being only counted in text; or the track whose edit failed, or up to 20 a Private location change failed on. */
             items: {
