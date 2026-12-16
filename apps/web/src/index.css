@@ -2457,7 +2457,7 @@ button.tracks-panel__trip-badge:hover {
   display: contents;
 }
 
-.edit-route-lock[inert] > * {
+.edit-route-lock--editing > * {
   opacity: 0.5;
 }
 
@@ -2639,7 +2639,7 @@ button.tracks-panel__trip-badge:hover {
      and, inert for the session, it couldn't be collapsed again, leaving it drawn over both the
      map and the Edit route window (z-index 3). Collapsed to the peek strip for the session
      instead; `sheetExpanded` itself is untouched, so the sheet comes back as it was. */
-  .edit-route-lock[inert] > .tracks-panel {
+  .edit-route-lock--editing > .tracks-panel {
     height: var(--phone-sheet-peek);
   }
 

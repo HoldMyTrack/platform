@@ -60,17 +60,18 @@ notifications_read:
       "403": { $ref: "../components/responses.yaml#/Forbidden" }
 notification:
   type: object
-  required: [id, kind, at, announced_at, text, failed, read, new, items]
+  required: [id, kind, at, announced_at, text, failed, read, new, quiet, items]
   additionalProperties: false
   properties:
     id: { type: integer, description: "What POST /notifications/read takes." }
-    kind: { type: string, description: "import: files picked together, or a phone sync. route_edit: a route edit or split. private_location: a Private location saved, moved or deleted. data_download: a data download ready or failed. trip_copy: a copy of a Trip sent to the account. More will come." }
+    kind: { type: string, description: "import: files picked together, or a phone sync. route_edit: a route edit or split. private_location: a Private location saved, moved or deleted. data_download: a data download ready or failed. trip_copy: a copy of a Trip sent to the account. announcement: an announcement to every account. More will come." }
     at: { type: string, format: date-time, description: "When it, or its last file, ended; what the list is ordered by." }
     announced_at: { type: string, format: date-time, description: "When it was first listed, or listed again for a later failure. What came since the last read is later than that read's newest." }
     text: { type: string, description: "In the request's language." }
     failed: { type: boolean }
     read: { type: boolean }
     new: { type: boolean, description: "Counted in unseen." }
+    quiet: { type: boolean, description: "Listed and counted without a pop-up." }
     target: { $ref: "#/target" }
     items:
       type: array
@@ -80,16 +81,16 @@ notification:
         required: [title, status, text]
         additionalProperties: false
         properties:
-          title: { type: string }
+          title: { type: string, description: "Empty when the notification's text names the only file." }
           status: { type: string, enum: [failed, duplicate] }
           text: { type: string, description: "The reason, in the request's language." }
           target: { $ref: "#/target" }
 target:
   type: object
-  description: What it opens; absent when there is nothing to open, as for a track deleted since.
+  description: What it opens; absent when there is nothing to open, as for a track deleted since or an applied route edit.
   required: [kind]
   additionalProperties: false
   properties:
-    kind: { type: string, description: "track, library (by date added), private_locations (the Privacy tab), data_download (its place in Settings), or trips (the Trips tab, with its inbox). A client that doesn't know one shows the text alone." }
-    id: { type: string, description: "The track's." }
+    kind: { type: string, description: "track, library (by date added), private_locations (the Privacy tab), data_download (its place in Settings), trips (the Trips tab, with its inbox), or page (a page of the site). A client that doesn't know one shows the text alone." }
+    id: { type: string, description: "The track's; for page, its path on the site, such as /privacy." }
     day: { type: string, format: date, description: "The track's local day." }

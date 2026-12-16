@@ -405,7 +405,8 @@ export function MapView({ initialPrivateLocationsOpen = false, initialTripsOpen 
         {mapMode === 'normal' && (
           // Inert while the Edit window is open: it is over the toolbar's target, which the panel
           // would change or delete under it. display: contents keeps the wrapper out of the layout.
-          <div className="edit-route-lock" inert={editOpen}>
+          // Its look comes from the class: the tour makes it inert too, over a panel it shows.
+          <div className={`edit-route-lock${editOpen ? ' edit-route-lock--editing' : ''}`} inert={editOpen}>
             <TracksPanel
               readOnly={isDemo}
               tracks={filteredTracks}

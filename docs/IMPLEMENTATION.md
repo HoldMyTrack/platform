@@ -170,7 +170,11 @@ The County and City levels' outlines in the same two forms, pieces in `admin_cou
 
 ### 3.33 `notifications`
 
-What finished for an account (§4.36), deleted 30 days after it was made. `batch` is the client's id for files picked together and `remaining` how many are still to come. `outcomes` holds an import's files that never became a job, duplicates and refusals, the rest of its outcome being read from its jobs; how a route edit ended (`ingest.EditOutcome`); how a Private location change went (`ingest.LocationOutcome`); which data download ended and how (`export.Outcome`); or which Trip copy was sent and how it was answered (`tripCopyOutcome`). `listed` is false for one that only pops up. `ended_at` is when its last file ended, `announced_at` when a read first listed it, `failures` how many it had then, and `settled_at` when nothing in it can change any more. `users.notifications_seen_at` is when the list was last opened.
+What finished for an account (§4.36), deleted 30 days after it was made. `batch` is the client's id for files picked together and `remaining` how many are still to come. `outcomes` holds an import's files that never became a job, duplicates and refusals, the rest of its outcome being read from its jobs; how a route edit ended (`ingest.EditOutcome`); how a Private location change went (`ingest.LocationOutcome`); which data download ended and how (`export.Outcome`); which Trip copy was sent and how it was answered (`tripCopyOutcome`); or which announcement it is (§3.34). `listed` is false for one that only pops up. `ended_at` is when its last file ended, `announced_at` when a read first listed it, `failures` how many it had then, and `settled_at` when nothing in it can change any more. `users.notifications_seen_at` is when the list was last opened.
+
+### 3.34 `announcements`
+
+What an admin announced (FR-11.5), kept for good. `texts` maps each language to its text, and `form_id` is the form it was sent from, so a second press of Send is the same announcement. `sent_by` is NULL once that admin's account is gone.
 
 ## 4. Core Technical Workflows
 
@@ -483,6 +487,8 @@ The first-run panel (FR-5.10) reads `data-in-flight` on mount before it listens,
 
 In the app, reusing sessions, renderer and formatting, and showing the product's view of an account instead of raw tables. `is_admin` is written only by `set-admin`, so the web is never an escalation path; an email allowlist (admin is whoever registers the address first) and a promotion page (a stolen admin session escalates) were rejected. Access is read per page and fails as a 404, so a revoke applies on the next load. `/admin` charts `daily_stats` (§4.32) as server-drawn SVG instead of sending it to Grafana, which keeps about 14 days and draws a daily value as a flat line.
 
+**An announcement is the one thing the panel writes**, so a stolen admin session could reach everyone: the text is plain and its link is checked to stay on the site (`sitePath`), never a way to another one. The draft is in the preview's address, so a link from anyone could hold one: only a draft with the session's own token (`draftToken`) is previewed with its Send button, and any other opens the form. Sending writes one notification per account, in one statement. Each names the `announcements` row and the words are read from there, so an edit is one update and nobody's read state moves; withdrawing deletes the notifications and keeps the row.
+
 ### 4.21 Localization (FR-12)
 
 No i18n library: each surface has flat `key → message` catalogs with `{name}` placeholders and plural forms as sibling keys, and a test per surface checks every catalog against English for keys, plural forms and placeholders. A language needing gender agreement or nested selects is when to adopt one. **The language is decided once, by the server** (`i18n.Resolve`); the map app reads `<html lang>`, and the style, emails and errors take the request's, so no two parts of a page disagree. The menu's choice is a cookie because the server needs it with the request (exempt from consent under ePrivacy Art. 5(3)), and signup doesn't copy it into the account. Automatic is never shown checked, since a cached signed-out page can't tell a choice from the browser's language. One URL serves every language, so crawlers index English.
@@ -659,7 +665,7 @@ stateDiagram-v2
 
 **An ingest job with no notification would fail unseen**, so `serve` gives each one its own as it starts (`AdoptImports`): during a deploy the previous release takes files until it is replaced.
 
-**The client gets a target's kind and id, never an address**, so each client opens its own screen and one it doesn't know shows as text. Of the upload refusals only a 422 is recorded, so `upload.js` shows a note for every other one and none for that: a new recorded refusal has to leave the notes too, or it is shown twice. An outcome that can't be recorded is answered 500, so the note comes back.
+**The client gets a target's kind and id, never an address**, so each client opens its own screen and one it doesn't know shows as text. An announcement's `page` is the exception, its id a path on the site. Of the upload refusals only a 422 is recorded, so `upload.js` shows a note for every other one and none for that: a new recorded refusal has to leave the notes too, or it is shown twice. An outcome that can't be recorded is answered 500, so the note comes back.
 
 **Marking read says what was on screen** (`through`), and skips a notification with more failures than it was announced with: reading one dismisses its failures everywhere, and the person may have clicked before the last one showed.
 

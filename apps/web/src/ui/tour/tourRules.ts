@@ -105,7 +105,7 @@ export function stepsFor({ isDemo, narrow = false }: { isDemo: boolean; narrow?:
   return [
     step('welcome', null),
     step('tracks', '[data-testid="tracks-panel"]', { open: { sheet: true } }),
-    step('range', '[data-testid="dates-filter"]'),
+    step('range', '[data-testid="dates-filter"]', { open: { sheet: true } }),
     step('trips', '[data-testid="tracks-panel"]', { card: 'trips', tab: 'trips', open: { sheet: true } }),
     step('layers', withPanel('[data-testid="map-overlays"]'), { open: { layers: true } }),
     step('places', withPanel('[data-testid="map-places"]'), { open: { places: true } }),

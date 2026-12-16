@@ -48,7 +48,8 @@ func trackTitle(l *i18n.Localizer, name, trackType, day string) string {
 // track's present one, and exists whether it is still there to open.
 func describeRouteEdit(l *i18n.Localizer, n *notification, e ingest.EditOutcome, day string, exists bool) {
 	track := trackTitle(l, e.Name, e.Type, e.Day)
-	if exists {
+	// One that was applied only pops up, and leads nowhere: the person has just seen the track.
+	if exists && e.Code != "" {
 		n.Target = &notificationTarget{Kind: "track", ID: e.TrackID, Day: day}
 	}
 	what := "edit"

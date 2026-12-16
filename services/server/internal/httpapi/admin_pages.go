@@ -15,7 +15,8 @@ import (
 )
 
 // The admin panel (IMPLEMENTATION.md §4.20, docs/SPEC.md FR-11): every account, and
-// any one account's tracks with their ids — rendered on the server like /profile, read-only.
+// any one account's tracks with their ids — rendered on the server like /profile, read-only but
+// for the announcements (admin_announcements.go).
 // Only an account with users.is_admin (granted by the `set-admin` CLI subcommand, nowhere on
 // the web) gets in; everyone else, signed out or not, gets the ordinary 404 page, so the panel
 // doesn't announce that it exists.

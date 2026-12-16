@@ -500,6 +500,11 @@ describe('map flows', () => {
     await bell.locator('.bell-menu__read-all').click();
     await bell.locator('.bell-menu__alert').waitFor({ state: 'hidden' });
     assert.equal(await bell.locator('.notice--unread').count(), 0);
+    // A file on its own is named by its row, so what it expands to is the reason alone.
+    const bad = bell.locator('.notice', { hasText: "bad.gpx couldn't be added" });
+    await bad.locator('.notice__main').click();
+    await bad.locator('.notice__reason').waitFor();
+    assert.doesNotMatch(await bad.locator('.notice__details').textContent(), /bad\.gpx/);
 
     await bell.locator('.notice', { hasText: 'lone.gpx' }).locator('a.notice__main').click();
     await page.waitForFunction(() => Boolean(window.__holdmytrack), undefined, { timeout: 60_000 });
@@ -622,12 +627,26 @@ describe('map flows', () => {
       // The tour closes it over the map's controls, and leaves it as it was.
       await page.goto(`${BASE}/?tab=trips&tour`);
       const tourStep = () => page.locator('[data-testid="tour"]').getAttribute('data-step', { timeout: 60_000 });
-      for (let at = await tourStep(); at !== 'layers'; at = await tourStep()) {
-        await page.locator('[data-testid="tour-next"]').click();
-        await page.waitForFunction((was) => document.querySelector('[data-testid="tour"]')?.getAttribute('data-step') !== was, at);
-      }
+      const goTo = async (button, step) => {
+        await page.locator(`[data-testid="tour-${button}"]`).click();
+        await page.locator(`[data-testid="tour"][data-step="${step}"]`).waitFor({ timeout: 5000 });
+        // A step whose subject is out of sight is passed over after a moment.
+        await page.waitForTimeout(800);
+        assert.equal(await tourStep(), step);
+      };
+      await goTo('next', 'tracks');
+      // Drawn open, not only marked so: the tab row alone is about 50px.
+      const sheetHeight = () => page.locator('.tracks-panel').evaluate((e) => e.getBoundingClientRect().height);
+      assert.ok((await sheetHeight()) > 400, `the panel is ${await sheetHeight()}px high`);
+      await goTo('next', 'range');
+      assert.ok((await sheetHeight()) > 400);
+      await goTo('next', 'trips');
+      await page.screenshot({ path: new URL('./screenshots/flows-tour-trips.png', import.meta.url).pathname });
+      await goTo('back', 'range');
+      await goTo('next', 'trips');
+      await goTo('next', 'layers');
       await page.locator('[data-testid="map-overlays"] .overlays-menu__panel').waitFor();
-      assert.equal(await page.locator('.tracks-panel--sheet-expanded').count(), 0);
+      assert.ok((await sheetHeight()) < 100);
       await page.locator('[data-testid="tour-skip"]').click();
       await page.locator('.tracks-panel--sheet-expanded').waitFor();
       await waiting.waitFor({ timeout: 30_000 });
@@ -663,7 +682,7 @@ describe('map flows', () => {
     const made = (i, over) => {
       // Later than any real one the tab remembers from the flows before.
       const at = new Date(Date.UTC(2040, 0, 1, 0, i)).toISOString();
-      return { id: i, kind: 'import', at, announced_at: at, text: `n${i}`, failed: false, read: true, new: false, items: [], ...over };
+      return { id: i, kind: 'import', at, announced_at: at, text: `n${i}`, failed: false, read: true, new: false, quiet: false, items: [], ...over };
     };
     const poll = () => page.evaluate(() => window.dispatchEvent(new Event('hmt:notifications-changed')));
     const texts = () => bell().locator('.notice__text').allTextContents();
@@ -694,15 +713,18 @@ describe('map flows', () => {
 
     it('a notification that only pops up does so once, over an open list too, and is never listed', async () => {
       await bell().locator('summary').click();
-      passing = [made(99, { id: 1e9, kind: 'route_edit', text: 'Route edit saved: Ridge', target: { kind: 'track', id: 't1', day: '2026-05-01' } })];
+      passing = [made(99, { id: 1e9, kind: 'route_edit', text: 'Route edit saved: Ridge' })];
       from = 0;
       await poll();
       const saved = toasts().filter({ hasText: 'Route edit saved: Ridge' });
       await saved.waitFor();
-      assert.equal(await saved.locator('a').getAttribute('href'), '/?track=t1&day=2026-05-01');
       assert.equal(await bell().locator('.bell-menu__count').isVisible(), false);
       assert.ok(!(await texts()).includes('Route edit saved: Ridge'));
-      await saved.locator('.toast__close').click();
+      // It leads nowhere: a click only closes it.
+      const at = page.url();
+      await saved.locator('.notice__main').click();
+      await saved.waitFor({ state: 'detached' });
+      assert.equal(page.url(), at);
       const again = page.waitForResponse('**/v2/notifications');
       await poll();
       await again;
@@ -710,6 +732,67 @@ describe('map flows', () => {
       passing = [];
       // The flows after this one start from what is older than it.
       await page.evaluate(() => ['hmt.notificationsSince', 'hmt.notificationsPassing'].forEach((k) => sessionStorage.removeItem(k)));
+    });
+
+    it('an announcement is listed and counted without a pop-up, and a withdrawn one leaves the list', async () => {
+      await bell().locator('summary').click();
+      await bell().locator('.bell-menu__more').click();
+      await page.waitForFunction(() => document.querySelectorAll('.notice').length === 30);
+      await bell().locator('summary').click();
+      all[0] = made(31, { kind: 'announcement', text: 'New privacy policy', target: { kind: 'page', id: '/privacy' }, read: false, new: true, quiet: true });
+      from = 0;
+      await poll();
+      const listed = bell().locator('a.notice__main', { hasText: 'New privacy policy' });
+      await listed.waitFor({ state: 'attached' });
+      assert.equal(await listed.getAttribute('href'), '/privacy');
+      assert.equal(await toasts().count(), 0);
+      all.splice(0, 1);
+      await poll();
+      await listed.waitFor({ state: 'detached' });
+      assert.equal((await texts()).length, 30);
+      // Further down too, on the pages Show more added: one changed and one withdrawn.
+      Object.assign(all[25], { text: 'n5, corrected' });
+      const gone = all.splice(27, 1)[0].text;
+      await bell().locator('summary').click();
+      await poll();
+      await bell().locator('.notice__text', { hasText: 'n5, corrected' }).waitFor();
+      assert.ok(!(await texts()).includes(gone));
+      assert.deepEqual(await texts(), all.map((n) => n.text));
+    });
+
+    it('new notifications add only themselves to a list Show more made longer', async () => {
+      all = Array.from({ length: 100 }, (_, i) => made(100 - i));
+      from = 0;
+      await page.reload();
+      await page.waitForFunction(() => document.querySelectorAll('.notice').length === 20);
+      await bell().locator('summary').click();
+      await bell().locator('.bell-menu__more').click();
+      await page.waitForFunction(() => document.querySelectorAll('.notice').length === 40);
+      const asked = [];
+      const onRequest = (r) => { if (r.url().includes('/v2/notifications?before=')) asked.push(r.url()); };
+      page.on('request', onRequest);
+      for (const i of [101, 102]) {
+        all.unshift(made(i));
+        // Opened again, the list reads its older rows again. One changed says when it has.
+        await bell().locator('summary').click();
+        await poll();
+        await bell().locator('.notice__text', { hasText: new RegExp(`^n${i}$`) }).waitFor({ state: 'attached' });
+        await page.waitForTimeout(300);
+        assert.deepEqual(asked, [], 'older rows read with the list closed');
+        all[30].text = `changed for ${i}`;
+        await bell().locator('summary').click();
+        await poll();
+        await bell().locator('.notice__text', { hasText: `changed for ${i}` }).waitFor();
+        assert.deepEqual(await texts(), all.slice(0, i - 60).map((n) => n.text));
+        asked.length = 0;
+      }
+      page.off('request', onRequest);
+      // And Show more goes on from the last one shown.
+      await bell().locator('.bell-menu__more').click();
+      await page.waitForFunction(() => document.querySelectorAll('.notice').length === 62);
+      assert.deepEqual(await texts(), all.slice(0, 62).map((n) => n.text));
+      // The flows after this one start from what is older than these.
+      await page.evaluate(() => sessionStorage.removeItem('hmt.notificationsSince'));
     });
 
     it("pop-ups announced together keep their order, and failures don't push out one shown nowhere else", async () => {

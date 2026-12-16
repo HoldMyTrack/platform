@@ -12,7 +12,6 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/HoldMyTrack/platform/services/server/internal/export"
 	"github.com/HoldMyTrack/platform/services/server/internal/i18n"
 	"github.com/HoldMyTrack/platform/services/server/internal/ingest"
 )
@@ -23,15 +22,17 @@ import (
 // A "route_edit" is written announced by the job that ends it (ingest.EditOutcome), and a
 // "private_location" is announced by the job's runs (ingest.LocationOutcome). A "data_download" is
 // written announced as its archive gets ready or fails (export.Outcome), and a "trip_copy" as
-// another account sends it (sendTripSQL).
+// another account sends it (sendTripSQL). An "announcement" is written to every account at once
+// (sendAnnouncement).
 
 // Every kind but "import": a route edit or split, a change to a Private location, a data download,
-// and a Trip copy received.
+// a Trip copy received, and an announcement by an admin.
 const (
 	kindRouteEdit       = "route_edit"
 	kindPrivateLocation = "private_location"
 	kindDataDownload    = "data_download"
 	kindTripCopy        = "trip_copy"
+	kindAnnouncement    = "announcement"
 )
 
 const (
@@ -262,7 +263,8 @@ func (s *Server) AdoptImports(ctx context.Context) error {
 // notificationTarget is what a notification opens, as a kind and an id rather than an address, so
 // each client opens its own screen. "track" carries the track's id and local day, "library" is
 // Library by date added, "private_locations" the Privacy tab, "data_download"
-// where Settings has the account's data download, "trips" the Trips tab, with its inbox.
+// where Settings has the account's data download, "trips" the Trips tab, with its inbox. "page" is a
+// page of the site, its path in ID.
 type notificationTarget struct {
 	Kind string `json:"kind"`
 	ID   string `json:"id,omitempty"`
@@ -289,7 +291,9 @@ type notification struct {
 	Failed      bool      `json:"failed"`
 	Read        bool      `json:"read"`
 	// New is announced since the list was last opened, what Unseen counts.
-	New    bool                `json:"new"`
+	New bool `json:"new"`
+	// Quiet is listed and counted without popping up.
+	Quiet  bool                `json:"quiet"`
 	Target *notificationTarget `json:"target,omitempty"`
 	Items  []notificationItem  `json:"items"`
 }
@@ -422,102 +426,6 @@ func (s *Server) readNotifications(ctx context.Context, outcomes map[int64]json.
 		outcomes[n.ID] = o
 	}
 	return list, rows.Err()
-}
-
-// describe gives each notification its words, items and target, by its kind.
-func (s *Server) describe(ctx context.Context, l *i18n.Localizer, userID string, list []notification, outcomes map[int64]json.RawMessage) error {
-	var imports []notification
-	files := map[int64][]importFile{}
-	edits := map[int64]ingest.EditOutcome{}
-	locations := map[int64]ingest.LocationOutcome{}
-	downloads := map[int64]export.Outcome{}
-	copies := map[int64]tripCopyOutcome{}
-	for _, n := range list {
-		var err error
-		switch n.Kind {
-		case kindRouteEdit:
-			if edits[n.ID], err = onlyOutcome[ingest.EditOutcome](outcomes[n.ID]); err != nil {
-				return fmt.Errorf("notification %d: %w", n.ID, err)
-			}
-		case kindPrivateLocation:
-			if locations[n.ID], err = onlyOutcome[ingest.LocationOutcome](outcomes[n.ID]); err != nil {
-				return fmt.Errorf("notification %d: %w", n.ID, err)
-			}
-		case kindDataDownload:
-			if downloads[n.ID], err = onlyOutcome[export.Outcome](outcomes[n.ID]); err != nil {
-				return fmt.Errorf("notification %d: %w", n.ID, err)
-			}
-		case kindTripCopy:
-			if copies[n.ID], err = onlyOutcome[tripCopyOutcome](outcomes[n.ID]); err != nil {
-				return fmt.Errorf("notification %d: %w", n.ID, err)
-			}
-		default:
-			var refused []importOutcome
-			if err := json.Unmarshal(outcomes[n.ID], &refused); err != nil {
-				return fmt.Errorf("notification %d: %w", n.ID, err)
-			}
-			for _, o := range refused {
-				files[n.ID] = append(files[n.ID], o.file())
-			}
-			imports = append(imports, n)
-		}
-	}
-	if len(imports) > 0 {
-		if err := s.readImportFiles(ctx, userID, imports, files); err != nil {
-			return err
-		}
-	}
-	days, err := s.editedTrackDays(ctx, userID, edits)
-	if err != nil {
-		return err
-	}
-	names, failed, err := s.changedLocations(ctx, l, userID, locations)
-	if err != nil {
-		return err
-	}
-	open, err := s.openDownloads(ctx, userID, downloads)
-	if err != nil {
-		return err
-	}
-	waiting, err := s.waitingCopies(ctx, userID, copies)
-	if err != nil {
-		return err
-	}
-	for i := range list {
-		n := &list[i]
-		switch n.Kind {
-		case kindTripCopy:
-			o := copies[n.ID]
-			describeTripCopy(l, n, o, waiting[o.SendID])
-		case kindDataDownload:
-			o := downloads[n.ID]
-			describeDownload(l, n, o, open[o.ExportID])
-		case kindRouteEdit:
-			e := edits[n.ID]
-			day, exists := days[e.TrackID]
-			describeRouteEdit(l, n, e, day, exists)
-		case kindPrivateLocation:
-			o := locations[n.ID]
-			describeLocationChange(l, n, o, names[o.LocationID], failed)
-		default:
-			describeImport(l, n, files[n.ID])
-		}
-	}
-	return nil
-}
-
-// onlyOutcome reads the outcomes of a kind that has one.
-func onlyOutcome[T any](outcomes json.RawMessage) (T, error) {
-	var o []T
-	err := json.Unmarshal(outcomes, &o)
-	if err == nil && len(o) != 1 {
-		err = fmt.Errorf("%d outcomes, want 1", len(o))
-	}
-	if err != nil {
-		var none T
-		return none, err
-	}
-	return o[0], nil
 }
 
 // handleNotificationsSeen serves `POST /v2/notifications/seen`: the list was opened, so the

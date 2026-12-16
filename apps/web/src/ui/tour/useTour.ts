@@ -56,9 +56,9 @@ const NOTHING_OPEN: TourOpen = {};
 
 const viewport = () => ({ width: window.innerWidth, height: window.innerHeight });
 
-/** Whether a step can be pointed at now. A step in another mode can't be checked until the map is in it, so it counts as shown; Tour.tsx reports it missing if it isn't. */
-function shownNow(step: TourStep, mode: MapMode): boolean {
-  if (step.anchor === null || step.mode !== mode) return true;
+/** Whether a step can be pointed at now. A step in another mode, or on another of the panel's tabs, can't be checked until the map is in it, so it counts as shown; Tour.tsx reports it missing if it isn't. */
+function shownNow(step: TourStep, mode: MapMode, tab: PanelTab): boolean {
+  if (step.anchor === null || step.mode !== mode || step.tab !== tab) return true;
   const el = document.querySelector(step.anchor);
   return el !== null && onScreen(el.getBoundingClientRect(), viewport());
 }
@@ -99,7 +99,7 @@ export function useTour({ map, isDemo, hasTracks, requested, mode, setMode, tab,
     setSeen((s) => ({ ...s, tour: true }));
     dir.current = 1;
     const run: Running = { steps: stepsFor({ isDemo: demo, narrow: window.innerWidth < NARROW_WIDTH }), index: -1, restore: current, restoreTab: currentTab };
-    go(run, nextStep(run.steps, -1, 1, (s) => shownNow(s, current)));
+    go(run, nextStep(run.steps, -1, 1, (s) => shownNow(s, current, currentTab)));
   }, [go]);
 
   const move = useCallback(
@@ -107,7 +107,7 @@ export function useTour({ map, isDemo, hasTracks, requested, mode, setMode, tab,
       const run = latest.current.running;
       if (run === null) return;
       dir.current = d;
-      go(run, nextStep(run.steps, run.index, d, (s) => shownNow(s, latest.current.mode)));
+      go(run, nextStep(run.steps, run.index, d, (s) => shownNow(s, latest.current.mode, latest.current.tab)));
     },
     [go],
   );
