@@ -111,12 +111,12 @@
     return e;
   }
 
-  // Where a target of notification `id` leads on the web; null for a kind this page doesn't know.
-  function href(target, id) {
+  // Where a target leads on the web; null for a kind this page doesn't know.
+  function href(target) {
     if (!target) return null;
-    // The id makes it a page load from Settings too: a fragment alone would only scroll, to what
-    // the page said before this happened.
-    if (target.kind === 'data_download') return '/settings?notification=' + id + '#download-data';
+    // The time makes it a page load from Settings too, asked for again at each click: to the
+    // address it is at, a browser would only scroll, to what the page said before.
+    if (target.kind === 'data_download') return '/settings?at=' + Date.now() + '#download-data';
     if (target.kind === 'private_locations') return '/?private-locations';
     if (target.kind === 'library') return '/library?sort=added_desc';
     if (target.kind === 'track') return '/?track=' + encodeURIComponent(target.id) + (target.day ? '&day=' + encodeURIComponent(target.day) : '');
@@ -165,7 +165,7 @@
     var items = el('ul', 'notice__items');
     n.items.forEach(function (item) {
       var li = el('li', 'notice__item notice__item--' + item.status);
-      var to = href(item.target, n.id);
+      var to = href(item.target);
       var title = el(to ? 'a' : 'span', '', item.title);
       if (to) title.href = to;
       li.appendChild(title);
@@ -173,7 +173,7 @@
       items.appendChild(li);
     });
     box.appendChild(items);
-    var to = href(n.target, n.id);
+    var to = href(n.target);
     if (to && n.target.kind === 'library') {
       var link = el('a', 'notice__link', strings.library);
       link.href = to;
@@ -184,7 +184,7 @@
 
   // A row with files to name opens them in place; one without opens its target.
   function main(n) {
-    var to = href(n.target, n.id);
+    var to = href(n.target);
     var expands = n.items.length > 0;
     var m = el(expands ? 'button' : to ? 'a' : 'div', 'notice__main');
     if (expands) {
@@ -197,6 +197,7 @@
     m.appendChild(time);
     m.addEventListener('click', function () {
       if (expands) expanded[n.id] = !expanded[n.id];
+      else if (to) m.href = href(n.target);
       markRead(n);
       render();
     });
@@ -276,7 +277,7 @@
   function toast(n, passing) {
     var box = el('div', 'toast' + (n.failed ? ' toast--failed' : '') + (passing ? ' toast--passing' : ''));
     box.dataset.id = n.id;
-    var to = href(n.target, n.id);
+    var to = href(n.target);
     // One with files to name opens the list, where they are.
     var opensList = n.items.length > 0;
     var m = el(opensList ? 'button' : to ? 'a' : 'div', 'notice__main', n.text);
@@ -287,7 +288,7 @@
       if (opensList) {
         expanded[n.id] = true;
         menu.open = true;
-      }
+      } else m.href = href(n.target);
       markRead(n);
       close();
     });

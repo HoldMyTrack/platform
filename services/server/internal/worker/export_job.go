@@ -67,9 +67,13 @@ func runExport(ctx context.Context, pool *pgxpool.Pool, store *storage.Store, lo
 	if err != nil {
 		return err
 	}
-	expires, err := markExportReady(ctx, pool, ej.ExportID, sizes)
+	expires, open, err := markExportReady(ctx, pool, ej.ExportID, sizes)
 	if err != nil {
 		return fmt.Errorf("export mark ready: %w", err)
+	}
+	if !open {
+		log.Info("export replaced by a newer request", "export_id", ej.ExportID, "user_id", userID)
+		return nil
 	}
 	log.Info("export ready", "export_id", ej.ExportID, "user_id", userID, "parts", len(sizes))
 
@@ -95,9 +99,21 @@ func runExport(ctx context.Context, pool *pgxpool.Pool, store *storage.Store, lo
 }
 
 // markExportReady opens the export for export.Lifetime, returning when it closes, and says so in
-// the bell.
-func markExportReady(ctx context.Context, pool *pgxpool.Pool, exportID string, sizes []int64) (expires time.Time, err error) {
+// the bell. One whose job was taken for dead can finish after its owner has asked for another:
+// that one is left to the sweep instead, and open is false.
+func markExportReady(ctx context.Context, pool *pgxpool.Pool, exportID string, sizes []int64) (expires time.Time, open bool, err error) {
 	err = pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+		// The lock a request takes (httpapi's requestExport), so none lands in between.
+		if _, err := tx.Exec(ctx, `SELECT 1 FROM users WHERE id = (SELECT user_id FROM exports WHERE id = $1) FOR UPDATE`, exportID); err != nil {
+			return err
+		}
+		tag, err := tx.Exec(ctx, `
+			UPDATE exports e SET expires_at = NOW()
+			WHERE id = $1 AND EXISTS (SELECT 1 FROM exports n WHERE n.user_id = e.user_id AND n.requested_at > e.requested_at)`, exportID)
+		if err != nil || tag.RowsAffected() > 0 {
+			return err
+		}
+		open = true
 		// The account's last_export_ready_at moves with it: the once-a-week rule counts from here.
 		if err := tx.QueryRow(ctx, `
 			WITH e AS (
@@ -110,7 +126,7 @@ func markExportReady(ctx context.Context, pool *pgxpool.Pool, exportID string, s
 		}
 		return export.Notify(ctx, tx, export.Outcome{ExportID: exportID})
 	})
-	return expires, err
+	return expires, open, err
 }
 
 // sweepExports removes every export past its expiry — its parts, then its row — and every

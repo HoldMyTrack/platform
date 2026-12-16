@@ -135,3 +135,59 @@ func TestFailedExportNotifies(t *testing.T) {
 		t.Errorf("after the last run: %d failures (%v), job %+v", failures, err, readJob(t, pool, id))
 	}
 }
+
+// A build that outlived its job's claim is dropped when a newer request has replaced it.
+func TestReplacedExportIsNotOpened(t *testing.T) {
+	pool, userID := testPool(t)
+	ctx := context.Background()
+	s3 := storagetest.New()
+	srv := httptest.NewServer(s3)
+	t.Cleanup(srv.Close)
+	store, err := storage.New(srv.URL, "test", "test", "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mail := &sentMail{}
+	notifier = &Notifier{Mailer: mail, BaseURL: "https://app.example/"}
+	t.Cleanup(func() { notifier = nil })
+	request := func(ago string) (id string) {
+		t.Helper()
+		if err := pool.QueryRow(ctx, `INSERT INTO exports (user_id, lang, requested_at) VALUES ($1, 'en', NOW() - $2::interval) RETURNING id`, userID, ago).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	old, newer := request("1 hour"), request("1 minute")
+	log := slog.New(slog.DiscardHandler)
+	run := func(id string) {
+		t.Helper()
+		if err := runExport(ctx, pool, store, log, job{kind: "export", payload: []byte(`{"export_id":"` + id + `"}`)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	state := func() (open, told int, counted bool) {
+		t.Helper()
+		if err := pool.QueryRow(ctx, `
+			SELECT (SELECT count(*) FROM exports WHERE user_id = u.id AND ready_at IS NOT NULL AND expires_at > NOW()),
+			       (SELECT count(*) FROM notifications WHERE user_id = u.id), last_export_ready_at IS NOT NULL
+			FROM users u WHERE id = $1`, userID).Scan(&open, &told, &counted); err != nil {
+			t.Fatal(err)
+		}
+		return open, told, counted
+	}
+
+	run(old)
+	if open, told, counted := state(); open != 0 || told != 0 || counted || mail.to != "" {
+		t.Errorf("the replaced one: %d open, %d told, counted %v, email to %q", open, told, counted, mail.to)
+	}
+	if err := sweepExports(ctx, pool, store, log); err != nil {
+		t.Fatal(err)
+	}
+	if s3.Has(export.PartKey(userID, old, 1)) {
+		t.Error("the replaced one's archive is still stored after the sweep")
+	}
+	run(newer)
+	if open, told, counted := state(); open != 1 || told != 1 || !counted || mail.to == "" {
+		t.Errorf("the newer one: %d open, %d told, counted %v, email to %q", open, told, counted, mail.to)
+	}
+}

@@ -576,11 +576,17 @@ describe('map flows', () => {
     page.on('request', note);
     await page.locator('.bell-menu__trigger').click();
     await page.locator('.bell-menu__list a', { hasText: 'Your data is ready to download until' }).click();
-    await page.waitForURL(/settings\?notification=\d+#download-data$/);
+    await page.waitForURL(/settings\?at=\d+#download-data$/);
+    await section.locator('.settings__export-parts a').first().waitFor();
+    // From where it led, it loads the page again: what it says may have changed since.
+    const at = page.url();
+    await page.locator('.bell-menu__trigger').click();
+    await page.locator('.bell-menu__list a', { hasText: 'Your data is ready to download until' }).click();
+    await page.waitForURL((url) => url.href !== at && url.hash === '#download-data');
     await section.locator('.settings__export-parts a').first().waitFor();
     page.off('request', note);
     await page.unroute('**/settings', refused);
-    assert.deepEqual(methods, ['GET']);
+    assert.deepEqual(methods, ['GET', 'GET']);
   });
 
   describe('the bell over a list of its own', () => {
