@@ -307,7 +307,7 @@
   // ---- The pop-ups ------------------------------------------------------------------------
 
   // A success goes after TOAST_MS of being looked at: the time stands still while the pointer or
-  // the focus is on it, and while the tab is hidden. A failure stays until closed.
+  // the focus is on it, and while the tab is hidden or an open header menu is over it. A failure stays until closed.
   // `passing` is one the bell doesn't list.
   function toast(n, passing) {
     var box = el('div', 'toast' + (n.failed ? ' toast--failed' : '') + (passing ? ' toast--passing' : ''));
@@ -335,7 +335,7 @@
 
     var left = TOAST_MS;
     var ticking = n.failed ? null : setInterval(function () {
-      if (document.hidden || box.matches(':hover') || box.contains(document.activeElement)) return;
+      if (document.hidden || covered(box) || box.matches(':hover') || box.contains(document.activeElement)) return;
       left -= 250;
       if (left <= 0) close();
     }, 250);
@@ -344,12 +344,28 @@
       box.remove();
     }
     box.closeToast = close;
-    toasts.appendChild(box);
+    toasts.prepend(box);
     // The oldest success the bell lists gives way first, then the oldest failure, which the bell
-    // keeps marked; one shown nowhere else goes last.
+    // keeps marked; one shown nowhere else goes last, and not while a menu hides it.
     while (toasts.children.length > MAX_TOASTS) {
-      (toasts.querySelector('.toast:not(.toast--failed):not(.toast--passing)') || toasts.querySelector('.toast--failed') || toasts.firstElementChild).closeToast();
+      var given = oldest('.toast:not(.toast--failed):not(.toast--passing)') || oldest('.toast--failed') || oldest('.toast');
+      if (given.matches('.toast--passing') && covered(given)) break;
+      given.closeToast();
     }
+  }
+
+  // Whether an open header menu is drawn over any of a pop-up.
+  function covered(box) {
+    var open = document.querySelector('.header-menu[open] > .header-menu__dropdown');
+    if (!open) return false;
+    var m = open.getBoundingClientRect();
+    var r = box.getBoundingClientRect();
+    return m.left < r.right && r.left < m.right && m.top < r.bottom && r.top < m.bottom;
+  }
+
+  // The newest is on top, so the oldest is the last.
+  function oldest(selector) {
+    return Array.from(toasts.querySelectorAll(selector)).pop();
   }
 
   function popUp(listed, passing) {
@@ -370,7 +386,7 @@
     var known = since ? Date.parse(since) : 0;
     // The open list shows what it lists, and only a pop-up shows the rest.
     var due = listed.filter(function (n) { return n.new && !n.quiet && !menu.open && Date.parse(n.announced_at) > known; }).concat(fresh);
-    // Oldest first, so the newest ends up lowest; toast keeps to MAX_TOASTS. Those one read
+    // Oldest first, so the newest ends up on top; toast keeps to MAX_TOASTS. Those one read
     // announced share its time.
     due.sort(function (a, b) {
       return Date.parse(a.announced_at) - Date.parse(b.announced_at) || Date.parse(a.at) - Date.parse(b.at) || a.id - b.id;
