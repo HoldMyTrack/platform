@@ -112,9 +112,39 @@
     return e;
   }
 
+  // A data download that is one file is fetched by the click itself; one of several has no id, and
+  // opens Settings.
+  function downloads(target) {
+    return target.kind === 'data_download' && !!target.id;
+  }
+
+  // Points a link at a target. `download` keeps the page where it is, its unsaved work unasked
+  // about.
+  function lead(a, target) {
+    a.href = href(target);
+    if (downloads(target)) a.download = '';
+  }
+
+  // A link's click. A refused download shows nothing on the page, so it is asked about first, and
+  // Settings opened instead: it says what became of it, or asks to sign in.
+  function follow(event, a, target) {
+    lead(a, target);
+    if (!downloads(target) || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    var file = el('a');
+    lead(file, target);
+    fetch(file.href, { method: 'HEAD', credentials: 'same-origin' }).then(function (res) {
+      if (res.ok) file.click();
+      else location.assign(href({ kind: target.kind }));
+    }).catch(function () {
+      location.assign(href({ kind: target.kind }));
+    });
+  }
+
   // Where a target leads on the web; null for a kind this page doesn't know.
   function href(target) {
     if (!target) return null;
+    if (downloads(target)) return '/v2/account/exports/' + encodeURIComponent(target.id) + '/parts/1';
     // The time makes it a page load from Settings too, asked for again at each click: to the
     // address it is at, a browser would only scroll, to what the page said before.
     if (target.kind === 'data_download') return '/settings?at=' + Date.now() + '#download-data';
@@ -195,14 +225,14 @@
     if (expands) {
       m.type = 'button';
       m.setAttribute('aria-expanded', String(!!expanded[n.id]));
-    } else if (to) m.href = to;
+    } else if (to) lead(m, n.target);
     m.appendChild(el('span', 'notice__text', n.text));
     var time = el('time', 'notice__time', when(n.at));
     time.dateTime = n.at;
     m.appendChild(time);
-    m.addEventListener('click', function () {
+    m.addEventListener('click', function (event) {
       if (expands) expanded[n.id] = !expanded[n.id];
-      else if (to) m.href = href(n.target);
+      else if (to) follow(event, m, n.target);
       markRead(n);
       render();
     });
@@ -287,12 +317,12 @@
     var opensList = n.items.length > 0;
     var m = el(opensList ? 'button' : to ? 'a' : 'div', 'notice__main', n.text);
     if (opensList) m.type = 'button';
-    else if (to) m.href = to;
-    m.addEventListener('click', function () {
+    else if (to) lead(m, n.target);
+    m.addEventListener('click', function (event) {
       if (opensList) {
         expanded[n.id] = true;
         menu.open = true;
-      } else if (to) m.href = href(n.target);
+      } else if (to) follow(event, m, n.target);
       markRead(n);
       close();
     });

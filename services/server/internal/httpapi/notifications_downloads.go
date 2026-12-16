@@ -11,10 +11,11 @@ import (
 	"github.com/HoldMyTrack/platform/services/server/internal/zoneinfo"
 )
 
-// openDownload is a data download that can still be fetched: its size in all, and the last day
-// it can, in the account's timezone.
+// openDownload is a data download that can still be fetched: its size in all, how many files it
+// is, and the last day it can, in the account's timezone.
 type openDownload struct {
 	size  int64
+	parts int
 	until string
 }
 
@@ -30,7 +31,7 @@ func (s *Server) openDownloads(ctx context.Context, userID string, downloads map
 		ids = append(ids, o.ExportID)
 	}
 	rows, err := s.pool.Query(ctx, `
-		SELECT e.id::text, (SELECT COALESCE(sum(size), 0) FROM unnest(e.part_sizes) AS size)::bigint,
+		SELECT e.id::text, (SELECT COALESCE(sum(size), 0) FROM unnest(e.part_sizes) AS size)::bigint, COALESCE(cardinality(e.part_sizes), 0),
 		       e.expires_at, u.timezone
 		FROM exports e JOIN users u ON u.id = e.user_id
 		WHERE e.user_id = $1 AND e.id = ANY($2::uuid[]) AND e.ready_at IS NOT NULL AND e.expires_at > NOW()`, userID, ids)
@@ -42,7 +43,7 @@ func (s *Server) openDownloads(ctx context.Context, userID string, downloads map
 		var id, timezone string
 		var expires time.Time
 		var d openDownload
-		if err := rows.Scan(&id, &d.size, &expires, &timezone); err != nil {
+		if err := rows.Scan(&id, &d.size, &d.parts, &expires, &timezone); err != nil {
 			return nil, fmt.Errorf("open downloads: %w", err)
 		}
 		// Not in SQL, which fails on a zone Postgres doesn't have.
@@ -52,7 +53,8 @@ func (s *Server) openDownloads(ctx context.Context, userID string, downloads map
 	return open, rows.Err()
 }
 
-// describeDownload fills n's words and target. open is nil once the download can't be fetched.
+// describeDownload fills n's words and target, which names the download when it is one file, to be
+// fetched from the notification. open is nil once the download can't be fetched.
 func describeDownload(l *i18n.Localizer, n *notification, o export.Outcome, open *openDownload) {
 	n.Target = &notificationTarget{Kind: "data_download"}
 	switch {
@@ -62,5 +64,8 @@ func describeDownload(l *i18n.Localizer, n *notification, o export.Outcome, open
 		n.Text = l.T("notification.data_download.expired")
 	default:
 		n.Text = l.T("notification.data_download.ready", "size", web.FormatBytes(l, open.size), "date", web.ShortDate(l, open.until))
+		if open.parts == 1 {
+			n.Target.ID = o.ExportID
+		}
 	}
 }
