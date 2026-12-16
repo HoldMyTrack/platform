@@ -114,6 +114,7 @@
   // Where a target leads on the web; null for a kind this page doesn't know.
   function href(target) {
     if (!target) return null;
+    if (target.kind === 'private_locations') return '/?private-locations';
     if (target.kind === 'library') return '/library?sort=added_desc';
     if (target.kind === 'track') return '/?track=' + encodeURIComponent(target.id) + (target.day ? '&day=' + encodeURIComponent(target.day) : '');
     return null;

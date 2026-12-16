@@ -146,15 +146,15 @@ func (s *Server) handleCreatePrivateLocation(w http.ResponseWriter, r *http.Requ
 	userID := userIDFromContext(r.Context())
 
 	var created privateLocation
-	err := s.changePrivateLocations(r.Context(), userID, func(tx pgx.Tx) ([]circle, error) {
+	err := s.changePrivateLocations(r.Context(), userID, func(tx pgx.Tx) (locationChange, error) {
 		// Exact under changePrivateLocations' lock: two creates at once would otherwise each
 		// count the other's row as not there yet and both insert.
 		var count int
 		if err := tx.QueryRow(r.Context(), `SELECT count(*) FROM privacy_zones WHERE user_id = $1`, userID).Scan(&count); err != nil {
-			return nil, err
+			return locationChange{}, err
 		}
 		if count >= maxPrivateLocations {
-			return nil, errTooManyLocations
+			return locationChange{}, errTooManyLocations
 		}
 		var err error
 		created, err = scanPrivateLocation(tx.QueryRow(r.Context(), `
@@ -162,7 +162,7 @@ func (s *Server) handleCreatePrivateLocation(w http.ResponseWriter, r *http.Requ
 			VALUES ($1, NULLIF($2, ''), ST_SetSRID(ST_MakePoint($3, $4), 4326)::geography, $5)
 			RETURNING id, COALESCE(name, ''), ST_X(center::geometry), ST_Y(center::geometry), radius_m
 		`, userID, req.Name, *req.Lon, *req.Lat, req.RadiusM))
-		return []circle{{*req.Lat, *req.Lon, req.RadiusM}}, err
+		return locationChange{id: created.ID, circles: []circle{{*req.Lat, *req.Lon, req.RadiusM}}}, err
 	})
 	if s.writeLocationError(w, r, err) {
 		return
@@ -186,11 +186,11 @@ func (s *Server) handleUpdatePrivateLocation(w http.ResponseWriter, r *http.Requ
 	userID := userIDFromContext(r.Context())
 
 	var updated privateLocation
-	err := s.changePrivateLocations(r.Context(), userID, func(tx pgx.Tx) ([]circle, error) {
+	err := s.changePrivateLocations(r.Context(), userID, func(tx pgx.Tx) (locationChange, error) {
 		old, err := scanPrivateLocation(tx.QueryRow(r.Context(),
 			selectPrivateLocation+` WHERE id = $1 AND user_id = $2 FOR UPDATE`, id, userID))
 		if err != nil {
-			return nil, err
+			return locationChange{}, err
 		}
 		updated, err = scanPrivateLocation(tx.QueryRow(r.Context(), `
 			UPDATE privacy_zones
@@ -199,12 +199,12 @@ func (s *Server) handleUpdatePrivateLocation(w http.ResponseWriter, r *http.Requ
 			RETURNING id, COALESCE(name, ''), ST_X(center::geometry), ST_Y(center::geometry), radius_m
 		`, id, userID, req.Name, *req.Lon, *req.Lat, req.RadiusM))
 		if err != nil {
-			return nil, err
+			return locationChange{}, err
 		}
 		if old.Lat == updated.Lat && old.Lon == updated.Lon && old.RadiusM == updated.RadiusM {
-			return nil, nil // renamed only: nothing on the map changes
+			return locationChange{}, nil // renamed only: nothing on the map changes
 		}
-		return []circle{{old.Lat, old.Lon, old.RadiusM}, {updated.Lat, updated.Lon, updated.RadiusM}}, nil
+		return locationChange{id: id, circles: []circle{{old.Lat, old.Lon, old.RadiusM}, {updated.Lat, updated.Lon, updated.RadiusM}}}, nil
 	})
 	if s.writeLocationError(w, r, err) {
 		return
@@ -221,12 +221,12 @@ func (s *Server) handleDeletePrivateLocation(w http.ResponseWriter, r *http.Requ
 	}
 	userID := userIDFromContext(r.Context())
 
-	err := s.changePrivateLocations(r.Context(), userID, func(tx pgx.Tx) ([]circle, error) {
+	err := s.changePrivateLocations(r.Context(), userID, func(tx pgx.Tx) (locationChange, error) {
 		old, err := scanPrivateLocation(tx.QueryRow(r.Context(), `
 			DELETE FROM privacy_zones WHERE id = $1 AND user_id = $2
 			RETURNING id, COALESCE(name, ''), ST_X(center::geometry), ST_Y(center::geometry), radius_m
 		`, id, userID))
-		return []circle{{old.Lat, old.Lon, old.RadiusM}}, err
+		return locationChange{id: id, deleted: true, circles: []circle{{old.Lat, old.Lon, old.RadiusM}}}, err
 	})
 	if s.writeLocationError(w, r, err) {
 		return
@@ -239,12 +239,19 @@ type circle struct {
 	radiusM  int
 }
 
+// locationChange is one change to a location, with the circles (old and/or new) whose tracks need
+// reprocessing: none when it was only renamed.
+type locationChange struct {
+	id      string
+	deleted bool
+	circles []circle
+}
+
 var errTooManyLocations = accountFailure(http.StatusConflict, "error.location_too_many", "max", maxPrivateLocations)
 
 // changePrivateLocations runs one privacy_zones change and enqueues the reprocessing it
-// causes in a single transaction: change returns the circles (old and/or new) whose
-// tracks need reprocessing.
-func (s *Server) changePrivateLocations(ctx context.Context, userID string, change func(pgx.Tx) ([]circle, error)) error {
+// causes in a single transaction.
+func (s *Server) changePrivateLocations(ctx context.Context, userID string, change func(pgx.Tx) (locationChange, error)) error {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return err
@@ -256,11 +263,11 @@ func (s *Server) changePrivateLocations(ctx context.Context, userID string, chan
 		return err
 	}
 
-	circles, err := change(tx)
+	changed, err := change(tx)
 	if err != nil {
 		return err
 	}
-	if len(circles) > 0 {
+	if len(changed.circles) > 0 {
 		seen := map[string]bool{}
 		var ids []string
 		add := func(found []string) {
@@ -271,7 +278,7 @@ func (s *Server) changePrivateLocations(ctx context.Context, userID string, chan
 				}
 			}
 		}
-		for _, c := range circles {
+		for _, c := range changed.circles {
 			found, err := ingest.AffectedTracks(ctx, tx, userID, c.lat, c.lon, c.radiusM)
 			if err != nil {
 				return err
@@ -283,7 +290,7 @@ func (s *Server) changePrivateLocations(ctx context.Context, userID string, chan
 			return err
 		}
 		add(hidden)
-		if err := ingest.EnqueueReprivacy(ctx, tx, ingest.ReprivacyJob{UserID: userID, TrackIDs: ids}); err != nil {
+		if err := ingest.EnqueueReprivacy(ctx, tx, userID, ingest.LocationChange{ID: changed.id, Deleted: changed.deleted}, ids); err != nil {
 			return err
 		}
 	}

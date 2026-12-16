@@ -3,7 +3,6 @@ package ingest
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -23,6 +22,8 @@ type ReprivacyJob struct {
 	TrackIDs []string `json:"track_ids"`
 	// Retry is how many runs before this one failed on these tracks (reprivacyRetryDelays).
 	Retry int `json:"retry,omitempty"`
+	// NotificationID is the change's notification, which each run is recorded in.
+	NotificationID int64 `json:"notification_id,omitempty"`
 }
 
 // reprivacyRetryDelays are the waits before each rerun of the tracks a `reprivacy` run
@@ -98,20 +99,27 @@ func AffectedHiddenTracks(ctx context.Context, tx pgx.Tx, userID string) ([]stri
 // flight was clipped with the old locations, and this job, queued behind it, fixes that.
 // Their tiles are marked dirty too, so the job's first render drops them from Fog
 // (markPendingTilesDirty).
-func EnqueueReprivacy(ctx context.Context, tx pgx.Tx, job ReprivacyJob) error {
-	if len(job.TrackIDs) == 0 {
+//
+// It makes the change's notification too. A change that reaches no track has neither.
+func EnqueueReprivacy(ctx context.Context, tx pgx.Tx, userID string, change LocationChange, trackIDs []string) error {
+	if len(trackIDs) == 0 {
 		return nil
 	}
 	if _, err := tx.Exec(ctx, `
 		UPDATE tracks SET edit_pending = true WHERE user_id = $1 AND id = ANY($2::uuid[])
-	`, job.UserID, job.TrackIDs); err != nil {
+	`, userID, trackIDs); err != nil {
 		return err
 	}
-	if err := markPendingTilesDirty(ctx, tx, job.UserID, job.TrackIDs); err != nil {
+	if err := markPendingTilesDirty(ctx, tx, userID, trackIDs); err != nil {
 		return err
 	}
 	// Pending drops them from the tracks tiles now, not at the job's first render.
-	if err := fog.BumpMapVersion(ctx, tx, job.UserID); err != nil {
+	if err := fog.BumpMapVersion(ctx, tx, userID); err != nil {
+		return err
+	}
+	job := ReprivacyJob{UserID: userID, TrackIDs: trackIDs}
+	var err error
+	if job.NotificationID, err = insertLocationNotification(ctx, tx, userID, change, len(trackIDs)); err != nil {
 		return err
 	}
 	payload, err := json.Marshal(job)
@@ -132,10 +140,19 @@ func EnqueueReprivacy(ctx context.Context, tx pgx.Tx, job ReprivacyJob) error {
 //
 // A track that fails stays Pending: clearing the flag would put its old geometry, clipped
 // without the new location, back on the map. A later job reruns it (reprivacyRetryDelays),
-// queued in the transaction that clears the rest, and this job still fails, naming them.
+// queued in the transaction that clears the rest, and this job still fails, naming them. A run
+// that fails before that transaction leaves every track Pending, for FailReprivacy. One handed
+// back by a shutdown after it only renders.
 func ProcessReprivacy(ctx context.Context, pool *pgxpool.Pool, store *storage.Store, jobID int64, job ReprivacyJob) error {
+	recorded, err := reprivacyRecorded(ctx, pool, job)
+	if err != nil {
+		return fmt.Errorf("reprivacy: %w", err)
+	}
 	if err := fog.RenderUser(ctx, pool, store, job.UserID); err != nil {
-		return retryReprivacy(ctx, pool, job, job.TrackIDs, fmt.Errorf("reprivacy: render fog: %w", err))
+		return fmt.Errorf("reprivacy: render fog: %w", err)
+	}
+	if recorded {
+		return nil
 	}
 
 	var done, failedIDs, failed []string
@@ -153,14 +170,15 @@ func ProcessReprivacy(ctx context.Context, pool *pgxpool.Pool, store *storage.St
 		return fmt.Errorf("reprivacy: begin: %w", err)
 	}
 	defer tx.Rollback(ctx) //nolint:errcheck // no-op once committed
-	if len(failedIDs) > 0 {
-		if err := enqueueReprivacyRetry(ctx, tx, job, failedIDs); err != nil {
-			return fmt.Errorf("reprivacy: queue retry: %w", err)
-		}
+	if err := lockLocationNotifications(ctx, tx, job); err != nil {
+		return fmt.Errorf("reprivacy: %w", err)
+	}
+	if err := endReprivacyRun(ctx, tx, job, failedIDs, true); err != nil {
+		return fmt.Errorf("reprivacy: %w", err)
 	}
 	// A later location change still queued for any of these will reprocess it again — leave
 	// its badge on until that one lands.
-	if _, err := tx.Exec(ctx, `
+	rows, err := tx.Query(ctx, `
 		UPDATE tracks a SET edit_pending = false
 		WHERE a.user_id = $1 AND a.id = ANY($2::uuid[])
 		  AND NOT EXISTS (
@@ -168,55 +186,47 @@ func ProcessReprivacy(ctx context.Context, pool *pgxpool.Pool, store *storage.St
 			WHERE j.user_id = $1 AND j.kind = 'reprivacy' AND j.state = 'pending' AND j.id > $3
 			  AND j.payload->'track_ids' ? a.id::text
 		  )
-	`, job.UserID, done, jobID); err != nil {
+		RETURNING a.id::text
+	`, job.UserID, done, jobID)
+	if err != nil {
 		return fmt.Errorf("reprivacy: clear edit_pending: %w", err)
+	}
+	cleared, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return fmt.Errorf("reprivacy: clear edit_pending: %w", err)
+	}
+	if err := resolveLocationFailures(ctx, tx, job.UserID, cleared); err != nil {
+		return fmt.Errorf("reprivacy: %w", err)
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("reprivacy: commit: %w", err)
 	}
 	if err := fog.RenderUser(ctx, pool, store, job.UserID); err != nil {
-		return fmt.Errorf("reprivacy: render fog: %w", err)
+		return reprivacyRecordedError{fmt.Errorf("reprivacy: render fog: %w", err)}
 	}
 
 	if len(failed) > 0 {
-		return fmt.Errorf("reprivacy: %d of %d tracks failed: %s", len(failed), len(job.TrackIDs), strings.Join(failed, "; "))
+		return reprivacyRecordedError{fmt.Errorf("reprivacy: %d of %d tracks failed: %s", len(failed), len(job.TrackIDs), strings.Join(failed, "; "))}
 	}
 	return nil
 }
 
-// retryReprivacy queues a rerun of ids after a failure that left them all Pending, and returns
-// cause for the job's own failure.
-func retryReprivacy(ctx context.Context, pool *pgxpool.Pool, job ReprivacyJob, ids []string, cause error) error {
-	tx, err := pool.Begin(ctx)
-	if err != nil {
-		return errors.Join(cause, fmt.Errorf("reprivacy: queue retry: %w", err))
-	}
-	defer tx.Rollback(ctx) //nolint:errcheck // no-op once committed
-	if err := enqueueReprivacyRetry(ctx, tx, job, ids); err != nil {
-		return errors.Join(cause, fmt.Errorf("reprivacy: queue retry: %w", err))
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return errors.Join(cause, fmt.Errorf("reprivacy: queue retry: %w", err))
-	}
-	return cause
-}
-
-// enqueueReprivacyRetry queues the next rerun of ids after job failed on them, or none once
-// reprivacyRetryDelays has run out, which leaves them Pending.
-func enqueueReprivacyRetry(ctx context.Context, tx pgx.Tx, job ReprivacyJob, ids []string) error {
+// enqueueReprivacyRetry queues the next rerun of ids after job failed on them, or none, reporting
+// false, once reprivacyRetryDelays has run out, which leaves them Pending.
+func enqueueReprivacyRetry(ctx context.Context, tx pgx.Tx, job ReprivacyJob, ids []string) (bool, error) {
 	delay, ok := reprivacyRetryDelay(job.Retry)
 	if !ok {
-		return nil
+		return false, nil
 	}
-	payload, err := json.Marshal(ReprivacyJob{UserID: job.UserID, TrackIDs: ids, Retry: job.Retry + 1})
+	payload, err := json.Marshal(ReprivacyJob{UserID: job.UserID, TrackIDs: ids, Retry: job.Retry + 1, NotificationID: job.NotificationID})
 	if err != nil {
-		return err
+		return false, err
 	}
 	_, err = tx.Exec(ctx, `
 		INSERT INTO jobs (kind, user_id, payload, run_after)
 		VALUES ('reprivacy', $1, $2, NOW() + make_interval(secs => $3))
 	`, job.UserID, payload, delay.Seconds())
-	return err
+	return err == nil, err
 }
 
 // reprivacyRetryDelay is the wait before the rerun that follows a failure of retry-th rerun

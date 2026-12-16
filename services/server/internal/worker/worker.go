@@ -372,7 +372,7 @@ func claimAndRun(ctx context.Context, pool *pgxpool.Pool, store *storage.Store, 
 		`, j.id, fmt.Sprintf("worker stopped while running this job %d times", crashes), failureCode(j.kind, nil)); err != nil {
 			return false, fmt.Errorf("worker: mark abandoned: %w", err)
 		}
-		if err := settleFailedEdit(ctx, tx, log, j, nil); err != nil {
+		if err := settleFailed(ctx, tx, log, j, nil); err != nil {
 			return false, fmt.Errorf("worker: settle abandoned: %w", err)
 		}
 		if err := tx.Commit(ctx); err != nil {
@@ -528,85 +528,6 @@ func discardFailedRaw(ctx context.Context, pool *pgxpool.Pool, store *storage.St
 	}
 }
 
-// failJob is recordOutcome's exec for marking j failed, with settleFailedEdit in the same
-// transaction.
-func failJob(pool *pgxpool.Pool, log *slog.Logger, j job, cause error) execFunc {
-	return func(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error) {
-		tx, err := pool.Begin(ctx)
-		if err != nil {
-			return pgconn.CommandTag{}, err
-		}
-		defer tx.Rollback(ctx) //nolint:errcheck // no-op once committed
-		tag, err := tx.Exec(ctx, sql, args...)
-		if err != nil {
-			return tag, err
-		}
-		if tag.RowsAffected() > 0 { // else the claim is another loop's, and so is its track
-			if err := settleFailedEdit(ctx, tx, log, j, cause); err != nil {
-				return tag, err
-			}
-		}
-		return tag, tx.Commit(ctx)
-	}
-}
-
-// settleFailedEdit gives a failed or abandoned edit_route's track back (ingest.FailRouteEdit), in
-// tx, which marks the job failed. It returns only an error worth trying again (passing). Any
-// other is logged and undone alone, so a job that can't be settled is still marked failed rather
-// than claimed forever.
-func settleFailedEdit(ctx context.Context, tx pgx.Tx, log *slog.Logger, j job, cause error) error {
-	if j.kind != "edit_route" {
-		return nil
-	}
-	if errors.As(cause, new(panicError)) {
-		cause = nil // how far it got isn't known
-	}
-	err := func() error {
-		var ej ingest.EditJob
-		if err := json.Unmarshal(j.payload, &ej); err != nil {
-			return err
-		}
-		sp, err := tx.Begin(ctx)
-		if err != nil {
-			return err
-		}
-		defer sp.Rollback(ctx) //nolint:errcheck // no-op once committed
-		if err := ingest.FailRouteEdit(ctx, sp, j.id, ej, cause); err != nil {
-			return err
-		}
-		return sp.Commit(ctx)
-	}()
-	if err != nil && !passing(err) {
-		log.Error("failed edit's track not given back", "job_id", j.id, "err", err)
-		return nil
-	}
-	return err
-}
-
-// renderFailedEdit brings a failed edit's track back in Fog, here in the main lane, which the
-// daily budget never pauses. Cut off or failed, it leaves the render settleFailedEdit queued.
-func renderFailedEdit(ctx context.Context, pool *pgxpool.Pool, store *storage.Store, log *slog.Logger, j job) {
-	if j.kind != "edit_route" {
-		return
-	}
-	defer func() {
-		if r := recover(); r != nil {
-			log.Error("failed edit's fog not rendered", "job_id", j.id, "panic", r)
-		}
-	}()
-	var ej ingest.EditJob
-	if err := json.Unmarshal(j.payload, &ej); err != nil {
-		return
-	}
-	err := fog.RenderUser(ctx, pool, store, ej.UserID)
-	if err == nil {
-		err = ingest.DropFailedEditRender(ctx, pool, j.id, ej)
-	}
-	if err != nil {
-		log.Warn("failed edit's fog left to its queued render", "job_id", j.id, "err", err)
-	}
-}
-
 // finished counts a job in metrics.JobsFinished. A failure with no jobs.error_code (any kind
 // but ingest) counts as "internal": only its codes can name the user's file.
 func finished(kind, outcome string, code *string) {
@@ -690,6 +611,8 @@ func runJob(ctx context.Context, pool *pgxpool.Pool, store *storage.Store, log *
 		if err := json.Unmarshal(j.payload, &rj); err != nil {
 			return fmt.Errorf("unmarshal reprivacy job: %w", err)
 		}
+		// A location at home can reach thousands of tracks, which can outlast claimLease.
+		defer keepClaimed(ctx, pool, log, j)()
 		return ingest.ProcessReprivacy(ctx, pool, store, j.id, rj)
 	case "trip_copy":
 		var sj tripcopy.Job

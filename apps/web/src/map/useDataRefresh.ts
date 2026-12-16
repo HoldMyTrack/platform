@@ -60,6 +60,7 @@ export function useDataRefresh(map: MapLibreMap | null, inputs: DataRefreshInput
   const afterPrivateLocations = useCallback(() => {
     reloadTracks();
     watchCoverage(() => {
+      window.dispatchEvent(new Event('hmt:notifications-changed'));
       refreshTracks();
       reloadTracks();
       reloadDays();

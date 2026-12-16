@@ -32,7 +32,7 @@ func (e panicError) Error() string { return fmt.Sprintf("panic: %v", e.value) }
 // meets only a job no request checked.
 // Track edits aren't retried: a failure already restores the old track and clears Pending, and
 // the user can save again. Nor is `reprivacy`, which queues its own reruns
-// (ingest.ProcessReprivacy). The kinds retried are safe to run twice.
+// (ingest.ProcessReprivacy, ingest.FailReprivacy). The kinds retried are safe to run twice.
 func retryable(kind string, err error) bool {
 	if errors.As(err, new(panicError)) || dataError(err) || storage.IsNotFound(err) {
 		return false

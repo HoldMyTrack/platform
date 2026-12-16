@@ -89,7 +89,7 @@ func editRecorded(ctx context.Context, db Querier, jobID int64, job EditJob) (bo
 // change will reprocess: its route isn't clipped for that location yet, so it stays off the map
 // until that job lands.
 func clearEditPending(ctx context.Context, tx pgx.Tx, job EditJob) error {
-	if _, err := tx.Exec(ctx, `
+	rows, err := tx.Query(ctx, `
 		UPDATE tracks a SET edit_pending = false
 		WHERE a.id = ANY($1::uuid[]) AND a.user_id = $2
 		  AND NOT EXISTS (
@@ -97,10 +97,16 @@ func clearEditPending(ctx context.Context, tx pgx.Tx, job EditJob) error {
 			WHERE j.user_id = $2 AND j.kind = 'reprivacy' AND j.state = 'pending'
 			  AND j.payload->'track_ids' ? a.id::text
 		  )
-	`, job.trackIDs(), job.UserID); err != nil {
+		RETURNING a.id::text
+	`, job.trackIDs(), job.UserID)
+	if err != nil {
 		return fmt.Errorf("clear edit_pending: %w", err)
 	}
-	return nil
+	cleared, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return fmt.Errorf("clear edit_pending: %w", err)
+	}
+	return resolveLocationFailures(ctx, tx, job.UserID, cleared)
 }
 
 // FailRouteEdit gives a failed edit's tracks back, Pending cleared and back in Fog, and says so

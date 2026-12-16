@@ -19,10 +19,14 @@ import (
 // The header's bell (docs/SPEC.md FR-9.7, IMPLEMENTATION.md §4.36): what finished for the account.
 // An "import" is one pick of files or one phone sync. Its jobs hold its outcome, so nothing is
 // written as they finish: a read announces what has finished since the last one (announceQuery).
-// A "route_edit" is written announced by the job that ends it (ingest.EditOutcome).
+// A "route_edit" is written announced by the job that ends it (ingest.EditOutcome), and a
+// "private_location" is announced by the job's runs (ingest.LocationOutcome).
 
-// kindRouteEdit is a route edit or split, as ingest writes it.
-const kindRouteEdit = "route_edit"
+// The kinds ingest writes: a route edit or split, and a change to a Private location.
+const (
+	kindRouteEdit       = "route_edit"
+	kindPrivateLocation = "private_location"
+)
 
 const (
 	// notificationPage is how many notifications one response lists.
@@ -206,7 +210,7 @@ UPDATE notifications n SET
 FROM due d
 WHERE n.id = d.id AND (d.settles OR (d.fresh AND d.quiet) OR (NOT d.fresh AND d.announces))`
 
-// announce runs announceQuery on the account's unsettled notifications. They are locked before
+// announce runs announceQuery on the account's unsettled imports. They are locked before
 // the query takes its snapshot, so two reads at once announce once, and a file arriving
 // (touchImport) is either seen whole or waits and unsettles the notification again.
 func (s *Server) announce(ctx context.Context, userID string) error {
@@ -215,7 +219,7 @@ func (s *Server) announce(ctx context.Context, userID string) error {
 		return err
 	}
 	defer tx.Rollback(ctx) //nolint:errcheck // no-op if already committed
-	rows, err := tx.Query(ctx, `SELECT id FROM notifications WHERE user_id = $1 AND settled_at IS NULL ORDER BY id FOR UPDATE`, userID)
+	rows, err := tx.Query(ctx, `SELECT id FROM notifications WHERE user_id = $1 AND kind = 'import' AND settled_at IS NULL ORDER BY id FOR UPDATE`, userID)
 	if err != nil {
 		return err
 	}
@@ -251,7 +255,7 @@ func (s *Server) AdoptImports(ctx context.Context) error {
 
 // notificationTarget is what a notification opens, as a kind and an id rather than an address, so
 // each client opens its own screen. "track" carries the track's id and local day, "library" is
-// Library by date added.
+// Library by date added, "private_locations" the Privacy tab.
 type notificationTarget struct {
 	Kind string `json:"kind"`
 	ID   string `json:"id,omitempty"`
@@ -418,17 +422,18 @@ func (s *Server) describe(ctx context.Context, l *i18n.Localizer, userID string,
 	var imports []notification
 	files := map[int64][]importFile{}
 	edits := map[int64]ingest.EditOutcome{}
+	locations := map[int64]ingest.LocationOutcome{}
 	for _, n := range list {
+		var err error
 		switch n.Kind {
 		case kindRouteEdit:
-			var e []ingest.EditOutcome
-			if err := json.Unmarshal(outcomes[n.ID], &e); err != nil {
+			if edits[n.ID], err = onlyOutcome[ingest.EditOutcome](outcomes[n.ID]); err != nil {
 				return fmt.Errorf("notification %d: %w", n.ID, err)
 			}
-			if len(e) != 1 {
-				return fmt.Errorf("notification %d: %d route edit outcomes", n.ID, len(e))
+		case kindPrivateLocation:
+			if locations[n.ID], err = onlyOutcome[ingest.LocationOutcome](outcomes[n.ID]); err != nil {
+				return fmt.Errorf("notification %d: %w", n.ID, err)
 			}
-			edits[n.ID] = e[0]
 		default:
 			var refused []importOutcome
 			if err := json.Unmarshal(outcomes[n.ID], &refused); err != nil {
@@ -449,15 +454,39 @@ func (s *Server) describe(ctx context.Context, l *i18n.Localizer, userID string,
 	if err != nil {
 		return err
 	}
+	names, failed, err := s.changedLocations(ctx, l, userID, locations)
+	if err != nil {
+		return err
+	}
 	for i := range list {
-		if e, ok := edits[list[i].ID]; ok {
+		n := &list[i]
+		switch n.Kind {
+		case kindRouteEdit:
+			e := edits[n.ID]
 			day, exists := days[e.TrackID]
-			describeRouteEdit(l, &list[i], e, day, exists)
-		} else {
-			describeImport(l, &list[i], files[list[i].ID])
+			describeRouteEdit(l, n, e, day, exists)
+		case kindPrivateLocation:
+			o := locations[n.ID]
+			describeLocationChange(l, n, o, names[o.LocationID], failed)
+		default:
+			describeImport(l, n, files[n.ID])
 		}
 	}
 	return nil
+}
+
+// onlyOutcome reads the outcomes of a kind that has one.
+func onlyOutcome[T any](outcomes json.RawMessage) (T, error) {
+	var o []T
+	err := json.Unmarshal(outcomes, &o)
+	if err == nil && len(o) != 1 {
+		err = fmt.Errorf("%d outcomes, want 1", len(o))
+	}
+	if err != nil {
+		var none T
+		return none, err
+	}
+	return o[0], nil
 }
 
 // handleNotificationsSeen serves `POST /v2/notifications/seen`: the list was opened, so the

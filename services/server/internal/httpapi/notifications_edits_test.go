@@ -180,7 +180,7 @@ func TestFailedEditWaitsForAPrivateLocation(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tx.Rollback(ctx) //nolint:errcheck // no-op once committed
-	if err := ingest.EnqueueReprivacy(ctx, tx, ingest.ReprivacyJob{UserID: me.id, TrackIDs: []string{res.TrackID}}); err != nil {
+	if err := ingest.EnqueueReprivacy(ctx, tx, me.id, ingest.LocationChange{}, []string{res.TrackID}); err != nil {
 		t.Fatal(err)
 	}
 	if err := tx.Commit(ctx); err != nil {
