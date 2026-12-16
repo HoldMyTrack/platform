@@ -193,6 +193,6 @@ test("a phone's panel is open for the steps about it alone, and as the user left
   for (const asLeft of [true, false]) {
     assert.equal(sheetShown(null, asLeft), asLeft);
     const open = stepsFor({ isDemo: false, narrow: true }).filter((s) => sheetShown(s, asLeft));
-    assert.deepEqual(open.map((s) => s.id), ['tracks', 'trips']);
+    assert.deepEqual(open.map((s) => s.id), ['tracks', 'range', 'trips']);
   }
 });

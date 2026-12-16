@@ -622,12 +622,26 @@ describe('map flows', () => {
       // The tour closes it over the map's controls, and leaves it as it was.
       await page.goto(`${BASE}/?tab=trips&tour`);
       const tourStep = () => page.locator('[data-testid="tour"]').getAttribute('data-step', { timeout: 60_000 });
-      for (let at = await tourStep(); at !== 'layers'; at = await tourStep()) {
-        await page.locator('[data-testid="tour-next"]').click();
-        await page.waitForFunction((was) => document.querySelector('[data-testid="tour"]')?.getAttribute('data-step') !== was, at);
-      }
+      const goTo = async (button, step) => {
+        await page.locator(`[data-testid="tour-${button}"]`).click();
+        await page.locator(`[data-testid="tour"][data-step="${step}"]`).waitFor({ timeout: 5000 });
+        // A step whose subject is out of sight is passed over after a moment.
+        await page.waitForTimeout(800);
+        assert.equal(await tourStep(), step);
+      };
+      await goTo('next', 'tracks');
+      // Drawn open, not only marked so: the tab row alone is about 50px.
+      const sheetHeight = () => page.locator('.tracks-panel').evaluate((e) => e.getBoundingClientRect().height);
+      assert.ok((await sheetHeight()) > 400, `the panel is ${await sheetHeight()}px high`);
+      await goTo('next', 'range');
+      assert.ok((await sheetHeight()) > 400);
+      await goTo('next', 'trips');
+      await page.screenshot({ path: new URL('./screenshots/flows-tour-trips.png', import.meta.url).pathname });
+      await goTo('back', 'range');
+      await goTo('next', 'trips');
+      await goTo('next', 'layers');
       await page.locator('[data-testid="map-overlays"] .overlays-menu__panel').waitFor();
-      assert.equal(await page.locator('.tracks-panel--sheet-expanded').count(), 0);
+      assert.ok((await sheetHeight()) < 100);
       await page.locator('[data-testid="tour-skip"]').click();
       await page.locator('.tracks-panel--sheet-expanded').waitFor();
       await waiting.waitFor({ timeout: 30_000 });
