@@ -1,6 +1,6 @@
 {{define "content"}}{{with .Page}}
 <main class="page-main admin">
-  <a class="settings__back" href="/admin">{{t "admin.back_to_stats"}}</a>
+  {{template "admin-tabs" "accounts"}}
   <h1 class="settings__title">{{t "admin.accounts_title"}}</h1>
   <p class="profile__subtext">{{t "admin.intro"}}</p>
 
