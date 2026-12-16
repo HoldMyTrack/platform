@@ -559,7 +559,7 @@ The header's bell lists what finished for the account, was sent to it or announc
 - A Trip copy sent to the account (FR-13.7) is a notification naming the sender and the Trip while it waits, and unread again each time it is sent again. Answering it, in the apps too, marks it read. Answered or withdrawn, it names neither.
 - An announcement (FR-11.5) is listed and counted like any other, and never pops up.
 - The counter is what came since the list was last opened. A notification stays unread until opened or marked read, which leaves a failure that came after what was on screen unread, and a failure keeps the bell marked until then. All of this belongs to the account, not the browser.
-- One that comes while the site is open also pops up, a success for 6 seconds and a failure until closed or the list is opened, which leaves an applied route edit's up. Three show at once, and the oldest success gives way before a failure, except an applied route edit, which goes last. What came while it was closed only counts.
+- One that comes while the site is open also pops up, a success for 6 seconds and a failure until closed or the list is opened, which leaves an applied route edit's up. Three show at once, and the oldest success gives way before a failure, except an applied route edit, which goes last. One under an open header menu keeps its time until the menu closes, and an applied route edit's doesn't give way there. What came while it was closed only counts.
 - Reading one dismisses its failures in the apps' alert, and dismissing all of them there marks it read, unless it also has a refused file.
 
 ## 12. FR-10 — Payments

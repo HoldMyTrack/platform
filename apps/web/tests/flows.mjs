@@ -746,6 +746,20 @@ describe('map flows', () => {
       await saved.waitFor();
       assert.equal(await bell().locator('.bell-menu__count').isVisible(), false);
       assert.ok(!(await texts()).includes('Route edit saved: Ridge'));
+      // The open list is over it, and its time waits until the list closes.
+      const covered = () => saved.evaluate((box) => {
+        const r = box.getBoundingClientRect();
+        return !box.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+      });
+      assert.equal(await covered(), true);
+      await page.waitForTimeout(7000);
+      assert.equal(await saved.count(), 1);
+      await bell().locator('summary').click();
+      assert.equal(await covered(), false);
+      // In line with the bell, under the header.
+      const [box, trigger, header] = await Promise.all([saved, bell(), page.locator('.page-header')].map((l) => l.boundingBox()));
+      assert.ok(Math.abs(box.x + box.width - trigger.x - trigger.width) < 1, 'right edge in line with the bell');
+      assert.ok(box.y >= header.y + header.height, 'below the header');
       // It leads nowhere: a click only closes it.
       const at = page.url();
       await saved.locator('.notice__main').click();
@@ -758,6 +772,41 @@ describe('map flows', () => {
       passing = [];
       // The flows after this one start from what is older than it.
       await page.evaluate(() => ['hmt.notificationsSince', 'hmt.notificationsPassing'].forEach((k) => sessionStorage.removeItem(k)));
+    });
+
+    it('pop-ups open clear of the Upload menu, and one a menu covers waits for it to close', async () => {
+      const upload = page.locator('[data-upload-menu]');
+      const account = page.locator('.user-menu');
+      const size = page.viewportSize();
+      try {
+        passing = [made(98, { id: 1e9 + 10, kind: 'route_edit', text: 'Edit 0' })];
+        from = 0;
+        await poll();
+        await toasts().waitFor();
+        await upload.locator('summary').click();
+        for (const width of [1280, 961, 960, 769]) {
+          await page.setViewportSize({ width, height: 800 });
+          const [menu, box] = await Promise.all([upload.locator('.upload-menu__dropdown'), toasts()].map((l) => l.boundingBox()));
+          assert.ok(menu.x + menu.width <= box.x, `clear of the Upload menu at ${width}px`);
+        }
+        await page.setViewportSize(size);
+        // The account menu covers only its right half.
+        await account.locator('summary').click();
+        await page.waitForTimeout(7000);
+        assert.equal(await toasts().count(), 1);
+        // More than show at once, none of them listed anywhere: all are kept until they can be seen.
+        await bell().locator('summary').click();
+        passing = [4, 3, 2, 1].map((i) => made(98, { id: 1e9 + 10 + i, kind: 'route_edit', text: `Edit ${i}` })).concat(passing);
+        await poll();
+        await toasts().filter({ hasText: 'Edit 4' }).waitFor();
+        assert.deepEqual(await toasts().locator('.notice__main').allTextContents(), ['Edit 4', 'Edit 3', 'Edit 2', 'Edit 1', 'Edit 0']);
+        await bell().locator('summary').click();
+        await toasts().first().waitFor({ state: 'detached', timeout: 15_000 });
+      } finally {
+        passing = [];
+        await page.setViewportSize(size);
+        await page.evaluate(() => ['hmt.notificationsSince', 'hmt.notificationsPassing'].forEach((k) => sessionStorage.removeItem(k)));
+      }
     });
 
     it('an announcement is listed and counted without a pop-up, and a withdrawn one leaves the list', async () => {
@@ -828,14 +877,14 @@ describe('map flows', () => {
       from = 0;
       await poll();
       await toasts().filter({ hasText: 'n89' }).waitFor();
-      assert.deepEqual(await toasts().locator('.notice__main').allTextContents(), ['n87', 'n88', 'n89']);
+      assert.deepEqual(await toasts().locator('.notice__main').allTextContents(), ['n89', 'n88', 'n87']);
       all = [93, 92, 91].map((i) => made(i, { read: false, new: true, failed: true })).concat(all);
       await poll();
       await toasts().filter({ hasText: 'n93' }).waitFor();
       passing = [made(99, { id: 1e9, kind: 'route_edit', text: 'Route edit saved: Ridge' })];
       await poll();
       await toasts().filter({ hasText: 'Route edit saved: Ridge' }).waitFor();
-      assert.deepEqual(await toasts().locator('.notice__main').allTextContents(), ['n92', 'n93', 'Route edit saved: Ridge']);
+      assert.deepEqual(await toasts().locator('.notice__main').allTextContents(), ['Route edit saved: Ridge', 'n93', 'n92']);
       // Opening the list closes the pop-ups it shows, and leaves the one it doesn't.
       await bell().locator('summary').click();
       await toasts().filter({ hasText: 'n93' }).waitFor({ state: 'detached' });
@@ -881,7 +930,7 @@ describe('map flows', () => {
         await poll();
         await toasts().filter({ hasText: `n${i}` }).waitFor();
       }
-      assert.deepEqual(await toasts().locator('.notice__main').allTextContents(), ['n40', 'n42', 'n43']);
+      assert.deepEqual(await toasts().locator('.notice__main').allTextContents(), ['n43', 'n42', 'n40']);
       all.unshift(made(44, { new: true, read: false }));
       // As the page Back left would have: this one still remembers n43.
       await page.evaluate((at) => sessionStorage.setItem('hmt.notificationsSince', at), all[0].announced_at);
