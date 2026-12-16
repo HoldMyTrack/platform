@@ -4,11 +4,15 @@ package worker
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/HoldMyTrack/platform/services/server/internal/export"
 	"github.com/HoldMyTrack/platform/services/server/internal/storage"
@@ -67,6 +71,25 @@ func TestExportJobBuildsMarksReadyAndEmails(t *testing.T) {
 		t.Errorf("email to %q: %s", mail.to, mail.body)
 	}
 
+	bell := func() (n, failures int) {
+		if err := pool.QueryRow(ctx, `SELECT count(*), COALESCE(sum(failures), 0) FROM notifications WHERE user_id = $1 AND kind = 'data_download' AND announced_at IS NOT NULL`, userID).Scan(&n, &failures); err != nil {
+			t.Fatal(err)
+		}
+		return n, failures
+	}
+	if n, failures := bell(); n != 1 || failures != 0 {
+		t.Errorf("%d in the bell, %d failures; want it ready", n, failures)
+	}
+	// One whose worker died after it was ready hasn't failed.
+	stale := time.Now().Add(-2 * claimLease)
+	died := insertJobOfKind(t, pool, userID, "export", `{"export_id":"`+exportID+`"}`, "2000-01-01", maxCrashes, &stale)
+	if _, err := claimAndRun(ctx, pool, store, log, laneLong); err != nil || readJob(t, pool, died).state != "failed" {
+		t.Fatalf("abandoned: %v, %+v", err, readJob(t, pool, died))
+	}
+	if n, failures := bell(); n != 1 || failures != 0 {
+		t.Errorf("after its job died: %d in the bell, %d failures", n, failures)
+	}
+
 	// Once expired, the sweep removes its part and its row.
 	if _, err := pool.Exec(ctx, `UPDATE exports SET expires_at = NOW() - interval '1 minute' WHERE id = $1`, exportID); err != nil {
 		t.Fatal(err)
@@ -78,5 +101,37 @@ func TestExportJobBuildsMarksReadyAndEmails(t *testing.T) {
 	pool.QueryRow(ctx, `SELECT count(*) FROM exports WHERE id = $1`, exportID).Scan(&rows)
 	if rows != 0 || s3.Has(export.PartKey(userID, exportID, 1)) {
 		t.Errorf("after the sweep: %d rows, part stored %v", rows, s3.Has(export.PartKey(userID, exportID, 1)))
+	}
+}
+
+// A build that fails says so once it won't be tried again, not at each retry.
+func TestFailedExportNotifies(t *testing.T) {
+	pool, userID := testPool(t)
+	ctx := context.Background()
+	was := jobRunner
+	jobRunner = func(context.Context, *pgxpool.Pool, *storage.Store, *slog.Logger, job) error {
+		return errors.New("boom")
+	}
+	t.Cleanup(func() { jobRunner = was })
+	var exportID string
+	if err := pool.QueryRow(ctx, `INSERT INTO exports (user_id, lang) VALUES ($1, 'en') RETURNING id`, userID).Scan(&exportID); err != nil {
+		t.Fatal(err)
+	}
+	id := insertJobOfKind(t, pool, userID, "export", `{"export_id":"`+exportID+`"}`, "2000-01-01", 0, nil)
+	for run := 0; run <= len(retryDelays); run++ {
+		var told int
+		if err := pool.QueryRow(ctx, `SELECT count(*) FROM notifications WHERE user_id = $1`, userID).Scan(&told); err != nil || told != 0 {
+			t.Fatalf("told before run %d (%v)", run, err)
+		}
+		if _, err := pool.Exec(ctx, `UPDATE jobs SET run_after = '2000-01-01' WHERE id = $1`, id); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := claimAndRun(ctx, pool, nil, slog.New(slog.DiscardHandler), laneLong); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var failures int
+	if err := pool.QueryRow(ctx, `SELECT failures FROM notifications WHERE user_id = $1 AND kind = 'data_download'`, userID).Scan(&failures); err != nil || failures != 1 || readJob(t, pool, id).state != "failed" {
+		t.Errorf("after the last run: %d failures (%v), job %+v", failures, err, readJob(t, pool, id))
 	}
 }
