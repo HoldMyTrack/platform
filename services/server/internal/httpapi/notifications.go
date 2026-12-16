@@ -22,14 +22,16 @@ import (
 // written as they finish: a read announces what has finished since the last one (announceQuery).
 // A "route_edit" is written announced by the job that ends it (ingest.EditOutcome), and a
 // "private_location" is announced by the job's runs (ingest.LocationOutcome). A "data_download" is
-// written announced as its archive gets ready or fails (export.Outcome).
+// written announced as its archive gets ready or fails (export.Outcome), and a "trip_copy" as
+// another account sends it (sendTripSQL).
 
-// The kinds the worker writes: a route edit or split, a change to a Private location, and a data
-// download.
+// Every kind but "import": a route edit or split, a change to a Private location, a data download,
+// and a Trip copy received.
 const (
 	kindRouteEdit       = "route_edit"
 	kindPrivateLocation = "private_location"
 	kindDataDownload    = "data_download"
+	kindTripCopy        = "trip_copy"
 )
 
 const (
@@ -260,7 +262,7 @@ func (s *Server) AdoptImports(ctx context.Context) error {
 // notificationTarget is what a notification opens, as a kind and an id rather than an address, so
 // each client opens its own screen. "track" carries the track's id and local day, "library" is
 // Library by date added, "private_locations" the Privacy tab, "data_download"
-// where Settings has the account's data download.
+// where Settings has the account's data download, "trips" the Trips tab, with its inbox.
 type notificationTarget struct {
 	Kind string `json:"kind"`
 	ID   string `json:"id,omitempty"`
@@ -429,6 +431,7 @@ func (s *Server) describe(ctx context.Context, l *i18n.Localizer, userID string,
 	edits := map[int64]ingest.EditOutcome{}
 	locations := map[int64]ingest.LocationOutcome{}
 	downloads := map[int64]export.Outcome{}
+	copies := map[int64]tripCopyOutcome{}
 	for _, n := range list {
 		var err error
 		switch n.Kind {
@@ -442,6 +445,10 @@ func (s *Server) describe(ctx context.Context, l *i18n.Localizer, userID string,
 			}
 		case kindDataDownload:
 			if downloads[n.ID], err = onlyOutcome[export.Outcome](outcomes[n.ID]); err != nil {
+				return fmt.Errorf("notification %d: %w", n.ID, err)
+			}
+		case kindTripCopy:
+			if copies[n.ID], err = onlyOutcome[tripCopyOutcome](outcomes[n.ID]); err != nil {
 				return fmt.Errorf("notification %d: %w", n.ID, err)
 			}
 		default:
@@ -472,9 +479,16 @@ func (s *Server) describe(ctx context.Context, l *i18n.Localizer, userID string,
 	if err != nil {
 		return err
 	}
+	waiting, err := s.waitingCopies(ctx, userID, copies)
+	if err != nil {
+		return err
+	}
 	for i := range list {
 		n := &list[i]
 		switch n.Kind {
+		case kindTripCopy:
+			o := copies[n.ID]
+			describeTripCopy(l, n, o, waiting[o.SendID])
 		case kindDataDownload:
 			o := downloads[n.ID]
 			describeDownload(l, n, o, open[o.ExportID])

@@ -589,6 +589,51 @@ describe('map flows', () => {
     assert.deepEqual(methods, ['GET', 'GET']);
   });
 
+  it('a Trip copy someone sends opens the inbox, and answering it there marks it read', async () => {
+    const other = await browser.newContext();
+    const email = `flows-sender-${Date.now()}-${process.pid}@holdmytrack.local`;
+    const asSender = async (method, path, data) => {
+      const res = await other.request.fetch(`${API_BASE}/v2${path}`, { method, data });
+      assert.ok(res.ok(), `${method} ${path}: ${res.status()} ${await res.text()}`);
+      return res.status() === 204 ? null : res.json();
+    };
+    await signUpAndIn(other.request, API_BASE, email, PASSWORD);
+    try {
+      await asSender('PATCH', '/account/settings', { display_name: 'Dad', country: 'US', timezone: 'America/New_York' });
+      const trip = await asSender('POST', '/trips', { name: 'Alps', track_ids: [] });
+      await page.goto(`${BASE}/help`);
+      await page.waitForFunction(() => sessionStorage.getItem('hmt.notificationsSince') !== null);
+      await asSender('POST', `/trips/${trip.id}/send`, { email: EMAIL });
+      const toast = page.locator('.toast', { hasText: 'Dad sent you a copy of “Alps”' });
+      await toast.waitFor({ timeout: 30_000 });
+      // On a phone the panel is a sheet, which the link opens too.
+      await page.setViewportSize({ width: 390, height: 800 });
+      await toast.locator('a').click();
+      const waiting = page.locator('[data-testid="trips-inbox"]');
+      await waiting.waitFor({ timeout: 30_000 });
+      await waiting.locator('button', { hasText: 'Decline' }).click({ trial: true, timeout: 5000 });
+      assert.equal(await page.locator('.tracks-panel--sheet-expanded').count(), 1);
+      await page.setViewportSize({ width: 1280, height: 800 });
+      // It went with the click that opened it; sent again, it is unread until answered.
+      await asSender('POST', `/trips/${trip.id}/send`, { email: EMAIL });
+      await page.evaluate(() => window.dispatchEvent(new Event('hmt:notifications-changed')));
+      await page.locator('.toast', { hasText: 'Dad sent you a copy of “Alps”' }).waitFor();
+      const before = await call('GET', '/notifications');
+      assert.equal(before.notifications[0].read, false);
+      await waiting.locator('button', { hasText: 'Decline' }).click();
+      await waiting.waitFor({ state: 'detached' });
+      await page.locator('.bell-menu__trigger').click();
+      // Sooner than the bell's idle poll, 20 seconds apart.
+      await page.locator('.bell-menu__list', { hasText: 'You declined a Trip copy' }).waitFor({ timeout: 5000 });
+      const after = await call('GET', '/notifications');
+      assert.equal(after.notifications[0].read, true);
+    } finally {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await asSender('DELETE', '/account', { email });
+      await other.close();
+    }
+  });
+
   describe('the bell over a list of its own', () => {
     let all; // newest first
     let from; // the first one the server has yet

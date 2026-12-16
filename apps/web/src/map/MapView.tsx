@@ -11,7 +11,7 @@ import { setMapTapsActive } from './mapTaps.ts';
 import { initialSession, mapSessionReducer } from './session.ts';
 import { setListedTracks } from './tracks.ts';
 import { boldTracks, infoShowsBands, toolbarTarget } from './selection.ts';
-import { initialPanelTab, tripParam } from './tripUrl.ts';
+import { initialPanelTab, initialSheetOpen, tripParam } from './tripUrl.ts';
 import type { SpotCategory } from './spots.ts';
 import { useAreaList } from './useAreaList.ts';
 import { useCoverageRefresh } from './useCoverageRefresh.ts';
@@ -118,6 +118,13 @@ export function MapView({ initialPrivateLocationsOpen = false, initialTrack = nu
   const [panelTab, setPanelTab] = useState<PanelTab>(() =>
     initialPanelTab(window.location.search, initialTrack !== null, initialPrivateLocationsOpen),
   );
+  // Only as the page arrives: the panel mounts again on the way back from Fog.
+  const [sheetStartsOpen, setSheetStartsOpen] = useState(() =>
+    initialSheetOpen(window.location.search, initialTrack !== null, initialPrivateLocationsOpen),
+  );
+  useEffect(() => {
+    if (mapMode !== 'normal') setSheetStartsOpen(false);
+  }, [mapMode]);
 
   const tripState = useTrip(tripId);
   const tripsList = useTrips(panelTab === 'trips');
@@ -431,6 +438,7 @@ export function MapView({ initialPrivateLocationsOpen = false, initialTrack = nu
               tab={panelTab}
               onTabChange={changePanelTab}
               sheetOpen={tour.open.sheet === true}
+              sheetStartsOpen={sheetStartsOpen}
               map={map}
               onPrivateLocationsChanged={refresh.afterPrivateLocations}
               firstRun={showsFirstRun(isDemo, daysReady ? earliest !== null : null)}

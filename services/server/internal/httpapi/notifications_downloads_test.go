@@ -45,7 +45,8 @@ func TestDataDownloadNotifies(t *testing.T) {
 		t.Errorf("ready: %+v", n)
 	}
 	// The last day is the account's, and UTC's in a zone that isn't known.
-	for zone, day := range map[string]string{"Pacific/Kiritimati": "Mar 9", "Mars/Olympus": "Mar 8"} {
+	for _, c := range [][2]string{{"Pacific/Kiritimati", "Mar 9"}, {"Mars/Olympus", "Mar 8"}} {
+		zone, day := c[0], c[1]
 		d.exec(`UPDATE users SET timezone = $2 WHERE id = $1`, me.id, zone)
 		if n := newest(); n.Text != "Your data is ready to download until "+day+" (3 MB)" {
 			t.Errorf("in %s: %q", zone, n.Text)

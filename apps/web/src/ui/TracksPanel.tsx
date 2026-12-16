@@ -131,6 +131,8 @@ interface TracksPanelProps {
   onTabChange: (tab: PanelTab) => void;
   /** Holds a phone's sheet open from outside: the tour's panel steps. */
   sheetOpen?: boolean;
+  /** Mounts with a phone's sheet open, for a link to a tab. */
+  sheetStartsOpen?: boolean;
   /** The Privacy tab's map, for its overlay — null until MapView's map has loaded. */
   map: MapLibreMap | null;
   /** A saved or deleted Private location — MapView's handlePrivateLocationsChanged. */
@@ -199,6 +201,7 @@ export function TracksPanel({
   tab,
   onTabChange: setTab,
   sheetOpen = false,
+  sheetStartsOpen = false,
   map,
   onPrivateLocationsChanged,
   dates,
@@ -243,11 +246,15 @@ export function TracksPanel({
   // default. Desktop CSS never reacts to the `--sheet-expanded` modifier class this drives, so toggling it there is an inert no-op,
   // not a behavior change — safe to leave wired unconditionally rather than gated behind a JS
   // media-query check.
-  const [sheetPicked, setSheetExpanded] = useState(false);
+  const [sheetPicked, setSheetExpanded] = useState(sheetStartsOpen);
   const sheetExpanded = sheetPicked || sheetOpen;
   // An empty account's sheet opens onto the first-run panel, which the peek strip would hide,
   // and closes again when the first track lands, so its track is in view.
-  useEffect(() => setSheetExpanded(firstRun), [firstRun]);
+  const wasFirstRun = useRef(false);
+  useEffect(() => {
+    if (firstRun !== wasFirstRun.current) setSheetExpanded(firstRun);
+    wasFirstRun.current = firstRun;
+  }, [firstRun]);
   // A tab tap on a phone opens the sheet onto the tab just chosen: collapsed, the tab row is
   // all there is of it.
   const selectTab = (next: PanelTab) => {

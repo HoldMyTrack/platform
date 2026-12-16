@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { initialPanelTab, tripsTabParam, tripParam, urlWithTrip } from '../src/map/tripUrl.ts';
+import { initialPanelTab, initialSheetOpen, tripsTabParam, tripParam, urlWithTrip } from '../src/map/tripUrl.ts';
 
 test('the Trip and the Trips tab are read from the query', () => {
   assert.equal(tripParam('?trip=abc&x=1'), 'abc');
@@ -22,4 +22,12 @@ test('the panel opens on the tab the URL names, an arriving track first', () => 
   assert.equal(initialPanelTab('?tab=trips', false, false), 'trips');
   assert.equal(initialPanelTab('', false, true), 'private');
   assert.equal(initialPanelTab('', false, false), 'tracks');
+});
+
+test('a phone opens the panel on a link to a tab, and leaves the map in view for a track or a Trip', () => {
+  assert.equal(initialSheetOpen('?tab=trips', false, false), true);
+  assert.equal(initialSheetOpen('', false, true), true);
+  assert.equal(initialSheetOpen('?tab=trips', true, true), false);
+  assert.equal(initialSheetOpen('?tab=trips&trip=s1', false, false), false);
+  assert.equal(initialSheetOpen('', false, false), false);
 });

@@ -170,7 +170,7 @@ The County and City levels' outlines in the same two forms, pieces in `admin_cou
 
 ### 3.33 `notifications`
 
-What finished for an account (§4.36), deleted 30 days after it was made. `batch` is the client's id for files picked together and `remaining` how many are still to come. `outcomes` holds an import's files that never became a job, duplicates and refusals, the rest of its outcome being read from its jobs; how a route edit ended (`ingest.EditOutcome`); how a Private location change went (`ingest.LocationOutcome`); or which data download ended and how (`export.Outcome`). `listed` is false for one that only pops up. `ended_at` is when its last file ended, `announced_at` when a read first listed it, `failures` how many it had then, and `settled_at` when nothing in it can change any more. `users.notifications_seen_at` is when the list was last opened.
+What finished for an account (§4.36), deleted 30 days after it was made. `batch` is the client's id for files picked together and `remaining` how many are still to come. `outcomes` holds an import's files that never became a job, duplicates and refusals, the rest of its outcome being read from its jobs; how a route edit ended (`ingest.EditOutcome`); how a Private location change went (`ingest.LocationOutcome`); which data download ended and how (`export.Outcome`); or which Trip copy was sent and how it was answered (`tripCopyOutcome`). `listed` is false for one that only pops up. `ended_at` is when its last file ended, `announced_at` when a read first listed it, `failures` how many it had then, and `settled_at` when nothing in it can change any more. `users.notifications_seen_at` is when the list was last opened.
 
 ## 4. Core Technical Workflows
 
@@ -502,11 +502,11 @@ sequenceDiagram
     participant W as worker
     participant R as Recipient
     S->>A: send a copy to an email
-    A->>DB: INSERT trip_sends SELECT a verified account, else nothing
+    A->>DB: INSERT trip_sends and notification SELECT a verified account, else nothing
     A-->>S: same answer either way
     A-)R: email in the recipient's language
     R->>A: accept
-    A->>DB: DELETE trip_sends, INSERT trip_copy job, one transaction
+    A->>DB: DELETE trip_sends, notification read, INSERT trip_copy job, one transaction
     W->>DB: Trip's tracks not yet received
     W->>W: DisplayedPoints as GPX under the recipient's raw prefix
     W->>W: ingest.Process as the recipient, source trip
@@ -650,6 +650,8 @@ stateDiagram-v2
 **A Private location change's notification is made with its job, unannounced**, and each run of the job is recorded in it in the transaction that ends the run, with the rerun of the tracks it failed on (`endReprivacyRun`). The job's payload carries its id from rerun to rerun. A run that failed before that is ended by the worker in the transaction that marks the job failed (`ingest.FailReprivacy`): its tracks are Pending, and nothing else would queue them again. `runs` against the job's `retry` tells the two apart, and keeps a run two workers made from being recorded twice. Whatever takes a track out of Pending also takes it out of the notifications that gave up on it (`resolveLocationFailures`), and a run that fails on a track no longer Pending doesn't count it.
 
 **A data download's notification names its `exports` row and copies nothing from it**, so its size and last day are read with the list and a row that expired or was replaced reads as gone. It is written by the transaction that makes the export ready, or by the one that marks its job failed (`export.Notify`). A job taken for dead can still finish, so ready replaces a failure and never the reverse, unless a newer request has replaced the download, which is then never opened (`markExportReady`).
+
+**A Trip copy's notification holds only its `trip_sends` id and the answer.** The sender's name and the Trip's are read while the copy waits; kept or read afterwards, they would outlive the sender's account or tell the recipient of later renames. The statement that fills the inbox writes it (`sendTripSQL`): a round trip of its own would make the answer slower for an address with an account (§4.23).
 
 **Files come one request each**, so the server can't tell a finished pick from a slow one. Each request says how many are still to come; a closed tab never sends them, hence the quiet time, which also counts from the last job to end so a long queue isn't announced piecemeal. Between files the page speaks through `POST /v2/uploads/batch`: every minute that it is still sending, and that it is done when the last file was turned away unrecorded.
 

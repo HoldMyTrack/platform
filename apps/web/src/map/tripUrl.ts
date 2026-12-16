@@ -20,6 +20,12 @@ export function initialPanelTab(search: string, arrivingOnTrack: boolean, privat
   return privateLocationsOpen ? 'private' : 'tracks';
 }
 
+/** Whether a phone's panel opens with it: a link to a tab is to what it lists, a waiting Trip copy
+ *  or the Private locations, while one to a track or a Trip is to its route on the map. */
+export function initialSheetOpen(search: string, arrivingOnTrack: boolean, privateLocationsOpen: boolean): boolean {
+  return !arrivingOnTrack && tripParam(search) === null && (tripsTabParam(search) || privateLocationsOpen);
+}
+
 /** The URL with `?trip=` set, or removed for null; the hash and other parameters kept. */
 export function urlWithTrip(location: { pathname: string; search: string; hash: string }, id: string | null): string {
   const params = new URLSearchParams(location.search);

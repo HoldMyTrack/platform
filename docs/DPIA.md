@@ -57,7 +57,7 @@ HoldMyTrack keeps the outdoor tracks a user chooses to bring in and draws them a
 | Trips, names, descriptions | User; a track's also from its GPX upload | Database | Until deleted |
 | Photos, resized and stripped of EXIF | User | Cloudflare R2 | Until deleted |
 | Spot captures (place and time, not position) | The apps | Database | Until deleted |
-| Import records and notifications: file names, edited tracks' names, types and days, how many tracks a Private location change reached (never the location's name or place), outcomes, when read | System | Database | 30 days after the import finishes; a notification, 30 days from when it was made |
+| Import records and notifications: file names, edited tracks' names, types and days, how many tracks a Private location change reached (never the location's name or place), how a Trip copy was answered (never the sender or the Trip), outcomes, when read | System | Database | 30 days after the import finishes; a notification, 30 days from when it was made |
 | Sessions, data download links, and emailed links with a pending address | System | Database | Until expiry: 30 days, links 1 day |
 | The day an account last used the service, the website and each app, and the app's version | System | Database | Until the account is deleted |
 | Server logs with account ids, no routes or emails | System | Server, then Grafana Cloud (US) | Rotated on the server; 14 days at Grafana |
