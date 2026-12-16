@@ -413,6 +413,41 @@ func TestLateTracksAreUnreadAgain(t *testing.T) {
 	}
 }
 
+// A late track is announced when it has ended, whatever was announced while it was pending: a failure
+// beside it is at once, and a long wait in the queue isn't.
+func TestLateTrackPendingIsNotAnnounced(t *testing.T) {
+	d := newDBTest(t)
+	me := d.newAccount(false)
+	old := func() {
+		d.exec(`UPDATE notifications SET touched_at = NOW() - interval '5 minutes' WHERE user_id = $1`, me.id)
+		d.exec(`UPDATE jobs SET finished_at = NOW() - interval '5 minutes' WHERE user_id = $1 AND state <> 'pending'`, me.id)
+	}
+	unread := func(when string, want bool) {
+		t.Helper()
+		got := d.notifications(me, "")
+		if len(got.Notifications) != 1 || got.Notifications[0].Read == want {
+			t.Fatalf("%s: %+v, want unread %v", when, got, want)
+		}
+		d.do(me, "POST", "/v2/notifications/read", map[string]any{})
+	}
+	d.syncTrack(me, "r1", "s1", 2)
+	d.endJobs(me, "done")
+	old()
+	unread("announced once quiet", true)
+
+	d.syncTrack(me, "r2", "s1", 1)
+	d.syncTrack(me, "r3", "s1", 0)
+	old()
+	unread("both waiting in the queue", false)
+	d.exec(`UPDATE jobs SET state = 'failed', finished_at = NOW() WHERE user_id = $1 AND payload->>'external_id' = 'r2'`, me.id)
+	unread("one failed", true)
+	old()
+	unread("the other still waiting", false)
+	d.endJobs(me, "done")
+	unread("the other added", true)
+	unread("read since", false)
+}
+
 // A request committed after the ones sent since doesn't make the sync wait for them again.
 func TestRemainingOnlyGoesDown(t *testing.T) {
 	d := newDBTest(t)

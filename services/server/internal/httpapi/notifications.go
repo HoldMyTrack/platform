@@ -248,7 +248,8 @@ func (s *Server) recordOutcome(w http.ResponseWriter, r *http.Request, p pick, o
 // ended; it isn't settled while a job is pending. More failures than it was last announced with
 // announce it again, unread, counted rather than dated: a job's finished_at is when its
 // transaction began, which can be before an announcement that didn't see it. So do files that came
-// after it was announced, counted too, once they have ended or gone quiet. One whose failures were
+// after it was announced, counted too, once nothing in it is pending: a failure announced before then
+// leaves them to be announced. One whose failures were
 // all dismissed in an app already comes read, unless such files announce it.
 const announceQuery = `
 WITH state AS (
@@ -267,15 +268,17 @@ WITH state AS (
 ), due AS (
   SELECT *, fresh OR failures > known OR grown AS announces
   FROM (
-    SELECT *, NOT busy AND (sent OR quiet) AS settles,
-           NOT fresh AND files > known_files AND (quiet OR NOT busy AND sent) AS grown
-    FROM (SELECT *, last < NOW() - make_interval(secs => $2) AS quiet FROM state) q
+    SELECT *, NOT fresh AND settles AND files > known_files AS grown
+    FROM (
+      SELECT *, NOT busy AND (sent OR quiet) AS settles
+      FROM (SELECT *, last < NOW() - make_interval(secs => $2) AS quiet FROM state) q
+    ) t
   ) s
   WHERE ended
 )
 UPDATE notifications n SET
   failures = d.failures,
-  files = CASE WHEN d.announces THEN d.files ELSE n.files END,
+  files = CASE WHEN d.fresh OR d.grown THEN d.files ELSE n.files END,
   settled_at = CASE WHEN d.settles THEN NOW() END,
   announced_at = CASE WHEN d.announces THEN NOW() ELSE n.announced_at END,
   ended_at = CASE WHEN d.announces THEN d.last ELSE n.ended_at END,
