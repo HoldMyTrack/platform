@@ -9,6 +9,7 @@
   {{with .Error}}<p class="settings__error" role="alert">{{.}}</p>{{end}}
   <form method="get" action="{{$base}}/preview">
     <input type="hidden" name="form_id" value="{{.FormID}}" />
+    <input type="hidden" name="token" value="{{.Token}}" />
     {{$max := .MaxChars}}{{range .Texts}}
     <label class="settings__section">
       <span class="settings__label">{{.Name}}</span>
@@ -40,6 +41,7 @@
   <p class="settings__hint">{{if .ID}}{{t "admin.announcement_edit_hint"}}{{else}}{{.Recipients}}{{end}}</p>
   <form method="post" action="{{$base}}">
     <input type="hidden" name="form_id" value="{{.FormID}}" />
+    <input type="hidden" name="token" value="{{.Token}}" />
     {{range .Texts}}<input type="hidden" name="text_{{.Lang}}" value="{{.Text}}" />{{end}}
     <input type="hidden" name="link" value="{{.Link}}" />
     <button type="submit" class="settings__submit">{{if .ID}}{{t "admin.announcement_save"}}{{else}}{{t "admin.announcement_send"}}{{end}}</button>

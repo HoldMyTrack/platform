@@ -1,6 +1,9 @@
 package httpapi
 
 import (
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"net/http"
 	"net/url"
@@ -14,6 +17,8 @@ import (
 // new one or an edit goes through, written, previewed and only then sent. Each page works without
 // JavaScript. The draft is in the address of every page that shows it, so a reload or the header's
 // language menu, which comes back to the address it left, keeps it; a POST only ever redirects.
+// An address can come from anyone, so a draft is previewed, with its Send button, only with the
+// token this session's form carries (draftToken); without it the form opens, filled in.
 
 const adminAnnouncementsPath = "/admin/announcements"
 
@@ -40,6 +45,7 @@ type adminAnnouncementView struct {
 	Step   string // "write", "preview" or "withdraw"
 	ID     int64  // 0 for a new one
 	FormID string
+	Token  string // draftToken
 	Texts  []adminAnnouncementText
 	Link   string
 	Error  string
@@ -91,6 +97,7 @@ func (s *Server) adminError(w http.ResponseWriter, op string, err error) {
 func (s *Server) renderAnnouncement(w http.ResponseWriter, r *http.Request, acct *pageAccount, status int, view adminAnnouncementView) {
 	lang := pageLang(acct, r)
 	view.MaxChars = announcementMaxChars
+	view.Token = draftToken(r)
 	s.pages.Render(w, status, "admin-announcement", web.PageData{Title: i18n.Get(lang).T("meta.admin_announcements_title"), Path: adminAnnouncementsPath, NoIndex: true, User: acct.user, Page: view, Lang: lang})
 }
 
@@ -101,6 +108,23 @@ func (s *Server) handleAdminAnnouncementNew(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	s.renderAnnouncement(w, r, acct, http.StatusOK, adminAnnouncementView{Step: "write", FormID: newFormID(), Texts: announcementTexts(nil)})
+}
+
+// draftToken marks a draft as written in this session's own form. It is in the preview's address,
+// so it is a keyed hash the session can't be read back from; "" without a session.
+func draftToken(r *http.Request) string {
+	cookie, err := r.Cookie(sessionCookieName)
+	if err != nil || cookie.Value == "" {
+		return ""
+	}
+	mac := hmac.New(sha256.New, []byte(cookie.Value))
+	mac.Write([]byte("announcement draft"))
+	return hex.EncodeToString(mac.Sum(nil))
+}
+
+func ownDraft(r *http.Request) bool {
+	want := draftToken(r)
+	return want != "" && hmac.Equal([]byte(r.FormValue("token")), []byte(want))
 }
 
 // newFormID is what makes a form sent twice one announcement.
@@ -172,7 +196,7 @@ var draftBack = map[string]error{"edit": nil, "sent": errAnnouncementSent, "with
 
 // redirectToDraft goes to the page that shows the draft in view, as back says (draftBack).
 func redirectToDraft(w http.ResponseWriter, r *http.Request, view adminAnnouncementView, back string) {
-	q := url.Values{"form_id": {view.FormID}, "link": {view.Link}}
+	q := url.Values{"form_id": {view.FormID}, "token": {draftToken(r)}, "link": {view.Link}}
 	for _, t := range view.Texts {
 		q.Set("text_"+t.Lang, t.Text)
 	}
@@ -187,7 +211,7 @@ func redirectToDraft(w http.ResponseWriter, r *http.Request, view adminAnnouncem
 }
 
 // GET /admin/announcements/preview and /admin/announcements/{id}/preview — the draft in the query
-// as the bell will show it, or the form again (draftBack).
+// as the bell will show it, or the form again (draftBack, or a draft that isn't this session's).
 func (s *Server) handleAdminAnnouncementPreview(w http.ResponseWriter, r *http.Request) {
 	acct := s.adminAccount(w, r)
 	if acct == nil {
@@ -213,6 +237,10 @@ func (s *Server) handleAdminAnnouncementPreview(w http.ResponseWriter, r *http.R
 		return
 	case err != nil:
 		s.renderAnnouncement(w, r, acct, http.StatusBadRequest, view)
+		return
+	case !ownDraft(r):
+		view.FormID = newFormID()
+		s.renderAnnouncement(w, r, acct, http.StatusOK, view)
 		return
 	}
 	view.Step = "preview"

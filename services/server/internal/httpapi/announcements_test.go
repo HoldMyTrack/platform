@@ -109,9 +109,20 @@ func TestAnnouncements(t *testing.T) {
 
 	// Written, refused, previewed, and back.
 	has(get(admin, "/admin/announcements/new"), http.StatusOK, `name="text_en"`, `name="text_ru"`, `action="/admin/announcements/preview"`)
+	// As this account's own form asks for it, with the token from that form.
+	token := func(as account) string {
+		t.Helper()
+		_, rest, _ := strings.Cut(get(as, "/admin/announcements/new").Body.String(), `name="token" value="`)
+		value, _, ok := strings.Cut(rest, `"`)
+		if !ok || value == "" || value == as.session {
+			t.Fatalf("the form's token: %q", value)
+		}
+		return value
+	}
+	own := token(admin)
 	preview := func(path string, draft url.Values) *httptest.ResponseRecorder {
 		t.Helper()
-		return get(admin, path+"/preview?"+draft.Encode())
+		return get(admin, path+"/preview?"+draft.Encode()+"&token="+own)
 	}
 	const all = "/admin/announcements"
 	has(preview(all, with("text_ru", "")), http.StatusBadRequest, "New privacy policy", "Write the text in every language")
@@ -121,6 +132,16 @@ func TestAnnouncements(t *testing.T) {
 	has(get(admin, all+"/preview"), http.StatusBadRequest, "<textarea")
 	if rec := get(reader, all+"/preview?"+fields.Encode()); rec.Code != http.StatusNotFound {
 		t.Errorf("previewed by another account: %d", rec.Code)
+	}
+	// A link from elsewhere, another admin's included, opens the form filled in and nothing to send.
+	second := d.newAccount(false)
+	d.exec(`UPDATE users SET is_admin = true, country = 'US', timezone = 'UTC' WHERE id = $1`, second.id)
+	for _, t2 := range []string{"", "&token=", "&token=" + token(second)} {
+		rec := get(admin, all+"/preview?"+fields.Encode()+t2)
+		has(rec, http.StatusOK, "<textarea", "Новая политика", own)
+		if strings.Contains(rec.Body.String(), "Send to everyone") || strings.Contains(rec.Body.String(), fields.Get("form_id")) {
+			t.Errorf("a link with %q can be sent as it is", t2)
+		}
 	}
 	// refused follows a Send that was turned away back to the form, the draft in its address.
 	refused := func(draft url.Values, want ...string) {

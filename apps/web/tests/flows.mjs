@@ -752,6 +752,41 @@ describe('map flows', () => {
       assert.deepEqual(await texts(), all.map((n) => n.text));
     });
 
+    it('new notifications add only themselves to a list Show more made longer', async () => {
+      all = Array.from({ length: 100 }, (_, i) => made(100 - i));
+      from = 0;
+      await page.reload();
+      await page.waitForFunction(() => document.querySelectorAll('.notice').length === 20);
+      await bell().locator('summary').click();
+      await bell().locator('.bell-menu__more').click();
+      await page.waitForFunction(() => document.querySelectorAll('.notice').length === 40);
+      const asked = [];
+      const onRequest = (r) => { if (r.url().includes('/v2/notifications?before=')) asked.push(r.url()); };
+      page.on('request', onRequest);
+      for (const i of [101, 102]) {
+        all.unshift(made(i));
+        // Opened again, the list reads its older rows again. One changed says when it has.
+        await bell().locator('summary').click();
+        await poll();
+        await bell().locator('.notice__text', { hasText: new RegExp(`^n${i}$`) }).waitFor({ state: 'attached' });
+        await page.waitForTimeout(300);
+        assert.deepEqual(asked, [], 'older rows read with the list closed');
+        all[30].text = `changed for ${i}`;
+        await bell().locator('summary').click();
+        await poll();
+        await bell().locator('.notice__text', { hasText: `changed for ${i}` }).waitFor();
+        assert.deepEqual(await texts(), all.slice(0, i - 60).map((n) => n.text));
+        asked.length = 0;
+      }
+      page.off('request', onRequest);
+      // And Show more goes on from the last one shown.
+      await bell().locator('.bell-menu__more').click();
+      await page.waitForFunction(() => document.querySelectorAll('.notice').length === 62);
+      assert.deepEqual(await texts(), all.slice(0, 62).map((n) => n.text));
+      // The flows after this one start from what is older than these.
+      await page.evaluate(() => sessionStorage.removeItem('hmt.notificationsSince'));
+    });
+
     it("pop-ups announced together keep their order, and failures don't push out one shown nowhere else", async () => {
       const at = made(90).at;
       const over = { read: false, new: true, announced_at: at };

@@ -363,7 +363,7 @@
     } else if (older.length > 0 || loading) {
       var last = body.notifications[body.notifications.length - 1];
       first.forEach(function (n) {
-        if (!ids[n.id] && (Date.parse(n.at) - Date.parse(last.at) || n.id - last.id) < 0) ids[n.id] = 'pushed';
+        if (!ids[n.id] && order(n, last) < 0) ids[n.id] = 'pushed';
       });
       older = first.filter(function (n) { return ids[n.id] === 'pushed'; }).concat(older.filter(function (n) { return !ids[n.id]; }));
     }
@@ -384,35 +384,42 @@
       });
   }
 
-  // Reads the pages Show more added again, from the cursor after the newest one, so what was edited
-  // or withdrawn there shows: at most every IDLE_MS, and whenever the list opens. What was read
-  // here and the server hasn't heard of yet stays read. Dropped if Show more, or a list that
-  // started again, changed them meanwhile.
+  // Below 0 when `a` is listed under `b`.
+  function order(a, b) {
+    return Date.parse(a.at) - Date.parse(b.at) || a.id - b.id;
+  }
+
+  // Reads the rows Show more added again, from the cursor after the newest page, so what was
+  // edited or withdrawn there shows: while the list is open, as it opens and then at most every
+  // IDLE_MS. It ends at the last row shown, wherever that falls in a page, so `next` still holds.
+  // What was read here and the server hasn't heard of yet stays read. Dropped if Show more, or a
+  // list that started again, changed them meanwhile.
   function readOlder(cursor) {
-    if (older.length === 0 || loading || Date.now() - olderRead < IDLE_MS) return null;
+    if (!menu.open || older.length === 0 || loading || Date.now() - olderRead < IDLE_MS) return null;
     var was = older;
     var asked = starts;
+    var end = was[was.length - 1];
     var rows = [];
     function page(before) {
-      if (!before) return done('');
+      if (!before) return done();
       return read(before).then(function (body) {
         if (!body) return;
         rows = rows.concat(body.notifications);
-        return rows.length < was.length ? page(body.next) : done(body.next || '');
+        var last = rows[rows.length - 1];
+        return last && order(last, end) > 0 ? page(body.next) : done();
       });
     }
-    function done(after) {
+    function done() {
       if (older !== was || asked !== starts || loading) return;
       var known = {};
       was.forEach(function (n) { known[n.id] = n; });
-      rows.forEach(function (n) {
+      older = rows.filter(function (n) { return order(n, end) >= 0; });
+      older.forEach(function (n) {
         var k = known[n.id];
         if (!k || !k.read || k.announced_at !== n.announced_at) return;
         n.read = true;
         n.new = false;
       });
-      older = rows;
-      next = after;
       olderRead = Date.now();
       render();
     }

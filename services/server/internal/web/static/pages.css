@@ -893,8 +893,10 @@ code {
   cursor: pointer;
 }
 
+/* The color again: on a link, a:hover's would win, and it is the background's. */
 .settings__submit:hover {
   background: var(--fm-accent-hover);
+  color: var(--fm-on-accent);
 }
 
 .settings__submit:disabled {
