@@ -3242,40 +3242,11 @@ export interface paths {
                             latest?: string;
                             /** @description Whether any unread one has a failure. */
                             unread_failure: boolean;
-                            notifications: {
-                                /** @description What POST /notifications/read takes. */
-                                id: number;
-                                /** @description import: files picked together, or a phone sync. More will come. */
-                                kind: string;
-                                /**
-                                 * Format: date-time
-                                 * @description When its last file ended; what the list is ordered by.
-                                 */
-                                at: string;
-                                /**
-                                 * Format: date-time
-                                 * @description When it was first listed, or listed again for a later failure. What came since the last read is later than that read's newest.
-                                 */
-                                announced_at: string;
-                                /** @description In the request's language. */
-                                text: string;
-                                failed: boolean;
-                                read: boolean;
-                                /** @description Counted in unseen. */
-                                new: boolean;
-                                target?: components["schemas"]["target"];
-                                /** @description The files that failed or were here already; the rest are only counted in text. */
-                                items: {
-                                    title: string;
-                                    /** @enum {string} */
-                                    status: "failed" | "duplicate";
-                                    /** @description The reason, in the request's language. */
-                                    text: string;
-                                    target?: components["schemas"]["target"];
-                                }[];
-                            }[];
+                            notifications: components["schemas"]["notification"][];
                             /** @description The next page's before; absent on the last page. */
                             next?: string;
+                            /** @description What only pops up, newest first: a route edit or split applied in the last 10 minutes. Neither listed nor counted, and empty on later pages. */
+                            passing: components["schemas"]["notification"][];
                         };
                     };
                 };
@@ -4488,6 +4459,38 @@ export interface components {
              * @description The track's local day.
              */
             day?: string;
+        };
+        notification: {
+            /** @description What POST /notifications/read takes. */
+            id: number;
+            /** @description import: files picked together, or a phone sync. route_edit: a route edit or split. More will come. */
+            kind: string;
+            /**
+             * Format: date-time
+             * @description When it, or its last file, ended; what the list is ordered by.
+             */
+            at: string;
+            /**
+             * Format: date-time
+             * @description When it was first listed, or listed again for a later failure. What came since the last read is later than that read's newest.
+             */
+            announced_at: string;
+            /** @description In the request's language. */
+            text: string;
+            failed: boolean;
+            read: boolean;
+            /** @description Counted in unseen. */
+            new: boolean;
+            target?: components["schemas"]["target"];
+            /** @description The files that failed or were here already, the rest being only counted in text; or the track whose edit failed. */
+            items: {
+                title: string;
+                /** @enum {string} */
+                status: "failed" | "duplicate";
+                /** @description The reason, in the request's language. */
+                text: string;
+                target?: components["schemas"]["target"];
+            }[];
         };
         /** @enum {string} */
         SyncSource: "healthconnect" | "healthkit" | "recorded";

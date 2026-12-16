@@ -60,8 +60,10 @@ func TestRouteEditPastTheTileLimitChangesNothing(t *testing.T) {
 	if err := json.Unmarshal(payload, &job); err != nil {
 		t.Fatal(err)
 	}
-	if err := ingest.ProcessRouteEdit(ctx, d.pool, d.srv.store, job); err == nil || !strings.Contains(err.Error(), "map tiles") {
+	if err := ingest.ProcessRouteEdit(ctx, d.pool, d.srv.store, 1, job); err == nil || !strings.Contains(err.Error(), "map tiles") {
 		t.Fatalf("an edit past the tile limit: %v, want refused for its tiles", err)
+	} else {
+		d.failEdit(1, job, err)
 	}
 	if after := read(); after != before {
 		t.Fatalf("the refused edit changed the track: %+v, was %+v", after, before)
@@ -114,8 +116,10 @@ func TestSplitEditPastTheTileLimitChangesNoPiece(t *testing.T) {
 	if err := json.Unmarshal(payload, &job); err != nil {
 		t.Fatal(err)
 	}
-	if err := ingest.ProcessRouteEdit(ctx, d.pool, d.srv.store, job); err == nil || !strings.Contains(err.Error(), "map tiles") {
+	if err := ingest.ProcessRouteEdit(ctx, d.pool, d.srv.store, 1, job); err == nil || !strings.Contains(err.Error(), "map tiles") {
 		t.Fatalf("a split edit past the tile limit: %v, want refused for its tiles", err)
+	} else {
+		d.failEdit(1, job, err)
 	}
 	if after := pieces(); after != before {
 		t.Fatalf("the refused split edit changed the pieces: %s, was %s", after, before)

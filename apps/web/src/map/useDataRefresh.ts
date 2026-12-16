@@ -32,7 +32,7 @@ interface DataRefresh {
    */
   pendingStarted: () => void;
   /** A row left Pending with new points: tracks, days, the open Trip, the bands and coverage
-   *  refresh; the camera stays (FR-5.8). */
+   *  refresh, and the header's bell reads how the edit ended; the camera stays (FR-5.8). */
   pendingFinished: () => void;
 }
 
@@ -74,6 +74,7 @@ export function useDataRefresh(map: MapLibreMap | null, inputs: DataRefreshInput
   }, [refreshTracks, watchCoverage]);
 
   const pendingFinished = useCallback(() => {
+    window.dispatchEvent(new Event('hmt:notifications-changed'));
     refreshTracks();
     // Includes the Country/Region tiers: an edit can un-visit a region.
     watchCoverage();

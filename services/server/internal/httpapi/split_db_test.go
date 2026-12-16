@@ -1,6 +1,6 @@
 package httpapi
 
-// Covers docs/SPEC.md FR-5.9 (splitting and merging).
+// Covers docs/SPEC.md FR-5.9 (splitting).
 
 import (
 	"context"
@@ -26,16 +26,17 @@ const splitGPX = `<?xml version="1.0"?>
 // runEditJob runs the account's newest edit_route job as the worker would.
 func (d *dbTest) runEditJob(as account) {
 	d.t.Helper()
+	var id int64
 	var payload []byte
 	if err := d.pool.QueryRow(context.Background(),
-		`SELECT payload FROM jobs WHERE user_id = $1 AND kind = 'edit_route' ORDER BY id DESC LIMIT 1`, as.id).Scan(&payload); err != nil {
+		`SELECT id, payload FROM jobs WHERE user_id = $1 AND kind = 'edit_route' ORDER BY id DESC LIMIT 1`, as.id).Scan(&id, &payload); err != nil {
 		d.t.Fatal(err)
 	}
 	var j ingest.EditJob
 	if err := json.Unmarshal(payload, &j); err != nil {
 		d.t.Fatal(err)
 	}
-	if err := ingest.ProcessRouteEdit(context.Background(), d.pool, d.srv.store, j); err != nil {
+	if err := ingest.ProcessRouteEdit(context.Background(), d.pool, d.srv.store, id, j); err != nil {
 		d.t.Fatal(err)
 	}
 }

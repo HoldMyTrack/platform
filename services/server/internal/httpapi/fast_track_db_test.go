@@ -42,7 +42,7 @@ func TestFastTrackIngestsAndEdits(t *testing.T) {
 	if err := json.Unmarshal(payload, &job); err != nil {
 		t.Fatal(err)
 	}
-	if err := ingest.ProcessRouteEdit(ctx, d.pool, d.srv.store, job); err != nil {
+	if err := ingest.ProcessRouteEdit(ctx, d.pool, d.srv.store, 1, job); err != nil {
 		t.Fatalf("edit implying 50 km/s: %v", err)
 	}
 	var meters float64

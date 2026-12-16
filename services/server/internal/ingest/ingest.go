@@ -519,6 +519,9 @@ func TrackTiles(ctx context.Context, pool *pgxpool.Pool, trackID string) ([][2]i
 // which tiles is the dirty flag's job, not this payload's.
 type RenderFogJob struct {
 	UserID string `json:"user_id"`
+	// FailedEdit is the edit_route job a render stands in for (FailRouteEdit), which the worker
+	// drops once it has rendered itself (DropFailedEditRender).
+	FailedEdit int64 `json:"failed_edit,omitempty"`
 }
 
 // EnqueueRenderFog is one job per user, not one per tile or per ingest — the job's own
@@ -532,7 +535,8 @@ type RenderFogJob struct {
 // waiting unclaimed, since that one reads the dirty flags only once claimed, after every
 // caller has committed its marks (they all mark before enqueueing). A claimed one may have
 // read them already, so it doesn't count, and nor does one waiting out a retry delay
-// (run_after ahead), which would hold this change's render back until it ran. Without this, a
+// (run_after ahead), which would hold this change's render back until it ran. Nor does a failed
+// edit's, which may be dropped unrun (DropFailedEditRender). Without this, a
 // 584-track import queued 584 renders of ~40 s each, every one after the first redrawing
 // nothing new.
 func EnqueueRenderFog(ctx context.Context, pool *pgxpool.Pool, userID string) error {
@@ -547,6 +551,7 @@ func EnqueueRenderFog(ctx context.Context, pool *pgxpool.Pool, userID string) er
 			SELECT 1 FROM jobs
 			WHERE kind = 'render_fog' AND user_id = $1 AND state = 'pending' AND locked_at IS NULL
 			  AND run_after <= NOW()
+			  AND NOT payload ? 'failed_edit'
 		)`,
 		userID, payload,
 	)
