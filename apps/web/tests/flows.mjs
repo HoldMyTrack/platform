@@ -254,6 +254,21 @@ describe('map flows', () => {
     assert.equal(await count.textContent(), listed, 'a saved edit is not counted');
   });
 
+  it('a saved Private location says how many tracks it went over, and the row opens the Privacy tab', async () => {
+    const [track] = (await call('GET', '/tracks')).tracks.filter((t) => t.bbox);
+    const location = await call('POST', '/private-locations', { name: 'Flow home', lon: track.bbox[0], lat: track.bbox[1], radius_m: 2000 });
+    const toast = page.locator('.toast', { hasText: 'Private location “Flow home”' });
+    await toast.waitFor({ timeout: 60_000 });
+    assert.match(await toast.locator('.notice__main').textContent(), /: \d+ tracks? checked$/);
+    assert.equal(await toast.locator('a').getAttribute('href'), '/?private-locations');
+    await toast.locator('.toast__close').click();
+    await call('DELETE', `/private-locations/${location.id}`);
+    const gone = page.locator('.toast', { hasText: 'Private location deleted' });
+    await gone.waitFor({ timeout: 60_000 });
+    await gone.locator('.toast__close').click();
+    await settledTracks(SAMPLES.length);
+  });
+
   it('5. a deleted track leaves the list, the map and the selection', async () => {
     const id = ids['2026-10-06'];
     await row(id).locator('input.tracks-panel__checkbox').check();

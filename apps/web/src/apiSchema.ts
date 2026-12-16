@@ -4450,7 +4450,7 @@ export interface components {
         };
         /** @description What it opens; absent when there is nothing to open, as for a track deleted since. */
         target: {
-            /** @description track, or library (by date added). A client that doesn't know one shows the text alone. */
+            /** @description track, library (by date added), or private_locations (the Privacy tab). A client that doesn't know one shows the text alone. */
             kind: string;
             /** @description The track's. */
             id?: string;
@@ -4463,7 +4463,7 @@ export interface components {
         notification: {
             /** @description What POST /notifications/read takes. */
             id: number;
-            /** @description import: files picked together, or a phone sync. route_edit: a route edit or split. More will come. */
+            /** @description import: files picked together, or a phone sync. route_edit: a route edit or split. private_location: a Private location saved, moved or deleted. More will come. */
             kind: string;
             /**
              * Format: date-time
@@ -4482,7 +4482,7 @@ export interface components {
             /** @description Counted in unseen. */
             new: boolean;
             target?: components["schemas"]["target"];
-            /** @description The files that failed or were here already, the rest being only counted in text; or the track whose edit failed. */
+            /** @description The files that failed or were here already, the rest being only counted in text; or the track whose edit failed, or up to 20 a Private location change failed on. */
             items: {
                 title: string;
                 /** @enum {string} */

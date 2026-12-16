@@ -36,13 +36,18 @@ func (s *Server) editedTrackDays(ctx context.Context, userID string, edits map[i
 	return days, rows.Err()
 }
 
+// trackTitle is a track's name, or its type and local day when it has none.
+func trackTitle(l *i18n.Localizer, name, trackType, day string) string {
+	if name = strings.TrimSpace(name); name != "" {
+		return name
+	}
+	return tracktype.Label(trackType, l.Lang()) + ", " + web.ShortDateYear(l, day)
+}
+
 // describeRouteEdit fills n's words, items and target from how the edit ended. day is the
 // track's present one, and exists whether it is still there to open.
 func describeRouteEdit(l *i18n.Localizer, n *notification, e ingest.EditOutcome, day string, exists bool) {
-	track := strings.TrimSpace(e.Name)
-	if track == "" {
-		track = tracktype.Label(e.Type, l.Lang()) + ", " + web.ShortDateYear(l, e.Day)
-	}
+	track := trackTitle(l, e.Name, e.Type, e.Day)
 	if exists {
 		n.Target = &notificationTarget{Kind: "track", ID: e.TrackID, Day: day}
 	}
