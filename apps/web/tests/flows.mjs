@@ -613,6 +613,14 @@ describe('map flows', () => {
       await waiting.waitFor({ timeout: 30_000 });
       await waiting.locator('button', { hasText: 'Decline' }).click({ trial: true, timeout: 5000 });
       assert.equal(await page.locator('.tracks-panel--sheet-expanded').count(), 1);
+      // Only on arrival: a reload is of the map, not of the link.
+      assert.equal(new URL(page.url()).searchParams.get('tab'), null);
+      await page.reload();
+      await page.locator('.tracks-panel').waitFor({ timeout: 30_000 });
+      await page.waitForFunction(() => Boolean(window.__holdmytrack), undefined, { timeout: 60_000 });
+      assert.equal(await page.locator('.tracks-panel--sheet-expanded').count(), 0);
+      await page.goto(`${BASE}/?tab=trips`);
+      await waiting.waitFor({ timeout: 30_000 });
       await page.setViewportSize({ width: 1280, height: 800 });
       // It went with the click that opened it; sent again, it is unread until answered.
       await asSender('POST', `/trips/${trip.id}/send`, { email: EMAIL });

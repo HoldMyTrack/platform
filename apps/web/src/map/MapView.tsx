@@ -64,6 +64,8 @@ import { lazyChunk } from '../lazyChunk.ts';
 interface MapViewProps {
   /** Mount with the Tracks panel on its Privacy tab: `/?private-locations` (App.tsx). */
   initialPrivateLocationsOpen?: boolean;
+  /** Mount with it on its Trips tab: `/?tab=trips` (App.tsx). */
+  initialTripsOpen?: boolean;
   /** Mount on one track, its day selected and it focused: `/?track=&day=`, a Library row's link. */
   initialTrack?: { id: string; day: string } | null;
   /** Start the tour once the map is ready: `/?tour`, the header's Take a tour from another page. */
@@ -88,7 +90,7 @@ function EditWindowLoading() {
  * export and the popups over it. It composes the map's state (session.ts) with each feature's
  * hook; the hooks are called in the order their effects must run.
  */
-export function MapView({ initialPrivateLocationsOpen = false, initialTrack = null, initialTour = false }: MapViewProps) {
+export function MapView({ initialPrivateLocationsOpen = false, initialTripsOpen = false, initialTrack = null, initialTour = false }: MapViewProps) {
   // A demo account is read-only (docs/SPEC.md FR-2.1); `'email' in user` tells a DemoUser from an AuthUser.
   const { user } = useAuth();
   const isDemo = !('email' in user);
@@ -116,11 +118,11 @@ export function MapView({ initialPrivateLocationsOpen = false, initialTrack = nu
   // The panel's tab lives here so `/?private-locations` (FR-7.1) and `/?trip=` (FR-13.6) can open
   // on it, and so it survives the panel unmounting in Fog.
   const [panelTab, setPanelTab] = useState<PanelTab>(() =>
-    initialPanelTab(window.location.search, initialTrack !== null, initialPrivateLocationsOpen),
+    initialPanelTab(window.location.search, initialTrack !== null, { trips: initialTripsOpen, private: initialPrivateLocationsOpen }),
   );
   // Only as the page arrives: the panel mounts again on the way back from Fog.
   const [sheetStartsOpen, setSheetStartsOpen] = useState(() =>
-    initialSheetOpen(window.location.search, initialTrack !== null, initialPrivateLocationsOpen),
+    initialSheetOpen(window.location.search, initialTrack !== null, { trips: initialTripsOpen, private: initialPrivateLocationsOpen }),
   );
   useEffect(() => {
     if (mapMode !== 'normal') setSheetStartsOpen(false);

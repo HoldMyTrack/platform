@@ -15,7 +15,7 @@ import { setFogWords } from './map/webLayers.ts';
  */
 function AuthenticatedApp() {
   return (
-    <MapView initialPrivateLocationsOpen={openPrivateLocations} initialTrack={openTrack} initialTour={openTour} />
+    <MapView initialPrivateLocationsOpen={openPrivateLocations} initialTripsOpen={openTrips} initialTrack={openTrack} initialTour={openTour} />
   );
 }
 
@@ -23,7 +23,11 @@ function AuthenticatedApp() {
  *  during a render — reading also strips it (so a refresh doesn't reopen the window), and a
  *  render can run more than once (StrictMode does exactly that in dev), which would see it
  *  already gone. */
-const openPrivateLocations = takeFlagParam('private-locations');
+const openPrivateLocations = takeParam('private-locations') !== null;
+
+/** `?tab=trips` is the map arriving on its Trips tab, from a Trip copy's email or notification
+ *  (`SPEC.md` FR-13.7). Taken once and stripped, like `?private-locations`. */
+const openTrips = takeParam('tab') === 'trips';
 
 /** `?track=<id>&day=<YYYY-MM-DD>` is the map arriving on one track, from a Library row
  *  (library/libraryState.ts's mapHref).
@@ -31,7 +35,7 @@ const openPrivateLocations = takeFlagParam('private-locations');
 const openTrack = takeTrackParam();
 
 /** `?tour` is the map arriving to start the tour: the header's Take a tour from any other page (`SPEC.md` FR-4.14). Taken once and stripped, so a refresh doesn't start it again. */
-const openTour = takeFlagParam('tour');
+const openTour = takeParam('tour') !== null;
 
 function takeTrackParam(): { id: string; day: string } | null {
   const params = new URLSearchParams(window.location.search);
@@ -45,13 +49,15 @@ function takeTrackParam(): { id: string; day: string } | null {
   return day !== null && /^\d{4}-\d{2}-\d{2}$/.test(day) ? { id, day } : null;
 }
 
-function takeFlagParam(name: string): boolean {
+/** The parameter's value, '' for a bare flag, or null without it. */
+function takeParam(name: string): string | null {
   const params = new URLSearchParams(window.location.search);
-  if (!params.has(name)) return false;
+  const value = params.get(name);
+  if (value === null) return null;
   params.delete(name);
   const rest = params.toString();
   window.history.replaceState(null, '', window.location.pathname + (rest ? `?${rest}` : '') + window.location.hash);
-  return true;
+  return value;
 }
 
 /**

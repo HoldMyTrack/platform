@@ -1,13 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { initialPanelTab, initialSheetOpen, tripsTabParam, tripParam, urlWithTrip } from '../src/map/tripUrl.ts';
+import { initialPanelTab, initialSheetOpen, tripParam, urlWithTrip } from '../src/map/tripUrl.ts';
 
-test('the Trip and the Trips tab are read from the query', () => {
+test('the Trip is read from the query', () => {
   assert.equal(tripParam('?trip=abc&x=1'), 'abc');
   assert.equal(tripParam('?trip='), null);
   assert.equal(tripParam(''), null);
-  assert.equal(tripsTabParam('?tab=trips'), true);
-  assert.equal(tripsTabParam('?tab=tracks'), false);
 });
 
 test('setting and removing the Trip keeps the hash and other parameters', () => {
@@ -16,18 +14,22 @@ test('setting and removing the Trip keeps the hash and other parameters', () => 
   assert.equal(urlWithTrip({ ...location, search: '?trip=s1' }, null), '/#12/59.4/24.7');
 });
 
-test('the panel opens on the tab the URL names, an arriving track first', () => {
-  assert.equal(initialPanelTab('?trip=s1', true, true), 'tracks');
-  assert.equal(initialPanelTab('?trip=s1', false, true), 'trips');
-  assert.equal(initialPanelTab('?tab=trips', false, false), 'trips');
-  assert.equal(initialPanelTab('', false, true), 'private');
-  assert.equal(initialPanelTab('', false, false), 'tracks');
+const none = { trips: false, private: false };
+const trips = { trips: true, private: false };
+const privacy = { trips: false, private: true };
+
+test('the panel opens on the tab the link names, an arriving track first', () => {
+  assert.equal(initialPanelTab('?trip=s1', true, privacy), 'tracks');
+  assert.equal(initialPanelTab('?trip=s1', false, privacy), 'trips');
+  assert.equal(initialPanelTab('', false, trips), 'trips');
+  assert.equal(initialPanelTab('', false, privacy), 'private');
+  assert.equal(initialPanelTab('', false, none), 'tracks');
 });
 
 test('a phone opens the panel on a link to a tab, and leaves the map in view for a track or a Trip', () => {
-  assert.equal(initialSheetOpen('?tab=trips', false, false), true);
-  assert.equal(initialSheetOpen('', false, true), true);
-  assert.equal(initialSheetOpen('?tab=trips', true, true), false);
-  assert.equal(initialSheetOpen('?tab=trips&trip=s1', false, false), false);
-  assert.equal(initialSheetOpen('', false, false), false);
+  assert.equal(initialSheetOpen('', false, trips), true);
+  assert.equal(initialSheetOpen('', false, privacy), true);
+  assert.equal(initialSheetOpen('', true, trips), false);
+  assert.equal(initialSheetOpen('?trip=s1', false, trips), false);
+  assert.equal(initialSheetOpen('', false, none), false);
 });
