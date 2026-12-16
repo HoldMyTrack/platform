@@ -1,6 +1,6 @@
 {{define "content"}}
 <main class="page-main admin">
-  <a class="settings__back" href="/admin">{{t "admin.back_to_stats"}}</a>
+  {{template "admin-tabs" "announcements"}}
   <h1 class="settings__title">{{t "admin.announcements_title"}}</h1>
   <p class="profile__subtext">{{t "admin.announcements_intro"}}</p>
   <p><a class="settings__submit admin__new" href="/admin/announcements/new">{{t "admin.announcement_new"}}</a></p>

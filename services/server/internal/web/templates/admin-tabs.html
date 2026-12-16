@@ -1,0 +1,9 @@
+{{/* The admin panel's tabs, on every page of it. The dot is the section the page belongs to:
+     "stats", "accounts" or "announcements". */}}
+{{define "admin-tabs"}}
+<nav class="admin-tabs" aria-label="{{t "admin.sections"}}">
+  <a class="admin-tabs__tab" href="/admin"{{if eq . "stats"}} aria-current="true"{{end}}>{{t "admin.stats_title"}}</a>
+  <a class="admin-tabs__tab" href="/admin/users"{{if eq . "accounts"}} aria-current="true"{{end}}>{{t "admin.accounts_title"}}</a>
+  <a class="admin-tabs__tab" href="/admin/announcements"{{if eq . "announcements"}} aria-current="true"{{end}}>{{t "admin.announcements_title"}}</a>
+</nav>
+{{end}}

@@ -1433,6 +1433,34 @@ button.year-grid__cell:focus-visible {
   max-width: 1280px;
 }
 
+/* One row that fits a phone in every language; it scrolls sideways rather than wraps. */
+.admin-tabs {
+  display: flex;
+  gap: var(--fm-space-16);
+  margin-bottom: 20px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--fm-border);
+}
+
+.admin-tabs__tab {
+  padding: var(--fm-space-8) 0;
+  border-bottom: 2px solid transparent;
+  font-size: var(--fm-text-md);
+  color: var(--fm-ink-secondary);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.admin-tabs__tab:hover {
+  color: var(--fm-ink);
+}
+
+.admin-tabs__tab[aria-current] {
+  border-bottom-color: var(--fm-accent);
+  font-weight: 600;
+  color: var(--fm-ink);
+}
+
 .admin__scroll {
   margin-top: var(--fm-space-16);
   overflow-x: auto;
@@ -1523,7 +1551,8 @@ button.year-grid__cell:focus-visible {
   text-decoration: none;
 }
 
-.admin--form {
+/* The form is narrow, but the tabs stay where the other pages have them. */
+.admin--form > :not(.admin-tabs) {
   max-width: 560px;
 }
 

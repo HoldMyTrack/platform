@@ -32,7 +32,7 @@ func TestAdminPagesRender(t *testing.T) {
 	rec := httptest.NewRecorder()
 	s.pages.Render(rec, http.StatusOK, "admin", web.PageData{Title: "Accounts", Path: "/admin/users", NoIndex: true, User: admin, Page: adminUsersView{Users: []adminUserRow{user}, Range: "101–101 of 101", PrevHref: "/admin/users"}})
 	body := rec.Body.String()
-	for _, want := range []string{`href="/admin/users/u-1"`, "rider@example.com", "Europe/Rome", "2026-09-20", `<span class="admin__badge">web</span><span class="admin__badge">iOS</span>`, `href="/admin">Admin</a>`, `href="/admin">← Statistics</a>`, "101–101 of 101", `<a href="/admin/users">← Newer</a>`} {
+	for _, want := range []string{`href="/admin/users/u-1"`, "rider@example.com", "Europe/Rome", "2026-09-20", `<span class="admin__badge">web</span><span class="admin__badge">iOS</span>`, `href="/admin">Admin</a>`, "101–101 of 101", `<a href="/admin/users">← Newer</a>`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("admin page: missing %q", want)
 		}
@@ -52,6 +52,35 @@ func TestAdminPagesRender(t *testing.T) {
 	for _, want := range []string{`<code class="admin__id">a-1</code>`, "Emilia-Romagna", ">hidden<", ">edited<", "1–2 of 2", `href="/admin/users/u-1?page=2"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("admin user page: missing %q", want)
+		}
+	}
+}
+
+func TestAdminTabsMarkTheSection(t *testing.T) {
+	s := newPagesTestServer(t)
+	tabs := []string{"/admin", "/admin/users", "/admin/announcements"}
+	for _, tc := range []struct {
+		page    string
+		view    any
+		current string
+	}{
+		{"admin-stats", adminStatsView{}, "/admin"},
+		{"admin", adminUsersView{}, "/admin/users"},
+		{"admin-user", adminUserView{}, "/admin/users"},
+		{"admin-announcements", []adminAnnouncementRow{}, "/admin/announcements"},
+		{"admin-announcement", adminAnnouncementView{Step: "write"}, "/admin/announcements"},
+	} {
+		rec := httptest.NewRecorder()
+		s.pages.Render(rec, http.StatusOK, tc.page, web.PageData{Title: "Admin", Path: "/admin", NoIndex: true, User: &web.User{Email: "admin@example.com", IsAdmin: true}, Page: tc.view})
+		body := rec.Body.String()
+		for _, href := range tabs {
+			link := `<a class="admin-tabs__tab" href="` + href + `"`
+			if !strings.Contains(body, link) {
+				t.Errorf("%s: no tab to %s", tc.page, href)
+			}
+			if got, want := strings.Contains(body, link+` aria-current="true">`), href == tc.current; got != want {
+				t.Errorf("%s: tab %s current = %v, want %v", tc.page, href, got, want)
+			}
 		}
 	}
 }

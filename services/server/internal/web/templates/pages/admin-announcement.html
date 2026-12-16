@@ -2,6 +2,7 @@
 {{/* base is where the form's buttons post: a new announcement, or the one being edited. */}}
 {{$base := "/admin/announcements"}}{{if .ID}}{{$base = printf "/admin/announcements/%d" .ID}}{{end}}
 <main class="page-main admin admin--form">
+  {{template "admin-tabs" "announcements"}}
   <a class="settings__back" href="/admin/announcements">{{t "admin.back_to_announcements"}}</a>
   <h1 class="settings__title">{{if eq .Step "withdraw"}}{{t "admin.announcement_withdraw_title"}}{{else if .ID}}{{t "admin.announcement_edit_title"}}{{else}}{{t "admin.announcement_new"}}{{end}}</h1>
   {{if eq .Step "write"}}
