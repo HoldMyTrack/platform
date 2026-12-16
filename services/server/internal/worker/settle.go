@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/HoldMyTrack/platform/services/server/internal/export"
 	"github.com/HoldMyTrack/platform/services/server/internal/fog"
 	"github.com/HoldMyTrack/platform/services/server/internal/ingest"
 	"github.com/HoldMyTrack/platform/services/server/internal/storage"
@@ -37,10 +38,11 @@ func failJob(pool *pgxpool.Pool, log *slog.Logger, j job, cause error) execFunc 
 	}
 }
 
-// settleFailed sees to the tracks a failed or abandoned job left Pending, in tx, which marks the
-// job failed: that job is never claimed again, so nothing else would. An edit_route's track is
-// given back (ingest.FailRouteEdit), a reprivacy's are queued again or given up on
-// (ingest.FailReprivacy). cause is nil for an abandoned job.
+// settleFailed sees to what a failed or abandoned job leaves behind, in tx, which marks the job
+// failed: that job is never claimed again, so nothing else would. An edit_route's track, left
+// Pending, is given back (ingest.FailRouteEdit), a reprivacy's are queued again or given up on
+// (ingest.FailReprivacy), and an export's owner is told (export.Notify). cause is nil for an
+// abandoned job.
 //
 // It returns only an error worth trying again (passing). Any other is logged and undone alone, so
 // a job that can't be settled is still marked failed rather than claimed forever.
@@ -66,12 +68,20 @@ func settleFailed(ctx context.Context, tx pgx.Tx, log *slog.Logger, j job, cause
 			}
 			return ingest.FailReprivacy(ctx, tx, rj, cause)
 		}
+	case "export":
+		settle = func(tx pgx.Tx) error {
+			var ej ExportJob
+			if err := json.Unmarshal(j.payload, &ej); err != nil {
+				return err
+			}
+			return export.Notify(ctx, tx, export.Outcome{ExportID: ej.ExportID, Code: export.FailInternal})
+		}
 	default:
 		return nil
 	}
 	err := pgx.BeginFunc(ctx, tx, settle) // a savepoint
 	if err != nil && !passing(err) {
-		log.Error("failed job's tracks not settled", "job_id", j.id, "kind", j.kind, "err", err)
+		log.Error("failed job not settled", "job_id", j.id, "kind", j.kind, "err", err)
 		return nil
 	}
 	return err

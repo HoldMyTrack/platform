@@ -539,6 +539,56 @@ describe('map flows', () => {
     await page.unroute('**/v2/tracks/upload');
   });
 
+  it('a data download says when it is ready, and opens Settings on it, from Settings too', async () => {
+    await page.goto(`${BASE}/settings`);
+    await page.waitForFunction(() => sessionStorage.getItem('hmt.notificationsSince') !== null);
+    const section = page.locator('#download-data');
+    // Not its button: a page form is taken only from APP_BASE_URL, which isn't this server's port.
+    const asked = await context.request.post(`${API_BASE}/v2/account/export`);
+    assert.equal(asked.status(), 202, await asked.text());
+    const toast = page.locator('.toast', { hasText: 'Your data is ready to download until' });
+    await toast.waitFor({ timeout: 90_000 });
+    // The page is still as it was served, before the download.
+    assert.equal(await section.locator('.settings__export-parts').count(), 0);
+    await toast.locator('a').click();
+    await section.locator('.settings__export-parts a').first().waitFor();
+    await page.waitForFunction(() => {
+      const { top } = document.querySelector('#download-data').getBoundingClientRect();
+      return window.scrollY > 0 && top >= 0 && top < window.innerHeight;
+    });
+
+    // From the page a refused save leaves at /settings, it is loaded, not sent again.
+    const refused = async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      return route.fulfill({ response: await context.request.get(`${BASE}/settings`) });
+    };
+    await page.route('**/settings', refused);
+    await page.evaluate(() => {
+      const form = document.createElement('form');
+      form.method = 'post';
+      form.action = '/settings';
+      document.body.append(form);
+      form.submit();
+    });
+    await page.waitForURL(`${BASE}/settings`);
+    const methods = [];
+    const note = (r) => { if (r.isNavigationRequest()) methods.push(r.method()); };
+    page.on('request', note);
+    await page.locator('.bell-menu__trigger').click();
+    await page.locator('.bell-menu__list a', { hasText: 'Your data is ready to download until' }).click();
+    await page.waitForURL(/settings\?at=\d+#download-data$/);
+    await section.locator('.settings__export-parts a').first().waitFor();
+    // From where it led, it loads the page again: what it says may have changed since.
+    const at = page.url();
+    await page.locator('.bell-menu__trigger').click();
+    await page.locator('.bell-menu__list a', { hasText: 'Your data is ready to download until' }).click();
+    await page.waitForURL((url) => url.href !== at && url.hash === '#download-data');
+    await section.locator('.settings__export-parts a').first().waitFor();
+    page.off('request', note);
+    await page.unroute('**/settings', refused);
+    assert.deepEqual(methods, ['GET', 'GET']);
+  });
+
   describe('the bell over a list of its own', () => {
     let all; // newest first
     let from; // the first one the server has yet

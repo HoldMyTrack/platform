@@ -40,10 +40,10 @@ type ExportJob struct {
 	ExportID string `json:"export_id"`
 }
 
-// runExport builds one requested export (export.Build), marks it ready for export.Lifetime,
-// and emails the owner a link to Settings, where it is downloaded. A request whose account
-// or row is gone by now is done with nothing to do. A failed email is logged, not retried:
-// the archive is ready on the Settings page either way.
+// runExport builds one requested export (export.Build), marks it ready for export.Lifetime
+// (markExportReady), and emails the owner a link to Settings, where it is downloaded. A request
+// whose account or row is gone by now is done with nothing to do. A failed email is logged, not
+// retried: the archive is ready on the Settings page either way.
 func runExport(ctx context.Context, pool *pgxpool.Pool, store *storage.Store, log *slog.Logger, j job) error {
 	var ej ExportJob
 	if err := json.Unmarshal(j.payload, &ej); err != nil {
@@ -67,16 +67,13 @@ func runExport(ctx context.Context, pool *pgxpool.Pool, store *storage.Store, lo
 	if err != nil {
 		return err
 	}
-	var expires time.Time
-	// The account's last_export_ready_at moves with it: the once-a-week rule counts from here.
-	if err := pool.QueryRow(ctx, `
-		WITH e AS (
-			UPDATE exports SET ready_at = NOW(), expires_at = NOW() + make_interval(secs => $2), part_sizes = $3
-			WHERE id = $1 RETURNING user_id, expires_at)
-		UPDATE users u SET last_export_ready_at = NOW() FROM e WHERE u.id = e.user_id
-		RETURNING e.expires_at`, ej.ExportID, export.Lifetime.Seconds(), sizes,
-	).Scan(&expires); err != nil {
+	expires, open, err := markExportReady(ctx, pool, ej.ExportID, sizes)
+	if err != nil {
 		return fmt.Errorf("export mark ready: %w", err)
+	}
+	if !open {
+		log.Info("export replaced by a newer request", "export_id", ej.ExportID, "user_id", userID)
+		return nil
 	}
 	log.Info("export ready", "export_id", ej.ExportID, "user_id", userID, "parts", len(sizes))
 
@@ -99,6 +96,37 @@ func runExport(ctx context.Context, pool *pgxpool.Pool, store *storage.Store, lo
 		log.Error("export email failed", "export_id", ej.ExportID, "err", err)
 	}
 	return nil
+}
+
+// markExportReady opens the export for export.Lifetime, returning when it closes, and says so in
+// the bell. One whose job was taken for dead can finish after its owner has asked for another:
+// that one is left to the sweep instead, and open is false.
+func markExportReady(ctx context.Context, pool *pgxpool.Pool, exportID string, sizes []int64) (expires time.Time, open bool, err error) {
+	err = pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+		// The lock a request takes (httpapi's requestExport), so none lands in between.
+		if _, err := tx.Exec(ctx, `SELECT 1 FROM users WHERE id = (SELECT user_id FROM exports WHERE id = $1) FOR UPDATE`, exportID); err != nil {
+			return err
+		}
+		tag, err := tx.Exec(ctx, `
+			UPDATE exports e SET expires_at = NOW()
+			WHERE id = $1 AND EXISTS (SELECT 1 FROM exports n WHERE n.user_id = e.user_id AND n.requested_at > e.requested_at)`, exportID)
+		if err != nil || tag.RowsAffected() > 0 {
+			return err
+		}
+		open = true
+		// The account's last_export_ready_at moves with it: the once-a-week rule counts from here.
+		if err := tx.QueryRow(ctx, `
+			WITH e AS (
+				UPDATE exports SET ready_at = NOW(), expires_at = NOW() + make_interval(secs => $2), part_sizes = $3
+				WHERE id = $1 RETURNING user_id, expires_at)
+			UPDATE users u SET last_export_ready_at = NOW() FROM e WHERE u.id = e.user_id
+			RETURNING e.expires_at`, exportID, export.Lifetime.Seconds(), sizes,
+		).Scan(&expires); err != nil {
+			return err
+		}
+		return export.Notify(ctx, tx, export.Outcome{ExportID: exportID})
+	})
+	return expires, open, err
 }
 
 // sweepExports removes every export past its expiry — its parts, then its row — and every

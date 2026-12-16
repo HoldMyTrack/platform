@@ -12,6 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/HoldMyTrack/platform/services/server/internal/export"
 	"github.com/HoldMyTrack/platform/services/server/internal/i18n"
 	"github.com/HoldMyTrack/platform/services/server/internal/ingest"
 )
@@ -20,12 +21,15 @@ import (
 // An "import" is one pick of files or one phone sync. Its jobs hold its outcome, so nothing is
 // written as they finish: a read announces what has finished since the last one (announceQuery).
 // A "route_edit" is written announced by the job that ends it (ingest.EditOutcome), and a
-// "private_location" is announced by the job's runs (ingest.LocationOutcome).
+// "private_location" is announced by the job's runs (ingest.LocationOutcome). A "data_download" is
+// written announced as its archive gets ready or fails (export.Outcome).
 
-// The kinds ingest writes: a route edit or split, and a change to a Private location.
+// The kinds the worker writes: a route edit or split, a change to a Private location, and a data
+// download.
 const (
 	kindRouteEdit       = "route_edit"
 	kindPrivateLocation = "private_location"
+	kindDataDownload    = "data_download"
 )
 
 const (
@@ -255,7 +259,8 @@ func (s *Server) AdoptImports(ctx context.Context) error {
 
 // notificationTarget is what a notification opens, as a kind and an id rather than an address, so
 // each client opens its own screen. "track" carries the track's id and local day, "library" is
-// Library by date added, "private_locations" the Privacy tab.
+// Library by date added, "private_locations" the Privacy tab, "data_download"
+// where Settings has the account's data download.
 type notificationTarget struct {
 	Kind string `json:"kind"`
 	ID   string `json:"id,omitempty"`
@@ -423,6 +428,7 @@ func (s *Server) describe(ctx context.Context, l *i18n.Localizer, userID string,
 	files := map[int64][]importFile{}
 	edits := map[int64]ingest.EditOutcome{}
 	locations := map[int64]ingest.LocationOutcome{}
+	downloads := map[int64]export.Outcome{}
 	for _, n := range list {
 		var err error
 		switch n.Kind {
@@ -432,6 +438,10 @@ func (s *Server) describe(ctx context.Context, l *i18n.Localizer, userID string,
 			}
 		case kindPrivateLocation:
 			if locations[n.ID], err = onlyOutcome[ingest.LocationOutcome](outcomes[n.ID]); err != nil {
+				return fmt.Errorf("notification %d: %w", n.ID, err)
+			}
+		case kindDataDownload:
+			if downloads[n.ID], err = onlyOutcome[export.Outcome](outcomes[n.ID]); err != nil {
 				return fmt.Errorf("notification %d: %w", n.ID, err)
 			}
 		default:
@@ -458,9 +468,16 @@ func (s *Server) describe(ctx context.Context, l *i18n.Localizer, userID string,
 	if err != nil {
 		return err
 	}
+	open, err := s.openDownloads(ctx, userID, downloads)
+	if err != nil {
+		return err
+	}
 	for i := range list {
 		n := &list[i]
 		switch n.Kind {
+		case kindDataDownload:
+			o := downloads[n.ID]
+			describeDownload(l, n, o, open[o.ExportID])
 		case kindRouteEdit:
 			e := edits[n.ID]
 			day, exists := days[e.TrackID]

@@ -146,7 +146,7 @@ Every provider: a provider-only account has no password and can set one through 
 
 - For a real, verified account. One copy is prepared at a time; a new request ends the earlier one's downloads.
 - Once every 7 days from when the last was ready; a failed copy doesn't count. A refusal says when the next is allowed, in the account's timezone.
-- When ready, an email in the request's language links to Settings, which needs signing in.
+- When ready, an email in the request's language links to Settings, which needs signing in. The web also says when it is ready or has failed (FR-9.7).
 - Archives of about 2 GB, resumable, downloadable only by the account or by a link it makes for one archive, which lasts a day at most. Together: `README.txt`; `originals/`, every original as it arrived, before Private locations; `tracks/`, every track as GPX as the map shows it; `photos/`, the stored copies; `account.json`, the account, settings, track details, Trips, Private locations and captured places.
 - Downloadable for 7 days, then deleted; deleted with the account.
 
@@ -555,6 +555,7 @@ The header's bell lists what finished for the account, newest first, for 30 days
 - It comes once all of its files have ended, and carries the time the last one did. When the page was closed before sending them all, or a file is being retried, it comes after 3 minutes with nothing new, the retried ones counted as still processing and the unsent ones left out. A later failure makes it unread again.
 - A failed route edit or split is a notification naming the track, the reason and, for an edit known to have changed nothing, that the previous route is kept. An applied one only pops up, at most 10 minutes late, and is neither listed nor counted.
 - A saved, moved or deleted Private location is one notification however many tracks it reaches: how many were checked against it, then those being retried, as still processing. It becomes an unread failure, naming up to 20 of them, once a track's last retry fails; that track stays off the map, and stops counting as failed once a later change brings it back. A change that reaches no track, such as a rename, has none. The notification shows the location's present name, which goes when the location is deleted.
+- A data download is a notification once it is ready, with its size and last day, or once its last retry fails. It says so when the download has expired or a newer request has ended it.
 - The counter is what came since the list was last opened. A notification stays unread until opened or marked read, which leaves a failure that came after what was on screen unread, and a failure keeps the bell marked until then. All of this belongs to the account, not the browser.
 - One that comes while the site is open also pops up, a success for 6 seconds and a failure until closed or the list is opened, which leaves an applied route edit's up. Three show at once, and the oldest success gives way before a failure, except an applied route edit, which goes last. What came while it was closed only counts.
 - Reading one dismisses its failures in the apps' alert, and dismissing all of them there marks it read, unless it also has a refused file.

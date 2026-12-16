@@ -114,6 +114,9 @@
   // Where a target leads on the web; null for a kind this page doesn't know.
   function href(target) {
     if (!target) return null;
+    // The time makes it a page load from Settings too, asked for again at each click: to the
+    // address it is at, a browser would only scroll, to what the page said before.
+    if (target.kind === 'data_download') return '/settings?at=' + Date.now() + '#download-data';
     if (target.kind === 'private_locations') return '/?private-locations';
     if (target.kind === 'library') return '/library?sort=added_desc';
     if (target.kind === 'track') return '/?track=' + encodeURIComponent(target.id) + (target.day ? '&day=' + encodeURIComponent(target.day) : '');
@@ -194,6 +197,7 @@
     m.appendChild(time);
     m.addEventListener('click', function () {
       if (expands) expanded[n.id] = !expanded[n.id];
+      else if (to) m.href = href(n.target);
       markRead(n);
       render();
     });
@@ -284,7 +288,7 @@
       if (opensList) {
         expanded[n.id] = true;
         menu.open = true;
-      }
+      } else m.href = href(n.target);
       markRead(n);
       close();
     });

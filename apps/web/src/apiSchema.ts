@@ -4450,7 +4450,7 @@ export interface components {
         };
         /** @description What it opens; absent when there is nothing to open, as for a track deleted since. */
         target: {
-            /** @description track, library (by date added), or private_locations (the Privacy tab). A client that doesn't know one shows the text alone. */
+            /** @description track, library (by date added), private_locations (the Privacy tab), or data_download (its place in Settings). A client that doesn't know one shows the text alone. */
             kind: string;
             /** @description The track's. */
             id?: string;
@@ -4463,7 +4463,7 @@ export interface components {
         notification: {
             /** @description What POST /notifications/read takes. */
             id: number;
-            /** @description import: files picked together, or a phone sync. route_edit: a route edit or split. private_location: a Private location saved, moved or deleted. More will come. */
+            /** @description import: files picked together, or a phone sync. route_edit: a route edit or split. private_location: a Private location saved, moved or deleted. data_download: a data download ready or failed. More will come. */
             kind: string;
             /**
              * Format: date-time
