@@ -43,6 +43,15 @@ sync_tracks:
                       type: array
                       description: The index of each stretch's first point, after the pauses the recording or the health service reports (ADR-0050). Absent is one stretch; an index outside points is ignored.
                       items: { type: integer }
+              batch:
+                type: string
+                pattern: "^[A-Za-z0-9_-]{1,64}$"
+                description: The client's own id for a sync sent in several requests, of any source, which share one notification. A request without one has its own.
+              remaining:
+                type: integer
+                minimum: 0
+                maximum: 5000
+                description: How many tracks of the batch are still to come after this request; only with batch.
     responses:
       "200":
         description: One result per track, in the order sent

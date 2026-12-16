@@ -3460,8 +3460,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Say a batch of files is still being sent, or that no more of it will come
-         * @description For the batch's notification, which otherwise waits for its remaining files until nothing has come for 3 minutes. Send it every minute while a file uploads, and with done when the last file got any answer but 200, 202 or 422.
+         * Say a batch of files or synced tracks is still being sent, or that no more of it will come
+         * @description For the batch's notification, which otherwise waits for what remains until nothing has come for 3 minutes. Send it every minute while a request is under way, and with done when the last file got any answer but 200, 202 or 422, or a sync stopped before its last request was answered 200.
          */
         post: {
             parameters: {
@@ -3473,7 +3473,7 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": {
-                        /** @description What POST /tracks/upload was sent; an unknown one changes nothing. */
+                        /** @description What POST /tracks/upload or POST /sync/tracks was sent; an unknown one changes nothing. */
                         batch: string;
                         done?: boolean;
                     };
@@ -3638,6 +3638,10 @@ export interface paths {
                             /** @description The index of each stretch's first point, after the pauses the recording or the health service reports (ADR-0050). Absent is one stretch; an index outside points is ignored. */
                             stretches?: number[];
                         }[] | null;
+                        /** @description The client's own id for a sync sent in several requests, of any source, which share one notification. A request without one has its own. */
+                        batch?: string;
+                        /** @description How many tracks of the batch are still to come after this request; only with batch. */
+                        remaining?: number;
                     };
                 };
             };

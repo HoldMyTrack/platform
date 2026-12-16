@@ -59,11 +59,12 @@ uploads_seen:
       "403": { $ref: "../components/responses.yaml#/Forbidden" }
 uploads_batch:
   post:
-    summary: Say a batch of files is still being sent, or that no more of it will come
+    summary: Say a batch of files or synced tracks is still being sent, or that no more of it will come
     description: >-
-      For the batch's notification, which otherwise waits for its remaining files until nothing has
-      come for 3 minutes. Send it every minute while a file uploads, and with done when the last
-      file got any answer but 200, 202 or 422.
+      For the batch's notification, which otherwise waits for what remains until nothing has come
+      for 3 minutes. Send it every minute while a request is under way, and with done when the last
+      file got any answer but 200, 202 or 422, or a sync stopped before its last request was
+      answered 200.
     requestBody:
       required: true
       content:
@@ -73,7 +74,7 @@ uploads_batch:
             additionalProperties: false
             required: [batch]
             properties:
-              batch: { type: string, pattern: "^[A-Za-z0-9_-]{1,64}$", description: "What POST /tracks/upload was sent; an unknown one changes nothing." }
+              batch: { type: string, pattern: "^[A-Za-z0-9_-]{1,64}$", description: "What POST /tracks/upload or POST /sync/tracks was sent; an unknown one changes nothing." }
               done: { type: boolean }
     responses:
       "204":

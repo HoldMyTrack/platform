@@ -170,7 +170,7 @@ The County and City levels' outlines in the same two forms, pieces in `admin_cou
 
 ### 3.33 `notifications`
 
-What finished for an account (§4.36), deleted 30 days after it was made. `batch` is the client's id for files picked together and `remaining` how many are still to come. `outcomes` holds an import's files that never became a job, duplicates and refusals, the rest of its outcome being read from its jobs; how a route edit ended (`ingest.EditOutcome`); how a Private location change went (`ingest.LocationOutcome`); which data download ended and how (`export.Outcome`); which Trip copy was sent and how it was answered (`tripCopyOutcome`); or which announcement it is (§3.34). `listed` is false for one that only pops up. `ended_at` is when its last file ended, `announced_at` when a read first listed it, `failures` how many it had then, and `settled_at` when nothing in it can change any more. `users.notifications_seen_at` is when the list was last opened.
+What finished for an account (§4.36), deleted 30 days after it was made. `batch` is the client's id for files picked together and `remaining` how many are still to come. `outcomes` holds an import's files that never became a job, duplicates and refusals, the rest of its outcome being read from its jobs; how a route edit ended (`ingest.EditOutcome`); how a Private location change went (`ingest.LocationOutcome`); which data download ended and how (`export.Outcome`); which Trip copy was sent and how it was answered (`tripCopyOutcome`); or which announcement it is (§3.34). `listed` is false for one that only pops up. `ended_at` is when its last file ended, `announced_at` when a read first listed it, `failures` and `files` how many of each it had then, and `settled_at` when nothing in it can change any more. `users.notifications_seen_at` is when the list was last opened.
 
 ### 3.34 `announcements`
 
@@ -641,12 +641,12 @@ Traps:
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Open: first file of a pick, or a sync request
+    [*] --> Open: first file of a pick, or first request of a sync
     Open --> Settled: last file came and every job ended
     Open --> Announced: quiet for 3 minutes, something ended
     Announced --> Announced: a job fails or a file is refused (announced again, unread)
     Announced --> Settled: every job ended
-    Settled --> Open: another file of the same pick
+    Settled --> Announced: more of the same pick or sync came and ended (announced again, unread)
 ```
 
 **Reading the list is what announces** (`announceQuery` in `httpapi/notifications.go`): the jobs already record an import's outcome, so the worker writes nothing for it, and a second copy of the outcome can't disagree with the first. A kind whose outcome no job keeps is inserted already announced and settled, in the transaction that ends its work.
@@ -659,9 +659,9 @@ stateDiagram-v2
 
 **A Trip copy's notification holds only its `trip_sends` id and the answer.** The sender's name and the Trip's are read while the copy waits; kept or read afterwards, they would outlive the sender's account or tell the recipient of later renames. The statement that fills the inbox writes it (`sendTripSQL`): a round trip of its own would make the answer slower for an address with an account (§4.23).
 
-**Files come one request each**, so the server can't tell a finished pick from a slow one. Each request says how many are still to come; a closed tab never sends them, hence the quiet time, which also counts from the last job to end so a long queue isn't announced piecemeal. Between files the page speaks through `POST /v2/uploads/batch`: every minute that it is still sending, and that it is done when the last file was turned away unrecorded.
+**Files come one request each**, so the server can't tell a finished pick from a slow one. Each request says how many are still to come; a closed tab never sends them, hence the quiet time, which also counts from the last job to end so a long queue isn't announced piecemeal. Between files the page speaks through `POST /v2/uploads/batch`: every minute that it is still sending, and that it is done when the last file was turned away unrecorded. A sync in several requests counts the same way, in tracks; one of its requests that adds nothing makes no notification, but still updates `remaining` on the one the sync has (`passPick`), or a last one of repeats would leave it waiting. `remaining` only goes down, since a request its client gave up on can commit after the next ones, and a synced track still processing under the same batch gets no second job, since a request whose answer was lost is sent again.
 
-**A notification is locked before its jobs, several in id order, and before anything is decided** (`announce`, `markRead`, `dismissFailure`), so two windows announce once, a file can't join a notification being settled, a dismissal doesn't miss an announcement under way, and none of them deadlock. Later failures are told by their count, never by `finished_at`, which is when the job's transaction began and can precede an announcement that didn't see it.
+**A notification is locked before its jobs, several in id order, and before anything is decided** (`announce`, `markRead`, `dismissFailure`), so two windows announce once, a file can't join a notification being settled, a dismissal doesn't miss an announcement under way, and none of them deadlock. Later failures and files are told by their count, never by `finished_at`, which is when the job's transaction began and can precede an announcement that didn't see it.
 
 **An ingest job with no notification would fail unseen**, so `serve` gives each one its own as it starts (`AdoptImports`): during a deploy the previous release takes files until it is replaced.
 
