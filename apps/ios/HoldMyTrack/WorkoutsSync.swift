@@ -54,6 +54,8 @@ final class WorkoutsSync {
     private var following: Task<Void, Never>?
 
     var sending: Bool { sendTask != nil }
+    /// Whether one is being sent, or sent and still processing.
+    var busy: Bool { sending || following != nil }
 
     /// Sync opened: the last send's summary goes, unless it was cut short by leaving Sync, which
     /// is said this once. Refusals stay, as their rows stay ticked.
@@ -77,14 +79,19 @@ final class WorkoutsSync {
         let planned = HealthSend.batches(rows.map { ($0.id, $0.pointCount) })
         sendTask = Task { [weak self] in
             guard let self else { return }
+            let sync = SendBatch(.sync, api: self.api)
+            sync.begin()
             defer {
+                sync.end()
                 self.sendTask = nil
                 self.progress = nil
                 self.changed()
                 self.follow()
             }
             var sent = 0
+            var left = rows.count
             for ids in planned {
+                left -= ids.count
                 var batch: [(row: RecordedTrack, points: [RecordedPoint])] = []
                 for id in ids {
                     guard let row = byID[id] else { continue }
@@ -99,8 +106,10 @@ final class WorkoutsSync {
                 if !batch.isEmpty {
                     let verdicts: HealthSend.Verdicts
                     do {
-                        verdicts = try await self.api.sendWorkouts(batch)
+                        verdicts = try await self.api.sendWorkouts(batch, part: sync.part(remaining: left))
+                        sync.answered(200)
                     } catch {
+                        sync.failed(error)
                         // A request that failed decided nothing: the rest stay ticked.
                         if !Task.isCancelled {
                             self.report?.stoppedBecause = (error as? APIError)?.serverMessage

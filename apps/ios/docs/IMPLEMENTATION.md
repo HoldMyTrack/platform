@@ -8,6 +8,8 @@
 
 **View on map**, from Library and a Sync row, moves the tab bar to Tracks, and `MapViewController.viewOnMap` focuses the track once the next list holds it, applying its day as the range first when it's outside it.
 
+**The notification pop-ups sit in the tab bar controller's own view**, over every tab and under the record button. A pop-up's time counts only while it is in sight: no sheet over it, the bar shown and the app active.
+
 ### 1.4 The web's pages in a web view
 
 Settings, Track graph & trends and About are the server's pages in `WebPageViewController` (ADR-0042); how the server renders a page for the app is root `docs/IMPLEMENTATION.md` §4.19.
@@ -123,6 +125,8 @@ The web's design (root `docs/IMPLEMENTATION.md` §4.3.3), drawn by MapLibre's sn
 **Each accepted file is followed by its own id** (`Uploads.watch`, `GET /v2/uploads/{external_id}`) until it's no longer processing, and one that lands posts `Uploads.landed`, which the map hears to catch up (`MapViewController.importLanded`). Not by the count of imports running: that counts every source on the account, so a web import starting as the phone's ends would hide it. The reads pause while the app is away.
 
 **`Uploads` sends on a background `URLSession` that allows one connection per host**, so every picked file is queued at once and iOS sends them one at a time while the app is suspended; the app needn't wake between files to start the next. A background session sends only from a file, so each file is first written as its multipart body (`UploadBody`) to a temporary file, deleted when its task ends. The session's events after a relaunch reach `Uploads` through `AppDelegate`'s `handleEventsForBackgroundURLSession`, and `AppFlow` makes the session at launch so its delegate exists. Files opened from another app wait in `AppFlow` until the signed-in tab bar shows, then on Upload's list in `Uploads` until its Upload or Cancel; the copies iOS makes of them in `Documents/Inbox` are deleted once sent or dropped. **A session's end cancels the tasks queued under its token** (`Uploads.drop`): a background task keeps the headers it was queued with, and the session lists its tasks only later, by when the next account may have queued its own, so only tasks whose `Authorization` carries an ended token are cancelled, and whatever they end with leaves no note (`UploadTasks`). `UploadPlan` is the shared `uploadPlan` rule. A Debug build's `-hmtUpload <path>` launch argument opens a file as if from Files, for the UI tests.
+
+**A pick is one notification through `SendBatch`** (root `docs/IMPLEMENTATION.md` §4.36), and each file's place in it is written into its body as it is queued, since iOS sends the rest with the app suspended. `Uploads` keeps the batch in memory only: after a relaunch nobody tells the server that a pick ended short, and its quiet time does.
 
 ## 5. Recording
 

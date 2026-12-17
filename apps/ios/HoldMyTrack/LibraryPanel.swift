@@ -283,6 +283,17 @@ final class LibraryPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
 
     // MARK: Reading
 
+    /// What was added last, first, with no filter hiding it: where a notification of an import leads.
+    /// Read even when it shows that already, since the import came after.
+    func showRecentlyAdded() {
+        search.text = ""
+        searchSoon?.cancel()
+        distanceSoon?.cancel()
+        state = LibraryRules.State(sort: .added, desc: true)
+        table.setContentOffset(.zero, animated: false)
+        read()
+    }
+
     private func change(_ block: (inout LibraryRules.State) -> Void) {
         let next = state.withFilter(block)
         guard next != state else { return }

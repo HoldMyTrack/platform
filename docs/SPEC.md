@@ -198,7 +198,7 @@ A pause the source records leaves a gap, as Break does (FR-5.7): a GPX `<trkseg>
 ### FR-3.2 Import status
 
 - Files come in through the header's Upload menu, which shows each one queued, uploading or processing, and a phone sync's tracks still processing. What came in is Library sorted by date added (FR-17.1); no list of imports is shown on the web or in the apps.
-- How an import ended is a notification on the web (FR-9.7). The apps show a failed one in an alert, which dismisses it (`apps/docs/SPEC.md` FR-3.4).
+- How an import ended is a notification (FR-9.7).
 - A file the server never took in (another type, too large, the connection lost) is named in the Upload menu instead, until dismissed or the page is left.
 - A phone sync of several tracks is one import. The web can't start a phone sync.
 
@@ -549,9 +549,9 @@ Server-rendered pages that need no JavaScript, with the shared header (FR-9.4).
 
 ### FR-9.7 Notifications
 
-The header's bell lists what finished for the account, was sent to it or announced to everyone, newest first, for 30 days. The demo account has none, and the apps don't show them.
+The header's bell lists what finished for the account, was sent to it or announced to everyone, newest first, for 30 days. The demo account has none. The apps show them under their You tab (`apps/docs/SPEC.md` FR-2.13).
 
-- Files picked together on the web are one notification, as are the tracks a phone sends under one batch id, or in one request without it; each file uploaded in an app has its own. It says how many were added, were here already and failed, and for each failed or repeated file its name and the reason or the existing track. A file refused because it can't become a track counts as failed (FR-3.1). The same file picked again before its first copy is processed is said to be added both times, though it makes one track.
+- Files picked together are one notification, as are the tracks a phone sends under one batch id, or in one request without it. It says how many were added, were here already and failed, and for each failed or repeated file its name and the reason or the existing track. A file refused because it can't become a track counts as failed (FR-3.1). The same file picked again before its first copy is processed is said to be added both times, though it makes one track.
 - It comes once all of its files have ended, and carries the time the last one did. When the page was closed before sending them all, or a file is being retried, it comes after 3 minutes with nothing new, the retried ones counted as still processing and the unsent ones left out. A later failure makes it unread again, as do files that come later, once all of its files have ended.
 - A failed route edit or split is a notification naming the track, the reason and, for an edit known to have changed nothing, that the previous route is kept. An applied one only pops up, at most 10 minutes late, and is neither listed nor counted.
 - A saved, moved or deleted Private location is one notification however many tracks it reaches: how many were checked against it, then those being retried, as still processing. It becomes an unread failure, naming up to 20 of them, once a track's last retry fails; that track stays off the map, and stops counting as failed once a later change brings it back. A change that reaches no track, such as a rename, has none. The notification shows the location's present name, which goes when the location is deleted.
@@ -560,7 +560,6 @@ The header's bell lists what finished for the account, was sent to it or announc
 - An announcement (FR-11.5) is listed and counted like any other, and never pops up.
 - The counter is what came since the list was last opened. A notification stays unread until opened or marked read, which leaves a failure that came after what was on screen unread, and a failure keeps the bell marked until then. All of this belongs to the account, not the browser.
 - One that comes while the site is open also pops up, a success for 6 seconds and a failure until closed or the list is opened, which leaves an applied route edit's up. Three show at once, and the oldest success gives way before a failure, except an applied route edit, which goes last. One under an open header menu keeps its time until the menu closes, and an applied route edit's doesn't give way there. What came while it was closed only counts.
-- Reading one dismisses its failures in the apps' alert, and dismissing all of them there marks it read, unless it also has a refused file.
 
 ## 12. FR-10 — Payments
 
@@ -675,7 +674,7 @@ A Trip's owner sends a copy to another account by email address; the recipient a
 
 - The answer is the same whether or not the address has an account. Only a verified real account, not the sender's and not being deleted, receives it; otherwise nothing is stored. The address is trimmed and compared without case.
 - Any owned Trip can be sent, a received copy included. Sending again while one waits refreshes it.
-- The recipient is emailed in their language (English if none), with the sender's display name, else email address; an address that receives nothing gets no email. The web also notifies them (FR-9.7).
+- The recipient is emailed in their language (English if none), with the sender's display name, else email address; an address that receives nothing gets no email. They are also notified (FR-9.7).
 - Declining copies nothing, and the sender isn't told. Deleting the Trip withdraws waiting copies; copies from an account being deleted leave the inbox.
 - At most 30 sends an hour per account. Accepting at the account's limits (FR-1.14) is refused and the copy keeps waiting.
 - A demo session's inbox is empty, and it can't send, accept or decline.

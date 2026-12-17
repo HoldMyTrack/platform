@@ -6,12 +6,15 @@ import android.widget.ImageView
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.browser.customtabs.CustomTabsIntent
+import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import com.google.android.material.button.MaterialButtonToggleGroup
 import dev.holdmytrack.android.net.HoldMyTrackApi
 import dev.holdmytrack.android.net.Profile
 import dev.holdmytrack.android.net.Session
 import dev.holdmytrack.android.net.SettingsOptions
+import dev.holdmytrack.android.notifications.Notifications
+import dev.holdmytrack.android.notifications.NotificationsFragment
 import dev.holdmytrack.android.panel.PanelFormat
 import dev.holdmytrack.android.privacy.PrivacyFragment
 import dev.holdmytrack.android.profile.AccountCard
@@ -30,7 +33,7 @@ import java.time.ZoneId
 import java.util.Locale
 
 /**
- * The bottom bar's You tab: the account — avatar, name, email, and "country · timezone · units"
+ * The bottom bar's You tab: Notifications, with the tab's badge beside it; the account — avatar, name, email, and "country · timezone · units"
  * — over its all-time numbers and the last weeks of its track graph, one card whose halves
  * open Settings and Profile, the web's own pages shown in the app ([WebPageFragment]); then
  * Privacy; this phone's Theme ([AppTheme]) and the account's Language; the web's About, in the
@@ -74,6 +77,10 @@ class YouFragment : Fragment(R.layout.fragment_you), YouPage {
         findViewById<View>(R.id.you_stats).setOnClickListener {
             youTab?.push(WebPageFragment.of(WebPageFragment.Page.PROFILE))
         }
+        findViewById<View>(R.id.you_notifications).apply {
+            isVisible = Notifications.offered
+            setOnClickListener { youTab?.push(NotificationsFragment()) }
+        }
         findViewById<View>(R.id.you_privacy).setOnClickListener { youTab?.push(PrivacyFragment()) }
         findViewById<View>(R.id.you_language).apply {
             isEnabled = !Session.isDemo
@@ -99,8 +106,35 @@ class YouFragment : Fragment(R.layout.fragment_you), YouPage {
         renderAccount()
     }
 
+    private val notificationsChanged: () -> Unit = {
+        renderNotifications()
+        // A track that landed while You shows. A failed read waits for the next show: this hears
+        // every read of the notifications.
+        if (youTab?.isHidden == false && numbersRead != null) {
+            val now = mark()
+            if (YouRefresh.of(numbersRead, accountReadAtMs, now, resumed = false).numbers) readNumbers(now)
+        }
+    }
+
+    private fun renderNotifications() {
+        val badge = Notifications.badge
+        findViewById<TextView>(R.id.you_notifications_count).apply {
+            isVisible = badge != null
+            text = badge?.text?.ifEmpty { "!" }
+            contentDescription = if (badge?.text?.isEmpty() == true) getString(R.string.notifications_failure) else null
+            backgroundTintList = context.getColorStateList(if (badge?.failed == true) R.color.hmt_danger else R.color.hmt_accent)
+        }
+    }
+
+    override fun onPause() {
+        Notifications.removeListener(notificationsChanged)
+        super.onPause()
+    }
+
     override fun onResume() {
         super.onResume()
+        Notifications.addListener(notificationsChanged)
+        renderNotifications()
         // Back from Settings, Profile or Privacy is a resume; a hidden tab reads when it next
         // shows, as a return. The tab, not this fragment, is what MainActivity hides.
         if (youTab?.isHidden == true) resumedHidden = true else load(resumed = true)
@@ -119,16 +153,22 @@ class YouFragment : Fragment(R.layout.fragment_you), YouPage {
     private var numbersRead: YouRefresh.Mark? = null
     private var accountReadAtMs: Long? = null
 
+    private fun mark(): YouRefresh.Mark {
+        val today = LocalDate.now(runCatching { ZoneId.of(Session.timezone) }.getOrDefault(ZoneId.systemDefault()))
+        return YouRefresh.Mark(System.currentTimeMillis(), Session.tileVersion, today, Notifications.latest.orEmpty())
+    }
+
+    private fun readNumbers(now: YouRefresh.Mark) {
+        numbersRead = now
+        loadNumbers(now.today)
+    }
+
     /** The account and its numbers, each read again when it could have changed ([YouRefresh]),
      *  and the Private locations. */
     private fun load(resumed: Boolean) {
-        val today = LocalDate.now(runCatching { ZoneId.of(Session.timezone) }.getOrDefault(ZoneId.systemDefault()))
-        val now = YouRefresh.Mark(System.currentTimeMillis(), Session.tileVersion, today)
+        val now = mark()
         val reads = YouRefresh.of(numbersRead, accountReadAtMs, now, resumed)
-        if (reads.numbers) {
-            numbersRead = now
-            loadNumbers(today)
-        }
+        if (reads.numbers) readNumbers(now)
         if (reads.account) {
             accountReadAtMs = now.atMs
             HoldMyTrackApi.verifySession { result ->

@@ -59,7 +59,10 @@ struct WireContractTests {
         try response(UploadResultJSON.self, "/tracks/upload", "post", 200)
         try response(UploadStatusJSON.self, "/uploads/{external_id}", "get")
         try response(UploadsActiveJSON.self, "/uploads/active", "get")
-        try request(UploadSeenJSON.self, "/uploads/seen", "post")
+        try request(UploadsBatchJSON.self, "/uploads/batch", "post")
+
+        try response(NotificationsJSON.self, "/notifications", "get")
+        try request(NotificationsReadJSON.self, "/notifications/read", "post")
 
         try request(SyncTracksRequestJSON.self, "/sync/tracks", "post")
         try response(SyncResultsJSON.self, "/sync/tracks", "post")

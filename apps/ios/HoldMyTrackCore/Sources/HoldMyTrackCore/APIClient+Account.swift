@@ -48,25 +48,6 @@ public struct ActiveImport: Equatable, Sendable {
     public let total: Int
 }
 
-/// An import that failed on the server's side, not yet seen (root docs/SPEC.md FR-3.2): a file
-/// uploaded or a track synced, with the server's reason in the app's language.
-public struct ImportFailure: Equatable, Sendable {
-    public let id: Int
-    public let title: String
-    public let reason: String
-
-    public init(id: Int, title: String, reason: String) {
-        self.id = id
-        self.title = title
-        self.reason = reason
-    }
-
-    /// The alert's text: one paragraph per failure, its title and reason.
-    public static func message(_ failures: [ImportFailure]) -> String {
-        failures.map { "\($0.title): \($0.reason)" }.joined(separator: "\n\n")
-    }
-}
-
 /// The You tab's calls: the avatar, Private locations, the data export, deleting the account,
 /// and the imports still running.
 extension APIClient {
@@ -144,17 +125,6 @@ extension APIClient {
         return json.imports.map { ActiveImport(title: $0.title, done: $0.done, total: $0.total) }
     }
 
-    /// `GET /v2/uploads/active`'s unseen failures, newest first, at most 20.
-    public func importFailures() async throws -> [ImportFailure] {
-        let json: UploadsActiveJSON = try decode(try await send("GET", "v2/uploads/active"))
-        return json.failures.map { ImportFailure(id: $0.id, title: $0.title, reason: $0.reason) }
-    }
-
-    /// `POST /v2/uploads/seen`: the failure id is dismissed, so no later check shows it again.
-    public func dismissImportFailure(_ id: Int) async throws {
-        _ = try await send("POST", "v2/uploads/seen", body: UploadSeenJSON(id: id))
-    }
-
     /// `POST /v2/tracks/upload` for one file whose multipart body is at body (UploadBody),
     /// for a background URLSession, which sends from a file: the session's headers, the
     /// token included, and the body's type.
@@ -189,11 +159,16 @@ public enum UploadOutcome: Equatable, Sendable {
     case refused(String)
 }
 
-/// A multipart body holding one file under `file`, as `POST /v2/tracks/upload` takes it.
+/// A multipart body holding one file under `file`, as `POST /v2/tracks/upload` takes it, with the
+/// pick it is part of.
 public enum UploadBody {
-    public static func write(file: URL, name: String, boundary: String, to out: URL) throws {
+    public static func write(file: URL, name: String, part: SendBatch.Part, boundary: String, to out: URL) throws {
         let safe = name.replacingOccurrences(of: "\"", with: "'").replacingOccurrences(of: "\r", with: "").replacingOccurrences(of: "\n", with: "")
-        var body = Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"\(safe)\"\r\nContent-Type: application/octet-stream\r\n\r\n".utf8)
+        var body = Data()
+        for (field, value) in [("batch", part.batch), ("remaining", "\(part.remaining)")] {
+            body.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"\(field)\"\r\n\r\n\(value)\r\n".utf8))
+        }
+        body.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"\(safe)\"\r\nContent-Type: application/octet-stream\r\n\r\n".utf8))
         body.append(try Data(contentsOf: file))
         body.append(Data("\r\n--\(boundary)--\r\n".utf8))
         try body.write(to: out)

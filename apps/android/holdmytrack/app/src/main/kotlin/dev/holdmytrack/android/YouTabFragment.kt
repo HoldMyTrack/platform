@@ -62,6 +62,18 @@ class YouTabFragment : Fragment(R.layout.fragment_you_tab) {
             .commit()
     }
 
+    /** [page] on top, at once. One of its kind already there stays, and reads again: while the tab
+     *  is hidden, as it shows. */
+    fun open(page: Fragment) {
+        val top = childFragmentManager.findFragmentById(R.id.you_tab_content)
+        if (top != null && top::class == page::class) {
+            if (!isHidden) (top as? YouPage)?.onTabHidden(false)
+            return
+        }
+        push(page)
+        childFragmentManager.executePendingTransactions()
+    }
+
     /** The page on top closes. */
     fun pop() = childFragmentManager.popBackStack()
 

@@ -1,7 +1,7 @@
 import XCTest
 
 /// A screenshot of every `apps/docs/ui-states.json` entry this app can reach on the demo account, or
-/// on a test account where the demo can't change what a state needs (testD_Account, testE_Pager),
+/// on a test account where the demo can't change what a state needs (testD_Account, testE_Pager, testF_Notifications),
 /// attached under its id for `make ui-compare` to put beside Android's. Runs only when asked
 /// (`TEST_RUNNER_HMT_UI_SHOTS=1`), so `make e2e-ios` skips it.
 final class UIShotsTests: XCTestCase {
@@ -158,6 +158,46 @@ final class UIShotsTests: XCTestCase {
         XCTAssertTrue(app.cells.matching(identifier: "tripPickerRow").element(boundBy: 1).waitForExistence(timeout: 10))
         settle()
         shot("add-to-trip")
+    }
+
+    /// Notifications, which the demo has none of: a throwaway account with a track that landed and a
+    /// file that failed, as Android's UiShotsTest fills it. The pop-ups come first, on the way back
+    /// to the app, then You's badge and row, and the list with the failure's file open.
+    @MainActor
+    func testF_Notifications() throws {
+        let base = try LaunchTests.requireDevStack(self)
+        let account = try TestAccount(base: base, samples: [])
+        defer { account.delete() }
+        let app = try launch()
+        account.signIn(app)
+        XCTAssertTrue(app.otherElements["map"].waitForExistence(timeout: 20))
+        settle(4)
+        app.tabBars.buttons["tabYou"].tap()
+        XCTAssertTrue(app.cells["youNotifications"].waitForExistence(timeout: 10))
+        app.cells["youNotifications"].tap()
+        settle()
+        shot("notifications-empty")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.tabBars.buttons["tabTracks"].tap()
+        XCUIDevice.shared.press(.home)
+        try account.addFailing("broken.gpx")
+        app.activate()
+        let popUps = app.buttons.matching(identifier: "popUpText")
+        XCTAssertTrue(popUps.firstMatch.waitForExistence(timeout: 20))
+        XCUIDevice.shared.press(.home)
+        try account.add("west-side.gpx")
+        app.activate()
+        XCTAssertTrue(popUps.element(boundBy: 1).waitForExistence(timeout: 20))
+        shot("notification-pop-ups")
+        app.tabBars.buttons["tabYou"].tap()
+        // The track is in the numbers, while the pop-ups are still up.
+        _ = app.descendants(matching: .any)["Tracks, 1"].firstMatch.waitForExistence(timeout: 4)
+        shot("you-notifications")
+        app.cells["youNotifications"].tap()
+        settle()
+        app.buttons.matching(identifier: "notificationText").matching(NSPredicate(format: "label CONTAINS 'broken.gpx'")).firstMatch.tap()
+        settle()
+        shot("notifications")
     }
 
     /// Library past one page, which the demo has too few tracks for: a throwaway account with 101

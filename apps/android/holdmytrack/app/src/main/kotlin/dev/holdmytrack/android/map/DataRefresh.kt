@@ -1,5 +1,6 @@
 package dev.holdmytrack.android.map
 
+import dev.holdmytrack.android.notifications.Notifications
 import dev.holdmytrack.android.panel.TracksPanel
 import dev.holdmytrack.android.panel.PanelState
 import dev.holdmytrack.android.photos.PhotosController
@@ -43,6 +44,7 @@ class DataRefresh(
     fun afterPrivateLocations() {
         area.reloadList()
         coverage.watch {
+            Notifications.refresh()
             refreshTracks()
             area.reloadList()
             area.reloadHistory()

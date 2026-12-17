@@ -23,7 +23,6 @@ import dev.holdmytrack.android.R
 import dev.holdmytrack.android.SyncActivity
 import dev.holdmytrack.android.UploadActivity
 import dev.holdmytrack.android.health.HealthConnect
-import dev.holdmytrack.android.imports.ImportFailureAlert
 import dev.holdmytrack.android.net.FailureText
 import dev.holdmytrack.android.net.TrackOverlap
 import dev.holdmytrack.android.net.HoldMyTrackApi
@@ -578,11 +577,14 @@ class SyncTab(
             .show()
     }
 
-    /** A Snackbar over the whole screen, above the Sync bar or the bottom bar, whichever shows.
+    /** A Snackbar over the whole screen, above the Sync bar, or the notifications'
+     *  pop-ups, which stand on the bottom bar, as they come and go.
      *  One made from the list sits under the sheet, which hides it and takes the tap on Undo. */
     private fun snackbar(@StringRes text: Int): Snackbar =
         Snackbar.make(activity.findViewById(android.R.id.content), text, Snackbar.LENGTH_LONG).apply {
-            anchorView = if (bar.isVisible) bar else activity.findViewById<View>(R.id.bottom_bar)?.takeIf { it.isVisible }
+            val popUps = activity.findViewById<ViewGroup>(R.id.notification_pop_ups)
+            anchorView = if (bar.isVisible && popUps?.childCount == 0) bar else popUps
+            isAnchorViewLayoutListenerEnabled = true
         }
 
     private fun confirmDelete(candidate: Candidate) {
@@ -669,11 +671,7 @@ class SyncTab(
      *  known, and a recording is unsent in the store again, so the list is read again. */
     private fun progressed() {
         if (!showing) return
-        if (showFailed()) {
-            restore(opening = false)
-            // The server's reason for it, and for any upload that failed meanwhile.
-            ImportFailureAlert.check(activity)
-        }
+        if (showFailed()) restore(opening = false)
         render()
     }
 

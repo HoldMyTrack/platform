@@ -27,7 +27,7 @@ struct RecordingSyncTests {
     @Test func theRequestCarriesTheRecordingUnderRecorded() {
         var t = track("r1")
         t.name = "Lunch walk"
-        let request = RecordingSync.request(t)
+        let request = RecordingSync.request(t, part: SendBatch.Part(batch: "s1", remaining: 0))
         #expect(request.source == "recorded")
         let sent = request.tracks[0]
         #expect(sent.externalID == "r1" && sent.trackType == "walking" && sent.name == "Lunch walk" && sent.description == nil)

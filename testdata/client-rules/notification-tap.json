@@ -1,0 +1,19 @@
+{
+  "rule": "notificationTap",
+  "description": "What a tap on a notification does, which also marks it read. In the list, one with files to name expands in place; a pop-up of one opens the list with it expanded. Otherwise it opens its target, when this app knows it (opens).",
+  "clients": ["android", "ios"],
+  "cases": [
+    { "name": "a row with files expands", "input": {"place": "list", "items": 2, "opens": true},
+      "expected": "expand" },
+    { "name": "a row without opens its target", "input": {"place": "list", "items": 0, "opens": true},
+      "expected": "open" },
+    { "name": "a row that leads nowhere", "input": {"place": "list", "items": 0, "opens": false},
+      "expected": "none" },
+    { "name": "a pop-up with files opens the list", "input": {"place": "popUp", "items": 1, "opens": true},
+      "expected": "list" },
+    { "name": "a pop-up without opens its target", "input": {"place": "popUp", "items": 0, "opens": true},
+      "expected": "open" },
+    { "name": "a pop-up that leads nowhere only closes", "input": {"place": "popUp", "items": 0, "opens": false},
+      "expected": "none" }
+  ]
+}

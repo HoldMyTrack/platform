@@ -25,6 +25,14 @@ class ImportsAccountTest {
     }
 
     @Test
+    fun `copies are cleared only with nothing going, queued or being copied`() {
+        assertTrue(ImportsAccount.abandoned(running = false, queued = 0, copying = 0))
+        assertFalse(ImportsAccount.abandoned(running = true, queued = 0, copying = 0))
+        assertFalse(ImportsAccount.abandoned(running = false, queued = 1, copying = 0))
+        assertFalse(ImportsAccount.abandoned(running = false, queued = 0, copying = 1))
+    }
+
+    @Test
     fun `a file still going reports to the account it went for`() {
         assertTrue(ImportsAccount.reports("a@example.com", "a@example.com"))
     }

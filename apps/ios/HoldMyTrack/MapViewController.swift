@@ -125,6 +125,10 @@ final class MapViewController: UIViewController, @preconcurrency MLNMapViewDeleg
     var focusWhenListed: String?
     /// The tab bar's Trips count: copies others sent, waiting.
     var onWaiting: ((Int) -> Void)?
+    /// A Private location's change has reached every track.
+    var onReprocessed: (() -> Void)?
+    /// Whether a route edit's or a Private location's reprocess is being waited for.
+    var reprocessing: Bool { !pendingIDs.isEmpty || !awaiting.isEmpty || privateLocations.refresh != nil }
     /// A row's Trip badge on the Tracks tab: the tab bar moves to Trips.
     var onWantsTrips: ((String) -> Void)?
     /// The empty map's Sync and Library's +: Sync in Library's place.

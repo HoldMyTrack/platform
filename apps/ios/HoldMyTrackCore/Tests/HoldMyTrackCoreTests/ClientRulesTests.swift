@@ -183,6 +183,47 @@ let rules: [String: @Sendable (RuleJSON) throws -> RuleJSON] = [
         return ["top": .number(fit.top), "bottom": .number(fit.bottom)]
     },
     "importRetry": { input in ImportWatch.delay(failures: input.int("failures"), watched: input.int("watched")).map { .number(Double($0)) } ?? .null },
+    "notificationPopUps": { input in
+        func heard(_ key: String) -> [NotificationRules.Heard] {
+            (input[key].list ?? []).map { .init(id: $0.int("id"), at: Int64($0.int("at")), announcedAt: Int64($0.int("announcedAt")), new: $0["new"].bool!, quiet: $0["quiet"].bool!) }
+        }
+        let known = NotificationRules.Known(since: input["since"].double.map { Int64($0) }, passed: input.int("passed"))
+        let next = NotificationRules.popUps(known, listed: heard("listed"), passing: heard("passing"), listOpen: input["listOpen"].bool!)
+        return ["since": next.known.since.map { .num(Int($0)) } ?? .null, "passed": .num(next.known.passed), "show": .array(next.show.map { .num($0) })]
+    },
+    "notificationGivesWay": { input in
+        let shown = input["shown"].list!.map { NotificationRules.Shown(id: $0.int("id"), failed: $0["failed"].bool!, passing: $0["passing"].bool!) }
+        return NotificationRules.givesWay(shown).map { .num($0) } ?? .null
+    },
+    "notificationTap": { input in
+        .string(NotificationRules.tap(.init(rawValue: input["place"].string!)!, items: input.int("items"), opens: input["opens"].bool!).rawValue)
+    },
+    "notificationTarget": { input in
+        let target = input["target"]
+        switch NotificationRules.screen(kind: target["kind"].string, id: target["id"].string, day: target["day"].string) {
+        case nil: return .null
+        case .track(let id, let day): return ["screen": "track", "id": .string(id), "day": .string(day)]
+        case .library: return ["screen": "library"]
+        case .privacy: return ["screen": "privacy"]
+        case .dataDownload: return ["screen": "dataDownload"]
+        case .trips: return ["screen": "trips"]
+        case .page(let path): return ["screen": "page", "path": .string(path)]
+        }
+    },
+    "notificationBadge": { input in
+        NotificationRules.badge(unseen: input.int("unseen"), unreadFailure: input["unreadFailure"].bool!).map { ["text": .string($0.text), "failed": .bool($0.failed)] } ?? .null
+    },
+    "notificationPages": { input in
+        func pages(_ json: RuleJSON) -> NotificationRules.Pages<(at: Int64, id: Int)> {
+            .init(rows: json["rows"].list!.map { (Int64($0.int("at")), $0.int("id")) }, next: json["next"].string)
+        }
+        let next = NotificationRules.pages(pages(input), newest: pages(input["page"])) { $0 }
+        return ["ids": .array(next.rows.map { .num($0.id) }), "next": .opt(next.next)]
+    },
+    "notificationCheck": { input in .num(NotificationRules.check(processing: input["processing"].bool!)) },
+    "batchDone": { input in
+        .bool(SendBatch.done(.init(rawValue: input["kind"].string!)!, status: input["status"].double.map { Int($0) }, remaining: input.int("remaining")))
+    },
     "deleteDone": { input in .bool(DeleteOutcome.done(status: input.int("status"))) },
     "attachmentName": { input in .string(AttachmentName.of(input["header"].string)) },
     "libraryPageQuery": { input in
@@ -234,7 +275,7 @@ let rules: [String: @Sendable (RuleJSON) throws -> RuleJSON] = [
     "youRefresh": { input in
         func mark(_ json: RuleJSON) -> YouRefresh.Mark? {
             guard let at = json["atMs"].double else { return nil }
-            return YouRefresh.Mark(atMs: Int64(at), tileVersion: json["tileVersion"].string!, today: json["today"].string!)
+            return YouRefresh.Mark(atMs: Int64(at), tileVersion: json["tileVersion"].string!, today: json["today"].string!, notified: json["notified"].string ?? "")
         }
         let reads = YouRefresh.of(numbers: mark(input["numbers"]), accountAtMs: input["accountAtMs"].double.map { Int64($0) }, now: mark(input["now"])!, resumed: input["resumed"].bool!)
         return .object(["account": .bool(reads.account), "numbers": .bool(reads.numbers)])

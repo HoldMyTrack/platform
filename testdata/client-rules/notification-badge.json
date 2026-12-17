@@ -1,0 +1,19 @@
+{
+  "rule": "notificationBadge",
+  "description": "The You tab's badge: how many came since the list was last opened, at most 99+, in the failure color while a failure is unread; with none new, a dot (text empty) while a failure is unread; else none.",
+  "clients": ["android", "ios"],
+  "cases": [
+    { "name": "nothing", "input": {"unseen": 0, "unreadFailure": false},
+      "expected": null },
+    { "name": "new ones", "input": {"unseen": 3, "unreadFailure": false},
+      "expected": {"text": "3", "failed": false} },
+    { "name": "new ones, a failure unread", "input": {"unseen": 1, "unreadFailure": true},
+      "expected": {"text": "1", "failed": true} },
+    { "name": "a failure unread, the list opened since", "input": {"unseen": 0, "unreadFailure": true},
+      "expected": {"text": "", "failed": true} },
+    { "name": "99", "input": {"unseen": 99, "unreadFailure": false},
+      "expected": {"text": "99", "failed": false} },
+    { "name": "100", "input": {"unseen": 100, "unreadFailure": false},
+      "expected": {"text": "99+", "failed": false} }
+  ]
+}

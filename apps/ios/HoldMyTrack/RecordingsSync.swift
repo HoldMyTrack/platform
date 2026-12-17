@@ -53,6 +53,8 @@ final class RecordingsSync {
     }
 
     var all: [RecordedTrack] { store.list(account: account) }
+    /// Whether one is being sent, or sent and still processing.
+    var busy: Bool { sending || polling != nil }
     private var awaited: Int { all.filter(\.sent).count }
 
     /// What track's row says.
@@ -162,7 +164,11 @@ final class RecordingsSync {
 
     private func run(_ batch: [RecordedTrack]) async {
         var afterUnanswered = false
-        for track in batch {
+        let sync = SendBatch(.sync, api: api)
+        sync.begin()
+        // Signed out meanwhile: there is no account left to tell for.
+        defer { if stopped { sync.drop() } else { sync.end() } }
+        for (i, track) in batch.enumerated() {
             // Left out since the batch was picked, by a hold or an Undo that hid it again.
             guard inFlight.contains(track.id) else { continue }
             defer {
@@ -178,7 +184,9 @@ final class RecordingsSync {
             asking = track.id
             defer { asking = nil }
             do {
-                let refusal = try await ask(track)
+                let left = batch[(i + 1)...].filter { inFlight.contains($0.id) }.count
+                let refusal = try await ask(track, part: sync.part(remaining: left))
+                sync.answered(200)
                 // Signed out meanwhile: the account's folder may be gone, and stays gone.
                 if stopped { return }
                 refused[track.id] = refusal
@@ -190,6 +198,7 @@ final class RecordingsSync {
                     try? store.save(sent, account: account)
                 }
             } catch {
+                sync.failed(error)
                 if stopped { return }
                 let error = (error as? APIError) ?? .unreachable
                 let failure = RecordingSends.failure(error, afterUnanswered: afterUnanswered)
@@ -207,9 +216,9 @@ final class RecordingsSync {
     }
 
     /// The UI tests' -hmtSendsFail fails every send, as with no connection.
-    private func ask(_ track: RecordedTrack) async throws -> RecordingSync.Refusal? {
+    private func ask(_ track: RecordedTrack, part: SendBatch.Part) async throws -> RecordingSync.Refusal? {
         if ProcessInfo.processInfo.arguments.contains("-hmtSendsFail") { throw APIError.unreachable }
-        return try await api.sendRecording(track)
+        return try await api.sendRecording(track, part: part)
     }
 
     /// Asks after every recording sent and awaited until none is left.

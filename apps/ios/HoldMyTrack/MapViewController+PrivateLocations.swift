@@ -221,6 +221,8 @@ extension MapViewController {
                 // A failed check waits for the next, rather than leaving the tracks unclipped.
             } while (try? await api.coverageStatus())?.rendering ?? true
             guard !Task.isCancelled, let self else { return }
+            self.privateLocations.refresh = nil
+            self.onReprocessed?()
             self.tracksVersion += 1
             self.updateTracksQuery()
             self.loadList()

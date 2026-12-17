@@ -407,25 +407,30 @@ struct APIClientTests {
         }
     }
 
-    @Test func importFailuresAreReadAndDismissedOneByOne() async throws {
+    @Test func aNotificationKeepsItsAnnouncementAsSentAndOpensItsScreen() async throws {
+        let row: [String: Any] = ["id": 7, "kind": "import", "at": "2026-12-16T10:00:00Z", "announced_at": "2026-12-16T10:00:01.123456Z", "text": "1 failed",
+                                  "failed": true, "read": false, "new": true, "quiet": false, "target": ["kind": "library"],
+                                  "items": [["title": "ride.fit", "status": "failed", "text": "No GPS points."]]]
         StubProtocol.answer = { request in
-            #expect(request.url?.path == "/v2/uploads/active")
-            return .init(body: self.json(["imports": [], "unseen_failures": 2, "failures": [
-                ["id": 7, "title": "ride.fit", "reason": "Something went wrong on our side.", "finished_at": "2026-11-24T10:00:00Z"],
-                ["id": 5, "title": "Walk, 3 Nov", "reason": "Try again later.", "finished_at": "2026-11-23T10:00:00Z"],
-            ]]))
+            #expect(request.url?.path == "/v2/notifications")
+            #expect(request.url?.query == "before=c1")
+            return .init(body: self.json(["unseen": 1, "unread": 1, "unread_failure": true, "latest": "2026-12-16T10:00:01.123456Z",
+                                          "notifications": [row], "next": "c2", "passing": []]))
         }
-        let failures = try await client().importFailures()
-        #expect(failures == [ImportFailure(id: 7, title: "ride.fit", reason: "Something went wrong on our side."),
-                             ImportFailure(id: 5, title: "Walk, 3 Nov", reason: "Try again later.")])
-        #expect(ImportFailure.message(failures) == "ride.fit: Something went wrong on our side.\n\nWalk, 3 Nov: Try again later.")
+        let page = try await client().notifications(before: "c1")
+        #expect(page.unreadFailure && page.next == "c2")
+        let n = try #require(page.rows.first)
+        #expect(n.target?.screen == .library)
+        #expect(n.items == [NotificationItem(title: "ride.fit", text: "No GPS points.", target: nil)])
+        #expect(n.heard.announcedAt - n.heard.at == 1_123)
         StubProtocol.answer = { request in
-            #expect(request.httpMethod == "POST")
-            #expect(request.url?.path == "/v2/uploads/seen")
-            #expect(String(data: request.httpBody ?? Data(), encoding: .utf8) == #"{"id":7}"#)
+            #expect(request.url?.path == "/v2/notifications/read")
+            let body = (try? JSONSerialization.jsonObject(with: request.httpBody ?? Data())) as? [String: Any]
+            #expect(body?["id"] as? Int == 7)
+            #expect(body?["through"] as? String == "2026-12-16T10:00:01.123456Z")
             return .init(status: 204)
         }
-        try await client().dismissImportFailure(7)
+        try await client().notificationsRead(n.id, through: n.announcedAt)
     }
 
     @Test func oneTrackIsReadInFull() async throws {

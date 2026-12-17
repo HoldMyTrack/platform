@@ -40,7 +40,7 @@ The geometric and numeric rules (`editRoute*`, `photoClusters`, `photoMarkerLayo
 | `verifyAction` | `typed` (the code field's text) | `"check"` or `{ submit }` |
 | `similarSpans` | `a`, `b` (`{ start, end }`, epoch ms, maybe fractional) | boolean |
 | `profileStats` | `days` (`{ date, count, distanceMeters }`), `today`, `weeks` | `{ count, distanceMeters, activeDays, longestStreakDays, weeks }` |
-| `youRefresh` | `numbers` (`{ atMs, tileVersion, today }` or null), `accountAtMs`, `now`, `resumed` | `{ account, numbers }` |
+| `youRefresh` | `numbers` (`{ atMs, tileVersion, today, notified? }` or null), `accountAtMs`, `now`, `resumed` | `{ account, numbers }` |
 | `uploadPlan` | `files` (`{ name, size }`, size -1 when unknown) | `{ send, refusals }`, each refusal `{ kind, name }` or `{ kind: "tooMany", count }` |
 | `toolbarTarget` | `checked` (ids), `focused` | ids |
 | `statsOffered` | `checked` (ids), `tripId` | boolean |
@@ -77,6 +77,14 @@ The geometric and numeric rules (`editRoute*`, `photoClusters`, `photoMarkerLayo
 | `tripListAnswer` (Android and iOS) | `quiet`, `ready`, `open` (an id or null), `listed` (ids), `failed` | `{ openGone, showsError }` |
 | `uploadWatch` (Android and iOS) | `status` (an uploaded file's state) | `{ landed, done }` |
 | `framePadding` (Android and iOS) | `height`, `top`, `coveredBelow`, `pad`, `minSpan` | `{ top, bottom }` |
+| `notificationPopUps` (Android and iOS) | `since` (epoch ms, or null), `passed` (an id), `listed`, `passing` (`{ id, at, announcedAt, new, quiet }`), `listOpen` | `{ since, passed, show }`, `show` ids in order |
+| `notificationGivesWay` (Android and iOS) | `shown` (`{ id, failed, passing }`, newest first) | an id or null |
+| `notificationTap` (Android and iOS) | `place` (`list`, `popUp`), `items` (a count), `opens` | `"expand"`, `"list"`, `"open"` or `"none"` |
+| `notificationTarget` (Android and iOS) | `target` (`{ kind, id, day }` or null) | `{ screen }` with `id` and `day` or `path`, or null |
+| `notificationBadge` (Android and iOS) | `unseen`, `unreadFailure` | `{ text, failed }` or null |
+| `notificationPages` (Android and iOS) | `rows` (`{ id, at }`), `next`, `page` (`{ rows, next }`) | `{ ids, next }`, `ids` in order |
+| `notificationCheck` (Android and iOS) | `processing` | seconds |
+| `batchDone` (Android and iOS) | `kind` (`upload`, `sync`), `status` (or null), `remaining` | boolean |
 | `importRetry` (Android and iOS) | `failures` (rounds in a row with a failed read), `watched` (seconds since the watch started) | seconds, or `null` to give up |
 | `openingView` | `boxes` (`[west, south, east, north]`, newest first), `viewport` (`{ width, height }`) | `{ center: [lon, lat], zoom }` or `null` |
 | `areaLoad` | `zoom`, `listed`, `total` | `{ load, capped }`, `load` `auto` or `none` |

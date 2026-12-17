@@ -177,8 +177,8 @@ The web's points of interest (`docs/SPEC.md` FR-14.2–FR-14.4) on the same tile
 Tracks, Trips, the record button (FR-5.1), Library (FR-4.1) and You.
 
 - Each tab keeps its state: the map's camera, mode, range, focus, checked group and a recording are as they were on coming back.
-- Trips counts copies waiting to be answered, and Library the recordings waiting to be sent. Starting a recording from another tab moves to the map.
-- The You tab leads to Settings (FR-1.5), Track graph & trends (FR-1.6) and Privacy (FR-1.7), and shows the app's version and commit.
+- Trips counts copies waiting to be answered, Library the recordings waiting to be sent, and You the notifications (FR-2.13). Starting a recording from another tab moves to the map.
+- The You tab leads to Notifications (FR-2.13), Settings (FR-1.5), Track graph & trends (FR-1.6) and Privacy (FR-1.7), and shows the app's version and commit.
 - Theme belongs to the phone, not the account (`docs/SPEC.md` FR-4.8), so the demo account can change it.
 - About opens in the app (`docs/SPEC.md` FR-9.6); Help and Contacts in the browser, in the browser's language.
 - Delete account (`docs/SPEC.md` FR-1.12), for a real account, is confirmed by typing the email. On success the app also deletes that account's unsynced recordings, one under way or interrupted before Stop, its last recording type and hidden Sync rows, since a new account could take the same email, then signs out.
@@ -211,6 +211,15 @@ The web's tour (`docs/SPEC.md` FR-4.14) over the app's own screens, with its sta
 - What has been shown is kept by the phone, not the account.
 - It doesn't start while a recording runs, whose camera it would fight.
 
+### FR-2.13 Notifications
+
+The web's notifications (`docs/SPEC.md` FR-9.7): the same list, counter, texts and read state, opened from the You tab. The demo account has none.
+
+- You carries the counter, or a red dot while only an unread failure is left. Opening the list clears the counter.
+- One that comes while the app is open pops up above the bottom bar on any tab, with the web's timing, and never covers the recording controls. What finished while the app was in the background pops up on the way back; what finished while it was closed only counts.
+- Tapping one opens what it is about in the app, or its files with their reasons when it has several or a failed one. One about something this version of the app doesn't know is text only.
+- Nothing is pushed to the phone: the app checks on coming to the front, every few seconds while something is processing, and rarely otherwise.
+
 ## 5. FR-3 — Sync and Imports
 
 Sync needs a verified session; the demo account can't send. **The gate rule** (ADR-0039, `docs/SPEC.md` FR-3.4): nothing is ticked when a list shows, only what the user chose is sent (a ticked session, a picked file, a saved recording), and nothing is hidden, merged or changed on the user's behalf.
@@ -228,7 +237,7 @@ The Sync sheet lists every candidate and draws it on the map.
 ### FR-3.4 Sending and its feedback
 
 - What the server took or already had stays listed as being added until its ingest ends; the app asks every 2 seconds on any tab. Landed, it leaves the list and the map refreshes; failed on the server's side, it's back on the list to send again.
-- An alert lists the imports that failed on the server's side, files and synced tracks alike, each with the server's reason; closing it dismisses them. It's checked whenever the map comes to the front and when a sent row fails.
+- How a send ended is a notification (FR-2.13), one for everything sent together, with the server's reason for each track that failed.
 
 ### FR-3.5 The Sync sheet — sending what's on the phone
 
@@ -245,7 +254,7 @@ The web's upload (`docs/SPEC.md` FR-3.1, FR-3.2) as a sheet over the screen it o
 
 - Files come from the phone's file picker, or are opened or shared from another app. Files from another app are listed and sent only on Upload.
 - The web's limits apply: `.gpx`, `.fit` or `.tcx`, up to 16 MiB each, 20 at a time (more are refused whole) and 100 an hour; a `.zip` is refused by name.
-- Files go one at a time and carry on when the sheet is closed. Finished ones are tracks in Library, and the map and Library catch up as each finishes processing, whichever tab shows.
+- Files go one at a time and carry on when the sheet is closed. Files sent together are one notification (FR-2.13). Finished ones are tracks in Library, and the map and Library catch up as each finishes processing, whichever tab shows.
 - Files still queued at a sign-out are dropped, never sent from another account.
 
 ## 6. FR-4 — Library

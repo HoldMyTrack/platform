@@ -250,8 +250,6 @@ class MapFlowsTest {
         return height
     }
 
-    private fun keyboardShown(): Boolean = device.executeShellCommand("dumpsys input_method").contains("mInputShown=true")
-
     @Test
     fun c_aSavedRecordingReachesLibrary() {
         signIn()

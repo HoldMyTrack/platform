@@ -338,7 +338,7 @@ internal data class SyncTrackJson(
 )
 
 @Serializable
-internal data class SyncTracksRequestJson(val source: String, val tracks: List<SyncTrackJson>)
+internal data class SyncTracksRequestJson(val source: String, val tracks: List<SyncTrackJson>, val batch: String, val remaining: Int)
 
 @Serializable
 internal data class SyncResultJson(
@@ -527,18 +527,46 @@ internal data class SpotCapturesJson(val captures: List<SpotCaptureJson>)
 @Serializable
 internal data class SpotCaptureRequestJson(val lat: Double, val lon: Double)
 
-/** One of `GET /v2/uploads/active`'s unseen failures: an import that failed on the server's side. */
 @Serializable
-internal data class ImportFailureJson(val id: Long, val title: String, val reason: String)
+internal data class NotificationTargetJson(val kind: String, val id: String? = null, val day: String? = null)
 
-/** `GET /v2/uploads/active`, read for its failures only: what's still processing is the web's. */
 @Serializable
-internal data class UploadsActiveJson(val failures: List<ImportFailureJson> = emptyList())
+internal data class NotificationItemJson(val title: String, val text: String, val target: NotificationTargetJson? = null)
+
+@Serializable
+internal data class NotificationJson(
+    val id: Long,
+    val at: String,
+    @SerialName("announced_at") val announcedAt: String,
+    val text: String,
+    val failed: Boolean,
+    val read: Boolean,
+    val new: Boolean,
+    val quiet: Boolean,
+    val target: NotificationTargetJson? = null,
+    val items: List<NotificationItemJson>,
+)
+
+/** `GET /v2/notifications`. */
+@Serializable
+internal data class NotificationsJson(
+    val unseen: Int,
+    val unread: Int,
+    val latest: String? = null,
+    @SerialName("unread_failure") val unreadFailure: Boolean,
+    val notifications: List<NotificationJson>,
+    val next: String? = null,
+    val passing: List<NotificationJson>,
+)
+
+/** `POST /v2/notifications/read`: one, or all with no [id]. */
+@Serializable
+internal data class NotificationsReadJson(val id: Long? = null, val through: String? = null)
+
+/** `POST /v2/uploads/batch`. */
+@Serializable
+internal data class UploadsBatchJson(val batch: String, val done: Boolean)
 
 /** `GET /v2/uploads/{external_id}`: an uploaded file's state. */
 @Serializable
 internal data class UploadStatusJson(val status: String, val error: String? = null)
-
-/** `POST /v2/uploads/seen`: the failure dismissed. */
-@Serializable
-internal data class UploadsSeenJson(val id: Long)

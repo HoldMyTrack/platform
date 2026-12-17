@@ -15,11 +15,31 @@
     android:clipChildren="false"
     android:orientation="vertical">
 
-    <androidx.fragment.app.FragmentContainerView
-        android:id="@+id/main_content"
+    <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1" />
+        android:layout_weight="1"
+        android:clipChildren="false">
+
+        <androidx.fragment.app.FragmentContainerView
+            android:id="@+id/main_content"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <!-- The notifications' pop-ups, clear of the record button's raised part; MainActivity
+             adds the side insets to its margins. -->
+        <LinearLayout
+            android:id="@+id/notification_pop_ups"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom"
+            android:layout_marginLeft="@dimen/hmt_space_12"
+            android:layout_marginRight="@dimen/hmt_space_12"
+            android:layout_marginBottom="22dp"
+            android:accessibilityLiveRegion="polite"
+            android:clipChildren="false"
+            android:orientation="vertical" />
+    </FrameLayout>
 
     <!-- Gone while the map's Edit window or Private location editor has the screen
          (MainActivity.setBottomBarShown). -->

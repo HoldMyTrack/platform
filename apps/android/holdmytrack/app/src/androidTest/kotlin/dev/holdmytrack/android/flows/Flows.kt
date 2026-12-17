@@ -261,6 +261,15 @@ fun comeBack() {
     need(id("map_view"))
 }
 
+/** Back to the very screen left, its tab and page as they were, as from Recents: [comeBack] can put a
+ *  second MainActivity over it, since a test's first launch isn't the launcher's. */
+fun comeBackAsLeft() {
+    val launch = context.packageManager.getLaunchIntentForPackage(PACKAGE)!!
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+    context.startActivity(launch)
+    need(id("bottom_nav"))
+}
+
 /** Taps [selector] until its screen goes, waiting out a sign-in each time: a tap that lands before
  *  the screen settles is lost, and a sign-in can take seconds. */
 fun tapAway(selector: BySelector) {
@@ -414,3 +423,5 @@ fun setPlaygrounds(on: Boolean) {
  *  ~11 m apart: an emulator recording needs a moving location, or Stop drops it. */
 fun walking(block: () -> Unit) = MockGps(41.4993 to -81.6944, stepDeg = 0.0001).use { block() }
 
+/** Whether the on-screen keyboard is up. */
+fun keyboardShown(): Boolean = device.executeShellCommand("dumpsys input_method").contains("mInputShown=true")

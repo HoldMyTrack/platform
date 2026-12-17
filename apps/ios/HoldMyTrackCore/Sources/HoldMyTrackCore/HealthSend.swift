@@ -115,8 +115,9 @@ public enum HealthSend {
 
 extension APIClient {
     /// One batch of workouts under `healthkit`, each its route as read again: the server's verdicts.
-    public func sendWorkouts(_ workouts: [(row: RecordedTrack, points: [RecordedPoint])]) async throws -> HealthSend.Verdicts {
-        let body = SyncTracksRequestJSON(source: HealthSync.source, tracks: workouts.map { HealthSend.track(id: $0.row.id, type: $0.row.type, points: $0.points) })
+    public func sendWorkouts(_ workouts: [(row: RecordedTrack, points: [RecordedPoint])], part: SendBatch.Part) async throws -> HealthSend.Verdicts {
+        let body = SyncTracksRequestJSON(source: HealthSync.source, tracks: workouts.map { HealthSend.track(id: $0.row.id, type: $0.row.type, points: $0.points) },
+                                         batch: part.batch, remaining: part.remaining)
         let json: SyncResultsJSON = try decode(try await send("POST", "v2/sync/tracks", body: body))
         return HealthSend.verdicts(workouts.map(\.row.id), results: json.results.map { ($0.externalID, $0.status, $0.error) })
     }

@@ -183,9 +183,11 @@ struct AccountTests {
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let file = dir.appending(path: "in.gpx"), out = dir.appending(path: "body")
         try Data("<gpx/>".utf8).write(to: file)
-        try UploadBody.write(file: file, name: "My \"walk\".gpx", boundary: "B", to: out)
+        try UploadBody.write(file: file, name: "My \"walk\".gpx", part: SendBatch.Part(batch: "p1", remaining: 2), boundary: "B", to: out)
         let text = String(decoding: try Data(contentsOf: out), as: UTF8.self)
-        #expect(text == "--B\r\nContent-Disposition: form-data; name=\"file\"; filename=\"My 'walk'.gpx\"\r\nContent-Type: application/octet-stream\r\n\r\n<gpx/>\r\n--B--\r\n")
+        #expect(text == "--B\r\nContent-Disposition: form-data; name=\"batch\"\r\n\r\np1\r\n"
+            + "--B\r\nContent-Disposition: form-data; name=\"remaining\"\r\n\r\n2\r\n"
+            + "--B\r\nContent-Disposition: form-data; name=\"file\"; filename=\"My 'walk'.gpx\"\r\nContent-Type: application/octet-stream\r\n\r\n<gpx/>\r\n--B--\r\n")
     }
 }
 

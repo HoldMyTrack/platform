@@ -17,7 +17,9 @@ import dev.holdmytrack.android.BuildConfig
 import dev.holdmytrack.android.MainActivity
 import dev.holdmytrack.android.R
 import dev.holdmytrack.android.flows.TestAccount
+import dev.holdmytrack.android.flows.comeBack
 import dev.holdmytrack.android.flows.signIn
+import dev.holdmytrack.android.flows.waitUntil
 import dev.holdmytrack.android.net.Session
 import dev.holdmytrack.android.tour.TourStore
 import org.junit.Assert.assertTrue
@@ -35,7 +37,7 @@ import java.time.temporal.ChronoUnit
 
 /**
  * A screenshot of every `apps/docs/ui-states.json` entry this app can reach on the demo account, or
- * on a test account where the demo can't change what a state needs ([d_account], [e_pager]),
+ * on a test account where the demo can't change what a state needs ([d_account], [e_pager], [f_notifications]),
  * saved as `<id>.png` in the app's files folder (`ui-shots/`), for `make ui-compare` to put beside
  * iOS's. Runs only when asked (`-e uiShots true`), so `make e2e-android` skips it.
  */
@@ -178,6 +180,39 @@ class UiShotsTest {
             need(By.text("Lakeside")); settle()
             shot("add-to-trip")
             device.pressBack(); settle()
+        } finally {
+            account.delete()
+        }
+    }
+
+    /** Notifications, which the demo has none of: a throwaway account with a track that landed and
+     *  a file that failed, as iOS's UIShotsTests fills it. The pop-ups come first, on the way back
+     *  to the app, then You's badge and row, and the list with the failure's file open. */
+    @Test
+    fun f_notifications() {
+        assumeTrue("the dev stack answers /healthz", devStack())
+        val account = TestAccount.create(tracks = false)
+        try {
+            signIn(account); settle(4_000)
+            tab("nav_you")
+            need(id("you_notifications")).click(); settle()
+            shot("notifications-empty")
+            device.pressBack(); settle()
+            tab("nav_tracks")
+            device.pressHome()
+            account.addFailing("broken.gpx")
+            comeBack()
+            need(id("pop_up_text"))
+            device.pressHome()
+            account.add("west-side.gpx", account.sample("west-side.gpx"))
+            comeBack()
+            check(waitUntil(SHORT_MS) { device.findObjects(id("pop_up_text")).size == 2 }) { "two pop-ups" }
+            shot("notification-pop-ups")
+            tab("nav_you")
+            shot("you-notifications")
+            need(id("you_notifications")).click(); settle()
+            need(By.textContains("broken.gpx")).click(); settle(3_000)
+            shot("notifications")
         } finally {
             account.delete()
         }

@@ -1,0 +1,27 @@
+{
+  "rule": "batchDone",
+  "description": "Whether a pick's or a sync's end is told to the server (POST /v2/uploads/batch with done), from its last request: the status it was answered with, null for no answer, and the remaining it declared. Without it the batch's notification waits 3 minutes for what will never come. A file's 200, 202 and 422 are recorded, and a sync's 200.",
+  "clients": ["android", "ios"],
+  "cases": [
+    { "name": "a file queued, the last", "input": {"kind": "upload", "status": 202, "remaining": 0},
+      "expected": false },
+    { "name": "a repeated file, the last", "input": {"kind": "upload", "status": 200, "remaining": 0},
+      "expected": false },
+    { "name": "a file that can't become a track, the last", "input": {"kind": "upload", "status": 422, "remaining": 0},
+      "expected": false },
+    { "name": "a file refused unrecorded", "input": {"kind": "upload", "status": 413, "remaining": 0},
+      "expected": true },
+    { "name": "no answer", "input": {"kind": "upload", "status": null, "remaining": 0},
+      "expected": true },
+    { "name": "more were promised and won't come", "input": {"kind": "upload", "status": 202, "remaining": 2},
+      "expected": true },
+    { "name": "a sync's last request taken", "input": {"kind": "sync", "status": 200, "remaining": 0},
+      "expected": false },
+    { "name": "a sync's last request refused", "input": {"kind": "sync", "status": 422, "remaining": 0},
+      "expected": true },
+    { "name": "a sync cut short", "input": {"kind": "sync", "status": 200, "remaining": 12},
+      "expected": true },
+    { "name": "a sync's request unanswered", "input": {"kind": "sync", "status": null, "remaining": 0},
+      "expected": true }
+  ]
+}

@@ -262,6 +262,19 @@ class MapFragment : Fragment(R.layout.fragment_map) {
     /** The bottom bar's Library: the panel's Library tab. */
     fun showLibrary() = show(PanelTab.LIBRARY)
 
+    /** Library by date added, once its tab shows. */
+    fun showRecentlyAdded() {
+        views?.panel?.libraryTab?.showRecentlyAdded()
+    }
+
+    /** Trips' list and inbox read again: the tab shown again by itself reads nothing. */
+    fun refreshTrips() {
+        views?.panel?.tripsTab?.refresh()
+    }
+
+    /** Whether a track's reprocess is being waited for. */
+    val pendingWaited: Boolean get() = views?.area?.pending?.waiting == true
+
     /** The recordings waiting, as the bar's Library badge counts them, on Library's +. */
     fun setSyncWaiting(waiting: Int) {
         views?.panel?.libraryTab?.setSyncWaiting(waiting)

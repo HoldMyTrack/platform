@@ -79,9 +79,11 @@ class WireContractTest {
         response(SyncResultsJson.serializer().descriptor, "/sync/tracks", "post")
         request(SyncKnownRequestJson.serializer().descriptor, "/sync/known", "post")
         response(SyncKnownJson.serializer().descriptor, "/sync/known", "post")
-        response(UploadsActiveJson.serializer().descriptor, "/uploads/active", "get")
         response(UploadStatusJson.serializer().descriptor, "/uploads/{external_id}", "get")
-        request(UploadsSeenJson.serializer().descriptor, "/uploads/seen", "post")
+        request(UploadsBatchJson.serializer().descriptor, "/uploads/batch", "post")
+
+        response(NotificationsJson.serializer().descriptor, "/notifications", "get")
+        request(NotificationsReadJson.serializer().descriptor, "/notifications/read", "post")
 
         response(ListSerializer(PrivateLocationJson.serializer()).descriptor, "/private-locations", "get")
         response(PrivateLocationJson.serializer().descriptor, "/private-locations", "post", 201)

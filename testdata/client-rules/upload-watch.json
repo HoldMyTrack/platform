@@ -5,7 +5,7 @@
   "cases": [
     { "name": "still processing", "input": {"status": "processing"}, "expected": {"landed": false, "done": false}},
     { "name": "on the map", "input": {"status": "done"}, "expected": {"landed": true, "done": true}},
-    { "name": "failed: the failures alert says why", "input": {"status": "failed"}, "expected": {"landed": false, "done": true}},
+    { "name": "failed: its notification says why", "input": {"status": "failed"}, "expected": {"landed": false, "done": true}},
     { "name": "unknown to the server", "input": {"status": "unknown"}, "expected": {"landed": false, "done": true}},
     { "name": "a state a newer server added", "input": {"status": "held"}, "expected": {"landed": false, "done": true}}
   ]

@@ -161,6 +161,21 @@
     <string name="menu_about">О проекте</string>
     <string name="menu_help">Справка</string>
     <string name="menu_contacts">Контакты</string>
+    <string name="notifications">Уведомления</string>
+    <string name="notifications_empty">Пока ничего нет. Здесь появятся завершённые загрузки, отправленные вам копии путешествий, копии ваших данных, изменения приватных мест и неудавшиеся правки маршрута.</string>
+    <string name="notifications_read_all">Прочитать все</string>
+    <string name="notifications_read">Отметить как прочитанное</string>
+    <string name="notifications_more">Показать ещё</string>
+    <string name="notifications_library">Открыть в библиотеке</string>
+    <string name="notifications_close">Закрыть</string>
+    <string name="notifications_unread">Не прочитано</string>
+    <plurals name="notifications_new">
+        <item quantity="one">%1$d новое уведомление</item>
+        <item quantity="few">%1$d новых уведомления</item>
+        <item quantity="many">%1$d новых уведомлений</item>
+        <item quantity="other">%1$d нового уведомления</item>
+    </plurals>
+    <string name="notifications_failure">Есть ошибка</string>
     <string name="menu_privacy">Конфиденциальность</string>
     <string name="menu_version">Версия %1$s</string>
     <string name="you_section_app">Приложение</string>
@@ -291,12 +306,6 @@
         <item quantity="few">%d записи ждут отправки</item>
         <item quantity="many">%d записей ждут отправки</item>
         <item quantity="other">%d записи ждут отправки</item>
-    </plurals>
-    <plurals name="import_failed_title">
-        <item quantity="one">%d импорт не удалось добавить</item>
-        <item quantity="few">%d импорта не удалось добавить</item>
-        <item quantity="many">%d импортов не удалось добавить</item>
-        <item quantity="other">%d импорта не удалось добавить</item>
     </plurals>
     <plurals name="sync_refusal_too_many_points">
         <item quantity="one">в маршруте %1$d точка — больше, чем принимает один запрос синхронизации</item>

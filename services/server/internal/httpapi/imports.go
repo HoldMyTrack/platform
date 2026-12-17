@@ -21,9 +21,9 @@ type activeImport struct {
 	SubmittedAt time.Time `json:"submitted_at"`
 }
 
-// importFailure is an import that failed and hasn't been dismissed (jobs.seen_at). The apps list
-// it with its reason until dismissed (POST /v2/uploads/seen); the web has it under the bell
-// (notifications.go).
+// importFailure is an import that failed and hasn't been dismissed (jobs.seen_at). App
+// versions before Android 0.55.0 and iOS 0.47.0 list it with its reason until dismissed
+// (POST /v2/uploads/seen); the web and later apps have it as a notification (notifications.go).
 type importFailure struct {
 	ID         int64     `json:"id"`
 	Title      string    `json:"title"`

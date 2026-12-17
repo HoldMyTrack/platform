@@ -160,6 +160,19 @@
     <string name="menu_about">About</string>
     <string name="menu_help">Help</string>
     <string name="menu_contacts">Contacts</string>
+    <string name="notifications">Notifications</string>
+    <string name="notifications_empty">Nothing yet. Finished uploads, Trip copies sent to you, data downloads, Private location changes and failed route edits show up here.</string>
+    <string name="notifications_read_all">Mark all as read</string>
+    <string name="notifications_read">Mark as read</string>
+    <string name="notifications_more">Show more</string>
+    <string name="notifications_library">See in Library</string>
+    <string name="notifications_close">Close</string>
+    <string name="notifications_unread">Unread</string>
+    <plurals name="notifications_new">
+        <item quantity="one">%1$d new notification</item>
+        <item quantity="other">%1$d new notifications</item>
+    </plurals>
+    <string name="notifications_failure">A failure to look at</string>
     <string name="menu_privacy">Privacy</string>
     <string name="menu_version">Version %1$s</string>
     <string name="you_section_app">App</string>
@@ -285,10 +298,6 @@
     <plurals name="recordings_waiting">
         <item quantity="one">%d recording waiting to be sent</item>
         <item quantity="other">%d recordings waiting to be sent</item>
-    </plurals>
-    <plurals name="import_failed_title">
-        <item quantity="one">An import couldn\'t be added</item>
-        <item quantity="other">%d imports couldn\'t be added</item>
     </plurals>
     <plurals name="sync_refusal_too_many_points">
         <item quantity="one">the route has %1$d point, more than one sync request accepts</item>

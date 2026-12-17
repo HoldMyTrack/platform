@@ -8,6 +8,9 @@ import UIKit
 @MainActor
 enum Toast {
     private static weak var shown: UIView?
+    /// Holds the one shown above bottom, or above the notifications' pop-ups.
+    private static var hold: (constraint: NSLayoutConstraint, lift: CGFloat)?
+    private static weak var popUps: UIStackView?
 
     static func show(_ text: String, action: (title: String, run: () -> Void)? = nil, over view: UIView, above bottom: UIView?) {
         shown?.removeFromSuperview()
@@ -56,13 +59,31 @@ enum Toast {
             row.leadingAnchor.constraint(equalTo: box.leadingAnchor, constant: pad), row.trailingAnchor.constraint(equalTo: box.trailingAnchor, constant: -pad),
             box.centerXAnchor.constraint(equalTo: view.centerXAnchor),
             box.widthAnchor.constraint(lessThanOrEqualTo: view.readableContentGuide.widthAnchor),
-            box.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -lift),
         ])
+        let constraint = box.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -lift)
+        constraint.isActive = true
+        hold = (constraint, lift)
         shown = box
+        place()
         UIAccessibility.post(notification: .announcement, argument: text)
         Task { [weak box] in
             try? await Task.sleep(for: .seconds(ToastDuration.seconds(text, action: action != nil)))
             box?.removeFromSuperview()
         }
+    }
+
+    /// The pop-ups were laid out: the one shown moves clear of them, and back as they go.
+    static func clear(_ stack: UIStackView) {
+        popUps = stack
+        place()
+    }
+
+    private static func place() {
+        guard let hold, let view = shown?.superview else { return }
+        var lift = hold.lift
+        if let popUps, !popUps.isHidden, !popUps.arrangedSubviews.isEmpty, popUps.superview === view {
+            lift = max(lift, view.bounds.maxY - popUps.frame.minY + DesignTokens.Space.s8)
+        }
+        hold.constraint.constant = -lift
     }
 }

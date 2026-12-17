@@ -5,6 +5,7 @@ import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.metadata.Metadata
 import dev.holdmytrack.android.net.ApiException
 import dev.holdmytrack.android.net.HoldMyTrackApi
+import dev.holdmytrack.android.net.SendBatch
 import dev.holdmytrack.android.net.SyncResult
 import dev.holdmytrack.android.net.SyncTrackJson
 import dev.holdmytrack.android.recording.RecordedPoint
@@ -15,6 +16,8 @@ import java.net.UnknownHostException
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -57,12 +60,22 @@ class SyncRunnerTest {
 
     private val marked = mutableListOf<String>()
 
+    /** What each request said of the run, and what the run told of itself besides. */
+    private val parts = mutableListOf<SendBatch.Part>()
+    private val told = mutableListOf<Boolean>()
+
+    private fun batch() = SendBatch(SendBatch.Kind.SYNC, tell = { _, done -> told += done }, ending = CoroutineScope(Dispatchers.Unconfined))
+
     private fun runner(server: Server, reread: (String) -> SyncCandidates.Reread? = { null }) =
         SyncRunner(
-            post = { tracks, source -> server.answer(tracks, source) },
+            post = { tracks, source, part ->
+                parts += part
+                server.answer(tracks, source)
+            },
             markSent = { marked += it },
             text = Words,
             reread = { reread(it) },
+            batch = batch(),
         )
 
     private fun route(points: Int) = List(points) {
@@ -237,7 +250,7 @@ class SyncRunnerTest {
                 return tracks.map { SyncResult(it.externalId, "enqueued", "") }
             }
         }
-        val runner = SyncRunner(post = { tracks, _ -> server.answer(tracks) }, markSent = { marked += it }, text = Words, reread = { null })
+        val runner = SyncRunner(post = { tracks, _, _ -> server.answer(tracks) }, markSent = { marked += it }, text = Words, reread = { null }, batch = batch())
 
         val report = send(runner, listOf(recording("r1"), recording("r2")))
 
@@ -249,11 +262,11 @@ class SyncRunnerTest {
     @Test
     fun `a recording whose request gets no answer doesn't hold up the rest`() {
         val runner = SyncRunner(
-            post = { tracks, _ ->
+            post = { tracks, _, _ ->
                 if (tracks.single().externalId == "r1") throw SocketTimeoutException()
                 tracks.map { SyncResult(it.externalId, "enqueued", "") }
             },
-            markSent = { marked += it }, text = Words, reread = { null },
+            markSent = { marked += it }, text = Words, reread = { null }, batch = batch(),
         )
 
         val report = send(runner, listOf(recording("r1"), recording("r2"), recording("r3")))
@@ -265,11 +278,11 @@ class SyncRunnerTest {
     @Test
     fun `an answer between two unanswered recordings keeps the send going, and one hidden meanwhile is skipped`() {
         val runner = SyncRunner(
-            post = { tracks, _ ->
+            post = { tracks, _, _ ->
                 if (tracks.single().externalId in setOf("r1", "r3")) throw SocketTimeoutException()
                 tracks.map { SyncResult(it.externalId, "enqueued", "") }
             },
-            markSent = { marked += it }, text = Words, reread = { null },
+            markSent = { marked += it }, text = Words, reread = { null }, batch = batch(),
         )
         val asked = mutableListOf<Pair<String, Boolean>>()
 
@@ -292,5 +305,32 @@ class SyncRunnerTest {
         assertEquals(listOf("r1"), marked)
         assertEquals("request failed", report.stoppedBecause)
         assertEquals(1, server.requests.size)
+    }
+
+    @Test
+    fun `a run's requests share one batch, each saying how many are still to come`() {
+        send(runner(Server()), List(30) { hc("s$it") } + listOf(recording("r1"), recording("r2")))
+        assertEquals(listOf(7, 2, 1, 0), parts.map { it.remaining })
+        assertEquals(1, parts.map { it.batch }.toSet().size)
+        assertTrue("its last request says it's the last", told.isEmpty())
+    }
+
+    @Test
+    fun `a run cut short says nothing more is coming`() {
+        send(runner(Server(failOnRequest = 2)), List(60) { hc("s$it") })
+        assertEquals(listOf(true), told)
+    }
+
+    @Test
+    fun `a run whose last track never goes says so`() {
+        send(runner(Server()), List(25) { hc("s$it") } + hc("gone", kept = true))
+        assertEquals(listOf(1), parts.map { it.remaining })
+        assertEquals(listOf(true), told)
+    }
+
+    @Test
+    fun `a run that sends nothing says nothing`() {
+        send(runner(Server()), listOf(hc("gone", kept = true)))
+        assertTrue(told.isEmpty())
     }
 }

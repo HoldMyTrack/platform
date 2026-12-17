@@ -5,32 +5,43 @@ import android.content.Intent
 import android.graphics.Rect
 import android.os.Bundle
 import android.view.View
+import android.view.ViewGroup
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
+import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnLayout
+import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.bottomnavigation.BottomNavigationView
-import dev.holdmytrack.android.imports.ImportFailureAlert
+import dev.holdmytrack.android.imports.FileImports
 import dev.holdmytrack.android.map.MapMode
 import dev.holdmytrack.android.net.HoldMyTrackApi
 import dev.holdmytrack.android.net.Session
+import dev.holdmytrack.android.notifications.NotificationPopUps
+import dev.holdmytrack.android.notifications.NotificationRules
+import dev.holdmytrack.android.notifications.Notifications
+import dev.holdmytrack.android.notifications.NotificationsFragment
 import dev.holdmytrack.android.panel.PanelTab
+import dev.holdmytrack.android.privacy.DataExportFragment
+import dev.holdmytrack.android.privacy.PrivacyFragment
 import dev.holdmytrack.android.recording.RecordingService
 import dev.holdmytrack.android.recording.db.RecordedTrackStore
 import dev.holdmytrack.android.sync.HiddenCandidates
 import dev.holdmytrack.android.sync.RecordingSendRules
 import dev.holdmytrack.android.sync.RecordingSends
 import dev.holdmytrack.android.sync.SyncCandidates
+import dev.holdmytrack.android.sync.SyncProgress
 import dev.holdmytrack.android.tour.TourController
 import dev.holdmytrack.android.tour.TourEvent
 import dev.holdmytrack.android.tour.TourHost
 import dev.holdmytrack.android.tour.TourMenu
 import dev.holdmytrack.android.tour.TourTarget
+import dev.holdmytrack.android.ui.sides
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -125,6 +136,13 @@ class MainActivity : AppCompatActivity() {
             if (picked != tab) showTab(picked)
         }
         tour = TourController(this, tourHost)
+        NotificationPopUps(this, findViewById(R.id.notification_pop_ups), onList = {
+            showTab(Tab.YOU)
+            youTab()?.run {
+                popToRoot()
+                push(NotificationsFragment())
+            }
+        }, onOpen = ::openNotification)
         // The bar pads itself clear of the gesture bar, so the tabs above it get no bottom inset
         // — the map's own chrome adds the one it's given (`ChromeInsets.install`). The side
         // insets of a landscape phone's navigation bar or camera cutout pass through: the map
@@ -149,7 +167,19 @@ class MainActivity : AppCompatActivity() {
             )
             insets
         }
-        onBackPressedDispatcher.addCallback(this, backInBar)
+        val popUps = findViewById<View>(R.id.notification_pop_ups)
+        val popUpMargin = resources.getDimensionPixelSize(R.dimen.hmt_space_12)
+        ViewCompat.setOnApplyWindowInsetsListener(popUps) { _, insets ->
+            val sides = insets.sides()
+            popUps.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                leftMargin = popUpMargin + sides.left
+                rightMargin = popUpMargin + sides.right
+            }
+            insets
+        }
+        // Asked last, so added with no lifecycle: tied to the activity it would be added again on each
+        // return to the app, after the tabs' own, and Back would leave a page of You open.
+        onBackPressedDispatcher.addCallback(backInBar)
 
         // A recreation (rotation, theme, language) restores the tabs' fragments, which tab was
         // showing and each one's own state.
@@ -173,15 +203,83 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        // Copies of Trips may have been sent while the app was away, a recording made, and an
-        // import may have failed.
+        // Copies of Trips may have been sent while the app was away, and a recording made.
         if (::nav.isInitialized) {
             refreshTripsBadge()
             refreshSyncBadge()
         }
         // A recording that couldn't go when saved, with no signal, goes now.
         RecordingSends.send(this)
-        ImportFailureAlert.check(this)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (!::nav.isInitialized) return
+        Notifications.addListener(notificationsChanged)
+        Notifications.start(this) { FileImports.busy || SyncProgress.candidates.isNotEmpty() || map()?.pendingWaited == true }
+        renderNotifications()
+    }
+
+    override fun onStop() {
+        Notifications.removeListener(notificationsChanged)
+        Notifications.stop(this)
+        super.onStop()
+    }
+
+    private val notificationsChanged: () -> Unit = ::renderNotifications
+
+    /** The Trip copies the badge was last read for, by when each was announced. */
+    private var tripCopiesSeen: List<String> = emptyList()
+
+    /** The You tab's badge ([NotificationRules.badge]); a Trip copy that came moves Trips' too. */
+    private fun renderNotifications() {
+        val badge = Notifications.badge
+        if (badge == null) {
+            nav.removeBadge(R.id.nav_you)
+        } else {
+            nav.getOrCreateBadge(R.id.nav_you).apply {
+                backgroundColor = getColor(if (badge.failed) R.color.hmt_danger else R.color.hmt_accent)
+                badgeTextColor = getColor(R.color.hmt_surface)
+                if (badge.text.isEmpty()) clearText() else text = badge.text
+                val new = Notifications.unseen.takeIf { it > 0 }?.let { resources.getQuantityString(R.plurals.notifications_new, it, it) }
+                val failure = getString(R.string.notifications_failure).takeIf { badge.failed }
+                val spoken = listOfNotNull(new, failure).joinToString(". ")
+                setContentDescriptionForText(spoken)
+                setContentDescriptionNumberless(spoken)
+            }
+        }
+        val copies = Notifications.rows.orEmpty().filter { it.target?.kind == "trips" }.map { it.announcedAt }
+        if (copies != tripCopiesSeen) {
+            tripCopiesSeen = copies
+            refreshTripsBadge()
+        }
+    }
+
+    /** Opens what a notification is about. */
+    fun openNotification(screen: NotificationRules.Screen) {
+        when (screen) {
+            is NotificationRules.Screen.Track -> viewOnMap(this, screen.id, screen.day)
+            NotificationRules.Screen.Library -> {
+                showTab(Tab.LIBRARY)
+                map()?.showRecentlyAdded()
+            }
+            NotificationRules.Screen.Trips -> {
+                showTab(Tab.TRIPS)
+                map()?.refreshTrips()
+            }
+            NotificationRules.Screen.Privacy -> pushOnYou(PrivacyFragment())
+            NotificationRules.Screen.DataDownload -> pushOnYou(DataExportFragment())
+            is NotificationRules.Screen.Page -> CustomTabsIntent.Builder().build().launchUrl(this, HoldMyTrackApi.webPageUri(screen.path))
+        }
+    }
+
+    /** [page] over the You tab's list, or over You when the list isn't open. Pushed before the tab
+     *  shows, or the list under it would count as opened. */
+    private fun pushOnYou(page: Fragment) {
+        val made = youTab()
+        made?.open(page)
+        showTab(Tab.YOU)
+        if (made == null) youTab()?.open(page)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -286,7 +384,9 @@ class MainActivity : AppCompatActivity() {
     /** The bottom bar, and the record button over it, gone while something on the map has the
      *  screen (`MapChromeRules.bottomBarShown`). */
     fun setBottomBarShown(shown: Boolean) {
-        findViewById<View>(R.id.bottom_bar).visibility = if (shown) View.VISIBLE else View.GONE
+        val visibility = if (shown) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.bottom_bar).visibility = visibility
+        findViewById<View>(R.id.notification_pop_ups).visibility = visibility
     }
 
     /** The Privacy screen's Add a location on the map, or a row: the map, the editor on it. */

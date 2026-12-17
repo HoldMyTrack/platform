@@ -1,4 +1,5 @@
 import HoldMyTrackCore
+import SafariServices
 import UIKit
 
 /// The signed-in app: Tracks, Trips, the record button, Sync and You
@@ -16,8 +17,9 @@ final class MainTabBarController: UITabBarController, UITabBarControllerDelegate
     private let recorder: RecordingController
     /// The recordings on the phone and their sending, followed on every tab.
     private let recordings: RecordingsSync
-    /// Imports that failed on the server's side, shown as they're found (ImportFailureAlert).
-    private let importFailures: ImportFailureAlert
+    /// What finished for the account: You's badge and list, and the pop-ups.
+    private let notifications: Notifications
+    private let popUps: NotificationPopUpsView
     private let recordButton = RecordButton()
     /// The bar's surface down to the screen's edge: in landscape UIKit lifts the bar above the
     /// home indicator, and the map would show in the gap.
@@ -37,7 +39,10 @@ final class MainTabBarController: UITabBarController, UITabBarControllerDelegate
         self.account = account
         recorder = RecordingController(account: AccountKey.of(email: account.email, isDemo: account.isDemo))
         recordings = RecordingsSync(api: flow.api, account: AccountKey.of(email: account.email, isDemo: account.isDemo), emailVerified: account.emailVerified, isDemo: account.isDemo)
-        importFailures = ImportFailureAlert(api: flow.api, enabled: !account.isDemo)
+        notifications = Notifications(api: flow.api, offered: !account.isDemo && account.emailVerified) { [weak map, recordings] in
+            Uploads.shared.busy || recordings.busy || map?.syncPanel?.workouts.busy == true || map?.reprocessing == true
+        }
+        popUps = NotificationPopUpsView(store: notifications)
         self.flow = flow
         super.init(nibName: nil, bundle: nil)
         delegate = self
@@ -54,7 +59,7 @@ final class MainTabBarController: UITabBarController, UITabBarControllerDelegate
         let sync = UINavigationController(rootViewController: libraryHost)
         sync.setNavigationBarHidden(true, animated: false)
         sync.tabBarItem = UITabBarItem(title: String(localized: "library.title", defaultValue: "Library", comment: "Library: the tab's title."), image: UIImage(resource: .library), tag: 2)
-        let home = YouViewController(flow: flow, account: account)
+        let home = YouViewController(flow: flow, account: account, notifications: notifications)
         let you = UINavigationController(rootViewController: home)
         you.navigationBar.prefersLargeTitles = false
         you.setNavigationBarHidden(true, animated: false)
@@ -88,12 +93,27 @@ final class MainTabBarController: UITabBarController, UITabBarControllerDelegate
                 map?.say(text, action: (String(localized: "sync.undo", defaultValue: "Undo", comment: "Sync: put a hidden row back, or hide it again."), undo))
             }
         }
+        home.onNotifications = { [weak self] in self?.openNotifications(animated: true) }
         home.onTour = { [weak self] in self?.tour.request() }
         home.tileVersion = { [weak map] in map?.pair?.layers.tileVersion ?? "" }
         map.onHistoryKnown = { [weak self] any in self?.tour.historyKnown(any) }
         map.onModePicked = { [weak self] mode in self?.tour.notice(.mode(mode)) }
         map.onMapFreed = { [weak self] in self?.tour.mapFreed() }
-        map.onWaiting = { [weak trips] count in trips?.tabBarItem.badgeValue = count > 0 ? "\(count)" : nil }
+        map.onWaiting = { [weak self, weak trips] count in
+            let badge = count > 0 ? "\(count)" : nil
+            guard let trips, trips.tabBarItem.badgeValue != badge else { return }
+            trips.tabBarItem.badgeValue = badge
+            // Answering a copy marks its notification read.
+            self?.notifications.refresh()
+        }
+        map.onReprocessed = { [weak self] in self?.notifications.refresh() }
+        // The server may have announced the batch it was told had ended.
+        NotificationCenter.default.addObserver(forName: SendBatch.ended, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.notifications.refresh() }
+        }
+        NotificationCenter.default.addObserver(forName: Notifications.changed, object: notifications, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.renderNotifications() }
+        }
         NotificationCenter.default.addObserver(forName: RecordingsSync.changed, object: recordings, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.countWaiting() }
         }
@@ -120,17 +140,100 @@ final class MainTabBarController: UITabBarController, UITabBarControllerDelegate
     override func viewDidLoad() {
         super.viewDidLoad()
         setUpRecording()
+        setUpPopUps()
+        NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.notifications.pause() }
+        }
         NotificationCenter.default.addObserver(forName: RecordingResume.asked, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.checkLeftover() }
         }
         NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self, self.viewIfLoaded?.window != nil else { return }
-                self.importFailures.check(over: self)
+                self.notifications.start()
                 self.recordings.send()
                 // Copies of Trips may have been sent while the app was away: the map counts them
                 // itself while it shows (returned).
                 if self.map.isViewLoaded, self.map.view.window == nil { self.map.tripsPanel.refreshCount() }
+            }
+        }
+    }
+
+    /// The You tab's badge (NotificationRules.badge); a Trip copy that came moves Trips' too.
+    private func renderNotifications() {
+        let item = viewControllers?.last?.tabBarItem
+        item?.badgeValue = notifications.badge?.text
+        item?.badgeColor = notifications.badge?.failed == true ? UIColor(resource: .danger) : UIColor(resource: .accent)
+        item?.accessibilityValue = notifications.spokenBadge
+        let copies = (notifications.rows ?? []).filter { $0.target?.screen == .trips }.map(\.announcedAt)
+        if copies != tripCopiesSeen {
+            tripCopiesSeen = copies
+            if map.isViewLoaded { map.tripsPanel.refreshCount() }
+        }
+    }
+
+    /// The Trip copies Trips' badge was last read for, by when each was announced.
+    private var tripCopiesSeen: [String] = []
+
+    private var youNav: UINavigationController? { viewControllers?.last as? UINavigationController }
+
+    private func openNotifications(animated: Bool) {
+        youNav?.pushViewController(NotificationsViewController(store: notifications) { [weak self] in self?.open($0) }, animated: animated)
+    }
+
+    /// Opens what a notification is about.
+    private func open(_ screen: NotificationRules.Screen) {
+        switch screen {
+        case .track(let id, let day): map.onOpenTrack?(id, day)
+        case .library:
+            guard let nav = libraryNav else { return }
+            nav.popToRootViewController(animated: false)
+            libraryHost?.switchTo(.library)
+            selectedViewController = nav
+            map.libraryPanel.showRecentlyAdded()
+        case .trips:
+            selectedViewController = viewControllers?[1]
+            // Already the tab showing, it read nothing.
+            if map.isViewLoaded { map.tripsPanel.refresh() }
+        case .privacy: pushOnYou(PrivacyViewController(flow: flow, account: account))
+        case .dataDownload: pushOnYou(DataExportViewController(api: flow.api, email: account.email))
+        case .page(let path):
+            guard let url = URL(string: path, relativeTo: flow.api.app.apiBaseURL)?.absoluteURL else { return }
+            present(SFSafariViewController(url: url), animated: true)
+        }
+    }
+
+    /// controller over the You tab's list, or over You when the list isn't open, in place of one of
+    /// its kind on top. Pushed before the tab shows, or the list under it would count as opened.
+    private func pushOnYou(_ controller: UIViewController) {
+        guard let nav = youNav else { return }
+        if let top = nav.topViewController, type(of: top) == type(of: controller) {
+            nav.setViewControllers(nav.viewControllers.dropLast() + [controller], animated: false)
+        } else {
+            nav.pushViewController(controller, animated: selectedViewController === nav)
+        }
+        selectedViewController = nav
+    }
+
+    /// Over the bar and clear of the record button, under the status the recording shows there;
+    /// hidden with the bar while an editor has the map.
+    private func setUpPopUps() {
+        view.insertSubview(popUps, belowSubview: recordButton)
+        popUps.inSight = { [weak self] in
+            guard let self else { return false }
+            return !self.popUps.isHidden && self.presentedViewController == nil && self.view.window != nil && UIApplication.shared.applicationState == .active
+                && self.view.keyboardLayoutGuide.layoutFrame.minY >= self.popUps.frame.maxY
+        }
+        popUps.onTap = { [weak self] n, screen in
+            guard let self else { return }
+            switch NotificationRules.tap(.popUp, items: n.items.count, opens: screen != nil) {
+            case .list:
+                self.notifications.expand(n.id)
+                self.selectedViewController = self.youNav
+                self.youNav?.popToRootViewController(animated: false)
+                self.openNotifications(animated: false)
+            case .open: if let screen { self.open(screen) }
+            case .expand, .none: break
             }
         }
     }
@@ -141,7 +244,7 @@ final class MainTabBarController: UITabBarController, UITabBarControllerDelegate
             leftoverChecked = true
             checkLeftover()
         }
-        importFailures.check(over: self)
+        notifications.start()
         recordings.send()
     }
 
@@ -229,6 +332,7 @@ final class MainTabBarController: UITabBarController, UITabBarControllerDelegate
             self?.tabBar.isHidden = !shown
             self?.view.setNeedsLayout()
             self?.recordButton.isHidden = !shown
+            self?.popUps.isHidden = !shown
         }
         recorder.format = PanelFormat(account: account)
         recorder.onChange = { [weak self] in self?.renderRecording() }
@@ -248,8 +352,7 @@ final class MainTabBarController: UITabBarController, UITabBarControllerDelegate
             guard let self else { return }
             self.map.say(String(localized: "sync.failed", defaultValue: "A recording couldn't be added: something went wrong on our side. It's back on the Sync tab to try again.",
                                 comment: "Sync: a sent recording's ingest failed."))
-            // The server's reason for it, and for any upload that failed meanwhile.
-            self.importFailures.check(over: self)
+            self.notifications.refresh()
         }
     }
 
@@ -272,6 +375,15 @@ final class MainTabBarController: UITabBarController, UITabBarControllerDelegate
         }
         let side = RecordButton.side
         recordButton.frame = CGRect(x: bar.midX - side / 2, y: bar.minY + items / 2 - side / 2, width: side, height: side)
+        layoutPopUps(above: min(bar.minY, recordButton.frame.minY))
+    }
+
+    private func layoutPopUps(above top: CGFloat) {
+        let pad = DesignTokens.Space.s12
+        let width = view.bounds.width - view.safeAreaInsets.left - view.safeAreaInsets.right - 2 * pad
+        let height = popUps.systemLayoutSizeFitting(CGSize(width: width, height: 0), withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel).height
+        popUps.frame = CGRect(x: view.safeAreaInsets.left + pad, y: top - DesignTokens.Space.s8 - height, width: width, height: height)
+        Toast.clear(popUps)
     }
 
     /// The recording's state or fixes changed: the button, the status and the map.
@@ -324,6 +436,7 @@ final class MainTabBarController: UITabBarController, UITabBarControllerDelegate
     func endRecording(save: Bool) {
         recorder.end(save: save)
         recordings.stop()
+        notifications.stop()
         // A capture outlasts a tab switch, never the session: its save would go to the next account.
         if map.isViewLoaded { map.capturing.stop() }
     }
