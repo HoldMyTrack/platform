@@ -49,9 +49,6 @@ import dev.holdmytrack.android.sync.WaitingLoader
 import dev.holdmytrack.android.sync.WaitingStore
 import java.time.Instant
 import java.time.OffsetDateTime
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -680,8 +677,7 @@ class SyncTab(
     private fun showFailed(): Boolean {
         val failed = SyncProgress.takeFailed()
         if (failed.isEmpty()) return false
-        val format = DATE_FORMAT.withZone(ZoneId.systemDefault())
-        val lines = failed.map { res.getString(R.string.sync_row_failed, format.format(it.startedAt), TrackTypes.label(it.trackType)) }
+        val lines = failed.map { res.getString(R.string.sync_row_failed, PanelFormat.localDateTime(res, it.startedAt), TrackTypes.label(it.trackType)) }
         val earlier = problems.text.takeIf { problems.visibility == View.VISIBLE && it.isNotEmpty() }?.toString()
         showProblems(listOfNotNull(earlier) + lines)
         known = known - failed.map { it.externalId }.toSet()
@@ -704,7 +700,7 @@ class SyncTab(
             results.visibility = View.VISIBLE
         }
         val trouble = report.rejected.map {
-            res.getString(R.string.sync_rejected_row, DATE_FORMAT.withZone(ZoneId.systemDefault()).format(it.startedAt), TrackTypes.label(it.trackType), it.reason)
+            res.getString(R.string.sync_rejected_row, PanelFormat.localDateTime(res, it.startedAt), TrackTypes.label(it.trackType), it.reason)
         }.toMutableList()
         report.stoppedBecause?.let { trouble += res.getString(R.string.sync_stopped, it) }
         showProblems(trouble)
@@ -716,7 +712,7 @@ class SyncTab(
     }
 
     private fun row(candidate: Candidate): SyncRow {
-        val date = DATE_FORMAT.withZone(ZoneId.systemDefault()).format(candidate.startedAt)
+        val date = PanelFormat.localDateTime(res, candidate.startedAt)
         val named = candidate.name.isNotBlank()
         val meta = listOfNotNull(
             date.takeIf { named },
@@ -770,9 +766,5 @@ class SyncTab(
         override fun getItemViewType(position: Int) = System.identityHashCode(view)
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) = object : RecyclerView.ViewHolder(view) {}
         override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) = Unit
-    }
-
-    private companion object {
-        val DATE_FORMAT: DateTimeFormatter = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
     }
 }

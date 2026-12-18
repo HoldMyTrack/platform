@@ -14,9 +14,6 @@ import dev.holdmytrack.android.panel.TrackTypes
 import dev.holdmytrack.android.panel.PanelFormat
 import dev.holdmytrack.android.panel.typeIcon
 import dev.holdmytrack.android.recording.RecordingTypes
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 
 /**
  * Similar tracks (`docs/SPEC.md` FR-3.5; `apps/docs/SPEC.md` FR-3.2), `sheet_similar_tracks`
@@ -83,20 +80,15 @@ object SimilarTracksSheet {
 
     /** A waiting row's name, or its day and time when it has none — as its Sync row is titled. */
     private fun title(context: Context, candidate: Candidate): String =
-        candidate.name.takeIf { it.isNotBlank() } ?: dateTime(candidate)
+        candidate.name.takeIf { it.isNotBlank() } ?: PanelFormat.localDateTime(context.resources, candidate.startedAt)
 
     private fun meta(context: Context, candidate: Candidate): String {
         val res = context.resources
         return listOfNotNull(
-            dateTime(candidate).takeIf { candidate.name.isNotBlank() },
+            PanelFormat.localDateTime(res, candidate.startedAt).takeIf { candidate.name.isNotBlank() },
             PanelFormat.distance(res, candidate.distanceM),
             TrackTypes.label(candidate.trackType),
             res.getString(if (candidate.isRecording) R.string.sync_origin_recorded else R.string.sync_origin_health_connect),
         ).joinToString(" · ")
     }
-
-    private fun dateTime(candidate: Candidate): String =
-        DATE_FORMAT.withZone(ZoneId.systemDefault()).format(candidate.startedAt)
-
-    private val DATE_FORMAT: DateTimeFormatter = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
 }
