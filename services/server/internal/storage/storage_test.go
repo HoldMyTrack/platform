@@ -3,11 +3,15 @@ package storage
 import (
 	"context"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
+
+	"github.com/minio/minio-go/v7"
 
 	"github.com/HoldMyTrack/platform/services/server/internal/storage/storagetest"
 )
@@ -53,5 +57,45 @@ func TestRemoveByPrefixReportsAFailedListing(t *testing.T) {
 	}
 	if err == nil {
 		t.Fatal("the object is still there")
+	}
+}
+
+// A store that stops reading a request's body fails the request instead of holding it forever:
+// the transport's response timeout starts only once the body is written.
+func TestARequestTheStoreStopsReadingFails(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ln.Close() })
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			t.Cleanup(func() { c.Close() }) // accepted, never read
+		}
+	}()
+	defer func(d time.Duration, r int) { stallTimeout, minio.MaxRetry = d, r }(stallTimeout, minio.MaxRetry)
+	stallTimeout, minio.MaxRetry = 200*time.Millisecond, 1
+
+	store, err := New("http://"+ln.Addr().String(), "test", "test", "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Larger than the socket buffers, so the write stalls.
+	body := strings.Repeat("x", 64<<20)
+	done := make(chan error, 1)
+	go func() {
+		done <- store.Put(context.Background(), "raw/u1/a.gpx", strings.NewReader(body), int64(len(body)))
+	}()
+	select {
+	case err := <-done:
+		if err == nil {
+			t.Fatal("a put the store never read reported success")
+		}
+	case <-time.After(30 * time.Second):
+		t.Fatal("a put the store stopped reading is still waiting")
 	}
 }

@@ -9,8 +9,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/url"
 	"sync"
+	"time"
 
 	"github.com/minio/minio-go/v7"
 	"github.com/minio/minio-go/v7/pkg/credentials"
@@ -41,6 +43,14 @@ func New(endpoint, accessKey, secretKey, bucket string) (*Store, error) {
 		return nil, fmt.Errorf("storage: transport: %w", err)
 	}
 	transport.MaxIdleConnsPerHost = 128
+	dial := transport.DialContext
+	transport.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		c, err := dial(ctx, network, addr)
+		if err != nil {
+			return nil, err
+		}
+		return stallConn{Conn: c}, nil
+	}
 	client, err := minio.New(host, &minio.Options{
 		Creds:     credentials.NewStaticV4(accessKey, secretKey, ""),
 		Secure:    secure,
@@ -50,6 +60,31 @@ func New(endpoint, accessKey, secretKey, bucket string) (*Store, error) {
 		return nil, fmt.Errorf("storage: new client: %w", err)
 	}
 	return &Store{client: client, bucket: bucket}, nil
+}
+
+// stallTimeout is how long a connection to the store may go without a byte moving either way
+// before a read or write on it fails. The transport's ResponseHeaderTimeout starts only once
+// the request body is written, so without this a store that stops reading the body holds the
+// request forever.
+var stallTimeout = 2 * time.Minute
+
+// stallConn fails a read or write that moves nothing for stallTimeout. The deadline is set
+// afresh on each call, so a long transfer that keeps moving, or a pause between a caller's
+// reads of a body, never trips it.
+type stallConn struct{ net.Conn }
+
+func (c stallConn) Read(p []byte) (int, error) {
+	if err := c.Conn.SetReadDeadline(time.Now().Add(stallTimeout)); err != nil {
+		return 0, err
+	}
+	return c.Conn.Read(p)
+}
+
+func (c stallConn) Write(p []byte) (int, error) {
+	if err := c.Conn.SetWriteDeadline(time.Now().Add(stallTimeout)); err != nil {
+		return 0, err
+	}
+	return c.Conn.Write(p)
 }
 
 // EnsureBucket creates the bucket if it doesn't exist yet — a local-dev convenience; R2

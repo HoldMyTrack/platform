@@ -22,6 +22,12 @@ const purgeParallelism = 16
 // accounts failing every time don't fill each batch and keep later ones from being purged.
 const purgeRetryDelay = 10 * time.Minute
 
+// purgeAccountTimeout bounds one account's purge, so a request to the store that never returns
+// can't hold up the other sweeps in runSweeps. An account that runs out of time is held
+// like any failure; what was removed stays removed, so a big account still finishes over
+// several sweeps.
+const purgeAccountTimeout = 15 * time.Minute
+
 // purgeHeld is the accounts waiting out purgeRetryDelay, in this worker's memory: a restart
 // lets them all straight back in, which costs a try each.
 var purgeHeld = heldAccounts{until: map[string]time.Time{}}
@@ -103,7 +109,10 @@ func purgeDeletedAccounts(ctx context.Context, pool *pgxpool.Pool, store *storag
 	}
 
 	for _, userID := range userIDs {
-		if err := purgeAccount(ctx, pool, store, log, userID); err != nil {
+		accountCtx, cancel := context.WithTimeout(ctx, purgeAccountTimeout)
+		err := purgeAccount(accountCtx, pool, store, log, userID)
+		cancel()
+		if err != nil {
 			log.Error("account purge failed", "user_id", userID, "err", err)
 			purgeHeld.hold(userID, time.Now().Add(purgeRetryDelay))
 		} else {
