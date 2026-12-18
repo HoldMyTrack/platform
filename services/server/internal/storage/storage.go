@@ -24,6 +24,10 @@ type Store struct {
 }
 
 func New(endpoint, accessKey, secretKey, bucket string) (*Store, error) {
+	return newStore(endpoint, accessKey, secretKey, bucket, stallTimeout)
+}
+
+func newStore(endpoint, accessKey, secretKey, bucket string, stall time.Duration) (*Store, error) {
 	u, err := url.Parse(endpoint)
 	if err != nil {
 		return nil, fmt.Errorf("storage: parse endpoint: %w", err)
@@ -49,7 +53,7 @@ func New(endpoint, accessKey, secretKey, bucket string) (*Store, error) {
 		if err != nil {
 			return nil, err
 		}
-		return stallConn{Conn: c}, nil
+		return stallConn{Conn: c, timeout: stall}, nil
 	}
 	client, err := minio.New(host, &minio.Options{
 		Creds:     credentials.NewStaticV4(accessKey, secretKey, ""),
@@ -66,25 +70,33 @@ func New(endpoint, accessKey, secretKey, bucket string) (*Store, error) {
 // before a read or write on it fails. The transport's ResponseHeaderTimeout starts only once
 // the request body is written, so without this a store that stops reading the body holds the
 // request forever.
-var stallTimeout = 2 * time.Minute
+const stallTimeout = 2 * time.Minute
 
-// stallConn fails a read or write that moves nothing for stallTimeout. The deadline is set
-// afresh on each call, so a long transfer that keeps moving, or a pause between a caller's
-// reads of a body, never trips it.
-type stallConn struct{ net.Conn }
+// stallConn fails a read or write once nothing has moved either way for timeout. Each
+// call pushes the deadline back, and a write pushes both, also once it returns: the transport keeps a read waiting on
+// the connection from the moment it opens or goes idle, and that read must not run out while
+// the request body is still going out.
+type stallConn struct {
+	net.Conn
+	timeout time.Duration
+}
 
 func (c stallConn) Read(p []byte) (int, error) {
-	if err := c.Conn.SetReadDeadline(time.Now().Add(stallTimeout)); err != nil {
+	if err := c.Conn.SetReadDeadline(time.Now().Add(c.timeout)); err != nil {
 		return 0, err
 	}
 	return c.Conn.Read(p)
 }
 
 func (c stallConn) Write(p []byte) (int, error) {
-	if err := c.Conn.SetWriteDeadline(time.Now().Add(stallTimeout)); err != nil {
+	if err := c.Conn.SetDeadline(time.Now().Add(c.timeout)); err != nil {
 		return 0, err
 	}
-	return c.Conn.Write(p)
+	n, err := c.Conn.Write(p)
+	if n > 0 && err == nil {
+		err = c.Conn.SetDeadline(time.Now().Add(c.timeout)) // a write blocks until the store takes the bytes
+	}
+	return n, err
 }
 
 // EnsureBucket creates the bucket if it doesn't exist yet — a local-dev convenience; R2

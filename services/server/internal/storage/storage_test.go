@@ -77,10 +77,10 @@ func TestARequestTheStoreStopsReadingFails(t *testing.T) {
 			t.Cleanup(func() { c.Close() }) // accepted, never read
 		}
 	}()
-	defer func(d time.Duration, r int) { stallTimeout, minio.MaxRetry = d, r }(stallTimeout, minio.MaxRetry)
-	stallTimeout, minio.MaxRetry = 200*time.Millisecond, 1
+	defer func(r int) { minio.MaxRetry = r }(minio.MaxRetry)
+	minio.MaxRetry = 1
 
-	store, err := New("http://"+ln.Addr().String(), "test", "test", "test")
+	store, err := newStore("http://"+ln.Addr().String(), "test", "test", "test", 200*time.Millisecond)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,4 +98,50 @@ func TestARequestTheStoreStopsReadingFails(t *testing.T) {
 	case <-time.After(30 * time.Second):
 		t.Fatal("a put the store stopped reading is still waiting")
 	}
+}
+
+// A request whose body keeps moving succeeds however long it takes, on a connection that sat
+// idle first: the transport's read waiting on that connection must not run out meanwhile.
+func TestASlowRequestThatKeepsMovingSucceeds(t *testing.T) {
+	defer func(r int) { minio.MaxRetry = r }(minio.MaxRetry)
+	minio.MaxRetry = 1
+	const stall = 400 * time.Millisecond
+	mem := storagetest.New()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.Body = io.NopCloser(&slowReader{r: r.Body, slow: 60})
+		mem.ServeHTTP(w, r)
+	}))
+	t.Cleanup(srv.Close)
+	store, err := newStore(srv.URL, "test", "test", "test", stall)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if err := store.Put(ctx, "raw/u1/a.gpx", strings.NewReader("track"), 5); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(stall * 3 / 4) // idle, most of the stall timeout
+
+	body := strings.Repeat("x", 4<<20)
+	if err := store.Put(ctx, "raw/u1/b.gpx", strings.NewReader(body), int64(len(body))); err != nil {
+		t.Fatalf("a slow put that kept moving failed: %v", err)
+	}
+}
+
+// slowReader takes 10ms over each of its first slow reads, 32 KiB at most, about 600ms in all
+// for slow: 60, then reads at full speed. The client's writes keep going while the socket
+// buffers fill; the full-speed end drains them, which on loopback hold megabytes, before the
+// stall timeout runs out after the client's last write.
+type slowReader struct {
+	r    io.Reader
+	slow int
+}
+
+func (s *slowReader) Read(p []byte) (int, error) {
+	if s.slow == 0 {
+		return s.r.Read(p)
+	}
+	s.slow--
+	time.Sleep(10 * time.Millisecond)
+	return io.ReadFull(s.r, p[:min(len(p), 32<<10)])
 }

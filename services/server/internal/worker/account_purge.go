@@ -22,11 +22,29 @@ const purgeParallelism = 16
 // accounts failing every time don't fill each batch and keep later ones from being purged.
 const purgeRetryDelay = 10 * time.Minute
 
-// purgeAccountTimeout bounds one account's purge, so a request to the store that never returns
-// can't hold up the other sweeps in runSweeps. An account that runs out of time is held
-// like any failure; what was removed stays removed, so a big account still finishes over
-// several sweeps.
-const purgeAccountTimeout = 15 * time.Minute
+// purgeStorageTimeout bounds the removal of one account's objects, so a store that stops
+// answering can't hold up the other sweeps in runSweeps. What was removed stays removed, so a
+// big account finishes over several sweeps. The rows are deleted outside it: a cascade cut
+// short rolls back, and would cost the account its next try.
+const purgeStorageTimeout = 15 * time.Minute
+
+// errPurgeOutOfTime marks a purge whose object removal ran past purgeStorageTimeout.
+var errPurgeOutOfTime = errors.New("out of time")
+
+// purgeNext is what the sweep does after one account's purge: whether it holds the account, for
+// how long, and whether it stops the batch. An account that ran out of time sits out the next
+// sweep only, so the accounts behind it go first and it then carries on. The batch stops
+// there, since a store that slow would make every account behind it wait as long.
+func purgeNext(err error) (hold time.Duration, stop bool) {
+	switch {
+	case err == nil:
+		return 0, false
+	case errors.Is(err, errPurgeOutOfTime):
+		return accountPurgeInterval, true
+	default:
+		return purgeRetryDelay, false
+	}
+}
 
 // purgeHeld is the accounts waiting out purgeRetryDelay, in this worker's memory: a restart
 // lets them all straight back in, which costs a try each.
@@ -109,20 +127,29 @@ func purgeDeletedAccounts(ctx context.Context, pool *pgxpool.Pool, store *storag
 	}
 
 	for _, userID := range userIDs {
-		accountCtx, cancel := context.WithTimeout(ctx, purgeAccountTimeout)
-		err := purgeAccount(accountCtx, pool, store, log, userID)
-		cancel()
+		err := purgeAccount(ctx, pool, store, log, userID)
+		hold, stop := purgeNext(err)
 		if err != nil {
 			log.Error("account purge failed", "user_id", userID, "err", err)
-			purgeHeld.hold(userID, time.Now().Add(purgeRetryDelay))
+			purgeHeld.hold(userID, time.Now().Add(hold))
 		} else {
 			purgeHeld.release(userID)
+		}
+		if stop {
+			break
 		}
 	}
 	return nil
 }
 
-func purgeAccount(ctx context.Context, pool *pgxpool.Pool, store *storage.Store, log *slog.Logger, userID string) error {
+func purgeAccount(ctx context.Context, pool *pgxpool.Pool, store *storage.Store, log *slog.Logger, userID string) (err error) {
+	storeCtx, cancel := context.WithTimeout(ctx, purgeStorageTimeout)
+	defer cancel()
+	defer func() {
+		if err != nil && errors.Is(storeCtx.Err(), context.DeadlineExceeded) && ctx.Err() == nil {
+			err = fmt.Errorf("%w: %w", errPurgeOutOfTime, err)
+		}
+	}()
 	if _, err := pool.Exec(ctx, `
 		DELETE FROM jobs WHERE user_id = $1 AND state = 'pending'
 		  AND (locked_at IS NULL OR locked_at < NOW() - make_interval(secs => $2))
@@ -148,7 +175,7 @@ func purgeAccount(ctx context.Context, pool *pgxpool.Pool, store *storage.Store,
 	// fare, so one failing prefix neither stops the rest nor hides their failures.
 	var mu sync.Mutex
 	var failed []error
-	if err := parallel.ForEach(ctx, len(prefixes), purgeParallelism, func(ctx context.Context, i int) error {
+	if err := parallel.ForEach(storeCtx, len(prefixes), purgeParallelism, func(ctx context.Context, i int) error {
 		if err := store.RemoveByPrefix(ctx, prefixes[i]); err != nil {
 			mu.Lock()
 			failed = append(failed, fmt.Errorf("%s: %w", prefixes[i], err))
@@ -175,7 +202,7 @@ func purgeAccount(ctx context.Context, pool *pgxpool.Pool, store *storage.Store,
 	for _, key := range shared {
 		keep[key], keep[key+"-thumb"] = true, true
 	}
-	if err := store.RemoveByPrefixExcept(ctx, photoPrefix, func(key string) bool { return keep[key] }); err != nil {
+	if err := store.RemoveByPrefixExcept(storeCtx, photoPrefix, func(key string) bool { return keep[key] }); err != nil {
 		return fmt.Errorf("storage cleanup, left for the next sweep: %s: %w", photoPrefix, err)
 	}
 	// The files of copies the account received that no other account's row uses: removed before
@@ -194,13 +221,13 @@ func purgeAccount(ctx context.Context, pool *pgxpool.Pool, store *storage.Store,
 	}
 	for _, key := range received {
 		for _, k := range []string{key, key + "-thumb"} {
-			if err := store.Remove(ctx, k); err != nil {
+			if err := store.Remove(storeCtx, k); err != nil {
 				return fmt.Errorf("received photo cleanup, left for the next sweep: %s: %w", k, err)
 			}
 		}
 	}
 	// httpapi's avatarKey: one object, no trailing slash to make a prefix of.
-	if err := store.Remove(ctx, "avatars/"+userID); err != nil {
+	if err := store.Remove(storeCtx, "avatars/"+userID); err != nil {
 		return fmt.Errorf("avatar cleanup, left for the next sweep: %w", err)
 	}
 

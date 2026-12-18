@@ -4,6 +4,8 @@ package worker
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -218,5 +220,22 @@ func TestHeldAccounts(t *testing.T) {
 	}
 	if got := h.ids(now.Add(11 * time.Minute)); len(got) != 0 {
 		t.Fatalf("held once the wait is over: %v, want none", got)
+	}
+}
+
+func TestPurgeNext(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		err  error
+		hold time.Duration
+		stop bool
+	}{
+		{"purged", nil, 0, false},
+		{"failed", errors.New("storage cleanup"), purgeRetryDelay, false},
+		{"out of time", fmt.Errorf("%w: %w", errPurgeOutOfTime, context.DeadlineExceeded), accountPurgeInterval, true},
+	} {
+		if hold, stop := purgeNext(c.err); hold != c.hold || stop != c.stop {
+			t.Errorf("%s: hold %v, stop %v; want %v, %v", c.name, hold, stop, c.hold, c.stop)
+		}
 	}
 }
