@@ -18,9 +18,16 @@ struct AvatarScriptTests {
             const input = document.querySelector('input');
             const heard = new Promise((done) => input.addEventListener('change', async () => {
               const file = input.files[0];
-              let side = null;
-              try { const image = await createImageBitmap(file); side = [image.width, image.height]; } catch {}
-              done({ name: file.name, type: file.type, side });
+              let side = null, corner = null;
+              try {
+                const image = await createImageBitmap(file);
+                side = [image.width, image.height];
+                const canvas = document.createElement('canvas'); canvas.width = image.width; canvas.height = image.height;
+                const context = canvas.getContext('2d');
+                context.drawImage(image, 0, 0);
+                corner = context.getImageData(0, 0, 1, 1).data[3];
+              } catch {}
+              done({ name: file.name, type: file.type, side, corner });
             }));
             const files = new DataTransfer();
             files.items.add(await (async () => { \(pick) })());
@@ -40,6 +47,18 @@ struct AvatarScriptTests {
             """)
         #expect(sent["type"] as? String == "image/jpeg")
         #expect(sent["side"] as? [Int] == [512, 341])
+    }
+
+    @Test func aSeeThroughImageKeepsItsAlpha() async throws {
+        let sent = try await sent("""
+            const canvas = document.createElement('canvas'); canvas.width = 3000; canvas.height = 2000;
+            canvas.getContext('2d').fillRect(1000, 500, 1000, 1000);
+            return new File([await new Promise((d) => canvas.toBlob(d, 'image/png'))], 'cutout.png', { type: 'image/png' });
+            """)
+        #expect(sent["type"] as? String == "image/png")
+        #expect(sent["name"] as? String == "avatar.png")
+        #expect(sent["side"] as? [Int] == [512, 341])
+        #expect(sent["corner"] as? Int == 0)
     }
 
     @Test func anImageThatCantBeEncodedGoesAsPicked() async throws {
