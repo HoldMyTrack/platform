@@ -71,7 +71,7 @@ An unverified account (`docs/SPEC.md` FR-1.8) sees a "check your email" screen i
 The web's Settings page (`docs/SPEC.md` FR-1.7) shown in the app (`docs/SPEC.md` FR-9.6), in the app's theme and language.
 
 - Theme, Download your data and Delete account are native instead (FR-2.9, FR-1.7).
-- Avatar: picked from the phone's photos, shrunk to at most 512 px on the long side, uploaded as JPEG at once. An image the phone can't read leaves the avatar as it was.
+- Avatar: picked from the phone's photos, shrunk to at most 512 px on the long side, uploaded at once: as PNG with its transparency when it has any, as JPEG otherwise. An image the phone can't read leaves the avatar as it was.
 - Country sets the app's units, metric until one is saved; a change applies at the next session check, made whenever the You tab or the map shows.
 - First run: a real, verified account with no Country opens on Settings instead of the map, and only saving gets past it. A new email-and-password account starts on the phone's timezone.
 - The demo account's page is read-only. A link to another page opens in the browser.

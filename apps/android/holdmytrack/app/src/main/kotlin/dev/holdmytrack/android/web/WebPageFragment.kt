@@ -93,7 +93,7 @@ class WebPageFragment : Fragment(R.layout.fragment_web_page), YouPage {
         val context = context?.applicationContext ?: return@registerForActivityResult callback.onReceiveValue(null)
         io.execute {
             val file = runCatching {
-                AvatarImage.shrink(context, uri)?.let { File(context.cacheDir, AVATAR_FILE).apply { writeBytes(it) } }
+                AvatarImage.shrink(context, uri)?.let { File(context.cacheDir, it.name).apply { writeBytes(it.bytes) } }
             }.getOrNull()
             main.post {
                 if (file == null) Toast.makeText(context, R.string.settings_avatar_unreadable, Toast.LENGTH_LONG).show()
@@ -259,7 +259,6 @@ class WebPageFragment : Fragment(R.layout.fragment_web_page), YouPage {
     companion object {
         private const val ARG_PAGE = "page"
         private const val ARG_ONBOARDING = "onboarding"
-        private const val AVATAR_FILE = "avatar.jpg"
 
         /** The server's session cookie (`sessionCookieName`), its in-app marker
          *  (`appCookieName`) and its language cookie (`i18n.CookieName`). */
