@@ -79,12 +79,13 @@ final class Uploads: NSObject, URLSessionDataDelegate {
         let pick = SendBatch(.upload, api: api)
         for (n, i) in plan.send.enumerated() {
             let url = urls[i], name = picked[i].name
+            let remaining = UploadPlan.remaining(after: n, of: plan.send.count)
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             let boundary = "hmt-\(UUID().uuidString)"
             let body = dir.appending(path: UUID().uuidString)
             do {
-                try UploadBody.write(file: url, name: name, part: pick.part(remaining: plan.send.count - 1 - n), boundary: boundary, to: body)
+                try UploadBody.write(file: url, name: name, part: pick.part(remaining: remaining), boundary: boundary, to: body)
                 deleteIfInbox([url])
             } catch {
                 notes.append(Note(text: String(localized: "\(name): the file couldn't be read"), error: true))
@@ -92,7 +93,7 @@ final class Uploads: NSObject, URLSessionDataDelegate {
             }
             let task = session.uploadTask(with: api.uploadRequest(boundary: boundary), fromFile: body)
             task.taskDescription = name
-            picks[task.taskIdentifier] = (pick, plan.send.count - 1 - n)
+            picks[task.taskIdentifier] = (pick, remaining)
             pick.begin()
             files[task.taskIdentifier] = body
             transfers[task.taskIdentifier] = Transfer(name: name)

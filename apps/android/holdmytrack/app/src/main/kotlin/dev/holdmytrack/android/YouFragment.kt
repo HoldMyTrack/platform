@@ -153,6 +153,9 @@ class YouFragment : Fragment(R.layout.fragment_you), YouPage {
     private var numbersRead: YouRefresh.Mark? = null
     private var accountReadAtMs: Long? = null
 
+    /** The newest read of the numbers: an older one answering after it is dropped. */
+    private var numbersAsked = 0
+
     private fun mark(): YouRefresh.Mark {
         val today = LocalDate.now(runCatching { ZoneId.of(Session.timezone) }.getOrDefault(ZoneId.systemDefault()))
         return YouRefresh.Mark(System.currentTimeMillis(), Session.tileVersion, today, Notifications.latest.orEmpty())
@@ -160,7 +163,7 @@ class YouFragment : Fragment(R.layout.fragment_you), YouPage {
 
     private fun readNumbers(now: YouRefresh.Mark) {
         numbersRead = now
-        loadNumbers(now.today)
+        loadNumbers(now.today, ++numbersAsked)
     }
 
     /** The account and its numbers, each read again when it could have changed ([YouRefresh]),
@@ -195,8 +198,9 @@ class YouFragment : Fragment(R.layout.fragment_you), YouPage {
 
     /** Every track day since 1970: the tab's numbers and its recent weeks. A failed read is
      *  made again on the next show. */
-    private fun loadNumbers(today: LocalDate) {
+    private fun loadNumbers(today: LocalDate, asked: Int) {
         HoldMyTrackApi.trackDays(EPOCH_DAY, "${today.year}-12-31") { result ->
+            if (asked != numbersAsked) return@trackDays
             val days = result.getOrNull() ?: run { numbersRead = null; return@trackDays }
             if (view == null) return@trackDays
             val stats = ProfileStats.statsOf(days.days)

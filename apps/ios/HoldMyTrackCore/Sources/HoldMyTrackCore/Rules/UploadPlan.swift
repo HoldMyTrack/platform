@@ -31,6 +31,14 @@ public struct UploadPlan: Equatable, Sendable {
     /// Wrong kinds first, then too many, then each too large.
     public let refusals: [Refusal]
 
+    /// How many files the one at index says are still to come after it, in a pick of count sent
+    /// together (root docs/IMPLEMENTATION.md §4.36). A background session may send them in any
+    /// order, so in a pick of several none says it is the last: the pick's end is told once its
+    /// last upload ends.
+    public static func remaining(after index: Int, of count: Int) -> Int {
+        count == 1 ? 0 : max(1, count - 1 - index)
+    }
+
     /// The web's cap on files picked at once.
     public static let maxFiles = 20
     /// The server's limit on one file.

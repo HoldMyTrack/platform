@@ -57,6 +57,13 @@ struct SendBatchTests {
         #expect(await ended() == [])
     }
 
+    /// A background session may send a pick's files in any order: of several, none says it's the last.
+    @Test func aPickOfSeveralLeavesItsEndToBeTold() {
+        #expect(UploadPlan.remaining(after: 0, of: 1) == 0)
+        #expect((0..<3).map { UploadPlan.remaining(after: $0, of: 3) } == [2, 1, 1])
+        #expect(SendBatch.done(.upload, status: 202, remaining: UploadPlan.remaining(after: 2, of: 3)))
+    }
+
     @Test func aBatchCutShortSaysNothingMoreComes() async {
         let batch = batch
         batch.begin()
