@@ -24,6 +24,13 @@ object PanelFormat {
 
     private fun locale(res: Resources): Locale = res.configuration.locales[0] ?: Locale.getDefault()
 
+    /** A moment on this phone, in its time zone and the app's language: "Oct 11, 2026, 9:39 AM". */
+    fun localDateTime(res: Resources, at: Instant): String =
+        DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
+            .withLocale(locale(res))
+            .withZone(ZoneId.systemDefault())
+            .format(at)
+
     /**
      * A moment on this phone, in its time zone: "Oct 11, 2026, 9:39 AM" — the app's language,
      * written the way the account's Country writes a date and a time, as its units follow it
