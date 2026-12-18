@@ -36,8 +36,8 @@ enum Theme: String, CaseIterable {
 }
 
 /// The You tab (apps/docs/SPEC.md FR-2.9), in Android's order: the account (avatar, name,
-/// email, "country · timezone · units"), under Notifications with the tab's badge, over its all-time numbers and recent weeks, the halves
-/// opening Settings and Track graph & trends; Privacy with its count; App: Theme inline,
+/// email, "country · timezone · units") over its all-time numbers and recent weeks, the halves
+/// opening Settings and Track graph & trends; Notifications with the tab's badge; Privacy with its count; App: Theme inline,
 /// Language and Take a tour; HoldMyTrack's About, Help and Contacts as tiles; Sign out and
 /// Delete account…; the build. The numbers and the Private locations are read on each showing.
 /// Nothing on it points to payment (ADR-0042).
@@ -64,8 +64,7 @@ final class YouViewController: UITableViewController {
 
     private enum Row { case notifications, settings, profile, privacy, theme, language, tour, web, delete, signOut }
     private var sections: [[Row]] {
-        (notifications.offered ? [[.notifications]] : []) + [
-            [.settings, .profile],
+        [[.settings, .profile]] + (notifications.offered ? [[.notifications]] : []) + [
             [.privacy],
             [.theme, .language, .tour],
             [.web],
