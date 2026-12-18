@@ -60,7 +60,9 @@
        {"id": "empty-map", "title": "An empty map points to Sync",
         "android": ["MapChromeFlowsTest.anEmptyMapPointsToSync"], "ios": ["MapTests.testAnEmptyMapPointsToSync"]},
        {"id": "return-reads-map", "title": "A track that arrived while the app was away is there on its return",
-        "android": ["MapReturnFlowsTest.theAppsReturnReadsTheMapAgain", "MapReturnFlowsTest.theAppsReturnDrawsTheNewTrack"], "ios": ["MapReturnTests.testTheAppsReturnReadsTheMapAgain", "MapReturnTests.testTheAppsReturnDrawsTheNewTrack"]}
+        "android": ["MapReturnFlowsTest.theAppsReturnReadsTheMapAgain", "MapReturnFlowsTest.theAppsReturnDrawsTheNewTrack"], "ios": ["MapReturnTests.testTheAppsReturnReadsTheMapAgain", "MapReturnTests.testTheAppsReturnDrawsTheNewTrack"]},
+       {"id": "icon-same-map", "title": "The app's icon brings back the map left open, not a second one",
+        "android": ["MapReturnFlowsTest.theIconBringsBackTheSameMap"], "ios": "An iPhone app has one window, so its icon can't open a second map."}
      ]},
     {"id": "filter", "title": "Filter the tracks", "spec": "FR-2.6",
      "flows": [

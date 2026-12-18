@@ -238,9 +238,7 @@ fun start(tourSeen: Boolean = true) {
     val before = liveActivities()
     instrumentation.runOnMainSync { before.forEach(Activity::finish) }
     expect("the old screens gone", waitUntil { liveActivities().none { it in before } })
-    context.startActivity(
-        Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
-    )
+    MainActivity.openAfresh(context)
     expect("the app started afresh", waitUntil { resumedActivity().let { it != null && it !in before } })
 }
 
@@ -254,18 +252,9 @@ private fun liveActivities(): List<Activity> {
     return live
 }
 
-/** Back from the home screen as from the launcher: the task the app left, not a new one. */
+/** Back from the home screen as from the launcher: the task the app left, on the screen left. */
 fun comeBack() {
     val launch = context.packageManager.getLaunchIntentForPackage(PACKAGE)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    context.startActivity(launch)
-    need(id("map_view"))
-}
-
-/** Back to the very screen left, its tab and page as they were, as from Recents: [comeBack] can put a
- *  second MainActivity over it, since a test's first launch isn't the launcher's. */
-fun comeBackAsLeft() {
-    val launch = context.packageManager.getLaunchIntentForPackage(PACKAGE)!!
-        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
     context.startActivity(launch)
     need(id("bottom_nav"))
 }

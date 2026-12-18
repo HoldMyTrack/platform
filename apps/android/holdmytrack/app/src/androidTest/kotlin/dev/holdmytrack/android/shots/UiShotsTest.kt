@@ -1,7 +1,6 @@
 package dev.holdmytrack.android.shots
 
 import android.content.Context
-import android.content.Intent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -332,9 +331,7 @@ class UiShotsTest {
     private fun signedOut() {
         instrumentation.runOnMainSync { Session.clear() }
         TourStore(context).let { it.save(it.load().copy(tour = true)) }
-        context.startActivity(
-            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
-        )
+        MainActivity.openAfresh(context)
         need(id("demo")); settle()
     }
 

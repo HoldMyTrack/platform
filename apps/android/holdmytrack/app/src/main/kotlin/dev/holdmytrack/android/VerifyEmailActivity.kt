@@ -112,10 +112,7 @@ class VerifyEmailActivity : AppCompatActivity() {
      *  check on resume moves on from it, so only one answer opens the map. */
     private fun openMap() {
         if (isDestroyed) return
-        startActivity(
-            Intent(this, MainActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
-        )
+        MainActivity.openAfresh(this)
         finish()
     }
 
