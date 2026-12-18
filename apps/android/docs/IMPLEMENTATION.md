@@ -50,6 +50,8 @@ stateDiagram-v2
 
 Tracks, Trips, Library and Sync are one `MapFragment` whose panel switches tabs; You is `YouTabFragment`, a stack of its own with `YouFragment` at the root and Privacy, Download your data and the web's pages pushed over it, so the bottom bar stays under them, as on iOS. `MainActivity` shows and hides the two, never replaces them, so the `MapView`, its camera, its layers and a recording survive a trip to You. Within You each page replaces the one under it on its back stack, so the one under resumes and reads again on the way back; MainActivity hides only the tab, so `YouFragment` takes the tab's hidden state from it (`onTabHidden`), not its own.
 
+**`notifications/Notifications` is process-wide, and only the screen that started its checks can stop them** (`start`, `stop`): opening the list from a pop-up can start a second `MainActivity` whose `onStart` runs before the first one's late `onStop`, which would otherwise end the checks of the screen in front.
+
 **An intent that asks `MainActivity` for something goes through `MainActivity.fromApp`**, the unexported alias: the activity is exported for the launcher, so it drops the action and extras of any launch addressed to it directly (`MainEntry`).
 
 **View on map**, from Library and a Sync row, hands the track's id and local day to `MainActivity` (`onNewIntent` when the map exists; ignored when replayed from recents). The map acts once the session is confirmed: inside the range it focuses the track, outside it applies that day as the range first. The fit is padded by the height the sheet is heading to, since fitting to the sheet mid-collapse put the track at the top of the screen.
@@ -179,6 +181,8 @@ The flow is the sequence diagram in `apps/android/docs/SPEC.md` FR-3. Health Con
 `imports/FileImports` follows each accepted file by its own id (`GET /v2/uploads/{external_id}`) until it's no longer processing, and tells its landed listeners, `MapFragment` while it's started, to catch up. With no listener it pauses, and the next one added starts it again. Not by the count of imports running: that counts every source on the account, so a web import starting as the phone's ends would hide it.
 
 `imports/FileImports` is process-wide with its own scope, so an upload outlives a rotation or a trip to another app, unlike a Health Connect read. Each file is copied into the app's cache as it is queued, off the main thread, since the read grant on a picked or shared file ends with the screen that received it. The picker asks for `*/*` and the queue decides by file name, because providers label these files inconsistently; for the same reason the manifest doesn't claim `application/octet-stream`, or the app would be offered for every binary file.
+
+**A pick or a sync is one notification through `net/SendBatch`** (root `docs/IMPLEMENTATION.md` §4.36): each request carries the batch's id and how many files or tracks are still to come, and `POST /v2/uploads/batch` tells its end when no request could. A sign-out drops the batch without telling, since the session is gone.
 
 ## 5. Recording and crash recovery
 

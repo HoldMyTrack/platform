@@ -1,0 +1,27 @@
+{
+  "rule": "notificationPages",
+  "description": "The open list after its newest page is read again: the page, then the rows under it that Show more had added or the page pushed off. next asks for the page after the last row, null when there is none. Rows the page should hold and doesn't were withdrawn. With more new than a page holds nothing joins up, so the list starts again from the page. Newest first by at, then id.",
+  "clients": ["android", "ios"],
+  "cases": [
+    { "name": "the first read", "input": {"rows": [], "next": null, "page": {"rows": [{"id": 3, "at": 30}, {"id": 2, "at": 20}], "next": "b"}},
+      "expected": {"ids": [3, 2], "next": "b"} },
+    { "name": "unchanged", "input": {"rows": [{"id": 3, "at": 30}, {"id": 2, "at": 20}], "next": "b", "page": {"rows": [{"id": 3, "at": 30}, {"id": 2, "at": 20}], "next": "b"}},
+      "expected": {"ids": [3, 2], "next": "b"} },
+    { "name": "a new one pushes the last off the page", "input": {"rows": [{"id": 3, "at": 30}, {"id": 2, "at": 20}], "next": "b", "page": {"rows": [{"id": 4, "at": 40}, {"id": 3, "at": 30}], "next": "c"}},
+      "expected": {"ids": [4, 3, 2], "next": "b"} },
+    { "name": "rows Show more added stay", "input": {"rows": [{"id": 4, "at": 40}, {"id": 3, "at": 30}, {"id": 2, "at": 20}, {"id": 1, "at": 10}], "next": null, "page": {"rows": [{"id": 4, "at": 40}, {"id": 3, "at": 30}], "next": "c"}},
+      "expected": {"ids": [4, 3, 2, 1], "next": null} },
+    { "name": "one withdrawn from the page", "input": {"rows": [{"id": 4, "at": 40}, {"id": 3, "at": 30}, {"id": 2, "at": 20}], "next": "b", "page": {"rows": [{"id": 4, "at": 40}, {"id": 2, "at": 20}], "next": "b"}},
+      "expected": {"ids": [4, 2], "next": "b"} },
+    { "name": "one announced again moves up", "input": {"rows": [{"id": 4, "at": 40}, {"id": 3, "at": 30}, {"id": 2, "at": 20}], "next": "b", "page": {"rows": [{"id": 2, "at": 50}, {"id": 4, "at": 40}], "next": "c"}},
+      "expected": {"ids": [2, 4, 3], "next": "b"} },
+    { "name": "more new than a page holds", "input": {"rows": [{"id": 2, "at": 20}, {"id": 1, "at": 10}], "next": "a", "page": {"rows": [{"id": 9, "at": 90}, {"id": 8, "at": 80}], "next": "h"}},
+      "expected": {"ids": [9, 8], "next": "h"} },
+    { "name": "ended together, ordered by id", "input": {"rows": [{"id": 5, "at": 30}, {"id": 4, "at": 30}, {"id": 3, "at": 30}], "next": null, "page": {"rows": [{"id": 6, "at": 30}, {"id": 5, "at": 30}], "next": "e"}},
+      "expected": {"ids": [6, 5, 4, 3], "next": null} },
+    { "name": "the only page holds everything", "input": {"rows": [{"id": 3, "at": 30}, {"id": 2, "at": 20}, {"id": 1, "at": 10}], "next": null, "page": {"rows": [{"id": 3, "at": 30}, {"id": 2, "at": 20}], "next": null}},
+      "expected": {"ids": [3, 2], "next": null} },
+    { "name": "the last one withdrawn", "input": {"rows": [{"id": 1, "at": 10}], "next": null, "page": {"rows": [], "next": null}},
+      "expected": {"ids": [], "next": null} }
+  ]
+}

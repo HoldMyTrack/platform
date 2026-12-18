@@ -39,6 +39,18 @@ final class TestAccount {
         try settle(count: ids.count + files.count)
     }
 
+    /// Uploads a GPX file the server refuses, having no points, as name and waits until its failure
+    /// is a notification.
+    func addFailing(_ name: String) throws {
+        let empty = #"<gpx version="1.1" creator="flows" xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg/></trk></gpx>"#
+        do { try upload(name, data: Data(empty.utf8)) } catch let error as NSError where error.code == 422 {}
+        let deadline = Date().addingTimeInterval(120)
+        while (try call("GET", "/v2/notifications", nil) as? [String: Any])?["unread_failure"] as? Bool != true {
+            guard Date() < deadline else { throw NSError(domain: "TestAccount", code: 4, userInfo: [NSLocalizedDescriptionKey: "\(name) never failed"]) }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+    }
+
     /// How many tracks the account has, Pending ones included; throws when the server doesn't
     /// answer with a list.
     func trackCount() throws -> Int {
@@ -46,6 +58,16 @@ final class TestAccount {
             throw NSError(domain: "TestAccount", code: 2, userInfo: [NSLocalizedDescriptionKey: "no track list"])
         }
         return rows.count
+    }
+
+    /// Asks for an archive of the account and waits until it's ready, so its notification is.
+    func requestExport() throws {
+        try call("POST", "/v2/account/export", nil)
+        let deadline = Date().addingTimeInterval(120)
+        while (try call("GET", "/v2/account/export", nil) as? [String: Any])?["state"] as? String != "ready" {
+            guard Date() < deadline else { throw NSError(domain: "TestAccount", code: 5, userInfo: [NSLocalizedDescriptionKey: "the archive isn't ready"]) }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
     }
 
     /// Whether the account has count tracks, none Pending, within timeout seconds.
@@ -157,7 +179,11 @@ final class TestAccount {
         // iOS offers to save the password in a sheet over the app, which takes the next tap.
         let save = app.sheets["Save Password?"]
         if save.waitForExistence(timeout: 8) {
-            save.buttons.matching(NSPredicate(format: "label != 'Save'")).firstMatch.tap()
+            // A tap while it slides in can be lost.
+            for _ in 0..<3 where save.exists {
+                save.buttons.matching(NSPredicate(format: "label != 'Save'")).firstMatch.tap()
+                _ = save.waitForNonExistence(timeout: 3)
+            }
         }
     }
 

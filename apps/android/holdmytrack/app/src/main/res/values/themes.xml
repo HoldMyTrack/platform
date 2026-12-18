@@ -235,7 +235,7 @@
         <item name="android:textColor">@color/hmt_ink</item>
     </style>
 
-    <!-- A form sheet's toolbar (layout/sheet_form): its action in the accent and in sentence case,
+    <!-- A form sheet's toolbar (layout/sheet_form) and the Notifications page's: the action in the accent and in sentence case,
          as the app's text buttons are, not the toolbar default's capitals. -->
     <style name="ThemeOverlay.HoldMyTrack.FormSheetToolbar" parent="">
         <item name="actionMenuTextAppearance">@style/TextAppearance.HoldMyTrack.FormSheetAction</item>
@@ -808,6 +808,15 @@
 
     <style name="TextAppearance.HoldMyTrack.CardRowSub" parent="TextAppearance.HoldMyTrack.BodyMedium">
         <item name="android:textColor">@color/hmt_ink_secondary</item>
+    </style>
+
+    <!-- A notification's text, in the list and in its pop-up; semibold while unread. -->
+    <style name="TextAppearance.HoldMyTrack.Notification" parent="TextAppearance.HoldMyTrack.BodyMedium">
+        <item name="android:textColor">@color/hmt_ink</item>
+    </style>
+
+    <style name="TextAppearance.HoldMyTrack.Notification.Unread">
+        <item name="android:textFontWeight">600</item>
     </style>
 
     <!-- A You or Privacy row's icon: 24dp and bare in a 36dp slot, the secondary ink, as iOS's. -->

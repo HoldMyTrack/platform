@@ -1,0 +1,11 @@
+{
+  "rule": "notificationCheck",
+  "description": "Seconds until the list is read again while the app is in front: often while something this phone knows of is processing (an upload, a sent track, a Pending track), rarely otherwise.",
+  "clients": ["android", "ios"],
+  "cases": [
+    { "name": "something processing", "input": {"processing": true},
+      "expected": 2 },
+    { "name": "nothing", "input": {"processing": false},
+      "expected": 60 }
+  ]
+}

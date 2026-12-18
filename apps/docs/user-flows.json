@@ -158,6 +158,22 @@
        {"id": "find-and-open", "title": "The demo finds a track, opens it and reaches Sync", "states": ["library-half", "library-expanded"],
         "android": ["LibraryFlowsTest.theDemoFindsATrackOpensItAndReachesSync"], "ios": ["LibraryTests.testTheDemoFindsATrackOpensItAndReachesSync"]}
      ]},
+    {"id": "notifications", "title": "Notifications", "spec": "FR-2.13",
+     "flows": [
+       {"id": "failure-pops-up", "title": "A failed upload pops up, stays, and a tap opens the list on its reason", "states": ["notification-pop-ups", "notifications"],
+        "android": ["NotificationFlowsTest.aFailedUploadPopsUpAndOpensTheListOnItsReason"], "ios": ["NotificationTests.testAFailedUploadPopsUpAndOpensTheListOnItsReason"]},
+       {"id": "success-counts", "title": "A finished upload pops up, goes by itself, counts on You and opens its track", "states": ["you-notifications", "notifications"],
+        "android": ["NotificationFlowsTest.aFinishedUploadCountsOnYouAndOpensItsTrack"], "ios": ["NotificationTests.testAFinishedUploadCountsOnYouAndOpensItsTrack"]},
+       {"id": "empty-and-demo", "title": "An empty list says what will show up, and the demo has no Notifications", "states": ["notifications-empty", "you"],
+        "android": ["NotificationFlowsTest.anEmptyListSaysWhatShowsUpAndTheDemoHasNone"], "ios": ["NotificationTests.testAnEmptyListSaysWhatShowsUpAndTheDemoHasNone"]},
+       {"id": "download-leaves-failure", "title": "A ready download's pop-up opens its page and leaves a failure's pop-up", "states": ["notification-pop-ups"],
+        "android": ["NotificationFlowsTest.aReadyDownloadOpensItsPageAndLeavesTheFailure"], "ios": ["NotificationTests.testAReadyDownloadOpensItsPageAndLeavesTheFailure"]},
+       {"id": "download-on-its-page", "title": "A ready download tapped on its own page opens no second", "states": ["notification-pop-ups"],
+        "android": ["NotificationFlowsTest.aDownloadReadyOnItsPageOpensNoSecond"], "ios": ["NotificationTests.testADownloadReadyOnItsPageOpensNoSecond"]},
+       {"id": "pop-up-behind-keyboard", "title": "A pop-up behind the keyboard keeps its time until the keyboard goes", "states": ["notification-pop-ups"],
+        "android": ["NotificationFlowsTest.aPopUpWaitsForTheKeyboard"], "ios": ["NotificationTests.testAPopUpWaitsForTheKeyboard"]}
+     ]},
+
     {"id": "recording", "title": "Record", "spec": "FR-5.1",
      "flows": [
        {"id": "record-and-save", "title": "A recording is stopped, saved and reaches Library", "states": ["recording", "library-half"],

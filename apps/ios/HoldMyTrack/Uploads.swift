@@ -32,6 +32,9 @@ final class Uploads: NSObject, URLSessionDataDelegate {
     /// iOS's handler for the session's events after a background launch.
     var backgroundCompletion: (() -> Void)?
     private var bodies: [Int: Data] = [:]
+    /// Each task's pick, whose files share a notification, and how many of them its request says are
+    /// still to come. A relaunch forgets them, and the server stops waiting by itself.
+    private var picks: [Int: (batch: SendBatch, remaining: Int)] = [:]
     /// Each task's multipart file, deleted once sent.
     private var files: [Int: URL] = [:]
     /// Files another app opened here, listed on Upload until its Upload or Cancel, for as long as
@@ -73,14 +76,16 @@ final class Uploads: NSObject, URLSessionDataDelegate {
         }
         let dir = FileManager.default.temporaryDirectory.appending(path: "uploads")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        for i in plan.send {
+        let pick = SendBatch(.upload, api: api)
+        for (n, i) in plan.send.enumerated() {
             let url = urls[i], name = picked[i].name
+            let remaining = UploadPlan.remaining(after: n, of: plan.send.count)
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             let boundary = "hmt-\(UUID().uuidString)"
             let body = dir.appending(path: UUID().uuidString)
             do {
-                try UploadBody.write(file: url, name: name, boundary: boundary, to: body)
+                try UploadBody.write(file: url, name: name, part: pick.part(remaining: remaining), boundary: boundary, to: body)
                 deleteIfInbox([url])
             } catch {
                 notes.append(Note(text: String(localized: "\(name): the file couldn't be read"), error: true))
@@ -88,6 +93,8 @@ final class Uploads: NSObject, URLSessionDataDelegate {
             }
             let task = session.uploadTask(with: api.uploadRequest(boundary: boundary), fromFile: body)
             task.taskDescription = name
+            picks[task.taskIdentifier] = (pick, remaining)
+            pick.begin()
             files[task.taskIdentifier] = body
             transfers[task.taskIdentifier] = Transfer(name: name)
             task.resume()
@@ -162,8 +169,10 @@ final class Uploads: NSObject, URLSessionDataDelegate {
             transfers[task.taskIdentifier] = nil
             if let file = files.removeValue(forKey: task.taskIdentifier) { try? FileManager.default.removeItem(at: file) }
             let status = (task.response as? HTTPURLResponse)?.statusCode ?? 0
+            let ended = UploadTasks.ofEndedSession(task.originalRequest?.value(forHTTPHeaderField: "Authorization"), ended: endedTokens)
+            finish(task.taskIdentifier, status: error == nil ? status : nil, ended: ended)
             if error == nil, status == 426 { NotificationCenter.default.post(name: Self.outdated, object: nil) }
-            guard !UploadTasks.ofEndedSession(task.originalRequest?.value(forHTTPHeaderField: "Authorization"), ended: endedTokens) else {
+            guard !ended else {
                 changed()
                 return
             }
@@ -178,6 +187,18 @@ final class Uploads: NSObject, URLSessionDataDelegate {
             changed()
         }
     }
+
+    /// A task of a pick ended: with its last one, the pick's end is told.
+    private func finish(_ task: Int, status: Int?, ended: Bool) {
+        guard let (pick, remaining) = picks.removeValue(forKey: task) else { return }
+        if ended { return pick.drop() }
+        _ = pick.part(remaining: remaining)
+        pick.answered(status)
+        if !picks.values.contains(where: { $0.batch === pick }) { pick.end() }
+    }
+
+    /// Whether a file is going, or one the server took is still processing.
+    var busy: Bool { !transfers.isEmpty || !processing.isEmpty }
 
     nonisolated func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {
         MainActor.assumeIsolated {

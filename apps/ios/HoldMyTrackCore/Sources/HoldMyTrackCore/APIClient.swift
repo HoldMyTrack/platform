@@ -58,6 +58,9 @@ public final class APIClient: Sendable {
     private let language: String
     private let urlSession: URLSession
     private let token: @Sendable () -> String?
+
+    /// The session's token now, nil when signed out.
+    public var sessionToken: String? { token() }
     private let onOutdated: @Sendable () -> Void
 
     public init(

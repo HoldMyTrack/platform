@@ -7,8 +7,10 @@ import android.os.Looper
 import android.os.SystemClock
 import android.provider.OpenableColumns
 import dev.holdmytrack.android.R
+import dev.holdmytrack.android.net.ApiException
 import dev.holdmytrack.android.net.FailureText
 import dev.holdmytrack.android.net.HoldMyTrackApi
+import dev.holdmytrack.android.net.SendBatch
 import dev.holdmytrack.android.net.Session
 import java.io.File
 import java.util.UUID
@@ -45,12 +47,16 @@ object FileImports {
      *  refused — or why a picked file wasn't sent. */
     data class Note(val text: String, val error: Boolean)
 
-    private class Pending(val copy: File, val transfer: Transfer)
+    /** [pick]: the files picked with it, which share one notification. */
+    private class Pending(val copy: File, val transfer: Transfer, val pick: SendBatch)
 
     private val main = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val queue = ArrayDeque<Pending>()
     private var running = false
+
+    /** Picks being copied, whose copies aren't in [queue] yet. */
+    private var copying = 0
 
     /** The account whose files these are: [Session.email] when they were queued. */
     private var owner: String? = null
@@ -77,6 +83,9 @@ object FileImports {
     /** Bumped when a watch starts or the account goes, so an old watch's reads change nothing. */
     private var watch = 0
     private var watching = false
+
+    /** Whether a file is going, or one the server took is still processing. */
+    val busy: Boolean get() = running || processing.isNotEmpty()
     private var watchRead: Runnable? = null
 
     /** Also starts the watch again if it paused with files still processing. */
@@ -180,42 +189,68 @@ object FileImports {
      */
     fun enqueue(context: Context, uris: List<Uri>) {
         val app = context.applicationContext
-        val res = app.resources
         forAccount(app, Session.email)
-        owner = Session.email
+        val account = Session.email
+        owner = account
         scope.launch {
-            if (!running && queue.isEmpty()) clearCopies(app)
-            val picked = withContext(Dispatchers.IO) { uris.map { UploadPlan.Picked(nameOf(app, it), sizeOf(app, it)) } }
-            val plan = UploadPlan.of(picked)
-            _notes.clear()
-            for (refusal in plan.refusals) {
-                val text = when (refusal) {
-                    is UploadPlan.Refusal.Zip -> res.getString(R.string.upload_zip_refused, refusal.name)
-                    is UploadPlan.Refusal.WrongType -> res.getString(R.string.upload_wrong_type, refusal.name)
-                    is UploadPlan.Refusal.TooMany -> res.getString(R.string.upload_too_many, refusal.count)
-                    is UploadPlan.Refusal.TooLarge -> res.getString(R.string.upload_too_large, refusal.name, UploadPlan.MAX_FILE_BYTES shr 20)
-                }
-                _notes += Note(text, error = true)
-            }
-            for (i in plan.send) {
-                val copy = withContext(Dispatchers.IO) { copyOf(app, uris[i]) }
-                if (copy == null) {
-                    _notes += Note(res.getString(R.string.upload_failed_transfer, picked[i].name, res.getString(R.string.upload_unreadable)), error = true)
-                    continue
-                }
-                // A provider that didn't say its size is checked on the copy.
-                if (copy.length() > UploadPlan.MAX_FILE_BYTES) {
-                    copy.delete()
-                    _notes += Note(res.getString(R.string.upload_too_large, picked[i].name, UploadPlan.MAX_FILE_BYTES shr 20), error = true)
-                    continue
-                }
-                val transfer = Transfer(picked[i].name, copy.length())
-                _transfers += transfer
-                queue += Pending(copy, transfer)
-            }
+            if (ImportsAccount.abandoned(running, queue.size, copying)) clearCopies(app)
+            copying++
+            val ready = try {
+                copied(app, uris, account)
+            } finally {
+                copying--
+            } ?: return@launch
+            // All at once: each request says how many of its pick are still to come.
+            queue += ready
             changed()
             if (!running) sendNext(app)
         }
+    }
+
+    /** The files of [uris] that can be sent, copied, or null when [account] signed out meanwhile:
+     *  nothing of them is sent, or shown, under another. */
+    private suspend fun copied(app: Context, uris: List<Uri>, account: String?): List<Pending>? {
+        val res = app.resources
+        val picked = withContext(Dispatchers.IO) { uris.map { UploadPlan.Picked(nameOf(app, it), sizeOf(app, it)) } }
+        if (!ImportsAccount.reports(account, owner)) return null
+        val plan = UploadPlan.of(picked)
+        _notes.clear()
+        for (refusal in plan.refusals) {
+            val text = when (refusal) {
+                is UploadPlan.Refusal.Zip -> res.getString(R.string.upload_zip_refused, refusal.name)
+                is UploadPlan.Refusal.WrongType -> res.getString(R.string.upload_wrong_type, refusal.name)
+                is UploadPlan.Refusal.TooMany -> res.getString(R.string.upload_too_many, refusal.count)
+                is UploadPlan.Refusal.TooLarge -> res.getString(R.string.upload_too_large, refusal.name, UploadPlan.MAX_FILE_BYTES shr 20)
+            }
+            _notes += Note(text, error = true)
+        }
+        val pick = SendBatch(SendBatch.Kind.UPLOAD)
+        val ready = mutableListOf<Pending>()
+        for (i in plan.send) {
+            val copy = withContext(Dispatchers.IO) { copyOf(app, uris[i]) }
+            if (!ImportsAccount.reports(account, owner)) {
+                copy?.delete()
+                ready.forEach { it.copy.delete() }
+                // Already off the list, unless the same account is back.
+                _transfers -= ready.mapTo(HashSet()) { it.transfer }
+                changed()
+                return null
+            }
+            if (copy == null) {
+                _notes += Note(res.getString(R.string.upload_failed_transfer, picked[i].name, res.getString(R.string.upload_unreadable)), error = true)
+                continue
+            }
+            // A provider that didn't say its size is checked on the copy.
+            if (copy.length() > UploadPlan.MAX_FILE_BYTES) {
+                copy.delete()
+                _notes += Note(res.getString(R.string.upload_too_large, picked[i].name, UploadPlan.MAX_FILE_BYTES shr 20), error = true)
+                continue
+            }
+            val transfer = Transfer(picked[i].name, copy.length())
+            _transfers += transfer
+            ready += Pending(copy, transfer, pick)
+        }
+        return ready
     }
 
     /**
@@ -237,53 +272,68 @@ object FileImports {
         watchRead?.let(main::removeCallbacks)
         watchRead = null
         giveUp()
-        if (!running) clearCopies(context)
+        if (ImportsAccount.abandoned(running, queue.size, copying)) clearCopies(context)
         changed()
     }
 
+    /** Sends the next pick, a file at a time, then the one after it. */
     private fun sendNext(context: Context) {
-        forAccount(context, Session.email.takeIf { Session.isSignedIn })
-        val next = queue.removeFirstOrNull()
-        if (next == null) {
+        val pick = nextPick(context)
+        if (pick == null) {
             running = false
             return
         }
         running = true
+        scope.launch {
+            pick.sending {
+                while (nextPick(context) === pick) sendFile(context, queue.removeFirst())
+            }
+            sendNext(context)
+        }
+    }
+
+    /** The pick of the file next in the queue, for the account signed in now. */
+    private fun nextPick(context: Context): SendBatch? {
+        forAccount(context, Session.email.takeIf { Session.isSignedIn })
+        return queue.firstOrNull()?.pick
+    }
+
+    private suspend fun sendFile(context: Context, next: Pending) {
         val res = context.resources
         val transfer = next.transfer
         val sentFor = owner
         transfer.sent = 0
         changed()
-        scope.launch {
-            try {
-                // Redrawn once a percent, not once a chunk: a 16 MiB file is 256 chunks.
-                var shown = -1L
-                val outcome = HoldMyTrackApi.uploadTrackFile(context.contentResolver, Uri.fromFile(next.copy), transfer.name, transfer.size) { sent ->
-                    val percent = if (transfer.size > 0) sent * 100 / transfer.size else sent shr 20
-                    if (percent == shown) return@uploadTrackFile
-                    shown = percent
-                    main.post {
-                        if (!ImportsAccount.reports(sentFor, owner)) return@post
-                        transfer.sent = sent
-                        changed()
-                    }
+        try {
+            // Redrawn once a percent, not once a chunk: a 16 MiB file is 256 chunks.
+            var shown = -1L
+            val part = next.pick.part(remaining = queue.count { it.pick === next.pick })
+            val outcome = HoldMyTrackApi.uploadTrackFile(context.contentResolver, Uri.fromFile(next.copy), transfer.name, transfer.size, part) { sent ->
+                val percent = if (transfer.size > 0) sent * 100 / transfer.size else sent shr 20
+                if (percent == shown) return@uploadTrackFile
+                shown = percent
+                main.post {
+                    if (!ImportsAccount.reports(sentFor, owner)) return@post
+                    transfer.sent = sent
+                    changed()
                 }
-                if (ImportsAccount.reports(sentFor, owner)) {
-                    sentCount++
-                    if (outcome.status != "already_processed" && outcome.externalId.isNotEmpty()) watch(outcome.externalId)
-                    if (outcome.status == "already_processed") _notes += Note(res.getString(R.string.upload_already, transfer.name), error = false)
-                }
-            } catch (e: Exception) {
-                if (ImportsAccount.reports(sentFor, owner)) {
-                    val reason = FailureText.of(e, res.getString(R.string.something_went_wrong), res.getString(R.string.network_error))
-                    _notes += Note(res.getString(R.string.upload_failed_transfer, transfer.name, reason), error = true)
-                }
-            } finally {
-                next.copy.delete()
-                _transfers -= transfer
-                changed()
-                sendNext(context)
             }
+            next.pick.answered(200)
+            if (ImportsAccount.reports(sentFor, owner)) {
+                sentCount++
+                if (outcome.status != "already_processed" && outcome.externalId.isNotEmpty()) watch(outcome.externalId)
+                if (outcome.status == "already_processed") _notes += Note(res.getString(R.string.upload_already, transfer.name), error = false)
+            }
+        } catch (e: Exception) {
+            if (e is ApiException) next.pick.answered(e.code)
+            if (ImportsAccount.reports(sentFor, owner)) {
+                val reason = FailureText.of(e, res.getString(R.string.something_went_wrong), res.getString(R.string.network_error))
+                _notes += Note(res.getString(R.string.upload_failed_transfer, transfer.name, reason), error = true)
+            }
+        } finally {
+            next.copy.delete()
+            _transfers -= transfer
+            changed()
         }
     }
 

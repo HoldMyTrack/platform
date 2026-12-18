@@ -235,11 +235,11 @@ object HoldMyTrackApi {
      * them off its list. A non-2xx status is the whole request failing and throws instead;
      * nothing in the batch was decided.
      */
-    internal suspend fun syncTracks(tracks: List<SyncTrackJson>, source: String): List<SyncResult> =
+    internal suspend fun syncTracks(tracks: List<SyncTrackJson>, source: String, part: SendBatch.Part): List<SyncResult> =
         withContext(Dispatchers.IO) {
             val request = Request.Builder()
                 .url(BuildConfig.API_BASE_URL + API_V2 + "/sync/tracks")
-                .post(jsonBody(SyncTracksRequestJson(source, tracks)))
+                .post(jsonBody(SyncTracksRequestJson(source, tracks, part.batch, part.remaining)))
                 .build()
             val response = waitingClient.newCall(request).await()
             val text = response.use { it.body.string() }
@@ -273,17 +273,45 @@ object HoldMyTrackApi {
             SyncKnown(known, processing)
         }
 
-    /**
-     * `GET /v2/uploads/active`'s failures (root `docs/SPEC.md` FR-3.2): the imports that failed on
-     * the server's side and haven't been dismissed, newest first, each with its reason in the
-     * request's language.
-     */
-    suspend fun importFailures(): List<ImportFailure> = withContext(Dispatchers.IO) {
-        val request = Request.Builder().url(BuildConfig.API_BASE_URL + API_V2 + "/uploads/active").build()
+    /** `GET /v2/notifications`: the newest page, or the one [before] asks for. Reading it is what
+     *  announces (root `docs/IMPLEMENTATION.md` §4.36). */
+    suspend fun notifications(before: String? = null): NotificationPage = withContext(Dispatchers.IO) {
+        val url = v2("notifications").newBuilder().apply { before?.let { addQueryParameter("before", it) } }.build()
+        val json = decode<NotificationsJson>(answer(Request.Builder().url(url).build()))
+        NotificationPage(
+            unseen = json.unseen, unread = json.unread, unreadFailure = json.unreadFailure, latest = json.latest,
+            rows = json.notifications.map { it.toNotification() }, next = json.next, passing = json.passing.map { it.toNotification() },
+        )
+    }
+
+    private fun NotificationTargetJson.toTarget() = NotificationTarget(kind, id, day)
+
+    private fun NotificationJson.toNotification() = AppNotification(
+        id = id, at = OffsetDateTime.parse(at).toInstant(), announcedAt = announcedAt, text = text, failed = failed, read = read, new = new,
+        quiet = quiet, target = target?.toTarget(), items = items.map { NotificationItem(it.title, it.text, it.target?.toTarget()) },
+    )
+
+    /** `POST /v2/notifications/seen`: the list was opened. */
+    suspend fun notificationsSeen(): Unit = withContext(Dispatchers.IO) {
+        answer(Request.Builder().url(v2("notifications", "seen")).post(EMPTY_BODY).build())
+    }
+
+    /** `POST /v2/notifications/read`: [id], or all of them, as announced up to [through]. */
+    suspend fun notificationsRead(id: Long?, through: String?): Unit = withContext(Dispatchers.IO) {
+        answer(Request.Builder().url(v2("notifications", "read")).post(jsonBody(NotificationsReadJson(id, through))).build())
+    }
+
+    /** `POST /v2/uploads/batch`: more of [batch] is coming, or, [done], no more is. */
+    suspend fun tellBatch(batch: String, done: Boolean): Unit = withContext(Dispatchers.IO) {
+        answer(Request.Builder().url(v2("uploads", "batch")).post(jsonBody(UploadsBatchJson(batch, done))).build())
+    }
+
+    /** The body of a 2xx answer to [request]; any other throws. */
+    private suspend fun answer(request: Request): String {
         val response = waitingClient.newCall(request).await()
         val text = response.use { it.body.string() }
         if (!response.isSuccessful) throw ApiException.from(response.code, text)
-        decode<UploadsActiveJson>(text).failures.map { ImportFailure(it.id, it.title, it.reason) }
+        return text
     }
 
     /** `GET /v2/uploads/{external_id}`: an uploaded file's state, processing, done, failed or
@@ -294,17 +322,6 @@ object HoldMyTrackApi {
         val text = response.use { it.body.string() }
         if (!response.isSuccessful) throw ApiException.from(response.code, text)
         decode<UploadStatusJson>(text).status
-    }
-
-    /** `POST /v2/uploads/seen`: the failure [id] has been shown and dismissed. */
-    suspend fun dismissImportFailure(id: Long): Unit = withContext(Dispatchers.IO) {
-        val request = Request.Builder()
-            .url(BuildConfig.API_BASE_URL + API_V2 + "/uploads/seen")
-            .post(jsonBody(UploadsSeenJson(id)))
-            .build()
-        val response = waitingClient.newCall(request).await()
-        val text = response.use { it.body.string() }
-        if (!response.isSuccessful) throw ApiException.from(response.code, text)
     }
 
     /**
@@ -383,10 +400,13 @@ object HoldMyTrackApi {
         uri: Uri,
         name: String,
         size: Long,
+        part: SendBatch.Part,
         onProgress: (Long) -> Unit,
     ): UploadOutcome = withContext(Dispatchers.IO) {
         val body = MultipartBody.Builder()
             .setType(MultipartBody.FORM)
+            .addFormDataPart("batch", part.batch)
+            .addFormDataPart("remaining", part.remaining.toString())
             .addFormDataPart("file", name, UriRequestBody(resolver, uri, size, onProgress))
             .build()
         val request = Request.Builder()

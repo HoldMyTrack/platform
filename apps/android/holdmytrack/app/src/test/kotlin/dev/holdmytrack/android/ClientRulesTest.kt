@@ -25,6 +25,8 @@ import dev.holdmytrack.android.net.ApiException
 import dev.holdmytrack.android.net.deleteDone
 import dev.holdmytrack.android.net.Track
 import dev.holdmytrack.android.net.RouteEdit
+import dev.holdmytrack.android.net.SendBatch
+import dev.holdmytrack.android.notifications.NotificationRules
 import dev.holdmytrack.android.net.RoutePoint
 import dev.holdmytrack.android.panel.DownloadRules
 import dev.holdmytrack.android.panel.LibraryRules
@@ -404,6 +406,55 @@ class ClientRulesTest {
             buildJsonObject { put("top", top); put("bottom", bottom) }
         },
         "importRetry" to { input -> ImportWatch.delay(input.int("failures"), input.int("watched").toLong())?.let { JsonPrimitive(it) } ?: JsonNull },
+        "notificationPopUps" to { input ->
+            fun heard(key: String) = input[key]!!.jsonArray.map { it.jsonObject }.map {
+                NotificationRules.Heard(it["id"]!!.jsonPrimitive.long, it["at"]!!.jsonPrimitive.long, it["announcedAt"]!!.jsonPrimitive.long, it.bool("new"), it.bool("quiet"))
+            }
+            val known = NotificationRules.Known(input["since"]?.jsonPrimitive?.longOrNull, input["passed"]!!.jsonPrimitive.long)
+            val (next, show) = NotificationRules.popUps(known, heard("listed"), heard("passing"), input.bool("listOpen"))
+            buildJsonObject {
+                put("since", next.since)
+                put("passed", next.passed)
+                put("show", buildJsonArray { show.forEach { add(JsonPrimitive(it)) } })
+            }
+        },
+        "notificationGivesWay" to { input ->
+            val shown = input["shown"]!!.jsonArray.map { it.jsonObject }.map { NotificationRules.Shown(it["id"]!!.jsonPrimitive.long, it.bool("failed"), it.bool("passing")) }
+            NotificationRules.givesWay(shown)?.let { JsonPrimitive(it) } ?: JsonNull
+        },
+        "notificationTap" to { input ->
+            val place = if (input.string("place") == "popUp") NotificationRules.Place.POP_UP else NotificationRules.Place.LIST
+            JsonPrimitive(caseName(NotificationRules.tap(place, input.int("items"), input.bool("opens")).name))
+        },
+        "notificationTarget" to { input ->
+            val target = input["target"] as? JsonObject
+            when (val screen = NotificationRules.screen(target?.string("kind"), target?.string("id"), target?.string("day"))) {
+                null -> JsonNull
+                is NotificationRules.Screen.Track -> buildJsonObject { put("screen", "track"); put("id", screen.id); put("day", screen.day) }
+                NotificationRules.Screen.Library -> buildJsonObject { put("screen", "library") }
+                NotificationRules.Screen.Privacy -> buildJsonObject { put("screen", "privacy") }
+                NotificationRules.Screen.DataDownload -> buildJsonObject { put("screen", "dataDownload") }
+                NotificationRules.Screen.Trips -> buildJsonObject { put("screen", "trips") }
+                is NotificationRules.Screen.Page -> buildJsonObject { put("screen", "page"); put("path", screen.path) }
+            }
+        },
+        "notificationBadge" to { input ->
+            NotificationRules.badge(input.int("unseen"), input.bool("unreadFailure"))?.let { buildJsonObject { put("text", it.text); put("failed", it.failed) } } ?: JsonNull
+        },
+        "notificationPages" to { input ->
+            fun pages(json: JsonObject) = NotificationRules.Pages(
+                json["rows"]!!.jsonArray.map { it.jsonObject }.map { it["id"]!!.jsonPrimitive.long to it["at"]!!.jsonPrimitive.long }, json.string("next"),
+            )
+            val next = NotificationRules.pages(pages(input), pages(input["page"]!!.jsonObject), { it.first }, { it.second })
+            buildJsonObject {
+                put("ids", buildJsonArray { next.rows.forEach { add(JsonPrimitive(it.first)) } })
+                put("next", next.next)
+            }
+        },
+        "notificationCheck" to { input -> JsonPrimitive(NotificationRules.check(input.bool("processing"))) },
+        "batchDone" to { input ->
+            JsonPrimitive(SendBatch.done(SendBatch.Kind.valueOf(enumName(input.string("kind")!!)), input["status"]?.jsonPrimitive?.intOrNull, input.int("remaining")))
+        },
         "deleteDone" to { input -> JsonPrimitive(deleteDone(input.int("status"))) },
         "privateDrawOrder" to { input ->
             val circle = { id: String -> Circle(id, 0.0, 0.0, 200) }
@@ -423,7 +474,7 @@ class ClientRulesTest {
         },
         "youRefresh" to { input ->
             fun mark(json: JsonElement?): YouRefresh.Mark? = (json as? JsonObject)?.let {
-                YouRefresh.Mark(it["atMs"]!!.jsonPrimitive.long, it.string("tileVersion")!!, LocalDate.parse(it.string("today")!!))
+                YouRefresh.Mark(it["atMs"]!!.jsonPrimitive.long, it.string("tileVersion")!!, LocalDate.parse(it.string("today")!!), it.string("notified").orEmpty())
             }
             val reads = YouRefresh.of(mark(input["numbers"]), input["accountAtMs"]?.jsonPrimitive?.longOrNull, mark(input["now"])!!, input["resumed"]!!.jsonPrimitive.boolean)
             buildJsonObject {

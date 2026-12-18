@@ -36,7 +36,7 @@ enum Theme: String, CaseIterable {
 }
 
 /// The You tab (apps/docs/SPEC.md FR-2.9), in Android's order: the account (avatar, name,
-/// email, "country · timezone · units") over its all-time numbers and recent weeks, the halves
+/// email, "country · timezone · units"), under Notifications with the tab's badge, over its all-time numbers and recent weeks, the halves
 /// opening Settings and Track graph & trends; Privacy with its count; App: Theme inline,
 /// Language and Take a tour; HoldMyTrack's About, Help and Contacts as tiles; Sign out and
 /// Delete account…; the build. The numbers and the Private locations are read on each showing.
@@ -45,6 +45,9 @@ final class YouViewController: UITableViewController {
     private unowned let flow: AppFlow
     private var account: Account
     private var avatar: UIImage?
+    private let notifications: Notifications
+    /// The Notifications row: the list.
+    var onNotifications: (() -> Void)?
     /// Take a tour (TourController.request).
     var onTour: (() -> Void)?
     /// The account's tile version as the map last read it: a sync, upload, delete or edit moves
@@ -59,9 +62,9 @@ final class YouViewController: UITableViewController {
     private var numbersTask: Task<Void, Never>?
     private var privacyTask: Task<Void, Never>?
 
-    private enum Row { case settings, profile, privacy, theme, language, tour, web, delete, signOut }
+    private enum Row { case notifications, settings, profile, privacy, theme, language, tour, web, delete, signOut }
     private var sections: [[Row]] {
-        [
+        (notifications.offered ? [[.notifications]] : []) + [
             [.settings, .profile],
             [.privacy],
             [.theme, .language, .tour],
@@ -82,7 +85,8 @@ final class YouViewController: UITableViewController {
     /// The web tiles' corners, Android's card radius.
     private static let tileRadius: CGFloat = 20
 
-    init(flow: AppFlow, account: Account) {
+    init(flow: AppFlow, account: Account, notifications: Notifications) {
+        self.notifications = notifications
         self.flow = flow
         self.account = account
         super.init(style: .insetGrouped)
@@ -107,10 +111,23 @@ final class YouViewController: UITableViewController {
         // A return to the app while You shows is a return, read as one.
         NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
-                guard let self, self.viewIfLoaded?.window != nil else { return }
+                guard let self else { return }
                 self.resumed = true
+                // Behind another tab, the next showing is the return.
+                guard self.viewIfLoaded?.window != nil else { return }
                 self.load()
                 self.resumed = false
+            }
+        }
+        NotificationCenter.default.addObserver(forName: Notifications.changed, object: notifications, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                if self.drawnBadge != self.notifications.badge { self.tableView.reloadData() }
+                // A track that landed while You shows. A failed read waits for the next showing:
+                // this hears every read of the notifications.
+                guard self.viewIfLoaded?.window != nil, self.numbersRead != nil else { return }
+                let now = self.mark()
+                if YouRefresh.of(numbers: self.numbersRead, accountAtMs: self.accountReadAtMs, now: now, resumed: false).numbers { self.readNumbers(now) }
             }
         }
         NotificationCenter.default.addObserver(forName: AppFlow.accountChanged, object: nil, queue: .main) { [weak self] note in
@@ -141,12 +158,7 @@ final class YouViewController: UITableViewController {
     /// (YouRefresh), and the Private locations on every
     /// showing, since the map's editor changes them. A read overtaken by a newer one is dropped.
     private func load() {
-        let zone = TimeZone(identifier: account.timezone) ?? .current
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = zone
-        let p = calendar.dateComponents([.year, .month, .day], from: Date())
-        let today = String(format: "%04d-%02d-%02d", p.year!, p.month!, p.day!)
-        let now = YouRefresh.Mark(atMs: Int64(Date().timeIntervalSince1970 * 1000), tileVersion: tileVersion(), today: today)
+        let now = mark()
         let reads = YouRefresh.of(numbers: numbersRead, accountAtMs: accountReadAtMs, now: now, resumed: resumed)
         if reads.account {
             accountReadAtMs = now.atMs
@@ -156,24 +168,34 @@ final class YouViewController: UITableViewController {
                 if !read, self?.accountReadAtMs == now.atMs { self?.accountReadAtMs = nil }
             }
         }
-        if reads.numbers {
-            numbersRead = now
-            numbersTask?.cancel()
-            numbersTask = Task { [weak self, api = flow.api!] in
-                let days = try? await api.trackDays(from: "1970-01-01", to: "\(p.year!)-12-31")
-                guard !Task.isCancelled, let self else { return }
-                // A failed read is made again on the next showing.
-                guard let days else { return self.numbersRead = nil }
-                self.totals = ProfileStats.totals(days)
-                self.weeks = ProfileStats.recentWeeks(days, today: today, weeks: Self.recentWeeks)
-                self.tableView.reloadData()
-            }
-        }
+        if reads.numbers { readNumbers(now) }
         privacyTask?.cancel()
         privacyTask = Task { [weak self, api = flow.api!] in
             let locations = try? await api.privateLocations()
             guard !Task.isCancelled, let self, let locations else { return }
             self.privateCount = locations.count
+            self.tableView.reloadData()
+        }
+    }
+
+    private func mark() -> YouRefresh.Mark {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: account.timezone) ?? .current
+        let p = calendar.dateComponents([.year, .month, .day], from: Date())
+        let today = String(format: "%04d-%02d-%02d", p.year!, p.month!, p.day!)
+        return YouRefresh.Mark(atMs: Int64(Date().timeIntervalSince1970 * 1000), tileVersion: tileVersion(), today: today, notified: notifications.latest ?? "")
+    }
+
+    private func readNumbers(_ now: YouRefresh.Mark) {
+        numbersRead = now
+        numbersTask?.cancel()
+        numbersTask = Task { [weak self, api = flow.api!] in
+            let days = try? await api.trackDays(from: "1970-01-01", to: "\(now.today.prefix(4))-12-31")
+            guard !Task.isCancelled, let self else { return }
+            // A failed read is made again on the next showing.
+            guard let days else { return self.numbersRead = nil }
+            self.totals = ProfileStats.totals(days)
+            self.weeks = ProfileStats.recentWeeks(days, today: now.today, weeks: Self.recentWeeks)
             self.tableView.reloadData()
         }
     }
@@ -398,6 +420,7 @@ final class YouViewController: UITableViewController {
         cell.accessoryType = .disclosureIndicator
         cell.accessoryView = nil
         cell.accessibilityElements = nil
+        cell.accessibilityValue = nil
         cell.selectionStyle = .default
         cell.backgroundColor = UIColor(resource: .surface)
         var config = UIListContentConfiguration.valueCell()
@@ -405,6 +428,11 @@ final class YouViewController: UITableViewController {
         config.imageProperties.tintColor = UIColor(resource: .inkSecondary)
         let row = sections[indexPath.section][indexPath.row]
         switch row {
+        case .notifications:
+            (config.text, config.image, cell.accessibilityIdentifier) = (String(localized: "notifications.title", defaultValue: "Notifications", comment: "The You tab: the notifications row, and the screen's title."), UIImage(resource: .bell), "youNotifications")
+            drawnBadge = notifications.badge
+            cell.accessibilityValue = notifications.spokenBadge
+            if let badge = notifications.badge { cell.accessoryView = badgeView(badge) }
         case .settings:
             host(accountView(), in: cell)
             cell.accessibilityIdentifier = "youSettings"
@@ -472,6 +500,32 @@ final class YouViewController: UITableViewController {
         }
         cell.contentConfiguration = config
         return cell
+    }
+
+    /// The badge the Notifications row was last drawn with.
+    private var drawnBadge: NotificationRules.Badge?
+
+    /// The tab's badge again, beside what it counts, before the row's ›.
+    private func badgeView(_ badge: NotificationRules.Badge) -> UIView {
+        let count = Controls.label(badge.text.isEmpty ? "!" : badge.text, font: Typeface.sans(DesignTokens.Text.sm, weight: DesignTokens.Weight.semibold, relativeTo: .footnote), color: UIColor(resource: .surface))
+        count.textAlignment = .center
+        let height = count.intrinsicContentSize.height + DesignTokens.Space.s4
+        let pill = UIView(frame: CGRect(x: 0, y: 0, width: max(height, count.intrinsicContentSize.width + DesignTokens.Space.s12), height: height))
+        pill.backgroundColor = badge.failed ? UIColor(resource: .danger) : UIColor(resource: .accent)
+        pill.layer.cornerRadius = height / 2
+        count.frame = pill.bounds
+        pill.addSubview(count)
+        pill.accessibilityIdentifier = "youNotificationsCount"
+        pill.isAccessibilityElement = true
+        pill.accessibilityLabel = notifications.spokenBadge
+        let chevron = UIImageView(image: Controls.icon(UIImage(resource: .chevronRight), size: 18))
+        chevron.tintColor = UIColor(resource: .inkMuted)
+        let box = UIView(frame: CGRect(x: 0, y: 0, width: pill.frame.width + DesignTokens.Space.s8 + 18, height: max(height, 18)))
+        pill.center.y = box.bounds.midY
+        chevron.frame = CGRect(x: pill.frame.maxX + DesignTokens.Space.s8, y: box.bounds.midY - 9, width: 18, height: 18)
+        box.addSubview(pill)
+        box.addSubview(chevron)
+        return box
     }
 
     private static let customTag = 4242
@@ -604,6 +658,7 @@ final class YouViewController: UITableViewController {
     override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: true)
         switch sections[indexPath.section][indexPath.row] {
+        case .notifications: onNotifications?()
         case .settings: navigationController?.pushViewController(WebPageViewController(flow: flow, page: .settings), animated: true)
         case .profile: navigationController?.pushViewController(WebPageViewController(flow: flow, page: .profile), animated: true)
         case .privacy: navigationController?.pushViewController(PrivacyViewController(flow: flow, account: account), animated: true)

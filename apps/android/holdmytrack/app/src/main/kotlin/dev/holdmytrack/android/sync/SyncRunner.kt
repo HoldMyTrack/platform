@@ -5,8 +5,10 @@ import android.util.Log
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.records.ExerciseRoute
 import dev.holdmytrack.android.R
+import dev.holdmytrack.android.net.ApiException
 import dev.holdmytrack.android.net.FailureText
 import dev.holdmytrack.android.net.HoldMyTrackApi
+import dev.holdmytrack.android.net.SendBatch
 import dev.holdmytrack.android.net.SyncResult
 import dev.holdmytrack.android.net.SyncTrackJson
 import dev.holdmytrack.android.net.SyncPointJson
@@ -50,21 +52,23 @@ data class SyncReport(
  */
 class SyncRunner internal constructor(
     /** `POST /v2/sync/tracks`: the server's verdicts, or an [IOException] for a request that failed. */
-    private val post: suspend (tracks: List<SyncTrackJson>, source: String) -> List<SyncResult>,
+    private val post: suspend (tracks: List<SyncTrackJson>, source: String, part: SendBatch.Part) -> List<SyncResult>,
     /** Marks the recording with this external id sent ([RecordedTrackStore.markSent]). */
     private val markSent: suspend (externalId: String) -> Unit,
     private val text: Text,
     /** Reads a kept row's route again by its external id; null when Health Connect can't be read. */
     private val reread: suspend (externalId: String) -> SyncCandidates.Reread?,
+    /** The run's requests share one notification (`docs/SPEC.md` FR-9.7). */
+    private val batch: SendBatch = SendBatch(SendBatch.Kind.SYNC),
 ) {
     constructor(
         store: RecordedTrackStore,
         res: Resources,
         healthConnect: HealthConnectClient?,
     ) : this(
-        post = { tracks, source ->
+        post = { tracks, source, part ->
             try {
-                HoldMyTrackApi.syncTracks(tracks, source)
+                HoldMyTrackApi.syncTracks(tracks, source, part)
             } catch (e: IOException) {
                 Log.w(TAG, "sync batch failed", e)
                 throw e
@@ -120,25 +124,39 @@ class SyncRunner internal constructor(
         this.onRejected = onRejected
         this.skip = skip
         this.onAsked = onAsked
-        val stopped = sendSessions(ticked.filter { it.source == HoldMyTrackApi.SOURCE_HEALTH_CONNECT }, onProgress)
-            ?: sendRecordings(ticked.filter { it.origin is Recording }, onProgress)
+        val sessions = ticked.filter { it.source == HoldMyTrackApi.SOURCE_HEALTH_CONNECT }
+        val recordings = ticked.filter { it.origin is Recording }
+        val stopped = batch.sending { sendSessions(sessions, after = recordings.size, onProgress) ?: sendRecordings(recordings, onProgress) }
         return SyncReport(landed.toSet(), synced, alreadyPresent, rejected.toList(), stopped)
     }
 
-    /** Health Connect's ticked sessions, a batch at a time. Returns why it stopped, if it did. */
-    private suspend fun sendSessions(sessions: List<Candidate>, onProgress: (Int) -> Unit): String? {
+    /** One request, its answer noted for the run's [batch]. */
+    private suspend fun ask(tracks: List<Candidate>, source: String, remaining: Int): List<SyncResult> {
+        val body = tracks.map { prepare(it) }
+        val part = batch.part(remaining)
+        try {
+            return post(body, source, part).also { batch.answered(200) }
+        } catch (e: ApiException) {
+            batch.answered(e.code)
+            throw e
+        }
+    }
+
+    /** Health Connect's ticked sessions, a batch at a time, with [after] recordings to follow.
+     *  Returns why it stopped, if it did. */
+    private suspend fun sendSessions(sessions: List<Candidate>, after: Int, onProgress: (Int) -> Unit): String? {
         val batches = SyncBatcher<Candidate>()
-        for (ticked in sessions) {
+        for ((i, ticked) in sessions.withIndex()) {
             val candidate = withRoute(ticked) ?: continue
             if (SyncBatcher.tooLarge(candidate.pointCount)) {
                 reject(candidate, text.tooManyPoints(candidate.pointCount))
                 continue
             }
             val full = batches.add(candidate, candidate.pointCount) ?: continue
-            flush(full, HoldMyTrackApi.SOURCE_HEALTH_CONNECT)?.let { return it }
+            flush(full, HoldMyTrackApi.SOURCE_HEALTH_CONNECT, remaining = sessions.size - i - 1 + after)?.let { return it }
             onProgress(landed.size)
         }
-        val stopped = flush(batches.rest(), HoldMyTrackApi.SOURCE_HEALTH_CONNECT)
+        val stopped = flush(batches.rest(), HoldMyTrackApi.SOURCE_HEALTH_CONNECT, remaining = after)
         onProgress(landed.size)
         return stopped
     }
@@ -161,11 +179,11 @@ class SyncRunner internal constructor(
      *  rest unless they'd fail too ([RecordingSendRules.failure]). */
     private suspend fun sendRecordings(recordings: List<Candidate>, onProgress: (Int) -> Unit): String? {
         var afterUnanswered = false
-        for (candidate in recordings) {
+        for ((i, candidate) in recordings.withIndex()) {
             if (skip(candidate)) continue
             val batch = listOf(candidate)
             try {
-                sort(batch, post(batch.map { prepare(it) }, HoldMyTrackApi.SOURCE_RECORDED))
+                sort(batch, ask(batch, HoldMyTrackApi.SOURCE_RECORDED, remaining = recordings.size - i - 1))
                 afterUnanswered = false
                 onAsked(candidate, false)
             } catch (e: CancellationException) {
@@ -195,10 +213,10 @@ class SyncRunner internal constructor(
      * landed. Returns null when the run may go on, or the
      * reason to stop: a failed request decided nothing, so the batch stays ticked on the list.
      */
-    private suspend fun flush(batch: List<Candidate>, source: String): String? {
+    private suspend fun flush(batch: List<Candidate>, source: String, remaining: Int): String? {
         if (batch.isEmpty()) return null
         val results = try {
-            post(batch.map { prepare(it) }, source)
+            ask(batch, source, remaining)
         } catch (e: IOException) {
             return FailureText.of(e, text.requestFailed())
         }

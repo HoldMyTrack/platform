@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A notification's pop-up over the bottom bar (notifications/NotificationPopUps). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="@dimen/hmt_space_8"
+    android:background="@drawable/bg_notification_pop_up"
+    android:clipToOutline="true"
+    android:elevation="4dp"
+    android:foreground="?attr/selectableItemBackground"
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
+
+    <View
+        android:id="@+id/pop_up_edge"
+        android:layout_width="4dp"
+        android:layout_height="match_parent" />
+
+    <TextView
+        android:id="@+id/pop_up_text"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:paddingStart="@dimen/hmt_space_12"
+        android:paddingTop="@dimen/hmt_space_10"
+        android:paddingEnd="0dp"
+        android:paddingBottom="@dimen/hmt_space_10"
+        android:textAppearance="@style/TextAppearance.HoldMyTrack.Notification" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/pop_up_close"
+        style="@style/Widget.HoldMyTrack.Button.RowIcon"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:contentDescription="@string/notifications_close"
+        app:icon="@drawable/ic_x"
+        app:iconTint="@color/hmt_ink_secondary" />
+</LinearLayout>

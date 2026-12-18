@@ -3,6 +3,7 @@ package dev.holdmytrack.android.net
 import java.io.File
 import java.io.IOException
 import java.time.Instant
+import java.time.OffsetDateTime
 import okio.source
 
 /**
@@ -112,8 +113,46 @@ data class TrackPage(
     val types: List<Pair<String, Int>>,
 )
 
-/** An import that failed on the server's side, unseen: what [HoldMyTrackApi.importFailures] reads. */
-data class ImportFailure(val id: Long, val title: String, val reason: String)
+/** What a notification opens: the kinds are `services/server/api/paths/notifications.yaml`'s. */
+data class NotificationTarget(val kind: String, val id: String?, val day: String?)
+
+/** A file a notification names, or the track whose edit failed: [title] is empty when the
+ *  notification's text names it, [text] why it is there. */
+data class NotificationItem(val title: String, val text: String, val target: NotificationTarget?)
+
+/** One of `GET /v2/notifications`'s (root `docs/SPEC.md` FR-9.7). [at] is when it ended;
+ *  [announcedAt] is kept as the server sent it, since `POST /v2/notifications/read` takes it back
+ *  to the microsecond. */
+data class AppNotification(
+    val id: Long,
+    val at: Instant,
+    val announcedAt: String,
+    val text: String,
+    val failed: Boolean,
+    val read: Boolean,
+    val new: Boolean,
+    val quiet: Boolean,
+    val target: NotificationTarget?,
+    val items: List<NotificationItem>,
+) {
+    val announced: Instant get() = OffsetDateTime.parse(announcedAt).toInstant()
+
+    /** When it ended, to the microsecond, as the server orders the list: two can end in the
+     *  same millisecond. */
+    val atMicros: Long get() = at.epochSecond * 1_000_000 + at.nano / 1_000
+}
+
+/** A page of the list, with what the You tab's badge counts. [next] asks for the page after it;
+ *  [latest] is the newest announcement, which Mark all as read reaches to; [passing] only pop up. */
+data class NotificationPage(
+    val unseen: Int,
+    val unread: Int,
+    val unreadFailure: Boolean,
+    val latest: String?,
+    val rows: List<AppNotification>,
+    val next: String?,
+    val passing: List<AppNotification>,
+)
 
 /**
  * One row of `GET /v2/tracks` (`docs/IMPLEMENTATION.md` §4.7) — what the map's Tracks

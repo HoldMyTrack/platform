@@ -87,7 +87,6 @@ Apple Health takes Health Connect's place (`apps/android/docs/SPEC.md` FR-3.1), 
 ### FR-3.4 Sending and its feedback
 
 - Ticked workouts go under `healthkit` as Android's sessions go under `healthconnect` (`apps/android/docs/SPEC.md` FR-3.4), each route read again from Apple Health. One gone from Apple Health, or whose route it no longer hands over, is refused with the reason and stays ticked.
-- The alert for imports that failed is checked whenever the app comes to the front, on any tab.
 
 ### FR-3.6 Upload
 

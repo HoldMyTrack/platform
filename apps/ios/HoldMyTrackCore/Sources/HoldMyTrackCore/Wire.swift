@@ -442,31 +442,67 @@ struct ActiveImportJSON: Codable, Sendable, Equatable {
 
 struct UploadsActiveJSON: Codable, Sendable, Equatable {
     let imports: [ActiveImportJSON]
-    let unseenFailures: Int
-    let failures: [ImportFailureJSON]
-
-    enum CodingKeys: String, CodingKey {
-        case imports, failures
-        case unseenFailures = "unseen_failures"
-    }
 }
 
-/// An import that failed on the server's side and the account hasn't seen.
-struct ImportFailureJSON: Codable, Sendable, Equatable {
-    let id: Int
+/// `POST /v2/uploads/batch`.
+struct UploadsBatchJSON: Codable, Sendable, Equatable {
+    let batch: String
+    let done: Bool
+}
+
+// Notifications
+
+/// What a notification or a file it names opens.
+struct NotificationTargetJSON: Codable, Sendable, Equatable {
+    let kind: String
+    let id: String?
+    let day: String?
+}
+
+struct NotificationItemJSON: Codable, Sendable, Equatable {
     let title: String
-    let reason: String
-    let finishedAt: String
+    let text: String
+    let target: NotificationTargetJSON?
+}
+
+struct NotificationJSON: Codable, Sendable, Equatable {
+    let id: Int
+    let at: String
+    let announcedAt: String
+    let text: String
+    let failed: Bool
+    let read: Bool
+    let new: Bool
+    let quiet: Bool
+    let target: NotificationTargetJSON?
+    let items: [NotificationItemJSON]
 
     enum CodingKeys: String, CodingKey {
-        case id, title, reason
-        case finishedAt = "finished_at"
+        case id, at, text, failed, read, new, quiet, target, items
+        case announcedAt = "announced_at"
     }
 }
 
-/// `POST /v2/uploads/seen`.
-struct UploadSeenJSON: Codable, Sendable, Equatable {
-    let id: Int
+/// `GET /v2/notifications`.
+struct NotificationsJSON: Codable, Sendable, Equatable {
+    let unseen: Int
+    let unread: Int
+    let latest: String?
+    let unreadFailure: Bool
+    let notifications: [NotificationJSON]
+    let next: String?
+    let passing: [NotificationJSON]
+
+    enum CodingKeys: String, CodingKey {
+        case unseen, unread, latest, notifications, next, passing
+        case unreadFailure = "unread_failure"
+    }
+}
+
+/// `POST /v2/notifications/read`: one, or all with no id.
+struct NotificationsReadJSON: Codable, Sendable, Equatable {
+    let id: Int?
+    let through: String?
 }
 
 // Sync
@@ -504,6 +540,9 @@ struct SyncTrackJSON: Codable, Sendable, Equatable {
 struct SyncTracksRequestJSON: Codable, Sendable, Equatable {
     let source: String
     let tracks: [SyncTrackJSON]
+    /// The sync it is part of, and how many of its tracks are still to come (SendBatch.Part).
+    let batch: String
+    let remaining: Int
 }
 
 struct SyncResultJSON: Codable, Sendable, Equatable {

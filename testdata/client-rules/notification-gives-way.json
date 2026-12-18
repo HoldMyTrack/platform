@@ -1,0 +1,19 @@
+{
+  "rule": "notificationGivesWay",
+  "description": "Which pop-up closes when one more than three are up, or null while they fit. shown is newest first. The oldest success the list holds goes first, then the oldest failure, which keeps the You tab marked; one that only pops up (passing) shows nowhere else, so it goes last.",
+  "clients": ["android", "ios"],
+  "cases": [
+    { "name": "three fit", "input": {"shown": [{"id": 3, "failed": false, "passing": false}, {"id": 2, "failed": false, "passing": false}, {"id": 1, "failed": false, "passing": false}]},
+      "expected": null },
+    { "name": "the oldest success", "input": {"shown": [{"id": 4, "failed": false, "passing": false}, {"id": 3, "failed": false, "passing": false}, {"id": 2, "failed": false, "passing": false}, {"id": 1, "failed": false, "passing": false}]},
+      "expected": 1 },
+    { "name": "a success before an older failure", "input": {"shown": [{"id": 4, "failed": false, "passing": false}, {"id": 3, "failed": false, "passing": false}, {"id": 2, "failed": true, "passing": false}, {"id": 1, "failed": true, "passing": false}]},
+      "expected": 3 },
+    { "name": "all failures: the oldest", "input": {"shown": [{"id": 4, "failed": true, "passing": false}, {"id": 3, "failed": true, "passing": false}, {"id": 2, "failed": true, "passing": false}, {"id": 1, "failed": true, "passing": false}]},
+      "expected": 1 },
+    { "name": "a failure before an older passing one", "input": {"shown": [{"id": 4, "failed": true, "passing": false}, {"id": 3, "failed": true, "passing": false}, {"id": 2, "failed": true, "passing": false}, {"id": 1, "failed": false, "passing": true}]},
+      "expected": 2 },
+    { "name": "all passing: the oldest", "input": {"shown": [{"id": 4, "failed": false, "passing": true}, {"id": 3, "failed": false, "passing": true}, {"id": 2, "failed": false, "passing": true}, {"id": 1, "failed": false, "passing": true}]},
+      "expected": 1 }
+  ]
+}

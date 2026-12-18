@@ -73,6 +73,26 @@ class TestAccount private constructor(val email: String, val password: String, p
         settle(ids.size + files.size)
     }
 
+    /** Uploads a GPX file the server refuses as [name] and waits until its failure is a notification. */
+    fun addFailing(name: String) {
+        upload(name, REFUSED_GPX, refused = true)
+        val deadline = System.currentTimeMillis() + SETTLE_TIMEOUT_MS
+        while (call("GET", "/v2/notifications", null)!!.jsonObject["unread_failure"]?.jsonPrimitive?.boolean != true) {
+            check(System.currentTimeMillis() < deadline) { "$name never failed" }
+            Thread.sleep(500)
+        }
+    }
+
+    /** Asks for an archive of the account and waits until it's ready, so its notification is. */
+    fun requestExport() {
+        call("POST", "/v2/account/export", buildJsonObject {})
+        val deadline = System.currentTimeMillis() + SETTLE_TIMEOUT_MS
+        while (call("GET", "/v2/account/export", null)!!.jsonObject["state"]!!.jsonPrimitive.content != "ready") {
+            check(System.currentTimeMillis() < deadline) { "the archive isn't ready" }
+            Thread.sleep(500)
+        }
+    }
+
     /** A place to capture: its id, a point inside its area, and one north of the area's bounds. */
     data class Place(val id: Long, val inside: Pair<Double, Double>, val outside: Pair<Double, Double>)
 
@@ -151,11 +171,11 @@ class TestAccount private constructor(val email: String, val password: String, p
         }
     }
 
-    private fun upload(name: String, bytes: ByteArray) {
+    private fun upload(name: String, bytes: ByteArray, refused: Boolean = false) {
         val body = MultipartBody.Builder().setType(MultipartBody.FORM)
             .addFormDataPart("file", name, bytes.toRequestBody("application/octet-stream".toMediaType()))
             .build()
-        send(Request.Builder().url("$BASE/v2/tracks/upload").post(body).build())
+        send(Request.Builder().url("$BASE/v2/tracks/upload").post(body).build(), refused)
     }
 
     private fun download(path: String): ByteArray =
@@ -187,9 +207,9 @@ class TestAccount private constructor(val email: String, val password: String, p
         return text.takeIf { it.isNotBlank() }?.let(Json::parseToJsonElement)
     }
 
-    private fun send(request: Request): String = client.newCall(request).execute().use { response ->
+    private fun send(request: Request, refused: Boolean = false): String = client.newCall(request).execute().use { response ->
         val text = response.body.string()
-        check(response.isSuccessful) { "${request.method} ${request.url}: ${response.code} $text" }
+        check(if (refused) response.code == 422 else response.isSuccessful) { "${request.method} ${request.url}: ${response.code} $text" }
         text
     }
 
@@ -221,6 +241,8 @@ class TestAccount private constructor(val email: String, val password: String, p
         private const val SETTLE_TIMEOUT_MS = 120_000L
         /** About 120 m of latitude: how far north of a place's area its outside point is. */
         private const val PLACE_OUTSIDE_DEG = 0.0011
+        /** Refused as it's uploaded, which is a failure in the notifications all the same: it has no points. */
+        private val REFUSED_GPX = "<gpx version=\"1.1\" creator=\"flows\" xmlns=\"http://www.topografix.com/GPX/1/1\"><trk><trkseg/></trk></gpx>".toByteArray()
         /** The samples under `/static/testing/`, the three around Cleveland. */
         val SAMPLES = listOf("west-side.gpx", "evening-loop.tcx", "mill-creek-falls.fit")
         private val FROM_ZIP = listOf("2026-08-02 Italy.gpx", "2026-08-03 Italy.gpx", "2026-08-04 Italy.gpx")

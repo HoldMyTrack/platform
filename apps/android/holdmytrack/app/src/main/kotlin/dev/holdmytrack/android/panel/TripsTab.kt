@@ -31,6 +31,7 @@ import dev.holdmytrack.android.net.Trip
 import dev.holdmytrack.android.net.TripCopying
 import dev.holdmytrack.android.net.TripSend
 import dev.holdmytrack.android.net.TripTotals
+import dev.holdmytrack.android.notifications.Notifications
 import dev.holdmytrack.android.recording.RecordingTypes
 
 /**
@@ -194,6 +195,8 @@ class TripsTab(
         render()
         HoldMyTrackApi.answerTripSend(send.id, accept) { result ->
             answering = false
+            // The server marks the copy's notification read.
+            Notifications.refresh()
             result.onFailure { failure ->
                 answerError = FailureText.of(failure, res.getString(R.string.trip_save_failed))
             }

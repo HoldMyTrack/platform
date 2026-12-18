@@ -179,6 +179,19 @@ class LibraryTab(
         }
     }
 
+    /** What was added last, first, with no filter hiding it: where a notification of an import leads.
+     *  Read even when it shows that already, since the import came after. */
+    fun showRecentlyAdded() {
+        search.text = ""
+        handler.removeCallbacks(searchSoon)
+        state = LibraryRules.State(sort = LibraryRules.Sort.ADDED, desc = true)
+        toTop = true
+        read()
+    }
+
+    /** The page being read shows from its first row. */
+    private var toTop = false
+
     private fun change(block: LibraryRules.State.() -> LibraryRules.State) {
         val next = state.withFilter(block)
         if (next == state) return
@@ -225,11 +238,13 @@ class LibraryTab(
             }
             progress.visibility = View.GONE
             render()
+            if (failed == null) toTop = false
         }
     }
 
     private fun render() {
         val page = page
+        val toTop = toTop
         sortText.text = res.getString(sortLabel(state.sort, state.desc))
         sortChip.contentDescription = sortText.text
         mark(typeDot, state.exclude.isNotEmpty())
@@ -287,7 +302,9 @@ class LibraryTab(
         val demo = Session.isDemo
         deleteButton.visibility = if (demo) View.GONE else View.VISIBLE
         deleteButton.isEnabled = rows.none { it.id in checked && it.pending }
-        adapter.submitList(rows.map { TrackRowItem(it, checked = it.id in checked, focused = false, hidden = false, selecting = checked.isNotEmpty()) })
+        adapter.submitList(rows.map { TrackRowItem(it, checked = it.id in checked, focused = false, hidden = false, selecting = checked.isNotEmpty()) }) {
+            if (toTop) list.scrollToPosition(0)
+        }
     }
 
     /** A filter's dot, shown while the filter is on, as the Tracks tab's. */

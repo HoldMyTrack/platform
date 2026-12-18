@@ -77,23 +77,26 @@ public enum ProfileStats {
 /// Which of the You tab's reads to make again, as Android's YouRefresh. Both are made on every
 /// return to the app or from another of its screens (resumed). On a switch between tabs the
 /// numbers, which read every track day since 1970, are read only when the tracks could have
-/// changed: the tile version moved, the day turned, or they're maxAge old; the account once it
-/// is that old.
+/// changed: the tile version moved, a notification came, the day turned, or they're maxAge old;
+/// the account once it is that old. A landed track is announced before the tile version moves,
+/// which waits for its coverage render.
 public enum YouRefresh {
     public struct Mark: Equatable, Sendable {
         public let atMs: Int64
         public let tileVersion: String
         public let today: String
+        /// When the newest notification was announced, empty with none.
+        public let notified: String
 
-        public init(atMs: Int64, tileVersion: String, today: String) {
-            (self.atMs, self.tileVersion, self.today) = (atMs, tileVersion, today)
+        public init(atMs: Int64, tileVersion: String, today: String, notified: String = "") {
+            (self.atMs, self.tileVersion, self.today, self.notified) = (atMs, tileVersion, today, notified)
         }
     }
 
     public static let maxAgeMs: Int64 = 10 * 60_000
 
     public static func of(numbers: Mark?, accountAtMs: Int64?, now: Mark, resumed: Bool) -> (account: Bool, numbers: Bool) {
-        let readNumbers = numbers.map { resumed || now.atMs - $0.atMs >= maxAgeMs || now.tileVersion != $0.tileVersion || now.today != $0.today } ?? true
+        let readNumbers = numbers.map { resumed || now.atMs - $0.atMs >= maxAgeMs || now.tileVersion != $0.tileVersion || now.notified != $0.notified || now.today != $0.today } ?? true
         let readAccount = accountAtMs.map { resumed || now.atMs - $0 >= maxAgeMs } ?? true
         return (readAccount, readNumbers)
     }

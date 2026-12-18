@@ -38,6 +38,9 @@ class PendingTracker(
      */
     private val awaiting = HashSet<String>()
 
+    /** Whether a reprocess is being waited for. */
+    val waiting: Boolean get() = pendingIds.isNotEmpty() || awaiting.isNotEmpty()
+
     private val poll = Runnable { check() }
 
     /** The map is off screen: nothing is scheduled until [start], whatever answer lands. */
@@ -108,7 +111,7 @@ class PendingTracker(
         if (stopped) return
         val view = host() ?: return
         view.removeCallbacks(poll)
-        if (pendingIds.isNotEmpty() || awaiting.isNotEmpty()) view.postDelayed(poll, POLL_MS)
+        if (waiting) view.postDelayed(poll, POLL_MS)
     }
 
     private companion object {

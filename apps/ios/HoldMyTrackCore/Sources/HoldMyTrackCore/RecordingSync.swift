@@ -32,14 +32,15 @@ public enum RecordingSync {
         track.points.count > maxPoints ? .tooManyPoints : nil
     }
 
-    static func request(_ track: RecordedTrack) -> SyncTracksRequestJSON {
+    static func request(_ track: RecordedTrack, part: SendBatch.Part) -> SyncTracksRequestJSON {
         let time = ISO8601DateFormatter()
         time.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         let points = track.points.map { SyncPointJSON(lat: $0.lat, lon: $0.lon, elevationM: $0.ele, time: time.string(from: $0.time)) }
         let starts = track.stretches
         return SyncTracksRequestJSON(source: source, tracks: [SyncTrackJSON(externalID: track.id, trackType: track.type, name: track.name,
                                                                             description: track.description, points: points,
-                                                                            stretches: starts.count > 1 ? starts : nil)])
+                                                                            stretches: starts.count > 1 ? starts : nil)],
+                                     batch: part.batch, remaining: part.remaining)
     }
 
     /// The route as GPX 1.1, named as the list names it, elevation only where a fix has it, a
@@ -73,8 +74,8 @@ public enum RecordingSync {
 
 extension APIClient {
     /// One recording under `recorded`: nil when the server took it or already had it, else why not.
-    public func sendRecording(_ track: RecordedTrack) async throws -> RecordingSync.Refusal? {
-        let json: SyncResultsJSON = try decode(try await send("POST", "v2/sync/tracks", body: RecordingSync.request(track)))
+    public func sendRecording(_ track: RecordedTrack, part: SendBatch.Part) async throws -> RecordingSync.Refusal? {
+        let json: SyncResultsJSON = try decode(try await send("POST", "v2/sync/tracks", body: RecordingSync.request(track, part: part)))
         guard let result = json.results.first(where: { $0.externalID == track.id }) else { return .server(nil) }
         return result.status == "rejected" ? .server(result.error) : nil
     }

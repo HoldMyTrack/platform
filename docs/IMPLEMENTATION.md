@@ -200,7 +200,7 @@ flowchart LR
 
 **All three are idempotent on `(user_id, source, external_id)`**, under concurrent duplicates too. The check at receive time is a fast path; the guarantee is `idx_tracks_dedupe` plus the persist step's `ON CONFLICT DO NOTHING` (§4.1 step 6).
 
-**Imports are rows of the `jobs` table** (`kind = 'ingest'`): every file and synced track is a job carrying its file name, source, state and error, so the Upload menu and the bell (§4.36) read imports with no uploads table (`imports.go`). The apps list a failed one until its `jobs.seen_at` is set. A daily sweep deletes finished jobs 30 days after they finish (`worker/job_history.go`). `GET /v2/uploads/{external_id}` answers only from the caller's own jobs: an upload's id is its file's hash, which would otherwise tell anyone holding a file whether someone uploaded it. Clients refresh the map when an import finishes, not when its request returns, since the request only enqueued it.
+**Imports are rows of the `jobs` table** (`kind = 'ingest'`): every file and synced track is a job carrying its file name, source, state and error, so the Upload menu and the bell (§4.36) read imports with no uploads table (`imports.go`). App versions before Android 0.55.0 and iOS 0.47.0 list a failed one until its `jobs.seen_at` is set, through `GET /v2/uploads/active` and `POST /v2/uploads/seen`. A daily sweep deletes finished jobs 30 days after they finish (`worker/job_history.go`). `GET /v2/uploads/{external_id}` answers only from the caller's own jobs: an upload's id is its file's hash, which would otherwise tell anyone holding a file whether someone uploaded it. Clients refresh the map when an import finishes, not when its request returns, since the request only enqueued it.
 
 #### 4.0.3 `POST /v2/sync/tracks`
 
@@ -665,11 +665,11 @@ stateDiagram-v2
 
 **An ingest job with no notification would fail unseen**, so `serve` gives each one its own as it starts (`AdoptImports`): during a deploy the previous release takes files until it is replaced.
 
-**The client gets a target's kind and id, never an address**, so each client opens its own screen and one it doesn't know shows as text. An announcement's `page` is the exception, its id a path on the site. Of the upload refusals only a 422 is recorded, so `upload.js` shows a note for every other one and none for that: a new recorded refusal has to leave the notes too, or it is shown twice. An outcome that can't be recorded is answered 500, so the note comes back.
+**The client gets a target's kind and id, never an address**, so each client opens its own screen and one it doesn't know shows as text. An announcement's `page` is the exception, its id a path on the site. Of the upload refusals only a 422 is recorded, so `upload.js` shows a note for every other one and none for that: a new recorded refusal has to leave the notes too, or it is shown twice. An outcome that can't be recorded is answered 500, so the note comes back. The apps show a recorded refusal or a repeat both ways: the note answers on the Upload sheet, over which no pop-up shows, and the notification stays in the list.
 
 **Marking read says what was on screen** (`through`), and skips a notification with more failures than it was announced with: reading one dismisses its failures everywhere, and the person may have clicked before the last one showed.
 
-`static/notifications.js` keeps the time of the newest notification it has seen in `sessionStorage`, which lasts from page to page but not past the tab or a sign-out: what finishes during a page load still pops up, and what finished while the site was closed doesn't.
+`static/notifications.js` keeps the time of the newest notification it has seen in `sessionStorage`, which lasts from page to page but not past the tab or a sign-out: what finishes during a page load still pops up, and what finished while the site was closed doesn't. The apps keep it in memory, for the life of the signed-in session. What every client decides alike (which pop-up gives way, what a tap does, the badge, when to ask again) is in `testdata/client-rules/notification-*.json`.
 
 ## 5. Engineering Risks & Mitigations
 
