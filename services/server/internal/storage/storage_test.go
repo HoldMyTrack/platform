@@ -100,48 +100,33 @@ func TestARequestTheStoreStopsReadingFails(t *testing.T) {
 	}
 }
 
-// A request whose body keeps moving succeeds however long it takes, on a connection that sat
-// idle first: the transport's read waiting on that connection must not run out meanwhile.
-func TestASlowRequestThatKeepsMovingSucceeds(t *testing.T) {
-	defer func(r int) { minio.MaxRetry = r }(minio.MaxRetry)
-	minio.MaxRetry = 1
-	const stall = 400 * time.Millisecond
-	mem := storagetest.New()
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		r.Body = io.NopCloser(&slowReader{r: r.Body, slow: 60})
-		mem.ServeHTTP(w, r)
-	}))
-	t.Cleanup(srv.Close)
-	store, err := newStore(srv.URL, "test", "test", "test", stall)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx := context.Background()
-	if err := store.Put(ctx, "raw/u1/a.gpx", strings.NewReader("track"), 5); err != nil {
-		t.Fatal(err)
-	}
-	time.Sleep(stall * 3 / 4) // idle, most of the stall timeout
+// A connection that keeps moving never stalls, though the transport keeps a read waiting on it
+// from the moment it opens: each write pushes that read's deadline back too, so a request body
+// longer to send than the stall timeout still gets its answer.
+func TestAConnectionThatKeepsMovingDoesNotStall(t *testing.T) {
+	client, store := net.Pipe() // unbuffered: a write returns once the other end reads it
+	t.Cleanup(func() { client.Close(); store.Close() })
+	c := stallConn{Conn: client, timeout: 200 * time.Millisecond}
 
-	body := strings.Repeat("x", 4<<20)
-	if err := store.Put(ctx, "raw/u1/b.gpx", strings.NewReader(body), int64(len(body))); err != nil {
-		t.Fatalf("a slow put that kept moving failed: %v", err)
+	read := make(chan error, 1)
+	go func() { // the transport's read, waiting from the start
+		_, err := c.Read(make([]byte, 1))
+		read <- err
+	}()
+	go func() { // the store: reads the body slowly, then answers
+		buf := make([]byte, 1)
+		for range 10 {
+			time.Sleep(50 * time.Millisecond)
+			store.Read(buf)
+		}
+		store.Write([]byte("k"))
+	}()
+	for range 10 { // the body, 500ms to send
+		if _, err := c.Write([]byte("x")); err != nil {
+			t.Fatalf("write: %v", err)
+		}
 	}
-}
-
-// slowReader takes 10ms over each of its first slow reads, 32 KiB at most, about 600ms in all
-// for slow: 60, then reads at full speed. The client's writes keep going while the socket
-// buffers fill; the full-speed end drains them, which on loopback hold megabytes, before the
-// stall timeout runs out after the client's last write.
-type slowReader struct {
-	r    io.Reader
-	slow int
-}
-
-func (s *slowReader) Read(p []byte) (int, error) {
-	if s.slow == 0 {
-		return s.r.Read(p)
+	if err := <-read; err != nil {
+		t.Fatalf("the answer to a body that kept moving: %v", err)
 	}
-	s.slow--
-	time.Sleep(10 * time.Millisecond)
-	return io.ReadFull(s.r, p[:min(len(p), 32<<10)])
 }
