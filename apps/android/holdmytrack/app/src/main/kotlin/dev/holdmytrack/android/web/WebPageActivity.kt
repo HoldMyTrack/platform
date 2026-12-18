@@ -47,9 +47,7 @@ class WebPageActivity : AppCompatActivity() {
         HoldMyTrackApi.verifySession { result ->
             result.onSuccess { Session.update(it) }
             if (isDestroyed && !recreated) return@verifySession
-            applicationContext.startActivity(
-                Intent(applicationContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
-            )
+            MainActivity.openAfresh(applicationContext)
             finish()
         }
     }

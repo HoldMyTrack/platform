@@ -80,7 +80,7 @@ class NotificationFlowsTest {
         device.pressHome()
         account.addFailing("broken.gpx")
         account.requestExport()
-        comeBackAsLeft()
+        comeBack()
         expect("both", waitUntil(TIMEOUT_MS) { device.findObjects(id("pop_up_text")).size == 2 })
         // The download ended last, so its pop-up is on top.
         tapUntil({ still(id("pop_up_text")) }) { device.hasObject(id("export_status")) }
@@ -97,7 +97,7 @@ class NotificationFlowsTest {
         tapUntil({ still(id("privacy_download")) }) { device.hasObject(id("export_request")) }
         device.pressHome()
         account.requestExport()
-        comeBackAsLeft()
+        comeBack()
         need(id("pop_up_text"))
         tapUntil({ still(id("pop_up_text")) }) { !device.hasObject(id("pop_up_text")) }
         need(id("export_status"))
@@ -113,7 +113,7 @@ class NotificationFlowsTest {
         firstRead()
         device.pressHome()
         account.add("west-side.gpx", account.sample("west-side.gpx"))
-        comeBackAsLeft()
+        comeBack()
         tapUntil({ still(id("library_search")) }) { keyboardShown() }
         Thread.sleep(OUTLASTS_A_SUCCESS_MS)
         device.pressBack()

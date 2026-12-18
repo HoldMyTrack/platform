@@ -42,7 +42,7 @@ stateDiagram-v2
 - **`MapFragment.syncSession()` is the one place session state and map state are reconciled**, from `onResume` and once after the style loads. The basemap style is unauthenticated and loads at once; the account's layers wait for a verified token.
 - **Only a `401` clears the session**, on the map and on the verify screen. Any other failure keeps the token, shows a notice and retries on the next resume.
 - **`MainActivity` checks the session before `setContentView`**, so a signed-out launch creates no `MapView` and requests no style.
-- **Sign-in, verify email and first-run Settings are each the root of a new task**, so no screen that needs a session is left under them and Back leaves the app.
+- **Sign-in, verify email and first-run Settings are each the root of a new task**, so no screen that needs a session is left under them and Back leaves the app. The map they lead to opens through `MainActivity.openAfresh`, with the launcher's intent at its task's base, and a launch from the icon that lands over an open map closes itself (`MainEntry.joinsOpenTask`), since a launcher's intent can still differ from that base (#1051).
 - **Email confirmation and Country are kept on disk** so a cold start routes before `GET /v2/auth/me` answers; that answer refreshes both.
 - **The verify screen has no change-email form**: the phone keys its state by email (§2.3), and a change would orphan it. `SyncActivity` checks confirmation too, since Health Connect's rationale intent opens it without the map.
 

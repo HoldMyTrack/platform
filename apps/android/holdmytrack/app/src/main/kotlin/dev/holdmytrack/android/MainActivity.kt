@@ -1,5 +1,6 @@
 package dev.holdmytrack.android
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Rect
@@ -101,6 +102,10 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (MainEntry.joinsOpenTask(isTaskRoot, intent.action, intent.categories)) {
+            finish()
+            return
+        }
         intent = fromApp(intent)
         if (!Session.isSignedIn) {
             SignInActivity.open(this)
@@ -519,6 +524,12 @@ class MainActivity : AppCompatActivity() {
         /** A launch of this activity that keeps what it carries: through the unexported alias,
          *  which only this app can address ([MainEntry]). */
         fun fromApp(context: Context): Intent = Intent().setClassName(context, MainEntry.ALIAS)
+
+        /** Opens the map in a new task in place of every screen, the launcher's intent at its base:
+         *  under any other base intent, each tap on the icon puts another map on top (#1051). */
+        fun openAfresh(context: Context) {
+            context.startActivity(Intent.makeRestartActivityTask(ComponentName(context, MainActivity::class.java)))
+        }
 
         /** Opens the main window on [tab] — `SyncActivity`'s Choose what to sync. Clears whatever is over an
          *  existing one. */

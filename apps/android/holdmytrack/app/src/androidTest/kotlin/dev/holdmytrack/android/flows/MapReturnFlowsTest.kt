@@ -36,6 +36,25 @@ class MapReturnFlowsTest {
         }
     }
 
+    /** The launcher's icon after a sign-in brings back the map left, not another over it: one
+     *  Back from it leaves the app (#1051). */
+    @Test
+    fun theIconBringsBackTheSameMap() {
+        val account = TestAccount.create(tracks = false)
+        try {
+            signIn(account)
+            need(id("map_view"))
+            repeat(2) {
+                device.pressHome()
+                comeBack()
+            }
+            device.pressBack()
+            expect("the app left", waitUntil { device.currentPackageName != PACKAGE })
+        } finally {
+            account.delete()
+        }
+    }
+
     /** A track that arrived while a map with tracks was away is drawn on its return, its area's
      *  tiles already loaded without it. */
     @Test

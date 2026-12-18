@@ -17,4 +17,24 @@ class MainEntryTest {
         assertFalse(MainEntry.fromApp(MainActivity::class.java.name))
         assertFalse(MainEntry.fromApp(null))
     }
+
+    private val main = "android.intent.action.MAIN"
+    private val launcher = setOf("android.intent.category.LAUNCHER")
+
+    @Test
+    fun `the icon over an open task closes itself`() {
+        assertTrue(MainEntry.joinsOpenTask(isTaskRoot = false, main, launcher))
+    }
+
+    @Test
+    fun `the icon starting the task opens the map`() {
+        assertFalse(MainEntry.joinsOpenTask(isTaskRoot = true, main, launcher))
+    }
+
+    @Test
+    fun `the app's own launches over the task are kept`() {
+        assertFalse(MainEntry.joinsOpenTask(isTaskRoot = false, null, null))
+        assertFalse(MainEntry.joinsOpenTask(isTaskRoot = false, main, null))
+        assertFalse(MainEntry.joinsOpenTask(isTaskRoot = false, "android.intent.action.VIEW", launcher))
+    }
 }

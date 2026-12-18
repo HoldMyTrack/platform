@@ -273,10 +273,7 @@ class SignInActivity : AppCompatActivity() {
             AppLanguage.followAccount(applicationContext, account.profile.locale)
             if (isDestroyed && !recreated) return@onSuccess
             if (account.profile.emailVerified) {
-                applicationContext.startActivity(
-                    Intent(applicationContext, MainActivity::class.java)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
-                )
+                MainActivity.openAfresh(applicationContext)
             } else {
                 VerifyEmailActivity.open(applicationContext)
             }
