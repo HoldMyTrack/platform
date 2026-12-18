@@ -3,11 +3,15 @@ package storage
 import (
 	"context"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
+
+	"github.com/minio/minio-go/v7"
 
 	"github.com/HoldMyTrack/platform/services/server/internal/storage/storagetest"
 )
@@ -53,5 +57,76 @@ func TestRemoveByPrefixReportsAFailedListing(t *testing.T) {
 	}
 	if err == nil {
 		t.Fatal("the object is still there")
+	}
+}
+
+// A store that stops reading a request's body fails the request instead of holding it forever:
+// the transport's response timeout starts only once the body is written.
+func TestARequestTheStoreStopsReadingFails(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ln.Close() })
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			t.Cleanup(func() { c.Close() }) // accepted, never read
+		}
+	}()
+	defer func(r int) { minio.MaxRetry = r }(minio.MaxRetry)
+	minio.MaxRetry = 1
+
+	store, err := newStore("http://"+ln.Addr().String(), "test", "test", "test", 200*time.Millisecond)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Larger than the socket buffers, so the write stalls.
+	body := strings.Repeat("x", 64<<20)
+	done := make(chan error, 1)
+	go func() {
+		done <- store.Put(context.Background(), "raw/u1/a.gpx", strings.NewReader(body), int64(len(body)))
+	}()
+	select {
+	case err := <-done:
+		if err == nil {
+			t.Fatal("a put the store never read reported success")
+		}
+	case <-time.After(30 * time.Second):
+		t.Fatal("a put the store stopped reading is still waiting")
+	}
+}
+
+// A connection that keeps moving never stalls, though the transport keeps a read waiting on it
+// from the moment it opens: each write pushes that read's deadline back too, so a request body
+// longer to send than the stall timeout still gets its answer.
+func TestAConnectionThatKeepsMovingDoesNotStall(t *testing.T) {
+	client, store := net.Pipe() // unbuffered: a write returns once the other end reads it
+	t.Cleanup(func() { client.Close(); store.Close() })
+	c := stallConn{Conn: client, timeout: 200 * time.Millisecond}
+
+	read := make(chan error, 1)
+	go func() { // the transport's read, waiting from the start
+		_, err := c.Read(make([]byte, 1))
+		read <- err
+	}()
+	go func() { // the store: reads the body slowly, then answers
+		buf := make([]byte, 1)
+		for range 10 {
+			time.Sleep(50 * time.Millisecond)
+			store.Read(buf)
+		}
+		store.Write([]byte("k"))
+	}()
+	for range 10 { // the body, 500ms to send
+		if _, err := c.Write([]byte("x")); err != nil {
+			t.Fatalf("write: %v", err)
+		}
+	}
+	if err := <-read; err != nil {
+		t.Fatalf("the answer to a body that kept moving: %v", err)
 	}
 }
