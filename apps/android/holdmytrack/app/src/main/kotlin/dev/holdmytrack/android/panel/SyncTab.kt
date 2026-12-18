@@ -423,7 +423,7 @@ class SyncTab(
             SyncSourceRow.Line.NotSetUp -> res.getString(R.string.sync_source_not_set_up)
             SyncSourceRow.Line.Reading -> res.getString(R.string.sync_loading_health_connect)
             SyncSourceRow.Line.NotRead -> res.getString(R.string.sync_hc_not_read)
-            is SyncSourceRow.Line.Read -> res.getString(R.string.sync_hc_read, PanelFormat.phoneDateTime(res, sourceLine.at))
+            is SyncSourceRow.Line.Read -> res.getString(R.string.sync_hc_read, PanelFormat.localDateTime(res, sourceLine.at))
         }
         refresh.visibility = if (SyncSourceRow.refreshShown(sourceLine)) View.VISIBLE else View.GONE
         refresh.isEnabled = !loading && runJob == null
