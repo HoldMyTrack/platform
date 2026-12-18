@@ -32,6 +32,8 @@ final class Notifications {
     private(set) var latest: String?
     /// Bumped by a change made here: a read asked before it is dropped.
     private var changes = 0
+    /// Marks the server hasn't taken yet: a read meanwhile may be from before them.
+    private var marking = 0
     /// The list opens: its next read starts it again from the newest page, the rest being stale.
     private var restart = false
     private var listOpen = false
@@ -126,7 +128,9 @@ final class Notifications {
         let asked = changes
         // A failed read is let go: the next one comes.
         guard let page = try? await api.notifications(), !Task.isCancelled, !stopped else { return }
-        // Marked read meanwhile: the answer is from before it.
+        // Marked read meanwhile: the answer is from before it. A mark still on its way reads again
+        // once taken.
+        guard marking == 0 else { return }
         guard asked == changes else { return refresh() }
         let newest = NotificationRules.Pages(rows: page.rows, next: page.next)
         held = restart ? newest : NotificationRules.pages(held, newest: newest, key: \.key)
@@ -190,8 +194,11 @@ final class Notifications {
 
     /// Read again only once the server took it: a failing write would repeat with every read.
     private func write(marks: Bool = false, _ send: @escaping @Sendable (APIClient) async throws -> Void) {
+        if marks { marking += 1 }
         Task { [weak self, api] in
-            if (try? await send(api)) == nil {
+            let taken = (try? await send(api)) != nil
+            if marks { self?.marking -= 1 }
+            if !taken {
                 guard marks, let self else { return }
                 // The rows read here aren't: the list starts again, since a read corrects only its
                 // newest page.

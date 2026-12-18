@@ -64,7 +64,7 @@ class SyncRunnerTest {
     private val parts = mutableListOf<SendBatch.Part>()
     private val told = mutableListOf<Boolean>()
 
-    private fun batch() = SendBatch(SendBatch.Kind.SYNC, tell = { _, done -> told += done }, ending = CoroutineScope(Dispatchers.Unconfined))
+    private fun batch() = SendBatch(SendBatch.Kind.SYNC, tell = { _, done -> told += done }, ending = CoroutineScope(Dispatchers.Unconfined), session = { "token" })
 
     private fun runner(server: Server, reread: (String) -> SyncCandidates.Reread? = { null }) =
         SyncRunner(

@@ -20,6 +20,8 @@ class SendBatch(
     private val tell: suspend (batch: String, done: Boolean) -> Unit = ::tellServer,
     /** Where the end is told: it outlives a screen that cancelled the batch by closing. */
     private val ending: CoroutineScope = endings,
+    /** The session's token: a batch whose session ended or changed tells nothing more. */
+    private val session: () -> String? = { Session.token },
 ) {
     enum class Kind { UPLOAD, SYNC }
 
@@ -29,11 +31,13 @@ class SendBatch(
     val id: String = UUID.randomUUID().toString()
 
     private var asked = false
+    private var owner: String? = null
     private var status: Int? = null
     private var remaining = 0
 
     /** The next request's part; its [answered] follows, or none came. */
     fun part(remaining: Int): Part {
+        if (!asked) owner = session()
         asked = true
         status = null
         this.remaining = remaining.coerceIn(0, if (kind == Kind.SYNC) MAX_TRACKS else MAX_FILES)
@@ -56,7 +60,8 @@ class SendBatch(
             block()
         } finally {
             beat.cancel()
-            if (asked) {
+            // Signed out meanwhile: there is no account left to tell for.
+            if (asked && session() == owner) {
                 // Failing, it is let go: the server stops waiting by itself after 3 minutes.
                 if (done(kind, status, remaining)) ending.launch { runCatching { tell(id, true) } } else onEnded()
             }

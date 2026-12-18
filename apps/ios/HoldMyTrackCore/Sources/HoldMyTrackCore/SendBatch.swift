@@ -26,25 +26,30 @@ public final class SendBatch {
     /// `POST /v2/uploads/batch`. Failing, it is let go: the server stops waiting by itself after
     /// 3 minutes.
     private let tell: @Sendable (_ batch: String, _ done: Bool) async -> Void
+    /// The session's token: a batch whose session ended or changed tells nothing more.
+    private let session: @Sendable () -> String?
+    private var owner: String?
     private var beating: Task<Void, Never>?
     private var asked = false
     private var status: Int?
     private var remaining = 0
 
-    public init(_ kind: Kind, tell: @escaping @Sendable (String, Bool) async -> Void) {
+    public init(_ kind: Kind, session: @escaping @Sendable () -> String? = { nil }, tell: @escaping @Sendable (String, Bool) async -> Void) {
         self.kind = kind
+        self.session = session
         self.tell = tell
     }
 
     public convenience init(_ kind: Kind, api: APIClient) {
-        self.init(kind) { batch, done in
+        self.init(kind, session: { api.sessionToken }, tell: { batch, done in
             guard (try? await api.tellBatch(batch, done: done)) != nil, done else { return }
             await MainActor.run { NotificationCenter.default.post(name: Self.ended, object: nil) }
-        }
+        })
     }
 
     /// The next request's part; its answered follows, or none came.
     public func part(remaining: Int) -> Part {
+        if !asked { owner = session() }
         asked = true
         status = nil
         self.remaining = min(max(remaining, 0), kind == .sync ? Self.maxTracks : Self.maxFiles)
@@ -75,7 +80,8 @@ public final class SendBatch {
     public func end() {
         beating?.cancel()
         beating = nil
-        guard asked else { return }
+        // Signed out meanwhile: there is no account left to tell for.
+        guard asked, session() == owner else { return }
         guard Self.done(kind, status: status, remaining: remaining) else {
             NotificationCenter.default.post(name: Self.ended, object: self)
             return

@@ -407,6 +407,14 @@ struct APIClientTests {
         }
     }
 
+    /// Two that end in one millisecond keep the server's order, which is to the microsecond.
+    @Test func aNotificationIsPlacedToTheMicrosecond() throws {
+        func micros(_ text: String) throws -> Int64 { AppNotification.micros(text, date: try #require(AppNotification.date(text))) }
+        #expect(try micros("2026-12-17T20:00:00.000900Z") - micros("2026-12-17T20:00:00.000200Z") == 700)
+        #expect(try micros("2026-12-17T20:00:01Z") - micros("2026-12-17T20:00:00.999999Z") == 1)
+        #expect(try micros("2026-12-17T20:00:00.5+00:00") % 1_000_000 == 500_000)
+    }
+
     @Test func aNotificationKeepsItsAnnouncementAsSentAndOpensItsScreen() async throws {
         let row: [String: Any] = ["id": 7, "kind": "import", "at": "2026-12-16T10:00:00Z", "announced_at": "2026-12-16T10:00:01.123456Z", "text": "1 failed",
                                   "failed": true, "read": false, "new": true, "quiet": false, "target": ["kind": "library"],

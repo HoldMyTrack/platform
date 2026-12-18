@@ -12,7 +12,9 @@ class SendBatchTest {
     private val told = mutableListOf<Boolean>()
     private var heard = 0
 
-    private fun batch() = SendBatch(SendBatch.Kind.UPLOAD, tell = { _, done -> told += done }, ending = CoroutineScope(Dispatchers.Unconfined))
+    private var token: String? = "a"
+
+    private fun batch() = SendBatch(SendBatch.Kind.UPLOAD, tell = { _, done -> told += done }, ending = CoroutineScope(Dispatchers.Unconfined), session = { token })
 
     @After
     fun unhook() {
@@ -31,6 +33,32 @@ class SendBatchTest {
         }
         assertEquals(3, heard)
         assertEquals(emptyList<Boolean>(), told)
+    }
+
+    @Test
+    fun `a batch whose session ended or changed tells nothing`() = runBlocking {
+        SendBatch.onEnded = { heard++ }
+        for (next in listOf(null, "b")) {
+            token = "a"
+            val batch = batch()
+            batch.sending {
+                batch.part(remaining = 3)
+                batch.answered(202)
+                token = next
+            }
+        }
+        assertEquals(emptyList<Boolean>(), told)
+        assertEquals(0, heard)
+    }
+
+    @Test
+    fun `a batch cut short in its own session says so`() = runBlocking {
+        val batch = batch()
+        batch.sending {
+            batch.part(remaining = 3)
+            batch.answered(202)
+        }
+        assertEquals(listOf(true), told)
     }
 
     @Test

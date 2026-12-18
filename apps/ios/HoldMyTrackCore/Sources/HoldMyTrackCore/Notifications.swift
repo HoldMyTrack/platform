@@ -23,6 +23,9 @@ public struct NotificationItem: Equatable, Sendable {
 public struct AppNotification: Equatable, Sendable {
     public let id: Int
     public let at: Date
+    /// When it ended, to the microsecond, as the server orders the list: two can end in the same
+    /// millisecond, and Date keeps no more than milliseconds of what it parses.
+    let atMicros: Int64
     public let announcedAt: String
     public let text: String
     public let failed: Bool
@@ -37,9 +40,17 @@ public struct AppNotification: Equatable, Sendable {
     }
 
     /// Its place in the list: by when it ended, then id.
-    public var key: (at: Int64, id: Int) { (Self.millis(at), id) }
+    public var key: (at: Int64, id: Int) { (atMicros, id) }
 
     private static func millis(_ date: Date) -> Int64 { Int64((date.timeIntervalSince1970 * 1000).rounded(.down)) }
+
+    /// text's instant in microseconds, from date, the same instant to the second.
+    static func micros(_ text: String, date: Date) -> Int64 {
+        let seconds = Int64(date.timeIntervalSince1970.rounded(.down))
+        guard let dot = text.firstIndex(of: ".") else { return seconds * 1_000_000 }
+        let digits = text[text.index(after: dot)...].prefix { $0.isASCII && $0.isNumber }
+        return seconds * 1_000_000 + (Int64(String((digits + "000000").prefix(6))) ?? 0)
+    }
 
     /// An instant with a fraction of any length, or none, as Go writes them.
     static func date(_ text: String) -> Date? {
@@ -90,7 +101,7 @@ extension NotificationPage {
 extension AppNotification {
     init(_ json: NotificationJSON) throws {
         guard let at = Self.date(json.at) else { throw APIError.unreadable }
-        self.init(id: json.id, at: at, announcedAt: json.announcedAt, text: json.text, failed: json.failed, read: json.read, new: json.new, quiet: json.quiet,
+        self.init(id: json.id, at: at, atMicros: Self.micros(json.at, date: at), announcedAt: json.announcedAt, text: json.text, failed: json.failed, read: json.read, new: json.new, quiet: json.quiet,
                   target: json.target.map(NotificationTarget.init),
                   items: json.items.map { NotificationItem(title: $0.title, text: $0.text, target: $0.target.map(NotificationTarget.init)) })
     }

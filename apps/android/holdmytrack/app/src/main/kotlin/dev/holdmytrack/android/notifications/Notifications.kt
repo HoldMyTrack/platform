@@ -78,6 +78,9 @@ object Notifications {
      *  the server may answer one before it has taken the mark. */
     private var allRead = false
 
+    /** Marks the server hasn't taken yet: a read meanwhile may be from before them. */
+    private var marking = 0
+
     /** Whether this account has notifications: the demo has none. */
     val offered: Boolean get() = Session.isSignedIn && Session.emailVerified && !Session.isDemo
 
@@ -142,10 +145,12 @@ object Notifications {
             if (e is ApiException && e.code == 401) forget()
             return
         }
-        // Marked read or signed out meanwhile: the answer is from before it.
+        // Marked read or signed out meanwhile: the answer is from before it. A mark still on its
+        // way reads again once taken.
+        if (marking > 0) return
         if (asked != changes) return refresh()
         val newest = NotificationRules.Pages(page.rows, page.next)
-        held = if (restart) newest else NotificationRules.pages(held, newest, { it.id }, { it.at.toEpochMilli() })
+        held = if (restart) newest else NotificationRules.pages(held, newest, { it.id }, { it.atMicros })
         restart = false
         rows = held.rows
         latest = page.latest
@@ -206,14 +211,18 @@ object Notifications {
     /** Read again only once the server took it: a failing write would repeat with every read. */
     private fun seen() = write { HoldMyTrackApi.notificationsSeen() }
 
-    private fun write(failed: () -> Unit = {}, send: suspend () -> Unit) {
+    private fun write(failed: () -> Unit = {}, marks: Boolean = false, send: suspend () -> Unit) {
+        if (marks) marking++
         scope.launch {
             try {
                 send()
+                if (marks) marking--
                 refresh()
             } catch (e: CancellationException) {
+                if (marks) marking--
                 throw e
             } catch (e: Exception) {
+                if (marks) marking--
                 Log.w(TAG, "could not mark the notifications", e)
                 failed()
             }
@@ -242,7 +251,7 @@ object Notifications {
             unread = maxOf(0, unread - 1)
             changed()
         }
-        write(::notMarked) { HoldMyTrackApi.notificationsRead(n.id, n.announcedAt) }
+        write(::notMarked, marks = true) { HoldMyTrackApi.notificationsRead(n.id, n.announcedAt) }
     }
 
     /** The rows read here aren't: the list starts again, since a read corrects only its newest page. */
@@ -260,7 +269,7 @@ object Notifications {
         rows = held.rows
         unread = 0
         changed()
-        write(::notMarked) { HoldMyTrackApi.notificationsRead(null, through) }
+        write(::notMarked, marks = true) { HoldMyTrackApi.notificationsRead(null, through) }
     }
 
     /** Show more: the page after the last row. [done] hears whether it came. */

@@ -43,6 +43,20 @@ struct SendBatchTests {
         }
     }
 
+    @Test func aBatchWhoseSessionEndedOrChangedTellsNothing() async {
+        final class Token: @unchecked Sendable { var value: String? = "a" }
+        for next in [nil, "b"] as [String?] {
+            let token = Token()
+            let batch = SendBatch(.upload, session: { token.value }, tell: { [told] _, done in await told.add(done) })
+            batch.begin()
+            _ = batch.part(remaining: 3)
+            batch.answered(202)
+            token.value = next
+            batch.end()
+        }
+        #expect(await ended() == [])
+    }
+
     @Test func aBatchCutShortSaysNothingMoreComes() async {
         let batch = batch
         batch.begin()

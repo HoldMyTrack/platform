@@ -136,6 +136,10 @@ data class AppNotification(
     val items: List<NotificationItem>,
 ) {
     val announced: Instant get() = OffsetDateTime.parse(announcedAt).toInstant()
+
+    /** When it ended, to the microsecond, as the server orders the list: two can end in the
+     *  same millisecond. */
+    val atMicros: Long get() = at.epochSecond * 1_000_000 + at.nano / 1_000
 }
 
 /** A page of the list, with what the You tab's badge counts. [next] asks for the page after it;
