@@ -17,6 +17,7 @@ import dev.holdmytrack.android.MainActivity
 import dev.holdmytrack.android.R
 import dev.holdmytrack.android.flows.TestAccount
 import dev.holdmytrack.android.flows.comeBack
+import dev.holdmytrack.android.flows.goHome
 import dev.holdmytrack.android.flows.keyboardShown
 import dev.holdmytrack.android.flows.signIn
 import dev.holdmytrack.android.flows.waitUntil
@@ -212,11 +213,11 @@ class UiShotsTest {
             shot("notifications-empty")
             device.pressBack(); settle()
             tab("nav_tracks")
-            device.pressHome()
+            goHome()
             account.addFailing("broken.gpx")
             comeBack()
             need(id("pop_up_text"))
-            device.pressHome()
+            goHome()
             account.add("west-side.gpx", account.sample("west-side.gpx"))
             comeBack()
             check(waitUntil(SHORT_MS) { device.findObjects(id("pop_up_text")).size == 2 }) { "two pop-ups" }

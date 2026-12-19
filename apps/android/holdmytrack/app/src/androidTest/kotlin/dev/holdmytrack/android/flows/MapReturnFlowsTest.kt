@@ -25,7 +25,7 @@ class MapReturnFlowsTest {
         try {
             signIn(account)
             need(id("map_notice_action"))
-            device.pressHome()
+            goHome()
             account.add("west-side.gpx", account.sample("west-side.gpx"))
             comeBack()
             expect("the pointer goes", device.wait(Until.gone(id("map_notice_action")), TIMEOUT_MS))
@@ -45,7 +45,7 @@ class MapReturnFlowsTest {
             signIn(account)
             need(id("map_view"))
             repeat(2) {
-                device.pressHome()
+                goHome()
                 comeBack()
             }
             device.pressBack()
@@ -68,7 +68,7 @@ class MapReturnFlowsTest {
             Thread.sleep(SETTLE_MS)
             val before = trackPixels()
             expect("the first track drawn", before > 0)
-            device.pressHome()
+            goHome()
             // The same track a little south and in another year, in the same view.
             account.add("south.gpx", shifted(westSide))
             comeBack()

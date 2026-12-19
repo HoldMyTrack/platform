@@ -252,6 +252,23 @@ fun liveActivities(): List<Activity> {
     return live
 }
 
+/** To the home screen, returning once the app is stopped: a [comeBack] before that resumes a screen
+ *  only paused, which doesn't start again and so reads nothing that came meanwhile (#1059). */
+fun goHome() {
+    device.pressHome()
+    expect("the app stopped", waitUntil { startedActivities().isEmpty() })
+}
+
+/** The app's activities started and not yet stopped. */
+private fun startedActivities(): List<Activity> {
+    val started = mutableListOf<Activity>()
+    instrumentation.runOnMainSync {
+        val monitor = ActivityLifecycleMonitorRegistry.getInstance()
+        listOf(Stage.STARTED, Stage.RESUMED, Stage.PAUSED).forEach { started += monitor.getActivitiesInStage(it) }
+    }
+    return started
+}
+
 /** Back from the home screen as from the launcher: the task the app left, on the screen left. */
 fun comeBack() {
     val launch = context.packageManager.getLaunchIntentForPackage(PACKAGE)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
