@@ -1,6 +1,6 @@
 # Roadmap
 
-Last updated: 2026-11-29.
+Last updated: 2026-12-19.
 
 ## How to read this document
 
@@ -15,6 +15,16 @@ The current milestone, from the public launch on, with no exit gate (`VISION.md`
 Can land alongside any other work (`IMPLEMENTATION.md` §5.7).
 
 - [ ] Serve the basemap as `/{z}/{x}/{y}` tiles Cloudflare can cache, with `pmtiles serve` on the droplet first: every range read reaches R2, since the free plan caches files only up to 512 MB (`IMPLEMENTATION.md` §5.4). Worth it once traffic grows: about 97,000 basemap requests in the 30 days to 2026-10-14 were under 1% of R2's free reads. The web style (`apps/web/src/map/style.ts`) and the server-built Android style (`mapstyle.go`) move from `pmtiles://` to the tile URL.
+
+### Draw a track
+
+A past journey drawn on the web map becomes a kept track, for the years no device recorded. The first two steps can land in either order.
+
+- [ ] Path server: BRouter in its own container with a memory limit, on brouter.de's planet segments (9.4 GB; an update downloads beside the old set, so about 20 GB free on the droplet), behind a routing endpoint with a per-account limit and a cap on leg length. Its foot profiles route along trails and dirt tracks; where no mapped path exists, a leg is drawn freehand.
+- [ ] Place search on the web map and both apps' maps: the server forwards each search to the OpenStreetMap Foundation's Nominatim, at most one a second across all accounts as its usage policy requires, caches the answers and sends no IP address or account. `DPIA.md` and the privacy policy name the Foundation as a recipient. If it blocks us, the country, region and city outlines already loaded answer instead.
+- [ ] Drawn tracks on the server: the drawing, its waypoints and each leg's mode, is the track's original, so it reopens as drawn. Times run along the route from a picked date and time, 00:00 by default, and there is no elevation. A stored flag hides pace, speed and moving time; distance, Fog and places count as for any track. An ADR records the decision.
+- [ ] Web drawing tool: Draw a track, in the header's Upload menu, opens a panel in place of the left one with search, date, time, type and name, the distance so far, and Save and draw another.
+- [ ] The drawing tool edits every track on the web, recorded ones too, with Edit route's operations (`SPEC.md` FR-5.7), and the web's current editor goes. The apps keep theirs.
 
 ### After launch
 
