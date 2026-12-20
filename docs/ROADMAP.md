@@ -4,7 +4,7 @@ Last updated: 2026-12-19.
 
 ## How to read this document
 
-The remaining work toward the product `VISION.md` describes, by its §5 milestones; each step points at the §/FR holding its design. A subsection whose every box is checked is deleted.
+The remaining work toward the product `VISION.md` describes, by its §5 milestones; each step points at the §/FR holding its design. A subsection whose every box is checked is deleted, with its folder of images in `mockups/`.
 
 ## Milestone 2 — Release and community
 
@@ -18,7 +18,7 @@ Can land alongside any other work (`IMPLEMENTATION.md` §5.7).
 
 ### Draw a track
 
-A past journey drawn on the web map becomes a kept track, for the years no device recorded. The first two steps can land in either order.
+A past journey drawn on the web map becomes a kept track, for the years no device recorded. The first two steps can land in either order. The prototype and the search mockups: [`mockups/draw-a-track/`](mockups/draw-a-track/).
 
 - [ ] Path server: BRouter in its own container with a memory limit, on brouter.de's planet segments (9.4 GB; an update downloads beside the old set, so about 20 GB free on the droplet), behind a routing endpoint with a per-account limit and a cap on leg length. The track's kind picks the profile, on foot, bike or car, so a walk crosses the park a ride goes around; where no mapped path exists, a leg is drawn freehand.
 - [ ] Search for places and addresses on the web map and both apps' maps: the server forwards each search to the OpenStreetMap Foundation's Nominatim, at most one a second across all accounts as its usage policy requires, caches the answers and sends no IP address or account. `DPIA.md` and the privacy policy name the Foundation as a recipient. If it blocks us, the country, region and city outlines already loaded answer instead.
@@ -28,7 +28,7 @@ A past journey drawn on the web map becomes a kept track, for the years no devic
 
 ### Plans
 
-A route drawn before the journey, to send to a navigator and follow; the recording comes in as any track does. It builds on Draw a track's path server, search and drawing tool.
+A route drawn before the journey, to send to a navigator and follow; the recording comes in as any track does. It builds on Draw a track's path server, search and drawing tool. Mockups: [`mockups/plans/`](mockups/plans/).
 
 - [ ] Plans on the server: a plan is a drawing, its waypoints and each leg's mode, with a name and type, and no date, times or elevation. It isn't a track: it counts in no Fog, places or stats, isn't in the Library, and Private locations don't clip it. Only its owner deletes it. `DPIA.md` covers what a plan stores, on the server and on the phone. An ADR records why a plan is its own kind of record.
 - [ ] Web: Draw asks whether it's a journey you made or a route to take; a route takes a name and type in place of date and times and saves as a plan. Plans is a tab between Trips and Privacy that lists them and draws them over the tracks, faded; each opens in Draw, downloads as GPX or is deleted. Plans are made and edited only on the web.

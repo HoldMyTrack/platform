@@ -60,6 +60,7 @@ holdmytrack/
 │   ├── IMPLEMENTATION.md        # schema, workflows, each feature's own detail
 │   ├── SPEC.md                  # observable behavior, FR-N.M, independent of the above
 │   ├── ROADMAP.md               # the remaining-work checklist
+│   ├── mockups/                 # images of roadmap features not built yet, a folder per ROADMAP.md subsection, deleted with it
 │   ├── adr/                     # Architecture Decision Records — why, not just what
 │   ├── DEVELOPMENT.md           # running it locally, verification, gotchas, commands
 │   ├── DEPLOY.md                # the production deployment runbook
