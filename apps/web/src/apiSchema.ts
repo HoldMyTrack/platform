@@ -2278,7 +2278,7 @@ export interface paths {
         get: {
             parameters: {
                 query: {
-                    /** @description What to find, 1 to 200 characters after trimming. */
+                    /** @description What to find, 1 to 200 characters after trimming, with no control characters. */
                     q: string;
                     /** @description The map's view, west,south,east,north in degrees, longitudes wrapped or not; places in or near it come first. Rounded outward to 0.01° before it leaves the server; a view across the antimeridian or around the whole world is ignored. */
                     bbox?: string;

@@ -34,6 +34,13 @@ func nameMatch(alias, lang string) string {
 	return m
 }
 
+// exactMatch is whether alias's name, or its name in the search's language, is the search
+// itself: a name either way can match, so either way can be exact. COALESCE keeps a missing
+// translation false, not NULL, which DESC would sort first.
+func exactMatch(alias string) string {
+	return "(lower(" + alias + ".name) = $3 OR COALESCE(lower(" + alias + ".names ->> $2) = $3, false))"
+}
+
 // boxArea is a place's size for ranking: its bounding box's, in square degrees. ST_Area reads
 // every vertex of thousands of detailed outlines, seconds for a short prefix.
 func boxArea(geom string) string {
@@ -45,21 +52,21 @@ func boxArea(geom string) string {
 func outlineSQL(lang string) string {
 	return `
 		WITH m AS (
-			SELECT 0 AS level, COALESCE(c.names ->> $2, c.name) AS name, '' AS detail, c.geom, c.geom_far
+			SELECT 0 AS level, ` + exactMatch("c") + ` AS exact, COALESCE(c.names ->> $2, c.name) AS name, '' AS detail, c.geom, c.geom_far
 			FROM admin_countries c
 			WHERE ` + nameMatch("c", lang) + `
 			UNION ALL
-			SELECT 1, COALESCE(r.names ->> $2, r.name), COALESCE(c.names ->> $2, c.name), r.geom, r.geom_far
+			SELECT 1, ` + exactMatch("r") + `, COALESCE(r.names ->> $2, r.name), COALESCE(c.names ->> $2, c.name), r.geom, r.geom_far
 			FROM admin_regions r JOIN admin_countries c ON c.id = r.country_id
 			WHERE ` + nameMatch("r", lang) + ` AND r.name <> c.name
 			UNION ALL
-			(SELECT 2, COALESCE(ci.names ->> $2, ci.name),
+			(SELECT 2, ` + exactMatch("ci") + `, COALESCE(ci.names ->> $2, ci.name),
 				concat_ws(', ', COALESCE(r.names ->> $2, r.name), COALESCE(c.names ->> $2, c.name)), ci.geom, ci.geom_far
 			FROM admin_cities ci
 			JOIN admin_countries c ON c.id = ci.country_id
 			LEFT JOIN admin_regions r ON r.id = ci.region_id AND r.name <> c.name
 			WHERE ci.kind = 'city' AND ` + nameMatch("ci", lang) + `
-			ORDER BY lower(COALESCE(ci.names ->> $2, ci.name)) = $3 DESC, ` + boxArea("ci.geom") + ` DESC
+			ORDER BY ` + exactMatch("ci") + ` DESC, ` + boxArea("ci.geom") + ` DESC
 			LIMIT $5)
 		)
 		SELECT name, detail, ST_Y(p), ST_X(p), ST_XMin(geom::box2d), ST_YMin(geom::box2d), ST_XMax(geom::box2d), ST_YMax(geom::box2d)
@@ -67,7 +74,7 @@ func outlineSQL(lang string) string {
 			SELECT name, detail, geom, ST_PointOnSurface(COALESCE(geom_far, geom)) AS p
 			FROM (
 				SELECT * FROM m
-				ORDER BY lower(name) = $3 DESC, level, ` + boxArea("geom") + ` DESC
+				ORDER BY exact DESC, level, ` + boxArea("geom") + ` DESC
 				LIMIT $4
 			) top
 		) ranked

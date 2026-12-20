@@ -34,7 +34,7 @@ func (s *Server) handlePlaceSearch(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	text, ok := placesearch.Normalize(q.Get("q"))
 	if !ok {
-		writeAPIError(w, "q must be 1 to 200 characters", http.StatusBadRequest)
+		writeAPIError(w, "q must be 1 to 200 characters of text, with no control characters", http.StatusBadRequest)
 		return
 	}
 	view, err := placesearch.ParseView(q.Get("bbox"))

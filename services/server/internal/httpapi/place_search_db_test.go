@@ -80,6 +80,15 @@ func TestPlaceSearch(t *testing.T) {
 		t.Errorf("by its Russian name: %+v %v", ru, err)
 	}
 
+	// Exact by its English name for a Russian search, ahead of a larger city the name only starts.
+	bigger := insert(`INSERT INTO admin_cities (overture_id, kind, country_id, region_id, name, geom)
+		VALUES ($1, 'city', $2, $3, $4, `+box(-35, -45, -34.1, -44.1)+`)`, "test-search-b-"+prefix, country, region, prefix+"burgton")
+	t.Cleanup(func() { d.pool.Exec(context.Background(), `DELETE FROM admin_cities WHERE id = $1`, bigger) })
+	ru, err = placesearch.DB{Pool: d.pool}.Search(ctx, prefix+"burg", "ru", 10)
+	if err != nil || len(ru) != 2 || ru[0].Name != "Кюзбург"+prefix {
+		t.Errorf("exact by its English name in Russian: %+v %v", ru, err)
+	}
+
 	var asked url.Values
 	nominatim := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		asked = r.URL.Query()
@@ -95,7 +104,7 @@ func TestPlaceSearch(t *testing.T) {
 		t.Errorf("asked %v", asked)
 	}
 
-	for _, bad := range []string{"q=", "q=%20%20", "q=Berlin&bbox=1,2,3", "q=Berlin&bbox=0,10,1,5"} {
+	for _, bad := range []string{"q=", "q=%20%20", "q=a%00b", "q=Berlin&bbox=1,2,3", "q=Berlin&bbox=0,10,1,5"} {
 		if rec := d.do(me, http.MethodGet, "/v2/places/search?"+bad, nil); rec.Code != http.StatusBadRequest {
 			t.Errorf("%s: status %d, want 400", bad, rec.Code)
 		}

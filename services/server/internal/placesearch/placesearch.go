@@ -150,6 +150,13 @@ func (s *Service) fromNominatim(ctx context.Context, q Query) ([]Place, bool) {
 	if !ok || s.sleep(ctx, wait) != nil {
 		return nil, false
 	}
+	// A search ahead of this one may have been refused while it waited.
+	s.mu.Lock()
+	blocked := s.now().Before(s.blockedUntil)
+	s.mu.Unlock()
+	if blocked {
+		return nil, false
+	}
 	reqCtx, cancel := context.WithTimeout(ctx, requestTimeout)
 	defer cancel()
 	places, err := fetch(reqCtx, s.cfg.Client, s.cfg.BaseURL, s.cfg.UserAgent, q)

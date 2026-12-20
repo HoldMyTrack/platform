@@ -6,6 +6,7 @@ import (
 	"math"
 	"strconv"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -18,10 +19,14 @@ const MaxTextLen = 200
 const viewSteps = 100
 
 // Normalize trims text and collapses its runs of whitespace, reporting false for text that is
-// empty or longer than MaxTextLen.
+// empty, longer than MaxTextLen, not UTF-8, or holding a control character, which no name has
+// and Postgres refuses (NUL) in a text parameter.
 func Normalize(text string) (string, bool) {
+	if !utf8.ValidString(text) {
+		return "", false
+	}
 	t := strings.Join(strings.Fields(text), " ")
-	if t == "" || utf8.RuneCountInString(t) > MaxTextLen {
+	if t == "" || utf8.RuneCountInString(t) > MaxTextLen || strings.ContainsFunc(t, unicode.IsControl) {
 		return "", false
 	}
 	return t, true

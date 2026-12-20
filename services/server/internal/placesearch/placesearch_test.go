@@ -22,6 +22,9 @@ func TestNormalize(t *testing.T) {
 		{"   ", "", false},
 		{strings.Repeat("я", MaxTextLen), strings.Repeat("я", MaxTextLen), true},
 		{strings.Repeat("я", MaxTextLen+1), "", false},
+		{"a\x00b", "", false},
+		{"Main\x07Street", "", false},
+		{"\xffBerlin", "", false},
 	} {
 		if got, ok := Normalize(tc.in); got != tc.want || ok != tc.ok {
 			t.Errorf("Normalize(%q) = %q, %v; want %q, %v", tc.in, got, ok, tc.want, tc.ok)
@@ -234,5 +237,20 @@ func TestFetchErrorLeavesOutTheSearch(t *testing.T) {
 		Query{Text: "12 Elm Street", Lang: "en", View: &BBox{1, 2, 3, 4}})
 	if err == nil || strings.Contains(err.Error(), "Elm") || strings.Contains(err.Error(), "viewbox") || strings.Contains(err.Error(), "nominatim.example") {
 		t.Fatalf("error %v", err)
+	}
+}
+
+// A search queued behind one Nominatim refuses doesn't follow it there.
+func TestSearchBlockedWhileWaiting(t *testing.T) {
+	var calls atomic.Int32
+	s, out, _ := newTestService(t, func(w http.ResponseWriter, r *http.Request) { calls.Add(1) })
+	s.sleep = func(context.Context, time.Duration) error {
+		s.mu.Lock()
+		s.blockedUntil = s.now().Add(blockedFor) // the search ahead was refused meanwhile
+		s.mu.Unlock()
+		return nil
+	}
+	if res, _ := s.Search(context.Background(), Query{Text: "Lima", Lang: "en"}); res.Source != FromOutlines || calls.Load() != 0 || out.calls.Load() != 1 {
+		t.Fatalf("%+v, nominatim %d, outlines %d", res, calls.Load(), out.calls.Load())
 	}
 }

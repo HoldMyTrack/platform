@@ -6,7 +6,7 @@ places_search:
       - name: q
         in: query
         required: true
-        description: What to find, 1 to 200 characters after trimming.
+        description: What to find, 1 to 200 characters after trimming, with no control characters.
         schema: { type: string }
       - name: bbox
         in: query
