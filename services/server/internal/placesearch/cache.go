@@ -6,15 +6,18 @@ import (
 	"time"
 )
 
-// cache keeps Nominatim's answers in memory for ttl, the oldest dropped beyond size. Each get
-// and put first drops what has expired, so no search outlives ttl however quiet the service
-// (the privacy policy's "up to a day"). Nothing is written to disk, so a deploy empties it.
+// cache keeps Nominatim's answers in memory for ttl, the oldest dropped beyond size. A timer
+// set for the oldest entry's expiry drops it with no search coming, and each get and put drops
+// what has expired too, so no search outlives ttl however quiet the service (the privacy
+// policy's "up to a day"). Nothing is written to disk, so a deploy empties it.
 type cache struct {
 	mu    sync.Mutex
 	size  int
 	ttl   time.Duration
+	clock func() time.Time
 	order *list.List // front is the newest, so the back expires first
 	items map[string]*list.Element
+	timer *time.Timer // pending while the cache holds anything
 }
 
 // sweep drops the entries expired at now, from the back.
@@ -23,6 +26,7 @@ func (c *cache) sweep(now time.Time) {
 		c.order.Remove(last)
 		delete(c.items, last.Value.(*cacheEntry).key)
 	}
+	c.schedule()
 }
 
 type cacheEntry struct {
@@ -31,8 +35,28 @@ type cacheEntry struct {
 	until  time.Time
 }
 
-func newCache(size int, ttl time.Duration) *cache {
-	return &cache{size: size, ttl: ttl, order: list.New(), items: map[string]*list.Element{}}
+// newCache's clock is what its timer measures expiry by, the same as get and put are given.
+func newCache(size int, ttl time.Duration, clock func() time.Time) *cache {
+	return &cache{size: size, ttl: ttl, clock: clock, order: list.New(), items: map[string]*list.Element{}}
+}
+
+// schedule sets the timer for the oldest entry's expiry, unless one is set or nothing is held.
+// Called with mu held.
+func (c *cache) schedule() {
+	last := c.order.Back()
+	if c.timer != nil || last == nil {
+		return
+	}
+	c.timer = time.AfterFunc(last.Value.(*cacheEntry).until.Sub(c.clock()), c.expire)
+}
+
+// expire is the timer: it drops what has expired and sets the timer for what remains.
+func (c *cache) expire() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.timer = nil
+	c.sweep(c.clock())
+	c.schedule()
 }
 
 func (c *cache) get(key string, now time.Time) ([]Place, bool) {
@@ -61,4 +85,5 @@ func (c *cache) put(key string, places []Place, now time.Time) {
 		c.order.Remove(last)
 		delete(c.items, last.Value.(*cacheEntry).key)
 	}
+	c.schedule()
 }

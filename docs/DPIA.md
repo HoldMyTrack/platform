@@ -78,6 +78,7 @@ HoldMyTrack keeps the outdoor tracks a user chooses to bring in and draws them a
 - **The operator:** in the admin panel, each account's email, name, which clients it uses (web, Android, iOS) and tracks (dates, names, types, distances, places), not their routes.
 - **Processors:** DigitalOcean (servers), Cloudflare (R2 storage, the basemap's CDN, the sign-up bot check), Grafana Labs (monitoring) and Zoho (email, US).
 - **The OpenStreetMap Foundation (UK)**, as a controller of its own: the text of each map search and the map's view rounded to about 1 km, sent by the server to its Nominatim service without the user's IP address or account (`IMPLEMENTATION.md` §4.37). The UK is covered by an EU adequacy decision.
+- **Other accounts:** nothing of another's searches directly. The cache of Nominatim's answers is shared, so a search answered at once shows that someone made the same search in the last day; that needs the exact text, and the same view rounded to about 1 km or none. Accepted: a cache per account would ask Nominatim again for every account, against its usage policy.
 
 Cloudflare's CDN (basemap tiles, so which areas are viewed), Cloudflare Turnstile (the sign-up page, where the apps sign up too, which also reads browser signals; the server sends it the visitor's IP address with the check), MapTiler (Satellite only) and Google/Facebook/Apple sign-in receive the user's IP address from their browser or app directly.
 

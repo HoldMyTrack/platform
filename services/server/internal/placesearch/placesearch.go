@@ -107,7 +107,9 @@ func New(cfg Config) *Service {
 	if cfg.Log == nil {
 		cfg.Log = slog.New(slog.DiscardHandler)
 	}
-	return &Service{cfg: cfg, now: time.Now, sleep: sleepCtx, cache: newCache(cacheSize, cacheTTL)}
+	s := &Service{cfg: cfg, now: time.Now, sleep: sleepCtx}
+	s.cache = newCache(cacheSize, cacheTTL, func() time.Time { return s.now() })
+	return s
 }
 
 // Search answers q from the cache, Nominatim or the outlines, in that order. Only the outlines

@@ -115,14 +115,26 @@ func TestParseNominatim(t *testing.T) {
 	if places[1].BBox != [4]float64{2, 1, 2, 1} || places[1].Name != "7 Some Road" {
 		t.Errorf("no bounding box %+v", places[1])
 	}
+	// Fiji: Nominatim's box runs from -180 to 180; the outline's shifted box doesn't.
+	fiji, err := parseNominatim([]byte(`[{"lat":"-17.7","lon":"178.0","boundingbox":["-21.9","-12.3","-180.0","180.0"],"display_name":"Fiji","name":"Fiji",
+		"geojson":{"type":"MultiPolygon","coordinates":[[[[177.0,-18.0],[179.9,-18.0],[179.9,-16.0],[177.0,-18.0]]],[[[-180.0,-17.0],[-178.5,-17.0],[-178.5,-16.0],[-180.0,-17.0]]]]}}]`))
+	if err != nil || len(fiji) != 1 || fiji[0].BBox != [4]float64{177, -21.9, -178.5, -12.3} {
+		t.Errorf("across the antimeridian: %+v %v", fiji, err)
+	}
+	// Antarctica's outline goes all the way round, so its box stays the world's.
+	ant, _ := parseNominatim([]byte(`[{"lat":"-80","lon":"0","boundingbox":["-90","-60","-180","180"],"display_name":"Antarctica","name":"Antarctica",
+		"geojson":{"type":"Polygon","coordinates":[[[-180,-60],[-90,-65],[-0.5,-63],[0,-62],[90,-66],[179.9,-60],[-180,-60]]]}}]`))
+	if len(ant) != 1 || ant[0].BBox != [4]float64{-180, -90, 180, -60} {
+		t.Errorf("around the world: %+v", ant)
+	}
 	if _, err := parseNominatim([]byte(`{"error":"x"}`)); err == nil {
 		t.Error("an object parsed")
 	}
 }
 
 func TestCache(t *testing.T) {
-	c := newCache(2, time.Hour)
 	now := time.Unix(0, 0)
+	c := newCache(2, time.Hour, func() time.Time { return now })
 	c.put("a", []Place{{Name: "A"}}, now)
 	c.put("b", []Place{{Name: "B"}}, now)
 	if _, ok := c.get("a", now); !ok {
@@ -139,8 +151,8 @@ func TestCache(t *testing.T) {
 
 // Nothing outlives the ttl, even when nobody searches for it again.
 func TestCacheSweeps(t *testing.T) {
-	c := newCache(100, time.Hour)
 	now := time.Unix(0, 0)
+	c := newCache(100, time.Hour, func() time.Time { return now })
 	c.put("home address", nil, now)
 	c.put("later", nil, now.Add(50*time.Minute))
 	c.put("again", nil, now.Add(55*time.Minute))
@@ -153,6 +165,25 @@ func TestCacheSweeps(t *testing.T) {
 	}
 	if _, ok := c.get("again", now.Add(110*time.Minute)); !ok || len(c.items) != 1 {
 		t.Fatalf("refreshed entry lost, or the expired one kept: %d", len(c.items))
+	}
+}
+
+// With no search coming at all, the timer drops each entry when it expires.
+func TestCacheExpiresUnasked(t *testing.T) {
+	c := newCache(100, 20*time.Millisecond, time.Now)
+	c.put("home address", nil, time.Now())
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		c.mu.Lock()
+		n, pending := len(c.items), c.timer != nil
+		c.mu.Unlock()
+		if n == 0 && !pending {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("%d entries, timer pending %v, long after the ttl", n, pending)
+		}
+		time.Sleep(5 * time.Millisecond)
 	}
 }
 
@@ -187,7 +218,8 @@ func TestSearch(t *testing.T) {
 		calls.Add(1)
 		q := r.URL.Query()
 		if r.Header.Get("User-Agent") != "HoldMyTrack (+https://app.example)" || q.Get("q") != "Berlin" || q.Get("accept-language") != "ru" ||
-			q.Get("viewbox") != "13.4,52.51,13.43,52.53" || q.Get("format") != "jsonv2" || q.Get("bounded") != "" {
+			q.Get("viewbox") != "13.4,52.51,13.43,52.53" || q.Get("format") != "jsonv2" || q.Get("bounded") != "" ||
+			q.Get("polygon_geojson") != "1" || q.Get("polygon_threshold") != "0.1" {
 			t.Errorf("request %s %v", r.URL, r.Header)
 		}
 		if r.Header.Get("X-Forwarded-For") != "" || r.Header.Get("Cookie") != "" {

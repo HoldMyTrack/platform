@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -25,6 +26,10 @@ func fetch(ctx context.Context, client *http.Client, baseURL, userAgent string, 
 		"format":          {"jsonv2"},
 		"limit":           {strconv.Itoa(MaxResults)},
 		"accept-language": {q.Lang},
+		// The outline, simplified to 0.1°, only to box a place across the antimeridian
+		// (shiftedBox): Nominatim's own box for one runs from -180 to 180.
+		"polygon_geojson":   {"1"},
+		"polygon_threshold": {"0.1"},
 	}
 	if q.View != nil {
 		v.Set("viewbox", q.View.String())
@@ -44,7 +49,7 @@ func fetch(ctx context.Context, client *http.Client, baseURL, userAgent string, 
 		return nil, fmt.Errorf("nominatim: %w", err)
 	}
 	defer res.Body.Close()
-	body, err := io.ReadAll(io.LimitReader(res.Body, 1<<20))
+	body, err := io.ReadAll(io.LimitReader(res.Body, 4<<20))
 	if err != nil {
 		return nil, fmt.Errorf("nominatim: %w", err)
 	}
@@ -59,11 +64,12 @@ func fetch(ctx context.Context, client *http.Client, baseURL, userAgent string, 
 }
 
 type nominatimPlace struct {
-	Lat         string   `json:"lat"`
-	Lon         string   `json:"lon"`
-	BoundingBox []string `json:"boundingbox"`
-	DisplayName string   `json:"display_name"`
-	Name        string   `json:"name"`
+	Lat         string          `json:"lat"`
+	Lon         string          `json:"lon"`
+	BoundingBox []string        `json:"boundingbox"`
+	DisplayName string          `json:"display_name"`
+	Name        string          `json:"name"`
+	GeoJSON     json.RawMessage `json:"geojson"`
 }
 
 // parseNominatim reads a jsonv2 answer, leaving out any place whose position doesn't parse.
@@ -95,6 +101,11 @@ func parseNominatim(body []byte) ([]Place, error) {
 			if ok {
 				bbox = [4]float64{b[2], b[0], b[3], b[1]}
 			}
+			if bbox[2]-bbox[0] >= 359 {
+				if shifted, ok := shiftedBox(p.GeoJSON); ok {
+					bbox[0], bbox[2] = shifted[0], shifted[1]
+				}
+			}
 		}
 		name, detail := splitDisplayName(p.Name, p.DisplayName)
 		places = append(places, Place{Name: name, Detail: detail, Lat: lat, Lon: lon, BBox: bbox})
@@ -118,4 +129,42 @@ func splitDisplayName(name, display string) (string, string) {
 		n = 2
 	}
 	return strings.Join(parts[:n], " "), strings.Join(parts[n:], ", ")
+}
+
+// shiftedBox is the west and east of a place across the antimeridian, from its GeoJSON outline:
+// the box of the outline shifted to longitudes 0 to 360, brought back to -180 to 180 so west is
+// greater than east. It reports false when that box is no narrower, as for an outline around
+// the whole world, or when there is no outline.
+func shiftedBox(geojson json.RawMessage) ([2]float64, bool) {
+	var g struct {
+		Coordinates any `json:"coordinates"`
+	}
+	if len(geojson) == 0 || json.Unmarshal(geojson, &g) != nil {
+		return [2]float64{}, false
+	}
+	west, east := math.Inf(1), math.Inf(-1)
+	var walk func(any)
+	walk = func(v any) {
+		a, ok := v.([]any)
+		if !ok {
+			return
+		}
+		if len(a) >= 2 {
+			if lon, ok := a[0].(float64); ok {
+				if lon < 0 {
+					lon += 360
+				}
+				west, east = math.Min(west, lon), math.Max(east, lon)
+				return
+			}
+		}
+		for _, c := range a {
+			walk(c)
+		}
+	}
+	walk(g.Coordinates)
+	if math.IsInf(west, 0) || east-west >= 359 {
+		return [2]float64{}, false
+	}
+	return [2]float64{wrapLon(west), wrapLon(east)}, true
 }
