@@ -671,6 +671,33 @@ stateDiagram-v2
 
 `static/notifications.js` keeps the time of the newest notification it has seen in `sessionStorage`, which lasts from page to page but not past the tab or a sign-out: what finishes during a page load still pops up, and what finished while the site was closed doesn't. The apps keep it in memory, for the life of the signed-in session. What every client decides alike (which pop-up gives way, what a tap does, the badge, when to ask again) is in `testdata/client-rules/notification-*.json`.
 
+### 4.37 Place search (FR-4.15)
+
+`GET /v2/places/search` (`internal/placesearch`) answers from its cache, then Nominatim, then the outlines:
+
+```mermaid
+flowchart LR
+    Q[search] --> C{cached?}
+    C -- yes --> R[answer]
+    C -- no --> B{refused in the last hour?}
+    B -- yes --> O[outlines]
+    B -- no --> T{turn within 3 s?}
+    T -- no --> O
+    T -- yes --> N[Nominatim]
+    N -- answer --> K[cache 24 h] --> R
+    N -- 403, 429, 509 --> X[stop asking for an hour] --> O
+    N -- other failure --> O
+    O --> R
+```
+
+- Nominatim's usage policy allows one request a second from the whole service, so the pace is kept in the API process. **A second API process would double it**: the pace would have to move to the database first.
+- The policy also forbids search as you type. A client searches only when the person submits.
+- The demo searches the outlines alone. Its limit counts per address, so a script holding many addresses could otherwise keep the queue more than 3 s ahead and leave every account to the outlines.
+- The `User-Agent` names the service and `APP_BASE_URL`, as the policy requires. `NOMINATIM_URL` points at another Nominatim, or `off` leaves the outlines answering; `serve` refuses to start on one that isn't an http or https URL, which would fail every search with an error quoting its text into the logs.
+- The cache is in memory, 5,000 answers at most, so search text never reaches the disk or the backups; a deploy empties it. A timer set for the oldest answer's expiry drops it with no search coming, so no search outlives its day on a quiet server (`DPIA.md`, the privacy policy). An answer from the outlines isn't cached.
+- A view across the antimeridian goes as no view: Nominatim takes a viewbox's corners in either order, so it would favour everything outside it.
+- The outlines match the start of `name`, and of `names` in a language other than English, cities only of `kind` `city`. The language key is written into the SQL, and the statement is planned per search, so the match uses the cities' index for that language (`0076_place_search_names.sql`); each app language needs its own, or a search reads every city. Places rank by bounding-box area: `ST_Area` over thousands of detailed outlines takes seconds. An outline across the antimeridian has a box from -180 to 180, so its box is taken from the outline shifted to 0–360 instead, and comes back with west greater than east. Nominatim's box for such a place is the same, so each search asks for outlines simplified to 0.1° and boxes it the same way.
+
 ## 5. Engineering Risks & Mitigations
 
 ### 5.1 Ingest path risk, per path

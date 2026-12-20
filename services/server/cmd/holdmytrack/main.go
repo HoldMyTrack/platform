@@ -141,6 +141,7 @@ func main() {
 		srv.SetTilesPerMinute(cfg.TilesPerMinute)
 		srv.SetSignupsPerHour(cfg.SignupsPerHour)
 		srv.SetTurnstile(cfg.TurnstileSiteKey, cfg.TurnstileSecretKey)
+		srv.SetPlaceSearch(cfg.NominatimURL, "HoldMyTrack (+"+cfg.AppBaseURL+")")
 		httpapi.SetRateLimitsOff(cfg.RateLimitsOff)
 		if cfg.RateLimitsOff {
 			log.Warn("serve: RATE_LIMITS=off, no request limits apply")

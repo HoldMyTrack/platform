@@ -116,6 +116,8 @@ services:
       # both it probes a tile only.
       MAPTILER_SERVICE_TOKEN: ${MAPTILER_SERVICE_TOKEN:-}
       SATELLITE_MONTHLY_REQUESTS: ${SATELLITE_MONTHLY_REQUESTS:-}
+      # Where the map's place search goes (docs/DEPLOY.md §4); off leaves the outlines answering.
+      NOMINATIM_URL: ${NOMINATIM_URL:-https://nominatim.openstreetmap.org}
       # Files one account may upload an hour (docs/DEPLOY.md §4); raised only for a load test.
       UPLOADS_PER_HOUR: ${UPLOADS_PER_HOUR:-100}
       # Tile requests one account may make a minute (docs/DEPLOY.md §4); raised only for a load test.

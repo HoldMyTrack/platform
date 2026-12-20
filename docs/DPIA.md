@@ -1,6 +1,6 @@
 # HoldMyTrack: Data Protection Impact Assessment
 
-Last updated: 2026-11-29.
+Last updated: 2026-12-20.
 
 ## Summary
 
@@ -63,6 +63,7 @@ HoldMyTrack keeps the outdoor tracks a user chooses to bring in and draws them a
 | The day an account last used the service, the website and each app, and the app's version | System | Database | Until the account is deleted |
 | Server logs with account ids, no routes or emails | System | Server, then Grafana Cloud (US) | Rotated on the server; 14 days at Grafana |
 | Daily service statistics: counts, sums, percentiles and maximums across all accounts, none naming an account; country groups under 5 accounts folded into one, itself of at least 5 or left out | System | Database; the newest day's largest per-account track count and original bytes, without the account, also at Grafana Cloud (US) | Indefinitely; 14 days at Grafana |
+| The text of each map search and the map's view, rounded to about 1 km, with the answer | User | API process memory, not the account | Up to a day, emptied by each deploy |
 | A web visitor's hash of address and browser under a random daily salt, for the unique-visitor count | System | Database | Deleted with the salt once that day's statistics are taken, within 2 days |
 | Nightly backups: database dump, originals, photos, avatars | System | Cloudflare R2 | Up to 8 weeks after deletion; newest 3 dumps also on the server |
 | Data download archive | User's request | Cloudflare R2 | 7 days |
@@ -76,6 +77,8 @@ HoldMyTrack keeps the outdoor tracks a user chooses to bring in and draws them a
 - **A Trip recipient:** the sender's display name, else email address, and the copy they accepted, with the sender's Private locations applied, theirs from then on.
 - **The operator:** in the admin panel, each account's email, name, which clients it uses (web, Android, iOS) and tracks (dates, names, types, distances, places), not their routes.
 - **Processors:** DigitalOcean (servers), Cloudflare (R2 storage, the basemap's CDN, the sign-up bot check), Grafana Labs (monitoring) and Zoho (email, US).
+- **The OpenStreetMap Foundation (UK)**, as a controller of its own: the text of each map search and the map's view rounded to about 1 km, sent by the server to its Nominatim service without the user's IP address or account (`IMPLEMENTATION.md` §4.37). The UK is covered by an EU adequacy decision.
+- **Other accounts:** nothing of another's searches directly. The cache of Nominatim's answers is shared, so a search answered at once shows that someone made the same search in the last day; that needs the exact text, and the same view rounded to about 1 km or none. Accepted: a cache per account would ask Nominatim again for every account, against its usage policy.
 
 Cloudflare's CDN (basemap tiles, so which areas are viewed), Cloudflare Turnstile (the sign-up page, where the apps sign up too, which also reads browser signals; the server sends it the visitor's IP address with the check), MapTiler (Satellite only) and Google/Facebook/Apple sign-in receive the user's IP address from their browser or app directly.
 

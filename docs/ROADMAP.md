@@ -20,7 +20,7 @@ Can land alongside any other work (`IMPLEMENTATION.md` §5.7).
 
 Search for places and addresses on the web map and both apps' maps (#1070). Draw a track and Plans build on it.
 
-- [ ] Server: searches go through the OpenStreetMap Foundation's Nominatim, rate-limited and cached, with `DPIA.md` and the privacy policy naming the Foundation (#1071).
+- [x] Server: searches go through the OpenStreetMap Foundation's Nominatim, rate-limited and cached, with `DPIA.md` and the privacy policy naming the Foundation (#1071).
 - [ ] Web: search on the map (#1072).
 - [ ] Android: search on the map (#1073).
 - [ ] iOS: search on the map (#1074).

@@ -2264,6 +2264,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/places/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Places and addresses matching a search, for the map's search
+         * @description The server asks the OpenStreetMap Foundation's Nominatim, sending q and the rounded bbox but nothing about the person. While Nominatim can't answer, and always for the demo, the countries, regions and cities the server holds answer instead, and source says so. Clients search when the person submits, never as they type, which Nominatim's usage policy forbids.
+         */
+        get: {
+            parameters: {
+                query: {
+                    /** @description What to find, 1 to 200 characters after trimming, with no control characters. */
+                    q: string;
+                    /** @description The map's view, west,south,east,north in degrees, longitudes wrapped or not; places in or near it come first. Rounded outward to 0.01° before it leaves the server; a view across the antimeridian, around the whole world, or with no height or width is ignored. */
+                    bbox?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Up to 10 places, best first, named in the request's language */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            places: components["schemas"]["Place"][];
+                            /**
+                             * @description outlines when only countries, regions and cities were searched.
+                             * @enum {string}
+                             */
+                            source: "nominatim" | "outlines";
+                        };
+                    };
+                };
+                400: components["responses"]["Error"];
+                401: components["responses"]["Unauthenticated"];
+                403: components["responses"]["NotVerified"];
+                429: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/photos": {
         parameters: {
             query?: never;
@@ -4356,6 +4411,21 @@ export interface components {
             };
             /** @description In paint order within each placement. */
             groups: components["schemas"]["LayerGroup"][];
+        };
+        /** @description A place or address a search found. */
+        Place: {
+            name: string;
+            /** @description Where it is: the rest of its address, or the region and country holding it; empty for a country. */
+            detail: string;
+            lat: number;
+            lon: number;
+            /** @description west, south, east, north, to fit the map to; a point's is the point. West is greater than east for a place across the antimeridian. */
+            bbox: [
+                number,
+                number,
+                number,
+                number
+            ];
         };
         Photo: {
             /** Format: uuid */
