@@ -1,6 +1,6 @@
 # Roadmap
 
-Last updated: 2026-11-29.
+Last updated: 2026-12-19.
 
 ## How to read this document
 
@@ -15,6 +15,13 @@ The current milestone, from the public launch on, with no exit gate (`VISION.md`
 Can land alongside any other work (`IMPLEMENTATION.md` §5.7).
 
 - [ ] Serve the basemap as `/{z}/{x}/{y}` tiles Cloudflare can cache, with `pmtiles serve` on the droplet first: every range read reaches R2, since the free plan caches files only up to 512 MB (`IMPLEMENTATION.md` §5.4). Worth it once traffic grows: about 97,000 basemap requests in the 30 days to 2026-10-14 were under 1% of R2's free reads. The web style (`apps/web/src/map/style.ts`) and the server-built Android style (`mapstyle.go`) move from `pmtiles://` to the tile URL.
+
+### Plans
+
+A route drawn before the journey, to download to a navigator and follow; the recording comes in as any track does. Needs the path server, search and web drawing tool from Draw a track.
+
+- [ ] Plans on the server: a plan is a drawing, its waypoints and each leg's mode, with a name and type, and no date, times or elevation. It isn't a track: it counts in no Fog, places or stats, isn't listed in the Library, and Private locations don't clip it. `DPIA.md` covers what a plan stores. An ADR records why a plan is its own kind of record.
+- [ ] Web: Plan, beside Draw, opens the drawing tool with name and type in place of date and times. Plans are listed in a panel of their own, each opened to edit, downloaded as GPX or deleted by hand, and drawn on the map behind a Plans switch, apart from tracks. Web only, as Draw is.
 
 ### After launch
 
