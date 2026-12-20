@@ -39,7 +39,7 @@ exifinterface = "1.4.2"
 recyclerview = "1.4.0"
 # The map is a Fragment in MainActivity (apps/android/docs/IMPLEMENTATION.md §1.3),
 # declared rather than borrowed from AppCompat and Material, whose own is older.
-fragment = "1.9.1"
+fragment = "1.9.2"
 # Unit tests for the panel's pure logic (src/test).
 junit = "4.13.2"
 # `kotlin` is the app's Kotlin compiler, not only the serialization plugin's version: the plugin

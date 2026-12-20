@@ -85,7 +85,7 @@ services:
   db:
     # A new tag changes the OS or glibc under the data: docs/DEPLOY.md §9, which a dev volume
     # needs too.
-    image: postgis/postgis:16-3.7@sha256:562252d39a72cb723c8f0394e14f8700bdb7a37d5775d1d4da19d86b8b984885
+    image: postgis/postgis:16-3.7@sha256:47f2377625000f2f57b7bd270edba0c0fbb5ddd3b32dc61f7f181f1d90eda6e4
     # postgis/postgis publishes amd64 only; an Apple Silicon Mac runs it emulated.
     platform: linux/amd64
     environment:
