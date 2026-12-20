@@ -112,6 +112,13 @@ func TestPlaceSearch(t *testing.T) {
 	if asked.Get("viewbox") != "13.4,52.51,13.43,52.53" || asked.Get("accept-language") != "en" {
 		t.Errorf("asked %v", asked)
 	}
+	// The demo searches the outlines alone, so it can't fill the queue every account shares.
+	asked = nil
+	var demoRes placeSearchResponse
+	d.decode(d.do(d.newAccount(true), http.MethodGet, "/v2/places/search?q="+prefix+"burg", nil), http.StatusOK, &demoRes)
+	if demoRes.Source != placesearch.FromOutlines || len(demoRes.Places) != 2 || asked != nil {
+		t.Errorf("demo: %+v, nominatim asked %v", demoRes, asked)
+	}
 
 	for _, bad := range []string{"q=", "q=%20%20", "q=a%00b", "q=Berlin&bbox=1,2,3", "q=Berlin&bbox=0,10,1,5"} {
 		if rec := d.do(me, http.MethodGet, "/v2/places/search?"+bad, nil); rec.Code != http.StatusBadRequest {

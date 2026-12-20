@@ -1,7 +1,7 @@
 places_search:
   get:
     summary: Places and addresses matching a search, for the map's search
-    description: The server asks the OpenStreetMap Foundation's Nominatim, sending q and the rounded bbox but nothing about the person. While Nominatim can't answer, the countries, regions and cities the server holds answer instead, and source says so. Clients search when the person submits, never as they type, which Nominatim's usage policy forbids.
+    description: The server asks the OpenStreetMap Foundation's Nominatim, sending q and the rounded bbox but nothing about the person. While Nominatim can't answer, and always for the demo, the countries, regions and cities the server holds answer instead, and source says so. Clients search when the person submits, never as they type, which Nominatim's usage policy forbids.
     parameters:
       - name: q
         in: query

@@ -174,9 +174,6 @@ func Load() (Config, error) {
 	c.SatelliteTiles = env("SATELLITE_TILES", "")
 	c.SatelliteAttribution = env("SATELLITE_ATTRIBUTION", "")
 	c.MapTilerServiceToken = env("MAPTILER_SERVICE_TOKEN", "")
-	if c.NominatimURL = strings.TrimSuffix(env("NOMINATIM_URL", "https://nominatim.openstreetmap.org"), "/"); c.NominatimURL == "off" {
-		c.NominatimURL = ""
-	}
 	if v := env("SATELLITE_MONTHLY_REQUESTS", ""); v != "" {
 		n, err := strconv.ParseInt(v, 10, 64)
 		if err != nil || n <= 0 {
@@ -186,6 +183,9 @@ func Load() (Config, error) {
 	}
 	// MapTiler Satellite's tile size and deepest level, the web client's defaults too.
 	var err error
+	if c.NominatimURL, err = nominatimURL(env("NOMINATIM_URL", "https://nominatim.openstreetmap.org")); err != nil {
+		return c, err
+	}
 	if c.SatelliteTileSize, err = positiveInt("SATELLITE_TILE_SIZE", 512); err != nil {
 		return c, err
 	}
@@ -387,4 +387,19 @@ func databaseURL(user, pass, host, port, name string) string {
 		RawQuery: "sslmode=disable",
 	}
 	return u.String()
+}
+
+// nominatimURL checks NOMINATIM_URL: "off", in any case, is none, and anything else must be an
+// http or https URL without a query. A value that only fails when a search is sent would fail
+// every search, each error quoting the search's text into the logs.
+func nominatimURL(v string) (string, error) {
+	if strings.EqualFold(strings.TrimSpace(v), "off") {
+		return "", nil
+	}
+	v = strings.TrimSuffix(v, "/")
+	u, err := url.Parse(v)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.RawQuery != "" || u.Fragment != "" {
+		return "", fmt.Errorf("config: NOMINATIM_URL must be an http or https URL without a query, or off, got %q", v)
+	}
+	return v, nil
 }

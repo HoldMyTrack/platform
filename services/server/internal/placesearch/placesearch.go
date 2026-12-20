@@ -43,6 +43,9 @@ type Query struct {
 	Text string
 	Lang string
 	View *BBox
+	// OutlinesOnly keeps the search off Nominatim: the demo's, whose per-address limit would
+	// let a script holding many addresses fill the queue every account shares.
+	OutlinesOnly bool
 }
 
 // Result is the places found, best first, and which source found them.
@@ -112,9 +115,12 @@ func New(cfg Config) *Service {
 	return s
 }
 
-// Search answers q from the cache, Nominatim or the outlines, in that order. Only the outlines
-// failing is an error.
+// Search answers q from the cache, Nominatim or the outlines, in that order, or from the
+// outlines alone for OutlinesOnly. Only the outlines failing is an error.
 func (s *Service) Search(ctx context.Context, q Query) (Result, error) {
+	if q.OutlinesOnly {
+		return s.fromOutlines(ctx, q)
+	}
 	key := cacheKey(q)
 	if places, ok := s.cache.get(key, s.now()); ok {
 		return Result{Places: places, Source: FromNominatim, Cached: true}, nil
@@ -126,6 +132,10 @@ func (s *Service) Search(ctx context.Context, q Query) (Result, error) {
 	if err := ctx.Err(); err != nil {
 		return Result{}, err
 	}
+	return s.fromOutlines(ctx, q)
+}
+
+func (s *Service) fromOutlines(ctx context.Context, q Query) (Result, error) {
 	places, err := s.cfg.Outlines.Search(ctx, q.Text, q.Lang, MaxResults)
 	if err != nil {
 		return Result{}, err

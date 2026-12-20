@@ -299,6 +299,24 @@ func TestFetchErrorLeavesOutTheSearch(t *testing.T) {
 		Query{Text: "12 Elm Street", Lang: "en", View: &BBox{1, 2, 3, 4}})
 	if err == nil || strings.Contains(err.Error(), "Elm") || strings.Contains(err.Error(), "viewbox") || strings.Contains(err.Error(), "nominatim.example") {
 		t.Fatalf("error %v", err)
+	} // The same for a base URL that fails before anything is sent.
+	_, err = fetch(context.Background(), http.DefaultClient, "https://nominatim.example/%zz", "ua", Query{Text: "12 Elm Street", Lang: "en"})
+	if err == nil || strings.Contains(err.Error(), "Elm") || strings.Contains(err.Error(), "nominatim.example") {
+		t.Fatalf("request error %v", err)
+	}
+}
+
+// The demo's searches never reach Nominatim or its cache.
+func TestSearchOutlinesOnly(t *testing.T) {
+	var calls atomic.Int32
+	s, out, _ := newTestService(t, func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		_, _ = w.Write([]byte(`[]`))
+	})
+	_, _ = s.Search(context.Background(), Query{Text: "Lima", Lang: "en"}) // cached now
+	res, err := s.Search(context.Background(), Query{Text: "Lima", Lang: "en", OutlinesOnly: true})
+	if err != nil || res.Source != FromOutlines || res.Cached || calls.Load() != 1 || out.calls.Load() != 1 {
+		t.Fatalf("%+v %v, nominatim %d, outlines %d", res, err, calls.Load(), out.calls.Load())
 	}
 }
 

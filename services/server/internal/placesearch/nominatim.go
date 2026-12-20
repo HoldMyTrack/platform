@@ -36,17 +36,12 @@ func fetch(ctx context.Context, client *http.Client, baseURL, userAgent string, 
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, baseURL+"/search?"+v.Encode(), nil)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("nominatim: %w", withoutURL(err))
 	}
 	req.Header.Set("User-Agent", userAgent)
 	res, err := client.Do(req)
 	if err != nil {
-		// A *url.Error quotes the request's URL, the search text with it, and this error is
-		// logged: keep only what went wrong.
-		if ue, ok := errors.AsType[*url.Error](err); ok {
-			err = ue.Err
-		}
-		return nil, fmt.Errorf("nominatim: %w", err)
+		return nil, fmt.Errorf("nominatim: %w", withoutURL(err))
 	}
 	defer res.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(res.Body, 4<<20))
@@ -61,6 +56,15 @@ func fetch(ctx context.Context, client *http.Client, baseURL, userAgent string, 
 		return nil, fmt.Errorf("nominatim: HTTP %d", res.StatusCode)
 	}
 	return parseNominatim(body)
+}
+
+// withoutURL is err without the URL a *url.Error quotes, the search text with it: the error is
+// logged, and only what went wrong may be.
+func withoutURL(err error) error {
+	if ue, ok := errors.AsType[*url.Error](err); ok {
+		return ue.Err
+	}
+	return err
 }
 
 type nominatimPlace struct {

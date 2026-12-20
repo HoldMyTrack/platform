@@ -45,7 +45,9 @@ func (s *Server) handlePlaceSearch(w http.ResponseWriter, r *http.Request) {
 	if limited(w, r, s.placeSearchLimiter, "error.place_search_rate_limit") {
 		return
 	}
-	res, err := s.placeSearch.Search(r.Context(), placesearch.Query{Text: text, Lang: requestLang(r), View: view})
+	res, err := s.placeSearch.Search(r.Context(), placesearch.Query{
+		Text: text, Lang: requestLang(r), View: view, OutlinesOnly: authInfoFromContext(r.Context()).isDemo,
+	})
 	if err != nil {
 		if clientGone(w, r) {
 			return
