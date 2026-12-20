@@ -24,7 +24,8 @@ type Place struct {
 	Detail string  `json:"detail"`
 	Lat    float64 `json:"lat"`
 	Lon    float64 `json:"lon"`
-	// BBox is west, south, east, north.
+	// BBox is west, south, east, north; west is greater than east for a place across the
+	// antimeridian.
 	BBox [4]float64 `json:"bbox"`
 }
 

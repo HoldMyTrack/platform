@@ -89,6 +89,15 @@ func TestPlaceSearch(t *testing.T) {
 		t.Errorf("exact by its English name in Russian: %+v %v", ru, err)
 	}
 
+	// A country across the antimeridian fits the map to its own longitudes, not the world's.
+	atoll := insert(`INSERT INTO admin_countries (code, name, geom) VALUES ($1, $2,
+		ST_Multi(ST_Collect(ST_MakeEnvelope(170, -45, 180, -44, 4326), ST_MakeEnvelope(-180, -45, -170, -44, 4326))))`,
+		fmt.Sprintf("QA%d", stamp), prefix+"atoll")
+	t.Cleanup(func() { d.pool.Exec(context.Background(), `DELETE FROM admin_countries WHERE id = $1`, atoll) })
+	if res := search(prefix+"atoll", ""); len(res.Places) != 1 || res.Places[0].BBox != [4]float64{170, -45, -170, -44} {
+		t.Errorf("across the antimeridian: %+v", res)
+	}
+
 	var asked url.Values
 	nominatim := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		asked = r.URL.Query()

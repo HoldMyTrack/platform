@@ -2280,7 +2280,7 @@ export interface paths {
                 query: {
                     /** @description What to find, 1 to 200 characters after trimming, with no control characters. */
                     q: string;
-                    /** @description The map's view, west,south,east,north in degrees, longitudes wrapped or not; places in or near it come first. Rounded outward to 0.01° before it leaves the server; a view across the antimeridian or around the whole world is ignored. */
+                    /** @description The map's view, west,south,east,north in degrees, longitudes wrapped or not; places in or near it come first. Rounded outward to 0.01° before it leaves the server; a view across the antimeridian, around the whole world, or with no height or width is ignored. */
                     bbox?: string;
                 };
                 header?: never;
@@ -4419,7 +4419,7 @@ export interface components {
             detail: string;
             lat: number;
             lon: number;
-            /** @description west, south, east, north, to fit the map to; a point's is the point. */
+            /** @description west, south, east, north, to fit the map to; a point's is the point. West is greater than east for a place across the antimeridian. */
             bbox: [
                 number,
                 number,

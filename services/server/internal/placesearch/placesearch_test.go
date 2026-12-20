@@ -52,6 +52,11 @@ func TestParseView(t *testing.T) {
 			t.Errorf("ParseView(%q) = %v, %v; want no view", across, v, err)
 		}
 	}
+	for _, flat := range []string{"10,50,11,50", "10,50,10,51"} {
+		if v, err := ParseView(flat); v != nil || err != nil {
+			t.Errorf("a map with no height or width, %q: %v, %v; want no view", flat, v, err)
+		}
+	}
 	if v, err := ParseView(""); v != nil || err != nil {
 		t.Fatalf("empty: %v, %v", v, err)
 	}
@@ -123,12 +128,37 @@ func TestCache(t *testing.T) {
 	if _, ok := c.get("a", now); !ok {
 		t.Fatal("a missing")
 	}
-	c.put("c", nil, now) // b is the least recently used
-	if _, ok := c.get("b", now); ok {
-		t.Error("b kept past the size")
+	c.put("c", nil, now) // a is the oldest
+	if _, ok := c.get("a", now); ok {
+		t.Error("a kept past the size")
 	}
-	if _, ok := c.get("a", now.Add(time.Hour)); ok {
-		t.Error("a kept past its ttl")
+	if _, ok := c.get("b", now.Add(time.Hour)); ok {
+		t.Error("b kept past its ttl")
+	}
+}
+
+// Nothing outlives the ttl, even when nobody searches for it again.
+func TestCacheSweeps(t *testing.T) {
+	c := newCache(100, time.Hour)
+	now := time.Unix(0, 0)
+	c.put("home address", nil, now)
+	c.put("later", nil, now.Add(50*time.Minute))
+	c.put("again", nil, now.Add(55*time.Minute))
+	c.put("again", nil, now.Add(65*time.Minute)) // refreshed: still the newest
+	if _, ok := c.get("other", now.Add(time.Hour)); ok || len(c.items) != 2 {
+		t.Fatalf("after an hour %d entries, want the two newer", len(c.items))
+	}
+	if _, ok := c.items["home address"]; ok {
+		t.Fatal("an expired search kept")
+	}
+	if _, ok := c.get("again", now.Add(110*time.Minute)); !ok || len(c.items) != 1 {
+		t.Fatalf("refreshed entry lost, or the expired one kept: %d", len(c.items))
+	}
+}
+
+func TestWrapLon(t *testing.T) {
+	if wrapLon(190.9) != 190.9-360 || wrapLon(19.6) != 19.6 || wrapLon(-170) != -170 {
+		t.Fatal(wrapLon(190.9), wrapLon(19.6))
 	}
 }
 

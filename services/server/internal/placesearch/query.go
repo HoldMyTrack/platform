@@ -37,7 +37,7 @@ type BBox [4]float64
 
 // ParseView reads a view as "west,south,east,north" and rounds it outward to a viewSteps step.
 // Longitudes may run past ±180, as a map's bounds do after panning around the world. Empty is
-// no view, and so is a view across the antimeridian (west greater than east, or past ±180 once
+// no view, and so is a view with no height or width, as a map not yet laid out has, a view across the antimeridian (west greater than east, or past ±180 once
 // wrapped) or around the whole world: Nominatim takes a viewbox's corners in either order, so
 // it would favour everywhere outside the view.
 func ParseView(s string) (*BBox, error) {
@@ -57,10 +57,10 @@ func ParseView(s string) (*BBox, error) {
 		b[i] = v
 	}
 	w, south, e, n := b[0], b[1], b[2], b[3]
-	if south < -90 || n > 90 || south >= n || math.Abs(w) > 1e6 || math.Abs(e) > 1e6 {
+	if south < -90 || n > 90 || south > n || math.Abs(w) > 1e6 || math.Abs(e) > 1e6 {
 		return nil, errors.New("view out of range")
 	}
-	if e <= w || e-w >= 360 {
+	if south == n || e <= w || e-w >= 360 {
 		return nil, nil
 	}
 	span := e - w

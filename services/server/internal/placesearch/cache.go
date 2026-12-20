@@ -6,14 +6,23 @@ import (
 	"time"
 )
 
-// cache keeps Nominatim's answers in memory for ttl, the least recently used dropped beyond
-// size. Nothing is written to disk, so a deploy empties it.
+// cache keeps Nominatim's answers in memory for ttl, the oldest dropped beyond size. Each get
+// and put first drops what has expired, so no search outlives ttl however quiet the service
+// (the privacy policy's "up to a day"). Nothing is written to disk, so a deploy empties it.
 type cache struct {
 	mu    sync.Mutex
 	size  int
 	ttl   time.Duration
-	order *list.List // front is the most recently used
+	order *list.List // front is the newest, so the back expires first
 	items map[string]*list.Element
+}
+
+// sweep drops the entries expired at now, from the back.
+func (c *cache) sweep(now time.Time) {
+	for last := c.order.Back(); last != nil && !now.Before(last.Value.(*cacheEntry).until); last = c.order.Back() {
+		c.order.Remove(last)
+		delete(c.items, last.Value.(*cacheEntry).key)
+	}
 }
 
 type cacheEntry struct {
@@ -29,23 +38,18 @@ func newCache(size int, ttl time.Duration) *cache {
 func (c *cache) get(key string, now time.Time) ([]Place, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.sweep(now)
 	el, ok := c.items[key]
 	if !ok {
 		return nil, false
 	}
-	e := el.Value.(*cacheEntry)
-	if !now.Before(e.until) {
-		c.order.Remove(el)
-		delete(c.items, key)
-		return nil, false
-	}
-	c.order.MoveToFront(el)
-	return e.places, true
+	return el.Value.(*cacheEntry).places, true
 }
 
 func (c *cache) put(key string, places []Place, now time.Time) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.sweep(now)
 	if el, ok := c.items[key]; ok {
 		el.Value = &cacheEntry{key: key, places: places, until: now.Add(c.ttl)}
 		c.order.MoveToFront(el)
