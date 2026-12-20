@@ -215,7 +215,7 @@ jobs:
           java-version: 17
       # The runner's preinstalled Android SDK (ANDROID_HOME) has its licenses accepted, so
       # AGP downloads whatever platform compileSdk names that isn't there yet.
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - run: ./gradlew :app:createDebugUnitTestCoverageReport
       # JaCoCo coverage of the JUnit tests in app/src/test, under its own `kotlin` flag so
       # the README's Kotlin badge reads it apart from Go's. Informational, like Go's.
@@ -242,7 +242,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       # --continue: a lint failure still lets the release compile, so one run reports both.
       - run: ./gradlew --continue :app:lintDebug :app:minifyReleaseWithR8 :app:optimizeReleaseResources
       - if: failure()
