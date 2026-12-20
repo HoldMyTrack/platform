@@ -101,6 +101,8 @@ paths:
     $ref: "paths/map.yaml#/map_imagery"
   /map/layers:
     $ref: "paths/map.yaml#/map_layers"
+  /places/search:
+    $ref: "paths/places.yaml#/places_search"
   /photos:
     $ref: "paths/photos.yaml#/photos"
   /photos/place:

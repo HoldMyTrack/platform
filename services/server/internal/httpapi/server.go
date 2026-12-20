@@ -20,6 +20,7 @@ import (
 	"github.com/HoldMyTrack/platform/services/server/internal/mail"
 	"github.com/HoldMyTrack/platform/services/server/internal/mapstyle"
 	"github.com/HoldMyTrack/platform/services/server/internal/metrics"
+	"github.com/HoldMyTrack/platform/services/server/internal/placesearch"
 	"github.com/HoldMyTrack/platform/services/server/internal/storage"
 	"github.com/HoldMyTrack/platform/services/server/internal/web"
 )
@@ -88,9 +89,12 @@ type Server struct {
 	syncTrackLimiter   *fixedWindowLimiter
 	signupLimiter      *fixedWindowLimiter
 	googleNonceLimiter *fixedWindowLimiter
-	budget             *budget.Gate
-	minAndroidBuild    int
-	minIOSBuild        int
+	placeSearchLimiter *fixedWindowLimiter
+	// placeSearch answers the map's search (place_search.go); outlines only until SetPlaceSearch.
+	placeSearch     *placesearch.Service
+	budget          *budget.Gate
+	minAndroidBuild int
+	minIOSBuild     int
 }
 
 // defaultUploadsPerHour is how many files one account may send to `POST /v2/tracks/upload`
@@ -122,7 +126,9 @@ func New(pool *pgxpool.Pool, store *storage.Store, log *slog.Logger, mailer mail
 		syncTrackLimiter:      newFixedWindowLimiter(syncTracksPerHour, time.Hour),
 		signupLimiter:         newFixedWindowLimiter(defaultSignupsPerHour, time.Hour),
 		googleNonceLimiter:    newFixedWindowLimiter(googleNoncesPerHour, time.Hour),
+		placeSearchLimiter:    newFixedWindowLimiter(placeSearchesPerHour, time.Hour),
 	}
+	s.SetPlaceSearch("", "")
 	local := config.IsLocal(appBaseURL)
 	if local {
 		s.corsOrigins = devOrigins
@@ -227,6 +233,7 @@ func New(pool *pgxpool.Pool, store *storage.Store, log *slog.Logger, mailer mail
 	s.mux.HandleFunc(route("GET", "/uploads/{external_id}"), s.requireVerified(s.handleUploadStatus))
 	s.mux.HandleFunc(route("GET", "/coverage/status"), s.requireVerified(s.handleCoverageStatus))
 	s.mux.HandleFunc(route("GET", "/map/layers"), s.requireVerified(s.handleMapLayers))
+	s.mux.HandleFunc(route("GET", "/places/search"), s.requireVerified(s.handlePlaceSearch))
 	s.mux.HandleFunc(route("POST", "/sync/tracks"), s.requireNotDemo(s.budgeted(budget.AddingPaused, s.handleSyncTracks)))
 	s.mux.HandleFunc(route("POST", "/sync/known"), s.requireNotDemo(s.handleSyncKnown))
 	s.tile("/tracks/{z}/{x}/{y}", s.handleTracksTile)

@@ -76,6 +76,13 @@ var (
 		Help: "Object store requests by R2 billing class.",
 	}, []string{"class"})
 
+	// PlaceSearches counts the map's place searches by what answered them: "nominatim", "cache"
+	// or "outlines" (internal/placesearch). A run of "outlines" means Nominatim is refusing us.
+	PlaceSearches = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "holdmytrack_place_searches_total",
+		Help: "Place searches by what answered them.",
+	}, []string{"source"})
+
 	// MailSent counts the emails this process tried to send, by outcome ("sent" or "failed"): a
 	// failure is only logged where it happens, so this is what notices the provider refusing
 	// every message (internal/mail). Both outcomes start at zero (init), since increase() can't
@@ -105,7 +112,7 @@ func init() {
 	Registry.MustRegister(
 		collectors.NewGoCollector(),
 		collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}),
-		HTTPRequests, HTTPDuration, HTTPPanics, JobsFinished, JobDuration, IngestRefused, R2Operations, MailSent, MailUp,
+		HTTPRequests, HTTPDuration, HTTPPanics, JobsFinished, JobDuration, IngestRefused, R2Operations, MailSent, MailUp, PlaceSearches,
 	)
 	MailSent.WithLabelValues("sent")
 	MailSent.WithLabelValues("failed")

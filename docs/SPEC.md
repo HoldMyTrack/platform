@@ -349,6 +349,13 @@ The same paths for every account, behind the session and cached like every map t
 - The first time a user opens Fog of War or the Trips tab outside the tour, a card says what it is for. A tour step on the same feature counts as its card.
 - What has been shown is kept by the browser, not the account.
 
+### FR-4.15 Place search
+
+- A search finds places and addresses by name, up to 10, those near the map's view first, named in the account's language.
+- The server sends each search's text and the view, rounded outward to 0.01°, to the OpenStreetMap Foundation's Nominatim, never the person's IP address or account. Its answers are kept in the server's memory for up to a day.
+- While Nominatim can't answer, only countries, regions and cities are found, by the start of their name, and the answer says so.
+- An account may search 120 times an hour.
+
 ## 7. FR-5 — Tracks Panel
 
 ### FR-5.1 Track list
@@ -799,7 +806,7 @@ Every track the account keeps, as one list not tied to the map's area.
 | :-- | :-- |
 | **Password storage** | bcrypt; plain text never stored or logged (FR-1.1). |
 | **Sessions** | Server-side, revocable, checked on every request (FR-1.4). |
-| **Rate limits** | Per address: signup, sign-in, password reset, demo (FR-1.1, FR-1.2, FR-1.5, FR-2.1). Per account: uploads, syncs, route editor, tiles, Trip sends (FR-3.1, FR-3.4, FR-5.7, FR-4.11, FR-13.7). Counts restart with the server. |
+| **Rate limits** | Per address: signup, sign-in, password reset, demo (FR-1.1, FR-1.2, FR-1.5, FR-2.1). Per account: uploads, syncs, route editor, tiles, place searches, Trip sends (FR-3.1, FR-3.4, FR-5.7, FR-4.11, FR-4.15, FR-13.7). Counts restart with the server. |
 | **Non-blocking uploads** | The app stays usable while files are processed (FR-3.1). |
 | **No reload required** | Lists, totals and the map update as processing finishes. |
 | **Idempotency** | The same original (FR-3.3), sync record (FR-3.4) or reset token (FR-1.6) has no effect beyond the first. |

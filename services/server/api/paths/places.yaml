@@ -1,0 +1,35 @@
+places_search:
+  get:
+    summary: Places and addresses matching a search, for the map's search
+    description: The server asks the OpenStreetMap Foundation's Nominatim, sending q and the rounded bbox but nothing about the person. While Nominatim can't answer, the countries, regions and cities the server holds answer instead, and source says so. Clients search when the person submits, never as they type, which Nominatim's usage policy forbids.
+    parameters:
+      - name: q
+        in: query
+        required: true
+        description: What to find, 1 to 200 characters after trimming.
+        schema: { type: string }
+      - name: bbox
+        in: query
+        description: The map's view, west,south,east,north in degrees, longitudes wrapped or not; places in or near it come first. Rounded outward to 0.01° before it leaves the server; a view across the antimeridian or around the whole world is ignored.
+        schema: { type: string }
+    responses:
+      "200":
+        description: Up to 10 places, best first, named in the request's language
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [places, source]
+              additionalProperties: false
+              properties:
+                places:
+                  type: array
+                  items: { $ref: "../components/schemas.yaml#/Place" }
+                source:
+                  type: string
+                  enum: [nominatim, outlines]
+                  description: outlines when only countries, regions and cities were searched.
+      "400": { $ref: "../components/responses.yaml#/Error" }
+      "401": { $ref: "../components/responses.yaml#/Unauthenticated" }
+      "403": { $ref: "../components/responses.yaml#/NotVerified" }
+      "429": { $ref: "../components/responses.yaml#/Error" }

@@ -64,7 +64,10 @@ type Config struct {
 	// SatelliteMonthlyRequests is the plan's monthly allowance it's compared with (internal/imagery,
 	// docs/IMPLEMENTATION.md §4.26). The worker pauses imagery near the allowance; without both it
 	// decides on its tile probe alone.
-	MapTilerServiceToken     string
+	MapTilerServiceToken string
+	// NominatimURL is where the map's place search sends each search (internal/placesearch):
+	// the OpenStreetMap Foundation's by default. "off" leaves the outlines alone answering.
+	NominatimURL             string
 	SatelliteMonthlyRequests int64
 	// SkipEmailVerification bypasses the email-verification gate (docs/SPEC.md FR-1.8): every
 	// new signup is created already verified, and no verification email is sent. The dev stack
@@ -171,6 +174,9 @@ func Load() (Config, error) {
 	c.SatelliteTiles = env("SATELLITE_TILES", "")
 	c.SatelliteAttribution = env("SATELLITE_ATTRIBUTION", "")
 	c.MapTilerServiceToken = env("MAPTILER_SERVICE_TOKEN", "")
+	if c.NominatimURL = strings.TrimSuffix(env("NOMINATIM_URL", "https://nominatim.openstreetmap.org"), "/"); c.NominatimURL == "off" {
+		c.NominatimURL = ""
+	}
 	if v := env("SATELLITE_MONTHLY_REQUESTS", ""); v != "" {
 		n, err := strconv.ParseInt(v, 10, 64)
 		if err != nil || n <= 0 {
