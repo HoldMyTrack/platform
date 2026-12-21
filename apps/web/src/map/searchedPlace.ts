@@ -54,6 +54,8 @@ function drawPin({ fill, ring }: PinColors): ImageData {
 /** Registers the pin image and puts the picked point back. Re-run on every `styledata`, since a
  *  theme swap drops the image and the GeoJSON with the layers. */
 export function ensureSearchedPlace(map: MapLibreMap): void {
+  // The map may be gone: the page's teardown removes it before the search box's cleanup runs.
+  if (!map.getStyle()) return;
   const colors = pinColors(map);
   if (!colors) return;
   if (!map.hasImage(PIN_IMAGE)) map.addImage(PIN_IMAGE, drawPin(colors), { pixelRatio: PIXEL_RATIO });
