@@ -3,6 +3,7 @@ package dev.holdmytrack.android.flows
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Until
+import dev.holdmytrack.android.MainActivity
 import dev.holdmytrack.android.R
 import dev.holdmytrack.android.recording.RecordedPoint
 import dev.holdmytrack.android.recording.RecordingService
@@ -26,7 +27,8 @@ import java.time.Instant
 class RecordingFlowsTest {
 
     /** The leftover is asked about: Discard, asked first, drops it; Resume brings it back paused,
-     *  its moving time going on from where it was, and Discard on its Save screen drops it. */
+     *  its moving time going on from where it was and no place search over its status, and Discard
+     *  on its Save screen drops it. */
     @Test
     fun aRecordingTheAppDiesInIsOfferedBack() {
         signIn(account)
@@ -39,11 +41,15 @@ class RecordingFlowsTest {
         expect("no recording", device.wait(Until.gone(id("recording_status")), SHORT_MS))
         expect("nothing left over", LiveRecordingJournal(context).leftover() == null)
 
+        // Made again with the place search open, as when the system killed the app under it.
+        tapUntil({ still(id("place_search_button")) }) { device.hasObject(id("place_search_field")) }
         leaveARecording()
-        start()
+        val searching = liveActivities().filterIsInstance<MainActivity>().single()
+        instrumentation.runOnMainSync { searching.recreate() }
         offered()
         retrying { need(By.res("android", "button1")).click() }
         need(id("recording_status"))
+        expect("the search closed", !device.hasObject(id("place_search_field")))
         expect("the moving time goes on from where it was", waitUntil { device.findObject(id("recording_status_time"))?.text?.startsWith("0:01:") == true })
         retrying { still(id("recording_status_stop")).click() }
         retrying { need(By.res("android", "button1")).click() }

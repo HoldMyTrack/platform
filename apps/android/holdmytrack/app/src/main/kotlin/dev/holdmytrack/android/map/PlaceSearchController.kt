@@ -2,6 +2,7 @@ package dev.holdmytrack.android.map
 
 import android.content.Context
 import android.os.Bundle
+import android.os.LocaleList
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
@@ -69,6 +70,12 @@ class PlaceSearchController(
     /** The view and text of the request in flight or last answered. */
     private var asked: String? = null
 
+    /** The view alone of the last request, to ask it again after a rotation. */
+    private var askedView: String? = null
+
+    /** The languages of the last request, which its answer is in. */
+    private var askedIn: String? = null
+
     /** The search the pinned place was picked from, or null with no pin. */
     private var pinnedFor: String? = null
     private var pinned: Place? = null
@@ -81,30 +88,49 @@ class PlaceSearchController(
         override fun handleOnBackPressed() = close()
     }
 
+    /** The search open before a recreation, opening again once the view is up; [close] drops it. */
+    private var reopen: Runnable? = null
+
     val isOpen: Boolean get() = ::panel.isInitialized && panel.isVisible
 
-    /** The pin, the search it was picked from and a finished answer, kept across a rotation:
-     *  the field keeps its own text, which without them would say a search with no pin. A request
-     *  in flight isn't kept, as its answer goes to the screen that asked. */
+    /** The pin, the search it was picked from and the answer, kept across a rotation: the field
+     *  keeps its own text, which without them would say a search with no pin. A request in flight
+     *  answers the screen that asked, so the next one asks it again. */
     fun save(out: Bundle) {
         out.putString(STATE_PINNED_FOR, pinnedFor)
         pinned?.let { out.putBundle(STATE_PINNED, placeBundle(listOf(it))) }
-        out.putBoolean(STATE_OPEN, isOpen)
-        val done = answer?.state as? PlaceSearch.Answer.State.Done ?: return
+        out.putBoolean(STATE_OPEN, isOpen || reopen != null)
         out.putString(STATE_Q, answer?.q)
-        out.putBundle(STATE_PLACES, placeBundle(done.places))
-        out.putBoolean(STATE_OUTLINES, done.outlines)
         out.putString(STATE_ASKED, asked)
+        out.putString(STATE_LANGUAGE, askedIn)
+        when (val state = answer?.state) {
+            is PlaceSearch.Answer.State.Done -> {
+                out.putBundle(STATE_PLACES, placeBundle(state.places))
+                out.putBoolean(STATE_OUTLINES, state.outlines)
+            }
+            is PlaceSearch.Answer.State.Failed -> out.putString(STATE_FAILED, state.message)
+            PlaceSearch.Answer.State.Loading -> out.putString(STATE_VIEW, askedView)
+            null -> Unit
+        }
     }
 
     /** Before the field restores its text, so that text finds its pin still there. */
     private fun restore(saved: Bundle) {
         pinnedFor = saved.getString(STATE_PINNED_FOR)
         pinned = saved.getBundle(STATE_PINNED)?.let(::places)?.firstOrNull()
-        if (saved.getBoolean(STATE_OPEN)) panel.post { open() }
+        if (saved.getBoolean(STATE_OPEN)) reopen = Runnable { open() }.also(panel::post)
         val q = saved.getString(STATE_Q) ?: return
-        val places = saved.getBundle(STATE_PLACES)?.let(::places) ?: return
-        answer = PlaceSearch.Answer(q, PlaceSearch.Answer.State.Done(places, saved.getBoolean(STATE_OUTLINES)))
+        saved.getString(STATE_VIEW)?.let { return ask(q, it) }
+        // A change of the app's language recreates the screen too: the next search asks in the new one.
+        askedIn = saved.getString(STATE_LANGUAGE)
+        if (askedIn != language()) return
+        val failed = saved.getString(STATE_FAILED)
+        val state = if (failed != null) {
+            PlaceSearch.Answer.State.Failed(failed)
+        } else {
+            PlaceSearch.Answer.State.Done(saved.getBundle(STATE_PLACES)?.let(::places) ?: return, saved.getBoolean(STATE_OUTLINES))
+        }
+        answer = PlaceSearch.Answer(q, state)
         asked = saved.getString(STATE_ASKED)
     }
 
@@ -128,6 +154,7 @@ class PlaceSearchController(
     fun bind(root: View, saved: Bundle?) {
         button = root.findViewById(R.id.place_search_panel)
         panel = root.findViewById(R.id.place_search)
+        reopen = null
         field = root.findViewById(R.id.place_search_field)
         clear = root.findViewById(R.id.place_search_clear)
         results = root.findViewById(R.id.place_search_results)
@@ -157,9 +184,18 @@ class PlaceSearchController(
         // Under the status bar, over the keyboard, and clear of a side's navigation bar or
         // cutout, as the rest of the map's chrome (ChromeInsets).
         ViewCompat.setOnApplyWindowInsetsListener(panel) { _, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
+            val top = insets.getInsets(WindowInsetsCompat.Type.systemBars()).top
+            val keyboard = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
             val sides = insets.sides()
-            panel.updatePadding(left = pad + sides.left, top = pad + bars.top, right = pad + sides.right, bottom = pad + bars.bottom)
+            // The map's own bottom edge, since the panel has no layout until it first opens.
+            val at = IntArray(2).also(root::getLocationInWindow)
+            val below = root.rootView.height - (at[1] + root.height)
+            panel.updatePadding(
+                left = pad + sides.left,
+                top = pad + top,
+                right = pad + sides.right,
+                bottom = pad + PlaceSearch.overKeyboard(keyboard, below),
+            )
             insets
         }
         saved?.let(::restore)
@@ -170,10 +206,11 @@ class PlaceSearchController(
     fun render(railShown: Boolean) {
         if (!::button.isInitialized) return
         button.isVisible = railShown
-        if (!railShown && (answer != null || pinnedFor != null || isOpen || field.text.isNotEmpty())) cancel()
+        if (!railShown && (answer != null || pinnedFor != null || isOpen || reopen != null || field.text.isNotEmpty())) cancel()
     }
 
     fun open() {
+        reopen = null
         if (isOpen) return
         panel.isVisible = true
         chrome().forEachIndexed { i, view ->
@@ -189,6 +226,8 @@ class PlaceSearchController(
 
     /** The search out of sight, its text, answer and pin kept. */
     fun close() {
+        reopen?.let(panel::removeCallbacks)
+        reopen = null
         if (!isOpen) return
         keyboard()?.hideSoftInputFromWindow(field.windowToken, 0)
         panel.isVisible = false
@@ -233,9 +272,19 @@ class PlaceSearchController(
         val instance = map() ?: return
         val b = instance.projection.visibleRegion.latLngBounds
         val view = PlaceSearch.viewParam(b.longitudeWest, b.latitudeSouth, b.longitudeEast, b.latitudeNorth)
-        val key = "$view $q"
-        if (key == asked) return renderAnswer()
-        asked = key
+        if (requestKey(q, view) == asked) return renderAnswer()
+        ask(q, view)
+    }
+
+    private fun requestKey(q: String, view: String) = "$view $q"
+
+    /** What HoldMyTrackApi sends as Accept-Language. */
+    private fun language() = LocaleList.getDefault().toLanguageTags()
+
+    private fun ask(q: String, view: String) {
+        asked = requestKey(q, view)
+        askedView = view
+        askedIn = language()
         val mine = ++turn
         answer = PlaceSearch.Answer(q, PlaceSearch.Answer.State.Loading)
         renderAnswer(announce = true)
@@ -292,7 +341,7 @@ class PlaceSearchController(
             PlaceSearch.Announcement.Searching -> context.getString(R.string.place_search_searching)
             PlaceSearch.Announcement.None -> context.getString(R.string.place_search_none)
             is PlaceSearch.Announcement.Found -> context.resources.getQuantityString(R.plurals.place_search_found, said.n, said.n)
-            null -> ""
+            is PlaceSearch.Announcement.Failed -> said.message
         }
     }
 
@@ -373,6 +422,9 @@ class PlaceSearchController(
         const val STATE_PLACES = "placeSearch.places"
         const val STATE_OUTLINES = "placeSearch.outlines"
         const val STATE_ASKED = "placeSearch.asked"
+        const val STATE_LANGUAGE = "placeSearch.language"
+        const val STATE_FAILED = "placeSearch.failed"
+        const val STATE_VIEW = "placeSearch.view"
         const val STATE_OPEN = "placeSearch.open"
     }
 }

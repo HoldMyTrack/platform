@@ -46,6 +46,18 @@ class CaptureFlowsTest {
                 tapUntil({ still(id("nav_tracks")) }) { device.hasObject(id("panel_handle")) }
                 expect("the capture outlasts a tab switch", device.wait(Until.hasObject(id("capture_banner")), SHORT_MS))
 
+                // Back over the open place search closes it, not the capture under it.
+                tapUntil({ still(id("place_search_button")) }) { device.hasObject(id("place_search_field")) }
+                putKeyboardAway()
+                device.pressBack()
+                expect("Back closes the search", device.wait(Until.gone(id("place_search_field")), SHORT_MS))
+                expect("the capture outlasts the search", device.hasObject(id("capture_banner")))
+                // Nor over the export's viewfinder.
+                tapUntil({ still(id("export_button")) }) { device.hasObject(id("export_size")) }
+                device.pressBack()
+                expect("Back closes the viewfinder", device.wait(Until.gone(id("export_size")), SHORT_MS))
+                expect("the capture outlasts the export", device.wait(Until.hasObject(id("capture_banner")), SHORT_MS))
+
                 gps.at = place.inside
                 expect("the server has the capture", waitUntil(CAPTURE_MS) { place.id in account.captures() })
                 expect("capture ends by itself", device.wait(Until.gone(id("capture_banner")), TIMEOUT_MS))

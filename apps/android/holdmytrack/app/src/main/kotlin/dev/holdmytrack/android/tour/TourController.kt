@@ -31,6 +31,8 @@ interface TourHost {
     val map: MapLibreMap?
     /** The Edit window or the Private location editor has the map, or a recording runs, whose camera the tour would fight. */
     val blocked: Boolean
+    /** The open place search and its keyboard out of the way of the steps. */
+    fun closeSearch()
     fun targets(target: TourTarget): List<View>
     /** Scrolls [target] into view where its screen scrolls. */
     fun reveal(target: TourTarget)
@@ -93,6 +95,7 @@ class TourController(private val activity: AppCompatActivity, private val host: 
     fun start() {
         if (running != null || host.blocked) return
         closeCard()
+        host.closeSearch()
         save(seen.copy(tour = true))
         val mode = host.mode ?: MapMode.NORMAL
         val run = Running(TourSteps.of(host.isDemo), -1, mode, host.tab, host.sheetOpen)

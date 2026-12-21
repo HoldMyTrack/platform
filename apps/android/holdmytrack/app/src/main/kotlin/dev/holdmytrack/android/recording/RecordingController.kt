@@ -53,6 +53,8 @@ class RecordingController(
     private val map: () -> MapLibreMap?,
     /** A start from another tab goes to the map, where the recording is drawn. */
     private val showMap: () -> Unit,
+    /** The place search, which hides the status, out of its way. */
+    private val closeSearch: () -> Unit,
 ) {
     private val context: Context get() = fragment.requireContext()
 
@@ -318,7 +320,7 @@ class RecordingController(
     /** Pausing says how to stop, since a tap is the obvious guess at "stop". Every tap has a
      *  haptic, so one that registered is never in doubt. */
     private fun onTap() {
-        if (!isRecording) showMap()
+        if (isRecording) closeSearch() else showMap()
         val missing = listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.POST_NOTIFICATIONS).filterNot(::granted)
         when (val tap = RecordTapRules.tap(state, missing)) {
             RecordTap.Pause -> {
@@ -393,6 +395,8 @@ class RecordingController(
             )
             .setCancelable(false)
             .setPositiveButton(R.string.recording_leftover_resume) { _, _ ->
+                // A place search restored under the question would hide the recording's status.
+                showMap()
                 if (recorder?.resumeLeftover(leftover) != true) {
                     Toast.makeText(context, R.string.recording_needs_location, Toast.LENGTH_LONG).show()
                 }
@@ -465,6 +469,7 @@ class RecordingController(
         holdingToStop = holding
         statusHold.visibility = if (holding) View.VISIBLE else View.GONE
         if (holding) {
+            closeSearch()
             statusDetail.setText(R.string.recording_status_holding)
         } else {
             renderStatus(state, hasFix = recorder?.points()?.isNotEmpty() == true)

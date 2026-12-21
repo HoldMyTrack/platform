@@ -30,11 +30,17 @@ class PlaceSearchTest {
     }
 
     @Test
-    fun talkBackHearsTheSearchNoneOrHowManyAndAFailureIsItsOwnLine() {
+    fun talkBackHearsTheSearchNoneHowManyOrWhyItFailed() {
         assertEquals(PlaceSearch.Announcement.Searching, PlaceSearch.announcement(PlaceSearch.Answer("x", PlaceSearch.Answer.State.Loading)))
         assertEquals(PlaceSearch.Announcement.None, PlaceSearch.announcement(done("x", 0, outlines = true)))
         assertEquals(PlaceSearch.Announcement.Found(2), PlaceSearch.announcement(done("x", 2)))
-        assertNull(PlaceSearch.announcement(PlaceSearch.Answer("x", PlaceSearch.Answer.State.Failed("down"))))
+        assertEquals(PlaceSearch.Announcement.Failed("down"), PlaceSearch.announcement(PlaceSearch.Answer("x", PlaceSearch.Answer.State.Failed("down"))))
+    }
+
+    @Test
+    fun theSearchClearsTheKeyboardLessTheBottomBarUnderIt() {
+        assertEquals(120, PlaceSearch.overKeyboard(keyboard = 200, below = 80))
+        assertEquals(0, PlaceSearch.overKeyboard(keyboard = 0, below = 80))
     }
 
     @Test

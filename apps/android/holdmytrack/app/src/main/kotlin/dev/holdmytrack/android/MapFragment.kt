@@ -211,6 +211,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
         styleLoaded = { style != null },
         map = { map },
         showMap = { host?.showMap() },
+        closeSearch = { closeSearch() },
     )
 
     /** What the Sync tab has the map draw. */
@@ -304,6 +305,9 @@ class MapFragment : Fragment(R.layout.fragment_map) {
         edit.privacy.start(id)
         edit.privacy.onStyleReady()
     }
+
+    /** The place search out of the way of what the map shows next, its text and pin kept. */
+    fun closeSearch() = search.close()
 
     /** The bottom bar's Tracks: the panel's Tracks tab, collapsed. */
     fun showTracks() = show(PanelTab.TRACKS)
@@ -574,9 +578,10 @@ class MapFragment : Fragment(R.layout.fragment_map) {
         requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, sheetChrome.collapseOnBack)
         // Added after the sheet's, so it's asked first: Back ends selecting before it closes the sheet.
         requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, sheetChrome.endSelectingOnBack)
+        // Asked after everything below, which opens over a capture and may hide its banner: Back closes that first.
+        requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, spots.stopCaptureOnBack)
         requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, edit.closeWindowOnBack)
         requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, edit.closePrivacyOnBack)
-        // Last, so it's asked first.
         requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, export.backCallback)
         requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, search.closeOnBack)
         area.restore(savedInstanceState)
@@ -779,6 +784,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
      *  track selected and flown to ([AreaController.viewTrack]). */
     private fun viewTrackOnMap(trackId: String, day: String) {
         val v = views ?: return
+        search.close()
         pickMode(MapMode.NORMAL)
         // The expanded sheet would stay drawn over the very map the link is meant to show, and a
         // tab the bar asked for before the panel was built would replace it.

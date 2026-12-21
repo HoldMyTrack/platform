@@ -243,7 +243,7 @@ fun start(tourSeen: Boolean = true) {
 }
 
 /** The app's activities not yet destroyed. */
-private fun liveActivities(): List<Activity> {
+fun liveActivities(): List<Activity> {
     val live = mutableListOf<Activity>()
     instrumentation.runOnMainSync {
         val monitor = ActivityLifecycleMonitorRegistry.getInstance()
@@ -414,3 +414,11 @@ fun walking(block: () -> Unit) = MockGps(41.4993 to -81.6944, stepDeg = 0.0001).
 
 /** Whether the on-screen keyboard is up. */
 fun keyboardShown(): Boolean = device.executeShellCommand("dumpsys input_method").contains("mInputShown=true")
+
+/** Back puts the keyboard away if it comes up, and it's gone before the next tap, which would
+ *  otherwise land on its keys as it slides down. */
+fun putKeyboardAway() {
+    if (!waitUntil(SHORT_MS) { keyboardShown() }) return
+    device.pressBack()
+    expect("the keyboard goes", waitUntil(SHORT_MS) { !keyboardShown() })
+}

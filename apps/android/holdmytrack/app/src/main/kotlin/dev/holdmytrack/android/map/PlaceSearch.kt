@@ -86,18 +86,23 @@ object PlaceSearch {
      *  an answer until that is asked, or the text is back. */
     fun current(answer: Answer?, text: String): Answer? = answer?.takeIf { it.q == searchText(text) }
 
-    /** What TalkBack hears for an answer; null for a failure, which shows as its own line. */
+    /** What TalkBack hears for an answer. */
     sealed interface Announcement {
         data object Searching : Announcement
         data object None : Announcement
         data class Found(val n: Int) : Announcement
+        data class Failed(val message: String) : Announcement
     }
 
-    fun announcement(answer: Answer): Announcement? = when (val state = answer.state) {
+    fun announcement(answer: Answer): Announcement = when (val state = answer.state) {
         Answer.State.Loading -> Announcement.Searching
-        is Answer.State.Failed -> null
+        is Answer.State.Failed -> Announcement.Failed(state.message)
         is Answer.State.Done -> if (state.places.isEmpty()) Announcement.None else Announcement.Found(state.places.size)
     }
+
+    /** How far the open search keeps off its own bottom edge to clear the [keyboard], which is
+     *  measured from the window's: the bottom bar stays [below] the search, under the keyboard. */
+    fun overKeyboard(keyboard: Int, below: Int): Int = (keyboard - below).coerceAtLeast(0)
 
     /** The pin's source data: the picked place's point, or nothing. */
     fun pinFeatures(place: Place?): FeatureCollection =
