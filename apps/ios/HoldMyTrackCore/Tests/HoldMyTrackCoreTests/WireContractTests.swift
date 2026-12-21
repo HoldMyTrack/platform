@@ -98,6 +98,7 @@ struct WireContractTests {
         try response(SpotsInAreaJSON.self, "/spots", "get")
         try response(SpotDetailJSON.self, "/spots/{id}", "get")
         try response(SpotCapturesJSON.self, "/spots/captures", "get")
+        try response(PlaceSearchJSON.self, "/places/search", "get")
         try response(SpotCaptureJSON.self, "/spots/{id}/captures", "post", 201)
         try response(SpotCaptureJSON.self, "/spots/{id}/captures", "post", 200)
         try request(SpotCaptureRequestJSON.self, "/spots/{id}/captures", "post")

@@ -26,7 +26,7 @@ extension MapViewController {
         let finder = ExportViewfinderView(frame: view.bounds)
         finder.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         export.view = finder
-        renderTopRow()
+        applyTabMode()
         // The chrome would sit inside the picture. Faded out and left alone rather than hidden: the
         // map's renders set isHidden as they go (the top row's controls, the sheet on a panel
         // change) and would bring it back over the viewfinder.
@@ -72,7 +72,7 @@ extension MapViewController {
             cover.accessibilityElementsHidden = false
         }
         export.covered = []
-        renderTopRow()
+        applyTabMode()
     }
 
     /// A turned phone refits the window in its shape; called on every layout.

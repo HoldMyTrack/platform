@@ -840,3 +840,16 @@ struct SpotCaptureRequestJSON: Codable, Sendable, Equatable {
     let lat: Double
     let lon: Double
 }
+
+struct PlaceJSON: Codable, Sendable, Equatable {
+    let name: String
+    let detail: String
+    let lat: Double
+    let lon: Double
+    let bbox: [Double]
+}
+
+struct PlaceSearchJSON: Codable, Sendable, Equatable {
+    let places: [PlaceJSON]
+    let source: String
+}

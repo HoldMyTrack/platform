@@ -217,7 +217,7 @@ extension MapViewController {
         }
     }
 
-    private static func color(_ css: String) -> UIColor {
+    static func color(_ css: String) -> UIColor {
         guard let c = CSSColor(css) else { return .gray }
         return UIColor(red: c.red, green: c.green, blue: c.blue, alpha: c.alpha)
     }

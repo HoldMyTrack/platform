@@ -70,6 +70,17 @@ final class UIShotsTests: XCTestCase {
         shot("export")
         if app.buttons["exportClose"].exists { app.buttons["exportClose"].tap() }
         settle()
+        // The demo's search answers from the outlines, so a region is found without Nominatim.
+        app.buttons["placeSearch"].tap()
+        let search = app.textFields["placeSearchField"]
+        if search.waitForExistence(timeout: 5) {
+            search.typeText("Ohio\n")
+            _ = app.buttons["placeSearchPlace"].firstMatch.waitForExistence(timeout: 15)
+            settle()
+            shot("place-search")
+            app.buttons["placeSearchCancel"].tap()
+            settle()
+        }
 
         app.tabBars.buttons["tabTrips"].tap()
         heights(app, "trips")

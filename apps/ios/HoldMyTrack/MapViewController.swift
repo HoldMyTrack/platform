@@ -47,6 +47,8 @@ final class MapViewController: UIViewController, @preconcurrency MLNMapViewDeleg
     let modesRow = PassThroughStackView()
     /// Takes the row's room while the toggle is hidden, so the rail keeps its place.
     let modesSpacer = UIView()
+    /// The place search (MapViewController+PlaceSearch).
+    let search = PlaceSearchViews()
 
     var session = MapSession()
 
@@ -336,7 +338,10 @@ final class MapViewController: UIViewController, @preconcurrency MLNMapViewDeleg
         self.pair = pair
         hideNotice(.mapFailed)
         render()
-        if styleLoaded, let style = mapView.style { addBadgeImages(to: style) }
+        if styleLoaded, let style = mapView.style {
+            addBadgeImages(to: style)
+            addPinImage(to: style)
+        }
         updateRailMenus()
         renderInArea()
         countSatelliteWait(onScreen: viewIfLoaded?.window != nil)
@@ -389,6 +394,7 @@ final class MapViewController: UIViewController, @preconcurrency MLNMapViewDeleg
     func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
         styleLoaded = true
         addBadgeImages(to: style)
+        addPinImage(to: style)
         addGuide(to: style)
         addRouteEdit(to: style)
         addRecording(to: style)
@@ -426,7 +432,9 @@ final class MapViewController: UIViewController, @preconcurrency MLNMapViewDeleg
         renderTopRow()
         renderLevel()
         // The account's tracks step aside for the Sync tab's own lines, and their photos with them.
-        let hidden = TabMode.hiddenGroups(syncing: panelTab == .sync, editingRoute: routeEdit.shape != nil)
+        var hidden = TabMode.hiddenGroups(syncing: panelTab == .sync, editingRoute: routeEdit.shape != nil)
+        // The searched place's pin stays out of an exported image.
+        if exportOpen { hidden.insert(PlaceSearch.group) }
         photoViews.markers.isHidden = panelTab == .sync
         if photoViews.markers.isHidden { photoViews.popup.close() }
         let asideChanged = hidden != state.hiddenGroups
@@ -450,6 +458,11 @@ final class MapViewController: UIViewController, @preconcurrency MLNMapViewDeleg
     func fit(_ box: [Double], animated: Bool, maxZoom: Double = MapFraming.maxZoom, completion: (() -> Void)? = nil) {
         // A move for the user, which ends following a recording.
         followEvent(.flown)
+        // A box with no width or height (a found address) gets a sliver, so the widening below
+        // brings it out to maxZoom rather than MapLibre's deepest zoom.
+        var box = box
+        if box[2] - box[0] < 1e-6 { box[0] -= 1e-6; box[2] += 1e-6 }
+        if box[3] - box[1] < 1e-6 { box[1] -= 1e-6; box[3] += 1e-6 }
         let bounds = MLNCoordinateBounds(sw: CLLocationCoordinate2D(latitude: box[1], longitude: box[0]),
                                          ne: CLLocationCoordinate2D(latitude: box[3], longitude: box[2]))
         // The Edit sheet stands where the Tracks sheet was while it's up, and the tab bar covers
@@ -675,8 +688,11 @@ final class MapViewController: UIViewController, @preconcurrency MLNMapViewDeleg
 
         // Room after the toggle, or the row's while it's empty.
         modesSpacer.isUserInteractionEnabled = false
-        for v in [modes, modesSpacer] { modesRow.addArrangedSubview(v) }
+        // The place search first, as on Android and the web.
+        setUpPlaceSearch()
+        for v in [search.item, modes, modesSpacer] { modesRow.addArrangedSubview(v) }
         modesRow.alignment = .center
+        modesRow.spacing = DesignTokens.Space.s8
         let inArea = PassThroughStackView(arrangedSubviews: [spotViews.inArea])
         inArea.axis = .vertical
         inArea.alignment = .center

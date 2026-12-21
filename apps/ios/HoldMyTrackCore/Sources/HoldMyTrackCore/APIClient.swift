@@ -244,6 +244,8 @@ public final class APIClient: Sendable {
         var request = request(method, path)
         if !query.isEmpty, let url = request.url, var c = URLComponents(url: url, resolvingAgainstBaseURL: false) {
             c.queryItems = query
+            // URLComponents leaves '+' as is, which the server reads as a space.
+            c.percentEncodedQuery = c.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
             request.url = c.url
         }
         return try await perform(request)

@@ -86,6 +86,13 @@ struct APIClientTests {
         #expect(sent.value(forHTTPHeaderField: "Authorization") == "Bearer tok")
     }
 
+    @Test func aPlusInAQueryGoesAsAPlusNotASpace() async throws {
+        StubProtocol.answer = { _ in .init(body: self.json(["places": [], "source": "nominatim"])) }
+        _ = try await client().searchPlaces("A+B & C", view: "1.0000,2.0000,3.0000,4.0000")
+        let query = try #require(StubProtocol.sent.first?.url?.query(percentEncoded: true))
+        #expect(query.contains("q=A%2BB%20%26%20C"))
+    }
+
     @Test func noSessionSendsNoAuthorization() async throws {
         StubProtocol.answer = { _ in .init(body: self.json(["google": true, "facebook": false, "apple": false])) }
         let providers = try await client(token: nil).providers()

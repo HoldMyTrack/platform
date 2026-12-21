@@ -22,10 +22,10 @@ The geometric and numeric rules (`editRoute*`, `photoClusters`, `photoMarkerLayo
 | `pendingCheck` | `pending`, `awaiting`, `listed`, `stillPending` (ids) | `{ watched, moved, finished }` |
 | `pendingBatches` | `ids`, `size` | the ids in consecutive batches of at most `size` |
 | `attachmentName` | `header` (a Content-Disposition value, or null) | string |
-| `placeSearchText` (web) | `text` (the box's text) | string |
-| `placeSearchPin` (web) | `pickedFor` (a search, or null), `text` (the box's text) | boolean |
-| `placeSearchReuse` (web) | `outcome` (`loading`, `nominatim`, `outlines`, `failed`) | boolean |
-| `placeBox` (web) | `bbox` (a found place's, west to north) | `[west, south, east, north]` |
+| `placeSearchText` (web, iOS) | `text` (the box's text) | string |
+| `placeSearchPin` (web, iOS) | `pickedFor` (a search, or null), `text` (the box's text) | boolean |
+| `placeSearchReuse` (web, iOS) | `outcome` (`loading`, `nominatim`, `outlines`, `failed`) | boolean |
+| `placeBox` (web, iOS) | `bbox` (a found place's, west to north) | `[west, south, east, north]` |
 | `deleteDone` | `status` (a DELETE's HTTP status) | boolean |
 | `libraryEmptyReason` | `state` (`q`, `exclude`, `distance`, `after`, `before`, `trip`), `total`, `anyTrack` | `"no_tracks"`, `"past_last"`, `"search"`, `"search_and_filters"` or `"filters"` |
 | `libraryPageQuery` | `state` (`sort`, `desc`, `page`, `q`, `exclude`, `distance` with `min` and `max`, null for unbounded; `after`, `before`, `trip`), `allTypes` | the query (`page`, `sort`, and `q`, `types`, `minDistance`, `maxDistance`, `from`, `to`, `trip` when set), or null |
