@@ -47,6 +47,12 @@ class PlaceSearchFlowsTest {
         expect("the search closes", device.wait(Until.gone(id("place_search_field")), SHORT_MS))
         expect("the list follows the map to Italy", waitUntil { device.findObject(id("panel_summary"))?.text?.let { it != listed } == true })
 
+        // A rotation rebuilds the map; the search and its pin come back with it.
+        device.setOrientationLandscape()
+        need(id("place_search_button"))
+        device.setOrientationNatural()
+        need(id("place_search_button"))
+
         // Open again, the search is still there; Cancel ends it.
         tapUntil({ still(id("place_search_button")) }) { device.hasObject(id("place_search_field")) }
         expect("the text kept", need(id("place_search_field")).text == "Italy")
@@ -56,6 +62,7 @@ class PlaceSearchFlowsTest {
         tapUntil({ still(id("place_search_button")) }) { device.hasObject(id("place_search_field")) }
         expect("Cancel emptied it", need(id("place_search_field")).text != "Italy")
         expect("and the answer", !device.hasObject(id("place_search_place")))
+        device.unfreezeRotation()
         // The first Back puts the keyboard away.
         if (waitUntil(SHORT_MS) { keyboardShown() }) device.pressBack()
         device.pressBack()

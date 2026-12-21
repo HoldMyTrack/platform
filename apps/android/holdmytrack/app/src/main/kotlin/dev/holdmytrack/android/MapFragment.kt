@@ -402,7 +402,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
         }
         layers.bind(view)
         spots.bind(view) { topChrome.bottom }
-        search.bind(view)
+        search.bind(view, savedInstanceState)
         photos.bind(view) { topChrome.bottom }
         recording.bind(view)
 
@@ -1111,6 +1111,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
         super.onSaveInstanceState(outState)
         outState.putString(STATE_MODE, pickedMode.name)
         recording.save(outState)
+        search.save(outState)
         AreaController.save(outState, session.dates)
         // An open Trip isn't carried, and closing one starts the panel over (MapSession.exitTrip).
         if (tripId == null) PanelStateBundle.save(outState, panelState.save())

@@ -1,6 +1,7 @@
 package dev.holdmytrack.android.map
 
 import android.content.Context
+import android.os.Bundle
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
@@ -82,7 +83,49 @@ class PlaceSearchController(
 
     val isOpen: Boolean get() = ::panel.isInitialized && panel.isVisible
 
-    fun bind(root: View) {
+    /** The pin, the search it was picked from and a finished answer, kept across a rotation:
+     *  the field keeps its own text, which without them would say a search with no pin. A request
+     *  in flight isn't kept, as its answer goes to the screen that asked. */
+    fun save(out: Bundle) {
+        out.putString(STATE_PINNED_FOR, pinnedFor)
+        pinned?.let { out.putBundle(STATE_PINNED, placeBundle(listOf(it))) }
+        out.putBoolean(STATE_OPEN, isOpen)
+        val done = answer?.state as? PlaceSearch.Answer.State.Done ?: return
+        out.putString(STATE_Q, answer?.q)
+        out.putBundle(STATE_PLACES, placeBundle(done.places))
+        out.putBoolean(STATE_OUTLINES, done.outlines)
+        out.putString(STATE_ASKED, asked)
+    }
+
+    /** Before the field restores its text, so that text finds its pin still there. */
+    private fun restore(saved: Bundle) {
+        pinnedFor = saved.getString(STATE_PINNED_FOR)
+        pinned = saved.getBundle(STATE_PINNED)?.let(::places)?.firstOrNull()
+        if (saved.getBoolean(STATE_OPEN)) panel.post { open() }
+        val q = saved.getString(STATE_Q) ?: return
+        val places = saved.getBundle(STATE_PLACES)?.let(::places) ?: return
+        answer = PlaceSearch.Answer(q, PlaceSearch.Answer.State.Done(places, saved.getBoolean(STATE_OUTLINES)))
+        asked = saved.getString(STATE_ASKED)
+    }
+
+    private fun placeBundle(places: List<Place>) = Bundle().apply {
+        putStringArray("name", places.map { it.name }.toTypedArray())
+        putStringArray("detail", places.map { it.detail }.toTypedArray())
+        putDoubleArray("lat", places.map { it.lat }.toDoubleArray())
+        putDoubleArray("lon", places.map { it.lon }.toDoubleArray())
+        putDoubleArray("bbox", places.flatMap { it.bbox }.toDoubleArray())
+    }
+
+    private fun places(b: Bundle): List<Place>? {
+        val names = b.getStringArray("name") ?: return null
+        val details = b.getStringArray("detail") ?: return null
+        val lats = b.getDoubleArray("lat") ?: return null
+        val lons = b.getDoubleArray("lon") ?: return null
+        val boxes = b.getDoubleArray("bbox") ?: return null
+        return names.indices.map { i -> Place(names[i], details[i], lats[i], lons[i], boxes.slice(i * 4 until i * 4 + 4)) }
+    }
+
+    fun bind(root: View, saved: Bundle?) {
         button = root.findViewById(R.id.place_search_panel)
         panel = root.findViewById(R.id.place_search)
         field = root.findViewById(R.id.place_search_field)
@@ -119,6 +162,7 @@ class PlaceSearchController(
             panel.updatePadding(left = pad + sides.left, top = pad + bars.top, right = pad + sides.right, bottom = pad + bars.bottom)
             insets
         }
+        saved?.let(::restore)
     }
 
     /** The button goes with the rail while an editor has the top of the map, and the search ends,
@@ -320,5 +364,15 @@ class PlaceSearchController(
         paint.style = Paint.Style.FILL
         canvas.drawCircle(cx, cy, 4f, paint)
         style.addImage(PlaceSearch.PIN_IMAGE, bitmap)
+    }
+
+    private companion object {
+        const val STATE_PINNED_FOR = "placeSearch.pinnedFor"
+        const val STATE_PINNED = "placeSearch.pinned"
+        const val STATE_Q = "placeSearch.q"
+        const val STATE_PLACES = "placeSearch.places"
+        const val STATE_OUTLINES = "placeSearch.outlines"
+        const val STATE_ASKED = "placeSearch.asked"
+        const val STATE_OPEN = "placeSearch.open"
     }
 }
