@@ -121,7 +121,11 @@
     {"id": "place-search", "title": "Place search", "spec": "FR-2.14",
      "flows": [
        {"id": "search-and-pick", "title": "A search asks on Search, and a picked place moves the map with the list following", "states": ["place-search"],
-        "android": ["PlaceSearchFlowsTest.aSearchAsksOnSearchAndAPickedPlaceMovesTheMapWithTheListFollowing"], "ios": ["PlaceSearchTests.testASearchAsksOnSearchAndAPickedPlaceMovesTheMapWithTheListFollowing"]}
+        "android": ["PlaceSearchFlowsTest.aSearchAsksOnSearchAndAPickedPlaceMovesTheMapWithTheListFollowing"], "ios": ["PlaceSearchTests.testASearchAsksOnSearchAndAPickedPlaceMovesTheMapWithTheListFollowing"]},
+       {"id": "edit-empties-search", "title": "Edit empties the search once it opens, and one that can't open keeps it",
+        "android": null, "ios": ["PlaceSearchTests.testEditEmptiesTheSearchOnlyOnceItOpens"]},
+       {"id": "private-location-empties-search", "title": "A Private location empties the search once its editor opens, and one that can't open keeps it",
+        "android": null, "ios": ["PlaceSearchTests.testAPrivateLocationEmptiesTheSearchOnlyOnceItOpens"]}
      ]},
     {"id": "photos", "title": "Photos", "spec": "FR-2.10",
      "flows": [

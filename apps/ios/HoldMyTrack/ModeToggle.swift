@@ -3,7 +3,8 @@ import UIKit
 
 /// Normal and Fog of War at the map's top start, Android's mode bar: a panel of two buttons, each
 /// an icon and its label, the active one filled. Fog's names the level in view while it's on
-/// (fogTitle).
+/// (fogTitle). Labels that outgrow the row's room, as at a large text size, scroll sideways, so the
+/// rail keeps its place.
 final class ModeToggle: UIView {
     var onPick: ((MapMode) -> Void)?
     private var buttons: [MapMode: UIButton] = [:]
@@ -23,17 +24,23 @@ final class ModeToggle: UIView {
         let row = UIStackView()
         row.spacing = DesignTokens.Space.s2
         row.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(row)
+        let scroll = RowScrollView()
+        scroll.showsHorizontalScrollIndicator = false
+        scroll.translatesAutoresizingMaskIntoConstraints = false
+        scroll.addSubview(row)
+        addSubview(scroll)
         for (mode, icon, id) in [(MapMode.normal, UIImage(resource: .route), "modeNormal"), (.fog, UIImage(resource: .cloudFog), "modeFog")] {
             var config = UIButton.Configuration.filled()
             config.image = Controls.icon(icon, size: 18)
+            config.titleLineBreakMode = .byTruncatingTail
             config.imagePadding = DesignTokens.Space.s6
             config.background.cornerRadius = DesignTokens.Radius.sm
-            config.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: DesignTokens.Space.s12, bottom: 0, trailing: DesignTokens.Space.s12)
+            config.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: DesignTokens.Space.s10, bottom: 0, trailing: DesignTokens.Space.s10)
             let button = UIButton(configuration: config)
             button.accessibilityIdentifier = id
-            // At least 48 points, taller when a large text size wraps the label.
             button.heightAnchor.constraint(greaterThanOrEqualToConstant: 48).isActive = true
+            button.setContentHuggingPriority(.required, for: .horizontal)
+            button.setContentCompressionResistancePriority(.required, for: .horizontal)
             button.addAction(UIAction { [weak self] _ in self?.onPick?(mode) }, for: .primaryActionTriggered)
             buttons[mode] = button
             row.addArrangedSubview(button)
@@ -41,11 +48,20 @@ final class ModeToggle: UIView {
         setTitles()
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (self: Self, _) in self.setTitles() }
         let inset = DesignTokens.Space.s4
+        let content = scroll.contentLayoutGuide
+        let whole = scroll.widthAnchor.constraint(equalTo: row.widthAnchor)
+        whole.priority = .defaultHigh - 1
         NSLayoutConstraint.activate([
-            row.topAnchor.constraint(equalTo: topAnchor, constant: inset),
-            row.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -inset),
-            row.leadingAnchor.constraint(equalTo: leadingAnchor, constant: inset),
-            row.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -inset),
+            scroll.topAnchor.constraint(equalTo: topAnchor, constant: inset),
+            scroll.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -inset),
+            scroll.leadingAnchor.constraint(equalTo: leadingAnchor, constant: inset),
+            scroll.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -inset),
+            row.topAnchor.constraint(equalTo: content.topAnchor),
+            row.bottomAnchor.constraint(equalTo: content.bottomAnchor),
+            row.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+            row.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            scroll.heightAnchor.constraint(equalTo: row.heightAnchor),
+            whole,
         ])
         select(.normal)
     }
@@ -95,4 +111,9 @@ final class ModeToggle: UIView {
 
     /// The labels' face at the reader's text size.
     static var font: UIFont { Typeface.sans(DesignTokens.Text.md, weight: DesignTokens.Weight.semibold, relativeTo: .footnote) }
+}
+
+/// Scrolls from a drag that starts on a button too, which a scroll view leaves to the button.
+private final class RowScrollView: UIScrollView {
+    override func touchesShouldCancel(in view: UIView) -> Bool { true }
 }

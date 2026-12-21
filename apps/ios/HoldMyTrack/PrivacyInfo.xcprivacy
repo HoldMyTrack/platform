@@ -7,6 +7,7 @@ UserDefaults (CA92.1) holds the app's own settings: the theme, the export's stat
 swipe notice and the marker SessionStore reads to clear a previous install's Keychain items.
 Health and Fitness are the workouts read from Apple Health, sent with their routes once the user ticks
 them: Apple counts anything read through HealthKit as Health, and a workout is exercise data too.
+Search History is the text of each map search, not linked: the server keeps it without the account.
 -->
 <plist version="1.0">
 <dict>
@@ -116,6 +117,18 @@ them: Apple counts anything read through HealthKit as Health, and a workout is e
 			<string>NSPrivacyCollectedDataTypeOtherUserContent</string>
 			<key>NSPrivacyCollectedDataTypeLinked</key>
 			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeSearchHistory</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<false/>
 			<key>NSPrivacyCollectedDataTypeTracking</key>
 			<false/>
 			<key>NSPrivacyCollectedDataTypePurposes</key>

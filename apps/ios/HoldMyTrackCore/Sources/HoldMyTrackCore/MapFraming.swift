@@ -30,6 +30,21 @@ public enum MapFraming {
               bottom: max(0, padding.bottom - inset.bottom), right: max(0, padding.right - inset.right))
     }
 
+    /// The box about box's centre that a fit into a strip width by height points, on a map turned
+    /// to bearing degrees, shows at maxZoom. The strip's own box, turned, would need more room
+    /// than the strip has, so it's scaled down until its corners fit.
+    public static func capBox(about box: [Double], width: Double, height: Double, bearing: Double, maxZoom: Double) -> [Double] {
+        let lat = (box[1] + box[3]) / 2, lon = (box[0] + box[2]) / 2
+        let turn = bearing * .pi / 180
+        let (s, c) = (abs(sin(turn)), abs(cos(turn)))
+        let scale = 1 / max((width * c + height * s) / width, (width * s + height * c) / height)
+        // MapLibre's world is 512 points wide at zoom 0.
+        let degreesPerPoint = 360 / (512 * pow(2, maxZoom))
+        let halfLon = width / 2 * scale * degreesPerPoint
+        let halfLat = height / 2 * scale * degreesPerPoint * cos(lat * .pi / 180)
+        return [lon - halfLon, lat - halfLat, lon + halfLon, lat + halfLat]
+    }
+
     /// The smallest box `[west, south, east, north]` holding every box, the short way round:
     /// across the antimeridian east passes 180 (Android's BoxUnion).
     public static func union(_ boxes: [[Double]]) -> [Double]? {

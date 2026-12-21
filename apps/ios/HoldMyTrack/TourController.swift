@@ -119,6 +119,7 @@ final class TourController {
     private func start() {
         guard running == nil else { return }
         closeCard()
+        host.map.closePlaceSearch(returnsFocus: false)
         save(TourSeen(tour: true, cards: seen.cards))
         let checked = host.map.uncheckForTour()
         let run = Running(steps: TourSteps.of(isDemo: host.isDemo), mode: host.map.pickedMode, tab: host.tourTab, sheet: host.map.tourSheetDetent)

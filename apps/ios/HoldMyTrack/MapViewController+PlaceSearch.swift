@@ -33,13 +33,14 @@ extension MapViewController {
         panel.field.becomeFirstResponder()
     }
 
-    /// The search out of sight, its text, answer and pin kept.
-    func closePlaceSearch() {
+    /// The search out of sight, its text, answer and pin kept. VoiceOver goes back to the button,
+    /// unless something else took the user elsewhere.
+    func closePlaceSearch(returnsFocus: Bool = true) {
         guard placeSearchOpen else { return }
         search.panel.field.resignFirstResponder()
         search.panel.removeFromSuperview()
         chromeColumn.alpha = exportOpen ? 0 : 1
-        UIAccessibility.post(notification: .screenChanged, argument: search.button)
+        if returnsFocus { UIAccessibility.post(notification: .screenChanged, argument: search.button) }
     }
 
     /// Cancel: the search ends, its pin with it.
@@ -119,11 +120,12 @@ extension MapViewController {
     private func renderPlaceSearch(announce: Bool = false) {
         let current = PlaceSearch.current(search.answer, text: search.panel.field.text ?? "")
         search.panel.render(current)
-        guard announce, placeSearchOpen, let current, let said = PlaceSearch.announcement(current) else { return }
-        let words = switch said {
+        guard announce, placeSearchOpen, let current else { return }
+        let words = switch PlaceSearch.announcement(current) {
         case .searching: String(localized: "placeSearch.searching", defaultValue: "Searching…", comment: "The map's place search: a search under way.")
         case .none: String(localized: "placeSearch.none", defaultValue: "Nothing found.", comment: "The map's place search: a search that found no place.")
         case .found(let n): String(localized: "placeSearch.found", defaultValue: "\(n) places found", comment: "The map's place search, read by VoiceOver: how many places a search found.")
+        case .failed(let message): message
         }
         UIAccessibility.post(notification: .announcement, argument: words)
     }

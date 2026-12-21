@@ -19,11 +19,11 @@ struct PlaceSearchTests {
         #expect(PlaceSearch.current(nil, text: "Berea") == nil)
     }
 
-    @Test func voiceOverHearsTheSearchNoneOrHowManyAndAFailureIsItsOwnLine() {
+    @Test func voiceOverHearsTheSearchNoneHowManyOrWhyItFailed() {
         #expect(PlaceSearch.announcement(.init(q: "x", state: .loading)) == .searching)
         #expect(PlaceSearch.announcement(.init(q: "x", state: .done(places: [], outlines: true))) == PlaceSearch.Announcement.none)
         #expect(PlaceSearch.announcement(.init(q: "x", state: .done(places: [berea, berea], outlines: false))) == .found(2))
-        #expect(PlaceSearch.announcement(.init(q: "x", state: .failed("down"))) == nil)
+        #expect(PlaceSearch.announcement(.init(q: "x", state: .failed("down"))) == .failed("down"))
     }
 
     @Test func thePinIsThePlacesPointOrNothing() {

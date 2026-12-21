@@ -165,6 +165,13 @@ final class PlaceSearchView: UIView, UITextFieldDelegate {
         onDismiss?()
     }
 
+    /// VoiceOver's two-finger scrub, the veil's tap for a user who can't reach it.
+    override func accessibilityPerformEscape() -> Bool {
+        guard let onDismiss else { return false }
+        onDismiss()
+        return true
+    }
+
     private func panel(_ content: UIView, inset: CGFloat) -> UIView {
         let panel = UIView()
         panel.backgroundColor = UIColor(resource: .surface)

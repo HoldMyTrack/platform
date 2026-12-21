@@ -72,6 +72,7 @@ extension MapViewController {
         privateLocations.draft = draft
         privateLocations.editor.open(draft)
         renderPrivateEditor()
+        renderTopRow()
     }
 
     /// A new one at the middle of the map left showing between the controls and the editor.
