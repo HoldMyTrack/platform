@@ -30,6 +30,7 @@ import dev.holdmytrack.android.R
 import dev.holdmytrack.android.net.FailureText
 import dev.holdmytrack.android.net.HoldMyTrackApi
 import dev.holdmytrack.android.net.Place
+import dev.holdmytrack.android.ui.sides
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.sources.GeoJsonSource
@@ -110,10 +111,12 @@ class PlaceSearchController(
         }
         field.doAfterTextChanged { onText(it?.toString().orEmpty()) }
         val pad = panel.paddingTop
-        // Under the status bar, over the keyboard.
+        // Under the status bar, over the keyboard, and clear of a side's navigation bar or
+        // cutout, as the rest of the map's chrome (ChromeInsets).
         ViewCompat.setOnApplyWindowInsetsListener(panel) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
-            panel.updatePadding(top = pad + bars.top, bottom = pad + bars.bottom)
+            val sides = insets.sides()
+            panel.updatePadding(left = pad + sides.left, top = pad + bars.top, right = pad + sides.right, bottom = pad + bars.bottom)
             insets
         }
     }
