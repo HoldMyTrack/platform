@@ -1,4 +1,7 @@
-import type { BBox } from '../api.ts';
+import type { BBox, PlaceSearchResult } from '../api.ts';
+
+/** A search's answer, with the text `q` it asked for. */
+export type Answer = { q: string } & ({ state: 'loading' } | { state: 'done'; result: PlaceSearchResult } | { state: 'failed'; message: string });
 
 /** The longest search the server takes, in characters (`services/server/api/paths/places.yaml`). */
 const MAX_QUERY = 200;
@@ -46,4 +49,19 @@ export function reusesOutcome(outcome: SearchOutcome): boolean {
  *  it asks for, emptying it included, takes the pin away. */
 export function keepsPin(pickedFor: string | null, text: string): boolean {
   return pickedFor !== null && searchText(text) === pickedFor;
+}
+
+/** The answer shown under the box's `text`: only the one for what it says, as the search reads
+ *  it, so an edit hides an answer until that is asked, or the text is back. */
+export function currentAnswer(answer: Answer | null, text: string): Answer | null {
+  return answer !== null && answer.q === searchText(text) ? answer : null;
+}
+
+/** What a screen reader hears for an answer, as a key and count to word; null for a failure,
+ *  which the results announce as an alert of their own. */
+export function announcement(answer: Answer): { key: 'searching' | 'none' } | { key: 'found'; n: number } | null {
+  if (answer.state === 'loading') return { key: 'searching' };
+  if (answer.state === 'failed') return null;
+  const n = answer.result.places.length;
+  return n === 0 ? { key: 'none' } : { key: 'found', n };
 }

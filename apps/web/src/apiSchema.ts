@@ -4335,6 +4335,11 @@ export interface components {
                     ink: string;
                 };
             };
+            /** @description The colors the client draws the searched place's pin in, the pin's shape being the client's. */
+            "holdmytrack:pin"?: {
+                fill: string;
+                ring: string;
+            };
         };
         LayerGroup: {
             id: string;

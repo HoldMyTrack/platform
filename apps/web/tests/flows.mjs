@@ -490,7 +490,10 @@ describe('map flows', () => {
       await places.nth(1).waitFor();
       assert.equal(asked.length, 1);
 
-      await places.nth(0).click();
+      // Picked from the keyboard: the box takes the focus back from the result it closed.
+      await places.nth(0).focus();
+      await page.keyboard.press('Enter');
+      assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-testid')), 'place-search-input');
       await page.getByTestId('place-search-results').waitFor({ state: 'detached' });
       await page.waitForFunction(() => !window.__holdmytrack.isMoving(), undefined, { timeout: 10_000 });
       const center = await page.evaluate(() => window.__holdmytrack.getCenter().toArray());
@@ -501,8 +504,8 @@ describe('map flows', () => {
       // The list follows the move, as it does a pan: Rome holds none of the samples.
       await page.waitForFunction(() => document.querySelectorAll('li[data-track-id]').length === 0, undefined, { timeout: 30_000 });
 
-      // Focusing the box shows the last answer again; Escape closes it.
-      await input.focus();
+      // A click in the box, which kept the focus, shows the last answer again; Escape closes it.
+      await input.click();
       await places.nth(0).waitFor();
       await page.keyboard.press('Escape');
       await page.getByTestId('place-search-results').waitFor({ state: 'detached' });

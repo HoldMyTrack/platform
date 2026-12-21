@@ -1,15 +1,14 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { MapPin, Search, X } from 'lucide-react';
-import { searchPlaces, type Place, type PlaceSearchResult } from '../api.ts';
+import { searchPlaces, type Place } from '../api.ts';
 import { APP_FLIGHT, flyToBBox } from '../map/bbox.ts';
-import { keepsPin, placeBox, reusesOutcome, searchText, viewParam } from '../map/placeSearch.ts';
+import { announcement, currentAnswer, keepsPin, placeBox, reusesOutcome, searchText, viewParam, type Answer } from '../map/placeSearch.ts';
 import { setSearchedPlace } from '../map/searchedPlace.ts';
 import { t, tn } from '../i18n/index.ts';
 import { useDismiss } from './useDismiss.ts';
 
 /** Where the last search stands, with the text it asked for. */
-type Answer = { q: string } & ({ state: 'loading' } | { state: 'done'; result: PlaceSearchResult } | { state: 'failed'; message: string });
 
 /**
  * The map's place search (SPEC.md FR-4.15), first in its top-left row. It asks only when the
@@ -38,9 +37,7 @@ export function PlaceSearch({ map }: { map: MapLibreMap }) {
     },
     [map],
   );
-  // The answer belongs to the text it asked for: once the box says something else, it goes
-  // unseen until that is asked, or the text is back.
-  const current = answer !== null && answer.q === searchText(text) ? answer : null;
+  const current = currentAnswer(answer, text);
   const shown = open && current !== null;
 
   const submit = (event: FormEvent) => {
@@ -75,6 +72,9 @@ export function PlaceSearch({ map }: { map: MapLibreMap }) {
   };
 
   const pick = (place: Place) => {
+    // The result that held the focus goes with the list: the box takes it back first, since its
+    // focus opens the list.
+    input.current?.focus();
     setOpen(false);
     pinnedFor.current = current?.q ?? null;
     setSearchedPlace(map, place);
@@ -131,7 +131,9 @@ export function PlaceSearch({ map }: { map: MapLibreMap }) {
               setOpen(false);
             }
           }}
+          // A click too: after a pick the box keeps the focus with the list closed.
           onFocus={() => current !== null && setOpen(true)}
+          onClick={() => current !== null && setOpen(true)}
           data-testid="place-search-input"
         />
         {text !== '' && (
@@ -142,18 +144,17 @@ export function PlaceSearch({ map }: { map: MapLibreMap }) {
       </form>
       <div id={resultsId}>{shown && <Results answer={current} onPick={pick} />}</div>
       <p className="place-search__announce" role="status">
-        {shown ? announcement(current) : ''}
+        {shown ? spoken(current) : ''}
       </p>
     </div>
   );
 }
 
-/** What a screen reader hears as the answer changes; a failure is the results' own alert. */
-function announcement(answer: Answer): string {
-  if (answer.state === 'loading') return t('place_search.searching');
-  if (answer.state === 'failed') return '';
-  const n = answer.result.places.length;
-  return n === 0 ? t('place_search.none') : tn('place_search.found', n);
+function spoken(answer: Answer): string {
+  const said = announcement(answer);
+  if (said === null) return '';
+  if (said.key === 'found') return tn('place_search.found', said.n);
+  return t(`place_search.${said.key}`);
 }
 
 function Results({ answer, onPick }: { answer: Answer; onPick: (place: Place) => void }) {

@@ -656,6 +656,14 @@ LayerMetadata:
           fill: { type: string }
           ring: { type: string }
           ink: { type: string }
+    "holdmytrack:pin":
+      type: object
+      description: The colors the client draws the searched place's pin in, the pin's shape being the client's.
+      required: [fill, ring]
+      additionalProperties: false
+      properties:
+        fill: { type: string }
+        ring: { type: string }
 LayerViews:
   type: object
   required: [normal, fog]

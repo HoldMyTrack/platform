@@ -1,6 +1,7 @@
 import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
 import type { FeatureCollection, Point } from 'geojson';
 import { currentLayers } from './applyLayers.ts';
+import { styleReady } from './styleReady.ts';
 import { PIN_IMAGE, PIN_METADATA, SEARCHED_PLACE_SOURCE, type PinColors } from './searchedPlaceGroup.ts';
 
 /** The pin on the place picked from the search (searchedPlaceGroup.ts), on a live map. */
@@ -54,8 +55,9 @@ function drawPin({ fill, ring }: PinColors): ImageData {
 /** Registers the pin image and puts the picked point back. Re-run on every `styledata`, since a
  *  theme swap drops the image and the GeoJSON with the layers. */
 export function ensureSearchedPlace(map: MapLibreMap): void {
-  // The map may be gone: the page's teardown removes it before the search box's cleanup runs.
-  if (!map.getStyle()) return;
+  // Not between a theme's styles, nor once the page's teardown has removed the map, before the
+  // search box's cleanup runs; the next `styledata` puts the pin back.
+  if (!styleReady(map)) return;
   const colors = pinColors(map);
   if (!colors) return;
   if (!map.hasImage(PIN_IMAGE)) map.addImage(PIN_IMAGE, drawPin(colors), { pixelRatio: PIXEL_RATIO });
