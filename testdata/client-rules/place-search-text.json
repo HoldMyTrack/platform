@@ -1,7 +1,7 @@
 {
   "rule": "placeSearchText",
   "description": "What a place search sends for the text in its box: as the server reads it, each run of space (Go's unicode.IsSpace, NEL included) one space and none at the ends, other control characters dropped, cut to 200 characters (not UTF-16 units). Empty sends nothing.",
-  "clients": ["web", "ios"],
+  "clients": ["web", "ios", "android"],
   "cases": [
     {"name": "trimmed", "input": {"text": "  Colosseum "}, "expected": "Colosseum"},
     {"name": "only space", "input": {"text": "   "}, "expected": ""},

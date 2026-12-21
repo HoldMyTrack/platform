@@ -95,7 +95,7 @@ object MapOverlays {
     private const val LIVE_GROUP = "live"
 
     /** Groups the image export leaves out (`apps/docs/SPEC.md` FR-2.11): Spots, as on the web, and the recording. */
-    val EXPORT_EXCLUDED = setOf("spots", LIVE_GROUP)
+    val EXPORT_EXCLUDED = setOf("spots", LIVE_GROUP, PlaceSearch.GROUP)
 
     /**
      * Applies [doc] to [style] without the groups [excluded], the tracks narrowed to [range]

@@ -378,6 +378,13 @@ data class SpotsInArea(val spots: List<Spot>, val total: Int)
  *  mode measures against — and when the account captured it, or null. */
 data class SpotDetail(val spot: Spot, val area: SpotArea, val capturedAt: Instant?)
 
+/** A place or address a search found (`GET /v2/places/search`); [bbox] is west, south, east,
+ *  north, west greater than east across the antimeridian. */
+data class Place(val name: String, val detail: String, val lat: Double, val lon: Double, val bbox: List<Double>)
+
+/** A search's places, and whether only the server's outlines answered. */
+data class PlaceSearchResult(val places: List<Place>, val outlines: Boolean)
+
 /** One place the account has captured (`GET /v2/spots/captures`, `POST /v2/spots/{id}/captures`). */
 data class SpotCapture(val spotId: Long, val capturedAt: Instant)
 

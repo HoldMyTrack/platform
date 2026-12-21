@@ -17,6 +17,7 @@ import dev.holdmytrack.android.MainActivity
 import dev.holdmytrack.android.R
 import dev.holdmytrack.android.flows.TestAccount
 import dev.holdmytrack.android.flows.comeBack
+import dev.holdmytrack.android.flows.keyboardShown
 import dev.holdmytrack.android.flows.signIn
 import dev.holdmytrack.android.flows.waitUntil
 import dev.holdmytrack.android.net.Session
@@ -95,6 +96,19 @@ class UiShotsTest {
             device.wait(Until.hasObject(id("export_viewfinder")), SHORT_MS); settle()
             shot("export")
             device.pressBack(); settle()
+        }
+        step("place-search") {
+            need(id("place_search_button")).click()
+            need(id("place_search_field")).click()
+            need(id("place_search_field")).text = "Ohio"
+            // Until the keyboard holds the field, Enter goes nowhere.
+            waitUntil(5_000) {
+                keyboardShown() && device.pressKeyCode(android.view.KeyEvent.KEYCODE_ENTER) &&
+                    device.wait(Until.hasObject(id("place_search_results")), 2_000)
+            }
+            device.wait(Until.hasObject(id("place_search_place")), 60_000); settle()
+            shot("place-search")
+            need(id("place_search_cancel")).click(); settle()
         }
         step("trips") {
             tab("nav_trips")

@@ -121,7 +121,7 @@
     {"id": "place-search", "title": "Place search", "spec": "FR-2.14",
      "flows": [
        {"id": "search-and-pick", "title": "A search asks on Search, and a picked place moves the map with the list following", "states": ["place-search"],
-        "android": null, "ios": ["PlaceSearchTests.testASearchAsksOnSearchAndAPickedPlaceMovesTheMapWithTheListFollowing"]}
+        "android": ["PlaceSearchFlowsTest.aSearchAsksOnSearchAndAPickedPlaceMovesTheMapWithTheListFollowing"], "ios": ["PlaceSearchTests.testASearchAsksOnSearchAndAPickedPlaceMovesTheMapWithTheListFollowing"]}
      ]},
     {"id": "photos", "title": "Photos", "spec": "FR-2.10",
      "flows": [

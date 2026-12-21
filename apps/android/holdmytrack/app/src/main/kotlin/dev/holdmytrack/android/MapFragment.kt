@@ -40,6 +40,7 @@ import dev.holdmytrack.android.map.SatelliteStatus
 import dev.holdmytrack.android.map.SatelliteWatch
 import dev.holdmytrack.android.map.SessionGate
 import dev.holdmytrack.android.map.SheetChrome
+import dev.holdmytrack.android.map.PlaceSearchController
 import dev.holdmytrack.android.map.SpotsController
 import dev.holdmytrack.android.map.StyleMetadata
 import dev.holdmytrack.android.net.Track
@@ -246,6 +247,13 @@ class MapFragment : Fragment(R.layout.fragment_map) {
 
     /** Points of interest: the shown places, their badges and popup, and capture mode. */
     private val spots = SpotsController(this, map = { map }, style = { style?.takeIf { overlaysAttached } }, frame = { views?.camera?.flyTo(it) })
+    private val search = PlaceSearchController(
+        map = { map },
+        style = { style?.takeIf { overlaysAttached } },
+        fly = { box, landed -> views?.camera?.flyTo(box, onLanded = landed) },
+        followArea = { views?.area?.followArea() },
+        chrome = { listOfNotNull(views?.topChrome, views?.sheet) },
+    )
 
     /** The style's flavor and language, the Layers menu's roads, paths and satellite, and the Places menu's places. */
     private val layers = LayersController(this, spots, style = { style }, attached = { overlaysAttached }, mode = { mode }, onSatelliteSwitched = ::onSatelliteSwitched)
@@ -394,6 +402,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
         }
         layers.bind(view)
         spots.bind(view) { topChrome.bottom }
+        search.bind(view)
         photos.bind(view) { topChrome.bottom }
         recording.bind(view)
 
@@ -569,6 +578,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
         requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, edit.closePrivacyOnBack)
         // Last, so it's asked first.
         requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, export.backCallback)
+        requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, search.closeOnBack)
         area.restore(savedInstanceState)
         // Carried through a recreation (a theme or language change), since the mode buttons
         // restore their own checked state and would otherwise show a mode the map isn't in.
@@ -747,6 +757,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
             layers.applyPaths(loaded)
             MapOverlays.setTrackFilter(loaded, panelState.mapHidden(filtersApply), panelState.highlighted)
             spots.attach(loaded, layers.shownSpots())
+            search.attach(loaded, requireContext())
             overlaysAttached = true
             // The document's levels name Fog's button.
             v.modes.renderFogLevel()
@@ -793,6 +804,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
         v.sheetChrome.renderSelecting()
         renderModeBar()
         v.sheetChrome.renderRail()
+        renderSearch()
         bands.render()
     }
 
@@ -802,9 +814,13 @@ class MapFragment : Fragment(R.layout.fragment_map) {
         val v = views ?: return
         v.chrome.placeEditors()
         v.sheetChrome.renderRail()
+        renderSearch()
         renderSheet()
         renderBottomBar()
     }
+
+    /** The place search's button goes with the rail. */
+    private fun renderSearch() = search.render(MapChromeRules.railShown(editOpen() || privacyEditing()))
 
     private fun renderBottomBar() {
         host?.setBottomBarShown(MapChromeRules.bottomBarShown(editOpen(), privacyEditing(), views?.export?.isOpen == true))
@@ -1066,6 +1082,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
         super.onHiddenChanged(hidden)
         val v = views ?: return
         if (hidden) v.export.close()
+        if (hidden) search.close()
         if (hidden) v.panel.syncTab.pause() else v.panel.syncTab.resume()
     }
 

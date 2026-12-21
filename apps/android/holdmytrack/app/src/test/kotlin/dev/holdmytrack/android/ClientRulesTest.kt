@@ -3,6 +3,7 @@ package dev.holdmytrack.android
 import dev.holdmytrack.android.ui.LargeText
 import dev.holdmytrack.android.ui.RowShares
 import dev.holdmytrack.android.ui.RowStacks
+import dev.holdmytrack.android.map.PlaceSearch
 import dev.holdmytrack.android.map.MapChromeRules
 import dev.holdmytrack.android.export.ExportStatsRules
 import dev.holdmytrack.android.imports.ImportWatch
@@ -227,6 +228,10 @@ class ClientRulesTest {
         "tourNextStep" to { input ->
             JsonPrimitive(TourRules.nextStep(input["shown"]!!.jsonArray.map { it.jsonPrimitive.boolean }, input.number("from").toInt(), input.number("dir").toInt()))
         },
+        "placeSearchText" to { input -> JsonPrimitive(PlaceSearch.searchText(input.string("text")!!)) },
+        "placeSearchReuse" to { input -> JsonPrimitive(PlaceSearch.reuses(PlaceSearch.Outcome.valueOf(input.string("outcome")!!.uppercase()))) },
+        "placeSearchPin" to { input -> JsonPrimitive(PlaceSearch.keepsPin(input.string("pickedFor"), input.string("text")!!)) },
+        "placeBox" to { input -> buildJsonArray { PlaceSearch.placeBox(input["bbox"]!!.jsonArray.map { it.jsonPrimitive.double }).forEach { add(JsonPrimitive(it)) } } },
         "pendingChange" to { input ->
             val change = PendingDiff.of(input.strings("previous").toSet(), input.strings("now").toSet(), input.strings("awaiting").toSet(), input.strings("listed").toSet())
             buildJsonObject {

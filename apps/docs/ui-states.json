@@ -11,8 +11,7 @@
 
     {"id": "tracks-collapsed", "setup": "default", "title": "Tracks, sheet closed",
      "expect": "The map, with the search button and the mode toggle (Normal, Fog) at the top left and the rail (Layers, Places, Find my location, Export) at the top right, each on a solid panel. The closed sheet shows its grip and the summary line: tracks, distance, time. A white bottom bar with a thin line above it.",
-     "differences": [{"what": "The selected tab on Android has an accent-tinted pill, behind the icon alone in portrait, and its label in ink; on iOS a grey capsule around the icon and label, both in the accent.", "why": "Each platform's standard tab bar."}],
-     "pending": ["Android's search button (#1073)."]},
+     "differences": [{"what": "The selected tab on Android has an accent-tinted pill, behind the icon alone in portrait, and its label in ink; on iOS a grey capsule around the icon and label, both in the accent.", "why": "Each platform's standard tab bar."}]},
     {"id": "tracks-half", "setup": "default", "title": "Tracks, sheet half open",
      "expect": "The summary line, the master checkbox with its ▾, the Type and Dates chips and the distance chip, each outlined with no fill (\"Any distance\" or the band picked, in whole units, \"2 – 21 mi\"), the visible area's rows, each with its type icon in a thin outline and its round-ended Trip badges and a line under it across the sheet, and the checked count at the bottom between two lines: one under the list, the bottom bar's above the bar.",
      "differences": [{"what": "Filter chips are capsules on iOS and rounded squares on Android.", "why": "Each platform's standard chip."}]},
@@ -40,8 +39,7 @@
      "expect": "The window over the map, its corners in the accent; above it ✕, the size menu (its label alone, no ▾), Show stats in words (its chart icon alone where the bar has no room for them), and Capture in the accent.",
      "differences": [{"what": "iOS saves the image to Photos and offers the share sheet; Android saves to Pictures/HoldMyTrack and offers its share sheet.", "why": "Where each platform keeps pictures."}]},
     {"id": "place-search", "setup": "default", "title": "Place search",
-     "expect": "The field with its search icon, the text and its ✕, on a solid panel with Cancel in the accent beside it, over the top row; the map under a pale veil that hides the row and the rail. Under the field a card of places, each a map pin in a tinted circle, the name semibold and where it is in secondary ink, then under a line who answered and the OpenStreetMap credit, a link in the accent.",
-     "pending": ["Android's place search (#1073)."]},
+     "expect": "The field with its search icon, the text and its ✕, on a solid panel with Cancel in the accent beside it, over the top row; the map under a pale veil that hides the row and the rail. Under the field a card of places, each a map pin in a tinted circle, the name semibold and where it is in secondary ink, then under a line who answered and the OpenStreetMap credit, a link in the accent."},
 
     {"id": "trips-collapsed", "setup": "default", "title": "Trips, sheet closed",
      "expect": "The map in Normal with the open Trip's tracks and photos. The closed sheet shows only its grip."},

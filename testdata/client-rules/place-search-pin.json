@@ -1,7 +1,7 @@
 {
   "rule": "placeSearchPin",
   "description": "Whether the search box's text keeps the pin on the place picked from it: only while the box still says the search the place was picked from, as placeSearchText reads it, so any edit that changes it, emptying the box included, takes the pin away. pickedFor is that search, null with no pin.",
-  "clients": ["web", "ios"],
+  "clients": ["web", "ios", "android"],
   "cases": [
     {"name": "the box still says the search", "input": {"pickedFor": "Berea", "text": "Berea"}, "expected": true},
     {"name": "space the search doesn't send keeps it", "input": {"pickedFor": "Berea", "text": " Berea  "}, "expected": true},

@@ -528,6 +528,12 @@ internal data class SpotCapturesJson(val captures: List<SpotCaptureJson>)
 internal data class SpotCaptureRequestJson(val lat: Double, val lon: Double)
 
 @Serializable
+internal data class PlaceJson(val name: String, val detail: String, val lat: Double, val lon: Double, val bbox: List<Double>)
+
+@Serializable
+internal data class PlaceSearchJson(val places: List<PlaceJson>, val source: String)
+
+@Serializable
 internal data class NotificationTargetJson(val kind: String, val id: String? = null, val day: String? = null)
 
 @Serializable

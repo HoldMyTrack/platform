@@ -76,6 +76,32 @@
                      LinearLayout sizes weighted children last, so the rail always gets its own,
                      and at a large font size, where the labels outgrow the row, the toggle
                      scrolls sideways instead of pushing the rail off the screen. -->
+                <!-- The place search's button (map/PlaceSearchController) first, then the toggle. -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:clipChildren="false"
+                    android:clipToPadding="false"
+                    android:orientation="horizontal">
+
+                <FrameLayout
+                    android:id="@+id/place_search_panel"
+                    style="@style/Widget.HoldMyTrack.MapPanel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="@dimen/hmt_space_8"
+                    android:layout_marginBottom="@dimen/hmt_space_4">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/place_search_button"
+                        style="@style/Widget.HoldMyTrack.Button.MapIcon"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:contentDescription="@string/place_search_open"
+                        android:tooltipText="@string/place_search_open"
+                        app:icon="@drawable/ic_search" />
+                </FrameLayout>
+
                 <HorizontalScrollView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -110,6 +136,7 @@
                             app:icon="@drawable/ic_cloud_fog" />
                     </LinearLayout>
                 </HorizontalScrollView>
+                </LinearLayout>
 
                 <!-- While a recording is in progress (MapFragment.renderRecordingStatus), the
                      recording's status in the mode toggle's place: a dot, the moving time large,
@@ -413,5 +440,8 @@
     <!-- The Tracks sheet, Normal mode's alone, at the bottom of the map
          (include_tracks_sheet, panel/TracksPanel). -->
     <include layout="@layout/include_tracks_sheet" />
+
+    <!-- The place search open (map/PlaceSearchController), over everything on the map. -->
+    <include layout="@layout/view_place_search" />
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

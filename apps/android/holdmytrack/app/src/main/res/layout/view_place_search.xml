@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The place search open over the map (map/PlaceSearchController, apps/docs/SPEC.md FR-2.14):
+     the field and Cancel over the top row, the answer under them, and a veil over the rest, the
+     row and the rail staying put underneath. A tap on the veil closes it and keeps the search. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/place_search"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:clickable="true"
+    android:elevation="16dp"
+    android:focusable="false"
+    android:orientation="vertical"
+    android:padding="@dimen/hmt_space_12"
+    android:visibility="gone">
+
+    <!-- Cancel at the end, as iOS and the web have it. The row and the card take their own
+         taps, so only one on the veil closes the search. -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:clickable="true"
+        android:focusable="false"
+        android:importantForAccessibility="no"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        tools:ignore="ButtonOrder">
+
+        <LinearLayout
+            style="@style/Widget.HoldMyTrack.MapPanel"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="@dimen/hmt_space_12"
+            android:paddingEnd="@dimen/hmt_space_4">
+
+            <ImageView
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_search"
+                app:tint="@color/hmt_ink_secondary" />
+
+            <!-- A field this small measures its weight once. -->
+            <EditText
+                android:id="@+id/place_search_field"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_marginStart="@dimen/hmt_space_8"
+                android:layout_weight="1"
+                android:background="@null"
+                android:hint="@string/place_search_placeholder"
+                android:imeOptions="actionSearch"
+                android:importantForAutofill="no"
+                android:inputType="text"
+                android:maxLength="200"
+                android:singleLine="true"
+                android:textAppearance="@style/TextAppearance.HoldMyTrack.BodyLarge"
+                android:textColor="?android:attr/textColorPrimary"
+                tools:ignore="NestedWeights" />
+
+            <Button
+                android:id="@+id/place_search_clear"
+                style="@style/Widget.HoldMyTrack.Button.RowIcon"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:contentDescription="@string/place_search_clear"
+                android:visibility="gone"
+                app:icon="@drawable/ic_x"
+                app:iconSize="18dp"
+                app:iconTint="@color/hmt_ink_muted" />
+        </LinearLayout>
+
+        <Button
+            android:id="@+id/place_search_cancel"
+            style="@style/Widget.HoldMyTrack.Button.Text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/hmt_space_8"
+            android:text="@string/place_search_cancel" />
+    </LinearLayout>
+
+    <!-- The answer: its places scroll, shrinking to the room above the keyboard, and who
+         answered with OpenStreetMap's credit stays at the foot however long the list. -->
+    <LinearLayout
+        android:id="@+id/place_search_results"
+        style="@style/Widget.HoldMyTrack.MapPanel"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/hmt_space_8"
+        android:clickable="true"
+        android:focusable="false"
+        android:importantForAccessibility="no"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <androidx.core.widget.NestedScrollView
+            android:id="@+id/place_search_scroll"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1">
+
+            <LinearLayout
+                android:id="@+id/place_search_list"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+        </androidx.core.widget.NestedScrollView>
+
+        <View
+            android:id="@+id/place_search_line"
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/hmt_border" />
+
+        <TextView
+            android:id="@+id/place_search_source"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingStart="@dimen/hmt_space_16"
+            android:paddingTop="@dimen/hmt_space_12"
+            android:paddingEnd="@dimen/hmt_space_16"
+            android:paddingBottom="@dimen/hmt_space_12"
+            android:textAppearance="@style/TextAppearance.HoldMyTrack.BodySmall"
+            android:textColor="?android:attr/textColorSecondary"
+            android:textColorLink="@color/hmt_accent" />
+    </LinearLayout>
+
+    <!-- What TalkBack hears as an answer comes: searching, none, or how many. -->
+    <TextView
+        android:id="@+id/place_search_announce"
+        android:layout_width="1dp"
+        android:layout_height="1dp"
+        android:accessibilityLiveRegion="polite" />
+</LinearLayout>

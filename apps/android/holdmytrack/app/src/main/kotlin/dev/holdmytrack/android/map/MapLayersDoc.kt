@@ -25,6 +25,7 @@ object MapLayersDoc {
     const val VARS_METADATA = "holdmytrack:vars"
     const val ROLE_METADATA = "holdmytrack:role"
     const val IMAGES_METADATA = "holdmytrack:images"
+    const val PIN_METADATA = "holdmytrack:pin"
 
     enum class Placement { BENEATH_LABELS, TOP }
 
@@ -52,10 +53,15 @@ object MapLayersDoc {
         val role: String?,
         /** By name, the badge images a symbol layer draws, for the app to draw and register. */
         val images: Map<String, Badge> = emptyMap(),
+        /** The colors to draw the searched place's pin in ([PlaceSearch]). */
+        val pin: Pin? = null,
     ) {
         /** Drawn hidden until a view or a switch shows it. */
         val hidden: Boolean get() = (properties["visibility"] as? JsonPrimitive)?.content == "none"
     }
+
+    /** The searched place's pin: [fill], ringed in [ring], the shape the app's. */
+    data class Pin(val fill: String, val ring: String)
 
     /** A badge image: [category]'s icon in [ink] on [fill], ringed in [ring]. */
     data class Badge(val category: String, val fill: String, val ring: String, val ink: String)
@@ -209,6 +215,9 @@ object MapLayersDoc {
                 val badge = b.jsonObject
                 Badge(badge.string("category")!!, badge.string("fill")!!, badge.string("ring")!!, badge.string("ink")!!)
             }.orEmpty(),
+            pin = (metadata?.get(PIN_METADATA) as? JsonObject)?.let { p ->
+                Pin(p.string("fill") ?: return@let null, p.string("ring") ?: return@let null)
+            },
         )
     }
 

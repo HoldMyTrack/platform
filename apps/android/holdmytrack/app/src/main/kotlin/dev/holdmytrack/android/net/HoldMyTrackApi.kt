@@ -985,6 +985,18 @@ object HoldMyTrackApi {
         call(Request.Builder().url(url.build()).build(), { text -> decode<SpotCapturesJson>(text).captures.map { it.toSpotCapture() } }, onResult)
     }
 
+    /** `GET /v2/places/search` — the places [q] finds, near [view] (`PlaceSearch.viewParam`), and
+     *  whether only the outlines answered (root `docs/SPEC.md` FR-4.15). */
+    fun searchPlaces(q: String, view: String, onResult: (Result<PlaceSearchResult>) -> Unit) {
+        val url = (BuildConfig.API_BASE_URL + API_V2 + "/places/search").toHttpUrl().newBuilder()
+            .addQueryParameter("q", q)
+            .addQueryParameter("bbox", view)
+        call(Request.Builder().url(url.build()).build(), { text ->
+            val json = decode<PlaceSearchJson>(text)
+            PlaceSearchResult(json.places.filter { it.bbox.size == 4 }.map { Place(it.name, it.detail, it.lat, it.lon, it.bbox) }, json.source == "outlines")
+        }, onResult)
+    }
+
     /** `POST /v2/spots/{id}/captures` — captures the place at the position last measured inside
      *  it; the server checks it against the area. A place already captured answers the first
      *  capture. Outside the area is an [ApiException] with code 422. */
