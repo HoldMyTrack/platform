@@ -471,7 +471,7 @@ final class MapViewController: UIViewController, @preconcurrency MLNMapViewDeleg
         let camera = mapView.cameraThatFitsCoordinateBounds(bounds, edgePadding: padding)
         let zoom = MLNZoomLevelForAltitude(camera.altitude, camera.pitch, camera.centerCoordinate.latitude, mapView.bounds.size)
         var target = bounds
-        if zoom > maxZoom || box[2] - box[0] < 1e-9 || box[3] - box[1] < 1e-9 {
+        if zoom > maxZoom || (box[2] - box[0] < 1e-9 && box[3] - box[1] < 1e-9) {
             let lat = (box[1] + box[3]) / 2, lon = (box[0] + box[2]) / 2
             // MapLibre's world is 512 points wide at zoom 0.
             let degreesPerPoint = 360 / (512 * pow(2, maxZoom))
