@@ -351,8 +351,8 @@ The same paths for every account, behind the session and cached like every map t
 
 ### FR-4.15 Place search
 
-- A search finds places and addresses by name, up to 10, those near the map's view first, named in the account's language.
-- The server sends each search's text and the view, rounded outward to 0.01°, to the OpenStreetMap Foundation's Nominatim, never the person's IP address or account. Its answers are kept in the server's memory for up to a day.
+- A search finds places and addresses by name, up to 10, named in the account's language. When the map shows at most 50 km across and high, places near it come first; a wider view searches the whole world alike.
+- The server sends each search's text, and the view when it is 50 km or less each way, rounded outward to 0.01°, to the OpenStreetMap Foundation's Nominatim, never the person's IP address or account. Its answers are kept in the server's memory for up to a day.
 - While Nominatim can't answer, only countries, regions and cities are found, by the start of their name, and the answer says so.
 - A demo session finds only countries, regions and cities, and the answer says so.
 - An account may search 120 times an hour.

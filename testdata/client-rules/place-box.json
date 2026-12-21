@@ -1,0 +1,10 @@
+{
+  "rule": "placeBox",
+  "description": "A found place's bbox as the camera fits it: west, south, east, north, and for a place across the antimeridian (west greater than east) east goes past 180.",
+  "clients": ["web"],
+  "cases": [
+    {"name": "an ordinary place", "input": {"bbox": [12.4, 41.8, 12.6, 41.9]}, "expected": [12.4, 41.8, 12.6, 41.9]},
+    {"name": "across the antimeridian", "input": {"bbox": [172.5, -52.6, -176.2, -29.2]}, "expected": [172.5, -52.6, 183.8, -29.2], "tolerance": 1e-09},
+    {"name": "a point", "input": {"bbox": [12.49, 41.89, 12.49, 41.89]}, "expected": [12.49, 41.89, 12.49, 41.89]}
+  ]
+}

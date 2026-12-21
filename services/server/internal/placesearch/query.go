@@ -32,14 +32,24 @@ func Normalize(text string) (string, bool) {
 	return t, true
 }
 
+// MaxViewKm is the widest and tallest view sent, the width taken at the view's middle latitude.
+// Nominatim favours places in a larger viewbox to the point of dropping those outside it, so
+// over a region or a country, Lisbon in Portugal or Hanoi would go unfound. A limit in degrees
+// would shrink toward the poles with the degrees of longitude.
+const MaxViewKm = 50
+
+// kmPerDegree is a degree of latitude, and of longitude at the equator.
+const kmPerDegree = 111.2
+
 // BBox is west, south, east, north, in degrees, west less than east.
 type BBox [4]float64
 
 // ParseView reads a view as "west,south,east,north" and rounds it outward to a viewSteps step.
 // Longitudes may run past ±180, as a map's bounds do after panning around the world. Empty is
-// no view, and so is a view with no height or width, as a map not yet laid out has, a view across the antimeridian (west greater than east, or past ±180 once
-// wrapped) or around the whole world: Nominatim takes a viewbox's corners in either order, so
-// it would favour everywhere outside the view.
+// no view, and so is a view wider or taller than MaxViewKm, one with no height or width, as a
+// map not yet laid out has, and one across the antimeridian (west greater than east, or past
+// ±180 once wrapped): Nominatim takes a viewbox's corners in either order, so it would favour
+// everywhere outside the view.
 func ParseView(s string) (*BBox, error) {
 	if s == "" {
 		return nil, nil
@@ -61,6 +71,10 @@ func ParseView(s string) (*BBox, error) {
 		return nil, errors.New("view out of range")
 	}
 	if south == n || e <= w || e-w >= 360 {
+		return nil, nil
+	}
+	midLat := (south + n) / 2 * math.Pi / 180
+	if (n-south)*kmPerDegree > MaxViewKm || (e-w)*kmPerDegree*math.Cos(midLat) > MaxViewKm {
 		return nil, nil
 	}
 	span := e - w

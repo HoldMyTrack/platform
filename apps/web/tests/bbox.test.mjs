@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 // Plain .mjs, like editTrackOps.test.mjs: Node strips the types from the imported .ts module itself.
-import { unionBBox } from '../src/map/bbox.ts';
+import { APP_FLIGHT, personMove, unionBBox } from '../src/map/bbox.ts';
 
 const round = (b) => b && b.map((v) => Math.round(v * 1000) / 1000);
 
@@ -22,4 +22,11 @@ test('a crossing box from the server (east past 180) joins a neighbour on either
 
 test('boxes all round the world give the whole world', () => {
   assert.deepEqual(unionBBox([[-180, 0, -60, 1], [-60, 0, 60, 1], [60, 0, 180, 1]]), [-180, 0, 180, 1]);
+});
+
+test("a move by hand or a flight tagged as the person's counts as theirs; the app's own flights do not", () => {
+  assert.equal(personMove({ originalEvent: {} }), true);
+  assert.equal(personMove({ [APP_FLIGHT]: false }), true);
+  assert.equal(personMove({ [APP_FLIGHT]: true }), false);
+  assert.equal(personMove({}), false);
 });

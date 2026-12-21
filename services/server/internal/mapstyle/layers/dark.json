@@ -1,5 +1,5 @@
 {
-  "styleBuild": "76888028f43e",
+  "styleBuild": "e919cb4bdb64",
   "flavor": "dark",
   "tileVersion": "__HOLDMYTRACK_TILE_VERSION__",
   "tiers": [
@@ -4233,6 +4233,34 @@
                 "ink": "#ffffff"
               }
             }
+          }
+        }
+      ]
+    },
+    {
+      "id": "searched-place",
+      "placement": "top",
+      "sources": {
+        "searched-place": {
+          "type": "geojson"
+        }
+      },
+      "layers": [
+        {
+          "id": "searched-place-pin",
+          "type": "symbol",
+          "source": "searched-place",
+          "metadata": {
+            "holdmytrack:pin": {
+              "fill": "#b07e2e",
+              "ring": "#ffffff"
+            }
+          },
+          "layout": {
+            "icon-image": "searched-place-pin",
+            "icon-anchor": "bottom",
+            "icon-allow-overlap": true,
+            "icon-ignore-placement": true
           }
         }
       ]

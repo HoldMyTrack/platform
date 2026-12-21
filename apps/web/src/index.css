@@ -1,4 +1,5 @@
 @import './ui/trackControls.css';
+@import './ui/placeSearch.css';
 
 /* The design tokens (--fm-*: palette, spacing, radius, type, weight, elevation) aren't
    defined here: they're services/server/internal/web/static/tokens.css, which the page this
@@ -1244,6 +1245,16 @@ button.tracks-panel__trip-badge:hover {
   pointer-events: none;
 }
 
+/* The controls themselves, on a line above the notices; MapControls.tsx puts the area's pills
+   under it, however many lines it wraps to. */
+.map-toggles__row {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--fm-space-8);
+}
+
 .map-mode-toggle {
   display: flex;
   pointer-events: auto;
@@ -1406,7 +1417,7 @@ button.tracks-panel__trip-badge:hover {
   gap: var(--fm-space-4);
 }
 
-/* The area's pills centered over the map, under the toggles (MapControls.tsx): "Show tracks
+/* The area's pills centered over the map, under the toggles' row (MapControls.tsx sets `top`): "Show tracks
    in this area", places' "Show in this area" (ShowInArea.tsx) and the list's cap notice. */
 .map-area {
   position: absolute;

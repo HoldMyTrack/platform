@@ -2,7 +2,7 @@
  * End-to-end flows over the map's state rules: an upload reaching an empty account, Dates
  * narrowing the list and keeping the selection, a Trip opened and closed by Back, a route edit's
  * reprocess, a delete, the list following the map from zoom 4, the Dates menu, the Edit window
- * outliving its track's row, the header's menus closing, the tour's offer and header link, and the bell.
+ * outliving its track's row, the header's menus closing, place search, the tour's offer and header link, and the bell.
  * Each run signs up a fresh account, uploads the sample files, and deletes the account at the end.
  *
  *   npm run verify:map
@@ -451,6 +451,127 @@ describe('map flows', () => {
     await info.waitFor();
     await page.locator('.maplibregl-canvas').click({ position: { x: 100, y: 650 } });
     await info.waitFor({ state: 'detached', timeout: 10_000 });
+  });
+
+  it('place search asks on Enter only, and a picked place moves the map with the list following', async () => {
+    // Stubbed: the suite never sends a search to Nominatim.
+    const asked = [];
+    await page.route('**/v2/places/search?**', async (route) => {
+      const url = new URL(route.request().url());
+      asked.push({ q: url.searchParams.get('q'), bbox: url.searchParams.get('bbox') });
+      const outlines = url.searchParams.get('q') === 'Italy';
+      await route.fulfill({
+        json: outlines
+          ? { places: [{ name: 'Italy', detail: '', lat: 42.5, lon: 12.5, bbox: [6.6, 35.5, 18.5, 47.1] }], source: 'outlines' }
+          : {
+              places: [
+                { name: 'Colosseo', detail: 'Piazza del Colosseo, Rome, Lazio, Italy', lat: 41.8902, lon: 12.4922, bbox: [12.4905, 41.8893, 12.4938, 41.8911] },
+                { name: 'Colosseo', detail: 'Metro line B, Rome, Lazio, Italy', lat: 41.8915, lon: 12.4893, bbox: [12.4893, 41.8915, 12.4893, 41.8915] },
+              ],
+              source: 'nominatim',
+            },
+      });
+    });
+    try {
+      const input = page.getByTestId('place-search-input');
+      await input.fill('Colosseum');
+      await page.waitForTimeout(500);
+      assert.equal(asked.length, 0, 'typing alone sends nothing');
+      await input.press('Enter');
+      const places = page.getByTestId('place-search-place');
+      await places.nth(1).waitFor();
+      assert.equal(asked.length, 1);
+      assert.equal(asked[0].q, 'Colosseum');
+      assert.equal(asked[0].bbox.split(',').length, 4);
+      assert.match(await page.getByTestId('place-search-source').innerText(), /Nominatim/);
+      // The same search over the same view shows that answer again, however often Enter repeats.
+      await input.press('Enter');
+      await input.press('Enter');
+      await places.nth(1).waitFor();
+      assert.equal(asked.length, 1);
+
+      // Picked from the keyboard: the box takes the focus back from the result it closed.
+      await places.nth(0).focus();
+      await page.keyboard.press('Enter');
+      assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-testid')), 'place-search-input');
+      await page.getByTestId('place-search-results').waitFor({ state: 'detached' });
+      await page.waitForFunction(() => !window.__holdmytrack.isMoving(), undefined, { timeout: 10_000 });
+      const center = await page.evaluate(() => window.__holdmytrack.getCenter().toArray());
+      // The picked place is pinned (searchedPlaceGroup.ts).
+      const pin = () => page.evaluate(async () => (await window.__holdmytrack.getSource('searched-place').getData()).features.map((f) => f.geometry.coordinates));
+      assert.deepEqual(await pin(), [[12.4922, 41.8902]]);
+      assert.ok(Math.abs(center[0] - 12.492) < 0.01 && Math.abs(center[1] - 41.89) < 0.01, `center ${center}`);
+      // The list follows the move, as it does a pan: Rome holds none of the samples.
+      await page.waitForFunction(() => document.querySelectorAll('li[data-track-id]').length === 0, undefined, { timeout: 30_000 });
+
+      // A click in the box, which kept the focus, shows the last answer again; Escape closes it.
+      await input.click();
+      await places.nth(0).waitFor();
+      await page.keyboard.press('Escape');
+      await page.getByTestId('place-search-results').waitFor({ state: 'detached' });
+      assert.equal(await input.inputValue(), 'Colosseum');
+      // An answer shows only under the text it asked for, and the pin stays only while the box says
+      // the search it was picked from: typing over the selected text takes it away at once.
+      assert.equal((await pin()).length, 1);
+      await input.selectText();
+      await page.keyboard.type('Colosseum Rome');
+      assert.deepEqual(await pin(), []);
+      await page.waitForTimeout(200);
+      assert.equal(await page.getByTestId('place-search-place').count(), 0);
+      // Back to that text, Enter asks again: the map has moved to the pick since.
+      await input.fill('Colosseum');
+      await input.press('Enter');
+      await places.nth(0).waitFor();
+      assert.equal(asked.length, 2);
+      await page.keyboard.press('Escape');
+
+      // Sent as the server reads it: a pasted tab is a space.
+      await input.fill(' Italy\t');
+      await input.press('Enter');
+      await page.getByTestId('place-search-source').filter({ hasText: 'Only countries, regions and cities' }).waitFor();
+      assert.equal(asked.at(-1).q, 'Italy');
+      // Both answers are OpenStreetMap data, so both carry its credit.
+      assert.match(await page.getByTestId('place-search-source').innerText(), /OpenStreetMap contributors/);
+      // An answer from the outlines is asked again: Nominatim may answer now.
+      const before = asked.length;
+      await input.press('Enter');
+      await page.getByTestId('place-search-source').filter({ hasText: 'Only countries, regions and cities' }).waitFor();
+      await page.waitForTimeout(300);
+      assert.equal(asked.length, before + 1);
+      // A held Enter asks once, however many times it repeats.
+      const held = asked.length;
+      await input.focus();
+      for (let i = 0; i < 4; i++) {
+        await page.keyboard.down('Enter');
+        await page.waitForTimeout(100);
+      }
+      await page.keyboard.up('Enter');
+      await page.waitForTimeout(300);
+      assert.equal(asked.length, held + 1);
+      await page.getByTestId('place-search-clear').click();
+      assert.equal(await input.inputValue(), '');
+      // The box keeps the focus for the next search.
+      assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-testid')), 'place-search-input');
+      assert.equal(await page.getByTestId('place-search-results').count(), 0);
+
+      // Edit takes the controls' place and empties the box, and the pin goes with it.
+      await input.fill('Colosseum');
+      await input.press('Enter');
+      await places.nth(0).click();
+      await page.waitForFunction(async () => (await window.__holdmytrack.getSource('searched-place').getData()).features.length === 1, undefined, { timeout: 5_000 });
+      await viewAll();
+      await row(ids['2026-10-01']).locator('.tracks-panel__text').click();
+      await page.locator('.tracks-panel__edit').click();
+      await page.getByTestId('edit-track-window').waitFor({ timeout: 30_000 });
+      assert.deepEqual(await pin(), []);
+      await page.getByTestId('edit-track-window').getByRole('button', { name: 'Cancel', exact: true }).click();
+      await page.getByTestId('edit-track-window').waitFor({ state: 'detached' });
+      assert.equal(await input.inputValue(), '');
+      assert.deepEqual(await pin(), []);
+    } finally {
+      await page.unroute('**/v2/places/search?**');
+    }
+    await viewAll();
   });
 
   it('12. the bell has one notification per pick, pops it up, and keeps a failure marked until it is read', async () => {

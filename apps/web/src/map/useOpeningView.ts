@@ -1,6 +1,6 @@
 import { useEffect, useRef, type Dispatch } from 'react';
 import type { Map as MapLibreMap } from 'maplibre-gl';
-import { APP_FLIGHT } from './bbox.ts';
+import { APP_FLIGHT, personMove } from './bbox.ts';
 import { WORLD_VIEW } from './config.ts';
 import { countryView } from './countryView.ts';
 import { OPENING_TRACKS, openingView } from './openingView.ts';
@@ -34,8 +34,8 @@ export function useOpeningView(map: MapLibreMap | null, dispatch: Dispatch<MapSe
   const open = (m: MapLibreMap) => {
     const controller = new AbortController();
     const { signal } = controller;
-    const onMoveStart = (event: { originalEvent?: unknown }) => {
-      if (event.originalEvent) controller.abort();
+    const onMoveStart = (event: object) => {
+      if (personMove(event)) controller.abort();
     };
     m.on('movestart', onMoveStart);
     return listArea({ limit: OPENING_TRACKS }, signal)

@@ -43,13 +43,32 @@ func TestParseView(t *testing.T) {
 	if v, err := ParseView("-346.6,52.51,-346.57,52.53"); err != nil || *v != (BBox{13.4, 52.51, 13.43, 52.53}) {
 		t.Fatalf("panned once around the world: %v, %v", v, err)
 	}
-	if v, err := ParseView("179.995,-89.995,180,89.995"); err != nil || *v != (BBox{179.99, -90, 180, 90}) {
+	if v, err := ParseView("179.995,89.6,180,89.995"); err != nil || *v != (BBox{179.99, 89.6, 180, 90}) {
 		t.Fatalf("clamped: %v, %v", v, err)
 	}
 	// Nominatim would read these as the box outside the view, so they go as none.
-	for _, across := range []string{"170,-20,-170,-10", "170,-20,190,-10", "-190,-20,-170,-10", "-180,-60,180,60", "-200,-60,200,60"} {
+	for _, across := range []string{"179.9,-17,-179.9,-16.9", "179.9,-17,180.1,-16.9", "-180.1,-17,-179.9,-16.9", "-180,89.8,180,89.9", "-200,89.8,200,89.9"} {
 		if v, err := ParseView(across); v != nil || err != nil {
 			t.Errorf("ParseView(%q) = %v, %v; want no view", across, v, err)
+		}
+	}
+	// Up to MaxViewKm each way, in km wherever it is: Nominatim drops places outside a larger view.
+	for _, near := range []string{
+		"-81.45,40.5,-80.95,40.9", // Ohio: 42 by 44 km
+		"24.6,60,25.32,60.3",      // Helsinki: 0.72° of longitude is 40 km
+	} {
+		if v, err := ParseView(near); err != nil || v == nil {
+			t.Errorf("ParseView(%q) = %v, %v; want a view", near, v, err)
+		}
+	}
+	for _, wide := range []string{
+		"-81.2,40.3,-80.2,40.6", // Ohio: 84 km wide
+		"-81.2,40.4,-81,40.86",  // 51 km tall
+		"24.6,60,25.55,60.3",    // Helsinki: 0.95° of longitude is 53 km
+		"-10,36,30,60",          // Europe
+	} {
+		if v, err := ParseView(wide); v != nil || err != nil {
+			t.Errorf("ParseView(%q) = %v, %v; want no view", wide, v, err)
 		}
 	}
 	for _, flat := range []string{"10,50,11,50", "10,50,10,51"} {
