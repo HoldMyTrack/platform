@@ -47,6 +47,8 @@ final class MapViewController: UIViewController, @preconcurrency MLNMapViewDeleg
     let modesRow = PassThroughStackView()
     /// Takes the row's room while the toggle is hidden, so the rail keeps its place.
     let modesSpacer = UIView()
+    /// The place search (MapViewController+PlaceSearch).
+    let search = PlaceSearchViews()
 
     var session = MapSession()
 
@@ -336,7 +338,10 @@ final class MapViewController: UIViewController, @preconcurrency MLNMapViewDeleg
         self.pair = pair
         hideNotice(.mapFailed)
         render()
-        if styleLoaded, let style = mapView.style { addBadgeImages(to: style) }
+        if styleLoaded, let style = mapView.style {
+            addBadgeImages(to: style)
+            addPinImage(to: style)
+        }
         updateRailMenus()
         renderInArea()
         countSatelliteWait(onScreen: viewIfLoaded?.window != nil)
@@ -389,6 +394,7 @@ final class MapViewController: UIViewController, @preconcurrency MLNMapViewDeleg
     func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
         styleLoaded = true
         addBadgeImages(to: style)
+        addPinImage(to: style)
         addGuide(to: style)
         addRouteEdit(to: style)
         addRecording(to: style)
@@ -426,7 +432,9 @@ final class MapViewController: UIViewController, @preconcurrency MLNMapViewDeleg
         renderTopRow()
         renderLevel()
         // The account's tracks step aside for the Sync tab's own lines, and their photos with them.
-        let hidden = TabMode.hiddenGroups(syncing: panelTab == .sync, editingRoute: routeEdit.shape != nil)
+        var hidden = TabMode.hiddenGroups(syncing: panelTab == .sync, editingRoute: routeEdit.shape != nil)
+        // The searched place's pin stays out of an exported image.
+        if exportOpen { hidden.insert(PlaceSearch.group) }
         photoViews.markers.isHidden = panelTab == .sync
         if photoViews.markers.isHidden { photoViews.popup.close() }
         let asideChanged = hidden != state.hiddenGroups
@@ -445,7 +453,6 @@ final class MapViewController: UIViewController, @preconcurrency MLNMapViewDeleg
 
     // MARK: Framing
 
-
     /// The camera on box, clear of the controls over the map, at most maxZoom.
     func fit(_ box: [Double], animated: Bool, maxZoom: Double = MapFraming.maxZoom, completion: (() -> Void)? = nil) {
         // A move for the user, which ends following a recording.
@@ -458,14 +465,22 @@ final class MapViewController: UIViewController, @preconcurrency MLNMapViewDeleg
         let covered = editWindow?.coveredHeight ?? ((sheet.isHidden ? 0 : sheet.restingHeight) + safe.bottom)
         let padding = fitPadding(top: safe.top + 120, covered: covered, side: 48, pad: 48)
         // One move, so the list knows when the app's flight is over (cameraSettled): a box that
-        // would zoom in past maxZoom is widened about its centre to what maxZoom shows instead.
+        // would zoom in past maxZoom, a found address's point among them, gives way to the box
+        // maxZoom shows about its centre. That box comes from the view's size, as MapLibre clamps
+        // a point's zoom to its own deepest.
         let camera = mapView.cameraThatFitsCoordinateBounds(bounds, edgePadding: padding)
         let zoom = MLNZoomLevelForAltitude(camera.altitude, camera.pitch, camera.centerCoordinate.latitude, mapView.bounds.size)
         var target = bounds
-        if zoom > maxZoom {
-            let grow = pow(2, zoom - maxZoom)
+        if zoom > maxZoom || (box[2] - box[0] < 1e-9 && box[3] - box[1] < 1e-9) {
             let lat = (box[1] + box[3]) / 2, lon = (box[0] + box[2]) / 2
-            let halfLat = (box[3] - box[1]) / 2 * grow, halfLon = (box[2] - box[0]) / 2 * grow
+            // MapLibre's world is 512 points wide at zoom 0.
+            let degreesPerPoint = 360 / (512 * pow(2, maxZoom))
+            // The strip the fit fills: MapLibre adds its content inset to the padding.
+            let inset = mapView.contentInset
+            let width = mapView.bounds.width - padding.left - padding.right - inset.left - inset.right
+            let height = mapView.bounds.height - padding.top - padding.bottom - inset.top - inset.bottom
+            let halfLon = Double(width) / 2 * degreesPerPoint
+            let halfLat = Double(height) / 2 * degreesPerPoint * cos(lat * .pi / 180)
             target = MLNCoordinateBounds(sw: CLLocationCoordinate2D(latitude: lat - halfLat, longitude: lon - halfLon),
                                          ne: CLLocationCoordinate2D(latitude: lat + halfLat, longitude: lon + halfLon))
         }
@@ -675,8 +690,11 @@ final class MapViewController: UIViewController, @preconcurrency MLNMapViewDeleg
 
         // Room after the toggle, or the row's while it's empty.
         modesSpacer.isUserInteractionEnabled = false
-        for v in [modes, modesSpacer] { modesRow.addArrangedSubview(v) }
+        // The place search first, as on Android and the web.
+        setUpPlaceSearch()
+        for v in [search.item, modes, modesSpacer] { modesRow.addArrangedSubview(v) }
         modesRow.alignment = .center
+        modesRow.spacing = DesignTokens.Space.s8
         let inArea = PassThroughStackView(arrangedSubviews: [spotViews.inArea])
         inArea.axis = .vertical
         inArea.alignment = .center

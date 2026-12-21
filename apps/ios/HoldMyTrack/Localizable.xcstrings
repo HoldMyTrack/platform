@@ -485,6 +485,224 @@
         }
       }
     },
+    "placeSearch.byNominatim" : {
+      "comment" : "The map's place search: who answered, under the results.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search by OpenStreetMap Nominatim"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Поиск: OpenStreetMap Nominatim"
+          }
+        }
+      }
+    },
+    "placeSearch.found" : {
+      "comment" : "The map's place search, read by VoiceOver: how many places a search found.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@n@"
+          },
+          "substitutions" : {
+            "n" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg place found"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg places found"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@n@"
+          },
+          "substitutions" : {
+            "n" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "few" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "Найдено %arg места"
+                    }
+                  },
+                  "many" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "Найдено %arg мест"
+                    }
+                  },
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "Найдено %arg место"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "Найдено %arg места"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "placeSearch.label" : {
+      "comment" : "The map's place search: the field, read by VoiceOver.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search for a place or address"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Найти место или адрес"
+          }
+        }
+      }
+    },
+    "placeSearch.none" : {
+      "comment" : "The map's place search: a search that found no place.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing found."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ничего не найдено."
+          }
+        }
+      }
+    },
+    "placeSearch.open" : {
+      "comment" : "The map's search button, read by VoiceOver: open the place search.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search places"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Поиск мест"
+          }
+        }
+      }
+    },
+    "placeSearch.osmContributors" : {
+      "comment" : "The map's place search: OpenStreetMap's credit under the results, a link to its copyright page.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "© OpenStreetMap contributors"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "© участники OpenStreetMap"
+          }
+        }
+      }
+    },
+    "placeSearch.outlines" : {
+      "comment" : "The map's place search: Nominatim couldn't answer, so only the server's outlines did.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only countries, regions and cities can be found right now."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сейчас можно найти только страны, регионы и города."
+          }
+        }
+      }
+    },
+    "placeSearch.placeholder" : {
+      "comment" : "The map's place search: the field's hint.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search places"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Поиск мест"
+          }
+        }
+      }
+    },
+    "placeSearch.searching" : {
+      "comment" : "The map's place search: a search under way.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Searching…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ищем…"
+          }
+        }
+      }
+    },
     "Position on the track" : {
       "comment" : "Route editor: the one knob of Split, Add point, Move point and Delete point, for VoiceOver.",
       "localizations" : {

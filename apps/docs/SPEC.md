@@ -220,6 +220,14 @@ The web's notifications (`docs/SPEC.md` FR-9.7): the same list, counter, texts a
 - Tapping one opens what it is about in the app, or its files with their reasons when it has several or a failed one. One about something this version of the app doesn't know is text only.
 - Nothing is pushed to the phone: the app checks on coming to the front, every few seconds while something is processing, and rarely otherwise.
 
+### FR-2.14 Place search
+
+The web's place search (`docs/SPEC.md` FR-4.15), from a button first in the map's top row.
+
+- A search asks when sent from the keyboard, never while typing.
+- A picked place moves the map there, and the list follows as after a pan. A pin marks the place while the field still says the search it was picked from; Cancel takes it away, and so does an editor taking the top row's place.
+- The pin stays out of an exported image.
+
 ## 5. FR-3 — Sync and Imports
 
 Sync needs a verified session; the demo account can't send. **The gate rule** (ADR-0039, `docs/SPEC.md` FR-3.4): nothing is ticked when a list shows, only what the user chose is sent (a ticked session, a picked file, a saved recording), and nothing is hidden, merged or changed on the user's behalf.

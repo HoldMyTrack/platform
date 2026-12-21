@@ -114,6 +114,10 @@ let rules: [String: @Sendable (RuleJSON) throws -> RuleJSON] = [
         }
         return ["enqueued": .array(verdicts.enqueued.map { .string($0) }), "alreadyPresent": .array(verdicts.alreadyPresent.map { .string($0) }), "refused": .array(refused)]
     },
+    "placeSearchText": { input in .string(PlaceSearch.searchText(input["text"].string!)) },
+    "placeSearchReuse": { input in .bool(PlaceSearch.reuses(PlaceSearch.Outcome(rawValue: input["outcome"].string!)!)) },
+    "placeSearchPin": { input in .bool(PlaceSearch.keepsPin(pickedFor: input["pickedFor"].string, text: input["text"].string!)) },
+    "placeBox": { input in .array(PlaceSearch.placeBox(input["bbox"].list!.map { $0.double! }).map { .num($0) }) },
     "recordingSendAllowed": { input in .bool(RecordingSends.sends(emailVerified: input["emailVerified"].bool!, isDemo: input["isDemo"].bool!)) },
     "recordingSendOrder": { input in
         let sends = RecordingSends.toSend(input["recordings"].list!.map(ruleRecording), hidden: Set(input.strings("hidden")), held: Set(input.strings("held")),

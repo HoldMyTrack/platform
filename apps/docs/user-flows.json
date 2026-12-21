@@ -118,6 +118,11 @@
        {"id": "places-category", "title": "A picked category shows its places in the area", "states": ["places-menu"],
         "android": ["MapChromeFlowsTest.aPickedCategoryShowsItsPlacesInTheArea"], "ios": ["MapTests.testAPickedCategoryShowsItsPlacesInTheArea"]}
      ]},
+    {"id": "place-search", "title": "Place search", "spec": "FR-2.14",
+     "flows": [
+       {"id": "search-and-pick", "title": "A search asks on Search, and a picked place moves the map with the list following", "states": ["place-search"],
+        "android": null, "ios": ["PlaceSearchTests.testASearchAsksOnSearchAndAPickedPlaceMovesTheMapWithTheListFollowing"]}
+     ]},
     {"id": "photos", "title": "Photos", "spec": "FR-2.10",
      "flows": [
        {"id": "photo-from-marker", "title": "A Trip's photo opens from its marker and full size",
