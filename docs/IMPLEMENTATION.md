@@ -691,6 +691,7 @@ flowchart LR
 ```
 
 - Nominatim's usage policy allows one request a second from the whole service, so the pace is kept in the API process. **A second API process would double it**: the pace would have to move to the database first.
+- A picked place is pinned through the layers document's `searched-place` group: each client fills its GeoJSON source with the place's point and draws the pin in the colors its `holdmytrack:pin` metadata gives. The pin shows only while the search box still says the search it was picked from: any edit that changes it takes the pin away, and so does Edit, which empties the box when it takes the controls' place (`testdata/client-rules/place-search-pin.json`).
 - The policy also forbids search as you type. A client searches only when the person submits, and credits OpenStreetMap under every answer, Nominatim's or the outlines', as the policy and the data's licence require.
 - The demo searches the outlines alone. Its limit counts per address, so a script holding many addresses could otherwise keep the queue more than 3 s ahead and leave every account to the outlines.
 - The `User-Agent` names the service and `APP_BASE_URL`, as the policy requires. `NOMINATIM_URL` points at another Nominatim, or `off` leaves the outlines answering; `serve` refuses to start on one that isn't an http or https URL, which would fail every search with an error quoting its text into the logs.

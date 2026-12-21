@@ -40,3 +40,10 @@ export type SearchOutcome = 'loading' | 'nominatim' | 'outlines' | 'failed';
 export function reusesOutcome(outcome: SearchOutcome): boolean {
   return outcome === 'loading' || outcome === 'nominatim';
 }
+
+/** Whether the box's `text` keeps the pin on the place picked from the search for `pickedFor`:
+ *  only while it still says that search, as the search reads it, so any edit that changes what
+ *  it asks for, emptying it included, takes the pin away. */
+export function keepsPin(pickedFor: string | null, text: string): boolean {
+  return pickedFor !== null && searchText(text) === pickedFor;
+}

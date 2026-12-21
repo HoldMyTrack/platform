@@ -243,7 +243,7 @@ test('arrows ride the route line over the bands, never a band run, as translucen
 test('the spots go on top, behind one switch, their badges named with the colors to draw them in', () => {
   const spots = groupOf(doc, 'spots');
   assert.equal(spots.placement, 'top');
-  assert.equal(doc.groups.at(-2), spots, 'under only the live recording');
+  assert.equal(doc.groups.at(-3), spots, 'under only the searched place and the live recording');
   assert.deepEqual(spots.layers.map((l) => l.id), ['spots-area-fill', 'spots-area-line', 'spots-circle-line', 'spots-in-area-icons', 'spots-icons']);
   for (const layer of spots.layers) assert.equal(layer.metadata['holdmytrack:toggle'], 'spots');
   assert.deepEqual(spots.sources['spots-in-area'], { type: 'geojson' });
@@ -287,4 +287,12 @@ test("an app's recording goes over everything, the same in every mode, its line 
   const [casing, line] = live.layers;
   assert.ok(casing.paint['line-width'] > line.paint['line-width'], 'the casing shows on each side');
   for (const base of ['plain', 'satellite']) for (const mode of MODES) for (const l of live.layers) assert.equal(doc.views[base][mode].layout[l.id], undefined, `${base} ${mode} ${l.id}`);
+});
+
+test('a picked place is pinned over every label, in colors the client draws its pin in', () => {
+  assert.equal(doc.groups.at(-2).id, 'searched-place', 'under only the live recording');
+  const [pin] = doc.groups.at(-2).layers;
+  assert.equal(pin.layout['icon-anchor'], 'bottom');
+  assert.deepEqual(pin.metadata['holdmytrack:pin'], { fill: '#b07e2e', ring: '#ffffff' });
+  assert.equal(pin.metadata['holdmytrack:images'], undefined, 'the apps read those as Spots badges');
 });

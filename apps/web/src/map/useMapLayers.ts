@@ -11,6 +11,7 @@ import { setSatelliteVisible } from './satellite.ts';
 import { ensureSpotsLayer, type SpotCategory } from './spots.ts';
 import { buildStyle, type Flavor } from './style.ts';
 import { setRouteBands } from './routeBands.ts';
+import { ensureSearchedPlace } from './searchedPlace.ts';
 import { attachFogPlaces } from './fogPlaces.ts';
 import { attachTrackInteractivity, refreshTrackLayer, tracksTileQuery } from './tracks.ts';
 import type { TrackQuery, TrackRouteMetrics } from '../api.ts';
@@ -69,6 +70,7 @@ export function useMapLayers(map: MapLibreMap | null, inputs: MapLayersInputs): 
       attachFogPlaces(instance);
       // Spots last, above the basemap's labels too (spots.ts).
       ensureSpotsLayer(instance, spotsShown);
+      ensureSearchedPlace(instance);
       setMapMode(instance, mode, satelliteLook, editingRoute);
       setSatelliteVisible(instance, satellite, satelliteLook);
       setRoadsVisible(instance, roads);

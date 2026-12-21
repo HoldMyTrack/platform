@@ -3,7 +3,8 @@ import type { Map as MapLibreMap } from 'maplibre-gl';
 import { MapPin, Search, X } from 'lucide-react';
 import { searchPlaces, type Place, type PlaceSearchResult } from '../api.ts';
 import { APP_FLIGHT, flyToBBox } from '../map/bbox.ts';
-import { placeBox, reusesOutcome, searchText, viewParam } from '../map/placeSearch.ts';
+import { keepsPin, placeBox, reusesOutcome, searchText, viewParam } from '../map/placeSearch.ts';
+import { setSearchedPlace } from '../map/searchedPlace.ts';
 import { t, tn } from '../i18n/index.ts';
 import { useDismiss } from './useDismiss.ts';
 
@@ -13,7 +14,8 @@ type Answer = { q: string } & ({ state: 'loading' } | { state: 'done'; result: P
 /**
  * The map's place search (SPEC.md FR-4.15), first in its top-left row. It asks only when the
  * person submits, never as they type, as Nominatim's usage policy requires. Picking a place flies
- * there as a move of the person's own, so the list follows it.
+ * there as a move of the person's own, so the list follows it, and pins it (searchedPlaceGroup.ts)
+ * while the box still says the search it was picked from: any edit that changes that takes it away.
  */
 export function PlaceSearch({ map }: { map: MapLibreMap }) {
   const [text, setText] = useState('');
@@ -25,8 +27,17 @@ export function PlaceSearch({ map }: { map: MapLibreMap }) {
   const request = useRef<AbortController | null>(null);
   /** The view and text of the request in flight or last answered. */
   const asked = useRef<string | null>(null);
+  /** The search the pinned place was picked from, or null with no pin. */
+  const pinnedFor = useRef<string | null>(null);
   useDismiss(root, open, setOpen);
-  useEffect(() => () => request.current?.abort(), []);
+  // The box goes empty with the controls (Edit takes their place), and the pin with it.
+  useEffect(
+    () => () => {
+      request.current?.abort();
+      setSearchedPlace(map, null);
+    },
+    [map],
+  );
   // The answer belongs to the text it asked for: once the box says something else, it goes
   // unseen until that is asked, or the text is back.
   const current = answer !== null && answer.q === searchText(text) ? answer : null;
@@ -58,14 +69,22 @@ export function PlaceSearch({ map }: { map: MapLibreMap }) {
       });
   };
 
+  const unpin = () => {
+    pinnedFor.current = null;
+    setSearchedPlace(map, null);
+  };
+
   const pick = (place: Place) => {
     setOpen(false);
+    pinnedFor.current = current?.q ?? null;
+    setSearchedPlace(map, place);
     flyToBBox(map, placeBox(place.bbox), { [APP_FLIGHT]: false });
   };
 
   const clear = () => {
     request.current?.abort();
     asked.current = null;
+    unpin();
     setText('');
     setAnswer(null);
     setOpen(false);
@@ -94,7 +113,10 @@ export function PlaceSearch({ map }: { map: MapLibreMap }) {
           onChange={(e) => {
             // Emptied by hand or by the browser's own Escape on a search box: the answer goes too.
             if (e.target.value === '') clear();
-            else setText(e.target.value);
+            else {
+              if (pinnedFor.current !== null && !keepsPin(pinnedFor.current, e.target.value)) unpin();
+              setText(e.target.value);
+            }
           }}
           onKeyDown={(e) => {
             // A held Enter searches once: its repeats would each ask again after an answer from

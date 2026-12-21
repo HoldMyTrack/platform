@@ -494,6 +494,9 @@ describe('map flows', () => {
       await page.getByTestId('place-search-results').waitFor({ state: 'detached' });
       await page.waitForFunction(() => !window.__holdmytrack.isMoving(), undefined, { timeout: 10_000 });
       const center = await page.evaluate(() => window.__holdmytrack.getCenter().toArray());
+      // The picked place is pinned (searchedPlaceGroup.ts).
+      const pin = () => page.evaluate(async () => (await window.__holdmytrack.getSource('searched-place').getData()).features.map((f) => f.geometry.coordinates));
+      assert.deepEqual(await pin(), [[12.4922, 41.8902]]);
       assert.ok(Math.abs(center[0] - 12.492) < 0.01 && Math.abs(center[1] - 41.89) < 0.01, `center ${center}`);
       // The list follows the move, as it does a pan: Rome holds none of the samples.
       await page.waitForFunction(() => document.querySelectorAll('li[data-track-id]').length === 0, undefined, { timeout: 30_000 });
@@ -504,8 +507,12 @@ describe('map flows', () => {
       await page.keyboard.press('Escape');
       await page.getByTestId('place-search-results').waitFor({ state: 'detached' });
       assert.equal(await input.inputValue(), 'Colosseum');
-      // An answer shows only under the text it asked for.
-      await input.fill('Colosseum Rome');
+      // An answer shows only under the text it asked for, and the pin stays only while the box says
+      // the search it was picked from: typing over the selected text takes it away at once.
+      assert.equal((await pin()).length, 1);
+      await input.selectText();
+      await page.keyboard.type('Colosseum Rome');
+      assert.deepEqual(await pin(), []);
       await page.waitForTimeout(200);
       assert.equal(await page.getByTestId('place-search-place').count(), 0);
       // Back to that text, Enter asks again: the map has moved to the pick since.
@@ -543,6 +550,21 @@ describe('map flows', () => {
       // The box keeps the focus for the next search.
       assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-testid')), 'place-search-input');
       assert.equal(await page.getByTestId('place-search-results').count(), 0);
+
+      // Edit takes the controls' place and empties the box, and the pin goes with it.
+      await input.fill('Colosseum');
+      await input.press('Enter');
+      await places.nth(0).click();
+      await page.waitForFunction(async () => (await window.__holdmytrack.getSource('searched-place').getData()).features.length === 1, undefined, { timeout: 5_000 });
+      await viewAll();
+      await row(ids['2026-10-01']).locator('.tracks-panel__text').click();
+      await page.locator('.tracks-panel__edit').click();
+      await page.getByTestId('edit-track-window').waitFor({ timeout: 30_000 });
+      assert.deepEqual(await pin(), []);
+      await page.getByTestId('edit-track-window').getByRole('button', { name: 'Cancel', exact: true }).click();
+      await page.getByTestId('edit-track-window').waitFor({ state: 'detached' });
+      assert.equal(await input.inputValue(), '');
+      assert.deepEqual(await pin(), []);
     } finally {
       await page.unroute('**/v2/places/search?**');
     }

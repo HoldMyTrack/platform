@@ -23,6 +23,7 @@ The geometric and numeric rules (`editRoute*`, `photoClusters`, `photoMarkerLayo
 | `pendingBatches` | `ids`, `size` | the ids in consecutive batches of at most `size` |
 | `attachmentName` | `header` (a Content-Disposition value, or null) | string |
 | `placeSearchText` (web) | `text` (the box's text) | string |
+| `placeSearchPin` (web) | `pickedFor` (a search, or null), `text` (the box's text) | boolean |
 | `placeSearchReuse` (web) | `outcome` (`loading`, `nominatim`, `outlines`, `failed`) | boolean |
 | `placeBox` (web) | `bbox` (a found place's, west to north) | `[west, south, east, north]` |
 | `deleteDone` | `status` (a DELETE's HTTP status) | boolean |
