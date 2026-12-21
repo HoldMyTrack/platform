@@ -453,16 +453,10 @@ final class MapViewController: UIViewController, @preconcurrency MLNMapViewDeleg
 
     // MARK: Framing
 
-
     /// The camera on box, clear of the controls over the map, at most maxZoom.
     func fit(_ box: [Double], animated: Bool, maxZoom: Double = MapFraming.maxZoom, completion: (() -> Void)? = nil) {
         // A move for the user, which ends following a recording.
         followEvent(.flown)
-        // A box with no width or height (a found address) gets a sliver, so the widening below
-        // brings it out to maxZoom rather than MapLibre's deepest zoom.
-        var box = box
-        if box[2] - box[0] < 1e-6 { box[0] -= 1e-6; box[2] += 1e-6 }
-        if box[3] - box[1] < 1e-6 { box[1] -= 1e-6; box[3] += 1e-6 }
         let bounds = MLNCoordinateBounds(sw: CLLocationCoordinate2D(latitude: box[1], longitude: box[0]),
                                          ne: CLLocationCoordinate2D(latitude: box[3], longitude: box[2]))
         // The Edit sheet stands where the Tracks sheet was while it's up, and the tab bar covers
@@ -471,14 +465,18 @@ final class MapViewController: UIViewController, @preconcurrency MLNMapViewDeleg
         let covered = editWindow?.coveredHeight ?? ((sheet.isHidden ? 0 : sheet.restingHeight) + safe.bottom)
         let padding = fitPadding(top: safe.top + 120, covered: covered, side: 48, pad: 48)
         // One move, so the list knows when the app's flight is over (cameraSettled): a box that
-        // would zoom in past maxZoom is widened about its centre to what maxZoom shows instead.
+        // would zoom in past maxZoom, a found address's point among them, gives way to the box
+        // maxZoom shows about its centre. That box comes from the view's size, as MapLibre clamps
+        // a point's zoom to its own deepest.
         let camera = mapView.cameraThatFitsCoordinateBounds(bounds, edgePadding: padding)
         let zoom = MLNZoomLevelForAltitude(camera.altitude, camera.pitch, camera.centerCoordinate.latitude, mapView.bounds.size)
         var target = bounds
-        if zoom > maxZoom {
-            let grow = pow(2, zoom - maxZoom)
+        if zoom > maxZoom || box[2] - box[0] < 1e-9 || box[3] - box[1] < 1e-9 {
             let lat = (box[1] + box[3]) / 2, lon = (box[0] + box[2]) / 2
-            let halfLat = (box[3] - box[1]) / 2 * grow, halfLon = (box[2] - box[0]) / 2 * grow
+            // MapLibre's world is 512 points wide at zoom 0.
+            let degreesPerPoint = 360 / (512 * pow(2, maxZoom))
+            let halfLon = Double(mapView.bounds.width - padding.left - padding.right) / 2 * degreesPerPoint
+            let halfLat = Double(mapView.bounds.height - padding.top - padding.bottom) / 2 * degreesPerPoint * cos(lat * .pi / 180)
             target = MLNCoordinateBounds(sw: CLLocationCoordinate2D(latitude: lat - halfLat, longitude: lon - halfLon),
                                          ne: CLLocationCoordinate2D(latitude: lat + halfLat, longitude: lon + halfLon))
         }
