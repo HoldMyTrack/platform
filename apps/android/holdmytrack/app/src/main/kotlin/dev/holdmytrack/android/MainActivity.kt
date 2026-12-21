@@ -265,10 +265,13 @@ class MainActivity : AppCompatActivity() {
         when (screen) {
             is NotificationRules.Screen.Track -> viewOnMap(this, screen.id, screen.day)
             NotificationRules.Screen.Library -> {
+                // Over the tab already showing, showTab leaves the search open.
+                map()?.closeSearch()
                 showTab(Tab.LIBRARY)
                 map()?.showRecentlyAdded()
             }
             NotificationRules.Screen.Trips -> {
+                map()?.closeSearch()
                 showTab(Tab.TRIPS)
                 map()?.refreshTrips()
             }
@@ -293,7 +296,10 @@ class MainActivity : AppCompatActivity() {
         // The notification's Stop and a View on map are both about the map.
         val forMap = sent.action == RecordingService.ACTION_STOP || sent.hasExtra(EXTRA_VIEW_TRACK)
         if (forMap) showMap()
-        tabFor(sent)?.let(::showTab)
+        tabFor(sent)?.let { tab ->
+            map()?.closeSearch()
+            showTab(tab)
+        }
         map()?.onNewIntent(sent)
         editPrivateLocation(sent)
     }
@@ -309,6 +315,8 @@ class MainActivity : AppCompatActivity() {
      * Tracks takes it off Private locations too.
      */
     fun showTab(next: Tab) {
+        // Here and not as the panel's tab changes, which a rotation also does: it keeps the search open.
+        if (next != tab) map()?.closeSearch()
         val tag = tagOf(next)
         val fragments = supportFragmentManager
         val transaction = fragments.beginTransaction().setReorderingAllowed(true)
@@ -334,8 +342,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** The map, when a start of a recording, a View on map or the notification's Stop needs it
-     *  — left on Trips if that's where it is, since that's the map too. */
+     *  — left on Trips if that's where it is, since that's the map too. The place search closes:
+     *  it hides the recording's status. */
     fun showMap() {
+        map()?.closeSearch()
         if (tab == Tab.SYNC || tab == Tab.YOU) showTab(Tab.TRACKS)
     }
 
@@ -455,6 +465,9 @@ class MainActivity : AppCompatActivity() {
         }
         override val map get() = map()?.mapLibre
         override val blocked get() = map()?.tourBlocked ?: true
+        override fun closeSearch() {
+            map()?.closeSearch()
+        }
         override fun targets(target: TourTarget): List<View> {
             fun mapView(id: Int) = listOfNotNull(map()?.view?.findViewById<View>(id))
             return when (target) {

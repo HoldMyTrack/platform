@@ -187,11 +187,14 @@ final class MainTabBarController: UITabBarController, UITabBarControllerDelegate
         case .track(let id, let day): map.onOpenTrack?(id, day)
         case .library:
             guard let nav = libraryNav else { return }
+            // Over the tab already showing, nothing else closes it.
+            map.closePlaceSearch(returnsFocus: false)
             nav.popToRootViewController(animated: false)
             libraryHost?.switchTo(.library)
             selectedViewController = nav
             map.libraryPanel.showRecentlyAdded()
         case .trips:
+            map.closePlaceSearch(returnsFocus: false)
             selectedViewController = viewControllers?[1]
             // Already the tab showing, it read nothing.
             if map.isViewLoaded { map.tripsPanel.refresh() }
@@ -273,6 +276,8 @@ final class MainTabBarController: UITabBarController, UITabBarControllerDelegate
         let message = String(localized: "recording.leftoverMessage", defaultValue: "HoldMyTrack was closed while recording. \(RecordingStatus.clock(left.moving)) · \(format.distance(left.meters)) was recorded before it stopped.", comment: "The prompt about a recording the app was closed in: its moving time and distance.")
         let alert = UIAlertController(title: String(localized: "recording.leftoverTitle", defaultValue: "Unfinished recording", comment: "The prompt about a recording the app was closed in."), message: message, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: String(localized: "recording.resume", defaultValue: "Resume", comment: "An unfinished recording: go on recording it."), style: .default) { [weak self] _ in
+            // A place search open under the question would hide the recording's status.
+            self?.showMap()
             self?.recorder.resume(left)
         })
         alert.addAction(UIAlertAction(title: String(localized: "recording.save", defaultValue: "Save", comment: "An unfinished recording: keep it as Stop would."), style: .default) { [weak self] _ in
@@ -311,7 +316,11 @@ final class MainTabBarController: UITabBarController, UITabBarControllerDelegate
         view.addSubview(recordButton)
         recordButton.onTap = { [weak self] in
             guard let self else { return }
-            if RecordingStatus.showsMap(stopping: false, state: self.recorder.state) { self.showMap() }
+            if RecordingStatus.showsMap(stopping: false, state: self.recorder.state) {
+                self.showMap()
+            } else {
+                self.map.closePlaceSearch(returnsFocus: false)
+            }
             let pauses = self.recorder.state == .recording
             self.recorder.tap()
             // A tap is the obvious guess at stop.
@@ -324,6 +333,7 @@ final class MainTabBarController: UITabBarController, UITabBarControllerDelegate
         }
         // The hold's countdown shows in the status too, where the finger can't hide it.
         recordButton.onHolding = { [weak self] holding in
+            if holding { self?.map.closePlaceSearch(returnsFocus: false) }
             self?.map.showRecordingHold(holding ? Recording.holdToStop - RecordButton.holdDelay : nil)
         }
         map.onStopAsked = { [weak self] in self?.askToStop() }
@@ -407,8 +417,10 @@ final class MainTabBarController: UITabBarController, UITabBarControllerDelegate
         Toast.show(text, over: view, above: tabBar)
     }
 
-    /// The Tracks tab, where the recording is drawn and its outcome said.
+    /// The Tracks tab, where the recording is drawn and its outcome said, with no place search over
+    /// its status.
     private func showMap() {
+        map.closePlaceSearch(returnsFocus: false)
         guard let mapHost = viewControllers?.first, selectedViewController !== mapHost else { return }
         selectedViewController = mapHost
     }
@@ -584,6 +596,8 @@ final class MainTabBarController: UITabBarController, UITabBarControllerDelegate
     /// account that can; closing Upload leaves Sync.
     func upload(_ files: [URL]) {
         guard let sync = libraryNav else { return }
+        // Over Sync already showing, nothing else closes it.
+        map.closePlaceSearch(returnsFocus: false)
         sync.popToRootViewController(animated: false)
         libraryHost?.switchTo(.sync)
         selectedViewController = sync

@@ -472,17 +472,13 @@ final class MapViewController: UIViewController, @preconcurrency MLNMapViewDeleg
         let zoom = MLNZoomLevelForAltitude(camera.altitude, camera.pitch, camera.centerCoordinate.latitude, mapView.bounds.size)
         var target = bounds
         if zoom > maxZoom || (box[2] - box[0] < 1e-9 && box[3] - box[1] < 1e-9) {
-            let lat = (box[1] + box[3]) / 2, lon = (box[0] + box[2]) / 2
-            // MapLibre's world is 512 points wide at zoom 0.
-            let degreesPerPoint = 360 / (512 * pow(2, maxZoom))
             // The strip the fit fills: MapLibre adds its content inset to the padding.
             let inset = mapView.contentInset
             let width = mapView.bounds.width - padding.left - padding.right - inset.left - inset.right
             let height = mapView.bounds.height - padding.top - padding.bottom - inset.top - inset.bottom
-            let halfLon = Double(width) / 2 * degreesPerPoint
-            let halfLat = Double(height) / 2 * degreesPerPoint * cos(lat * .pi / 180)
-            target = MLNCoordinateBounds(sw: CLLocationCoordinate2D(latitude: lat - halfLat, longitude: lon - halfLon),
-                                         ne: CLLocationCoordinate2D(latitude: lat + halfLat, longitude: lon + halfLon))
+            let cap = MapFraming.capBox(about: box, width: Double(width), height: Double(height), bearing: mapView.direction, maxZoom: maxZoom)
+            target = MLNCoordinateBounds(sw: CLLocationCoordinate2D(latitude: cap[1], longitude: cap[0]),
+                                         ne: CLLocationCoordinate2D(latitude: cap[3], longitude: cap[2]))
         }
         appFlying = true
         cameraMoves += 1
@@ -674,9 +670,6 @@ final class MapViewController: UIViewController, @preconcurrency MLNMapViewDeleg
             self.onModePicked?(mode)
         }
         modes.select(state.mode)
-        modes.setContentHuggingPriority(.required, for: .horizontal)
-        // At a large text size the toggle gives way, so the rail keeps its place.
-        modes.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         recordingCard.onStop = { [weak self] in self?.onStopAsked?() }
 
         locateButton.addAction(UIAction { [weak self] _ in

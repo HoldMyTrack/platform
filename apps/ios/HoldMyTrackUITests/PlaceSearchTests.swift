@@ -57,6 +57,106 @@ final class PlaceSearchTests: XCTestCase {
         XCTAssertFalse(place.exists)
     }
 
+    /// Edit empties the search once its window is up; one whose track can't be opened leaves it.
+    @MainActor
+    func testEditEmptiesTheSearchOnlyOnceItOpens() throws {
+        let base = try LaunchTests.requireDevStack(self)
+        let account = try TestAccount(base: base, samples: ["west-side.gpx"])
+        defer { account.delete() }
+        let app = XCUIApplication()
+        app.launchArguments = ["-hmtSignedOut", "-hmtTourSeen"]
+        app.launch()
+        account.signIn(app)
+        XCTAssertTrue(app.otherElements["map"].waitForExistence(timeout: 15))
+        app.buttons["panelHandle"].tap()
+        let row = app.cells.matching(identifier: "trackRow").firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 30))
+        row.tap()
+        let open = app.buttons["placeSearch"]
+        let field = app.textFields["placeSearchField"]
+        let veil = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+
+        // Typed and never sent, which counts as a search too.
+        open.tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.typeText("Berea")
+        veil.tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: 5))
+        app.buttons["barEdit"].tap()
+        XCTAssertTrue(app.textFields["editName"].waitForExistence(timeout: 10))
+        app.navigationBars.buttons["Cancel"].tap()
+        XCTAssertTrue(open.waitForExistence(timeout: 5))
+        open.tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertNotEqual(field.value as? String, "Berea", "Edit emptied it")
+
+        field.typeText("Berea")
+        veil.tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: 5))
+        try account.deleteTrack(account.ids[0])
+        app.buttons["barEdit"].tap()
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 10), "the track can't be opened")
+        alert.buttons.firstMatch.tap()
+        XCTAssertTrue(open.waitForExistence(timeout: 5))
+        open.tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertEqual(field.value as? String, "Berea", "an Edit that didn't open keeps it")
+    }
+
+    /// A Private location empties the search once its editor is up; one that's gone leaves it.
+    @MainActor
+    func testAPrivateLocationEmptiesTheSearchOnlyOnceItOpens() throws {
+        let base = try LaunchTests.requireDevStack(self)
+        let account = try TestAccount(base: base, samples: ["west-side.gpx"])
+        defer { account.delete() }
+        let gone = try account.addPrivateLocation("Gone")
+        _ = try account.addPrivateLocation("Kept")
+        let app = XCUIApplication()
+        app.launchArguments = ["-hmtSignedOut", "-hmtTourSeen"]
+        app.launch()
+        account.signIn(app)
+        XCTAssertTrue(app.otherElements["map"].waitForExistence(timeout: 15))
+        let open = app.buttons["placeSearch"]
+        let field = app.textFields["placeSearchField"]
+        let veil = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+        XCTAssertTrue(open.waitForHittable(timeout: 10))
+        open.tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.typeText("Berea")
+        veil.tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: 5))
+
+        try openPrivateLocation("Gone", app) { try account.deletePrivateLocation(gone) }
+        XCTAssertTrue(open.waitForHittable(timeout: 15), "the map comes back with no editor")
+        open.tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertEqual(field.value as? String, "Berea", "one that didn't open keeps it")
+        veil.tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: 5))
+
+        try openPrivateLocation("Kept", app)
+        XCTAssertTrue(app.otherElements["locationEditor"].waitForExistence(timeout: 15))
+        app.buttons["locationCancel"].tap()
+        XCTAssertTrue(open.waitForHittable(timeout: 10))
+        open.tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertNotEqual(field.value as? String, "Berea", "its editor emptied it")
+    }
+
+    /// Taps the location's row on Privacy, once listed and after meanwhile.
+    @MainActor
+    private func openPrivateLocation(_ name: String, _ app: XCUIApplication, meanwhile: () throws -> Void = {}) rethrows {
+        app.tabBars.buttons["tabYou"].tap()
+        let privacy = app.cells["youPrivacy"]
+        XCTAssertTrue(privacy.waitForExistence(timeout: 10))
+        privacy.tap()
+        let row = app.cells.containing(.staticText, identifier: name).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        try meanwhile()
+        row.tap()
+    }
+
     @MainActor
     private func attach(_ name: String) {
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())

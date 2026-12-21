@@ -1,7 +1,7 @@
 {
   "rule": "placeSearchReuse",
   "description": "Whether submitting the same place search over the same view shows where the last one stands instead of asking again: a search in flight or answered from Nominatim is shown again; an answer from the outlines or a failure is asked again, since Nominatim may answer now.",
-  "clients": ["web", "ios"],
+  "clients": ["web", "ios", "android"],
   "cases": [
     {"name": "in flight", "input": {"outcome": "loading"}, "expected": true},
     {"name": "answered from Nominatim", "input": {"outcome": "nominatim"}, "expected": true},

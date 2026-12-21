@@ -83,7 +83,8 @@ class CaptureMode(
     private var heading: Float? = null
     private var bearing: Double? = null
 
-    private val back = object : OnBackPressedCallback(false) {
+    /** Back ends capture. MapFragment's to add, in its place among the map's other callbacks. */
+    val stopOnBack = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() = stop()
     }
 
@@ -114,7 +115,6 @@ class CaptureMode(
 
     init {
         banner.findViewById<View>(R.id.capture_stop).setOnClickListener { stop() }
-        activity.onBackPressedDispatcher.addCallback(activity, back)
     }
 
     val isOn: Boolean get() = spot != null
@@ -125,7 +125,7 @@ class CaptureMode(
         stop()
         spot = target
         framed = false
-        back.isEnabled = true
+        stopOnBack.isEnabled = true
         activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         MapSpots.setCapturing(style(), target.id)
         banner.isVisible = true
@@ -145,7 +145,7 @@ class CaptureMode(
         banner.removeCallbacks(retrySave)
         banner.removeCallbacks(finish)
         stopListening()
-        back.isEnabled = false
+        stopOnBack.isEnabled = false
         activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         MapSpots.setCapturing(style(), null)
         banner.isVisible = false

@@ -14,10 +14,11 @@ extension MapViewController {
         modes.isHidden = !MapChrome.modeBarShown(editOpen: editOpen, onTracksTab: panelTab == .tracks)
         recordingCard.isHidden = !recordingLive
         rail.view.isHidden = !MapChrome.railShown(editing: editing)
-        // The search goes with the rail, and empties, its pin with it: the pin shows only while
-        // the field says its search.
+        // The search goes with the rail, and once the editor is up empties, its pin with it: the
+        // pin shows only while the field says its search. An editor that can't load what it opens keeps it.
         search.item.isHidden = rail.view.isHidden
-        if search.item.isHidden && (search.answer != nil || search.pinnedFor != nil || placeSearchOpen) { cancelPlaceSearch() }
+        let searching = search.answer != nil || search.pinnedFor != nil || placeSearchOpen || search.panel.field.text?.isEmpty == false
+        if (editWindow != nil || privateLocations.draft != nil) && searching { cancelPlaceSearch() }
         // The sheet's room and the credit follow the row's height (viewDidLayoutSubviews).
         view.setNeedsLayout()
         if rail.view.isHidden { dismissMenus() }

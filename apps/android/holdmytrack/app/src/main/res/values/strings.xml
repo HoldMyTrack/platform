@@ -55,6 +55,20 @@
     <string name="coverage_updating">Your map is still being updated, so Fog may be incomplete for now. It\'ll refresh on its own.</string>
     <string name="layers_button">Layers</string>
     <string name="places_button">Places</string>
+    <string name="place_search_open">Search places</string>
+    <string name="place_search_placeholder">Search places</string>
+    <string name="place_search_cancel">Cancel</string>
+    <string name="place_search_clear">Clear the search</string>
+    <string name="place_search_searching">Searching…</string>
+    <string name="place_search_none">Nothing found.</string>
+    <string name="place_search_by_nominatim">Search by OpenStreetMap Nominatim</string>
+    <string name="place_search_outlines">Only countries, regions and cities can be found right now.</string>
+    <string name="place_search_osm_contributors">© OpenStreetMap contributors</string>
+    <string name="place_search_failed">Couldn\'t reach HoldMyTrack.</string>
+    <plurals name="place_search_found">
+        <item quantity="one">%d place found</item>
+        <item quantity="other">%d places found</item>
+    </plurals>
     <string name="places_master">Show places</string>
     <string name="places_master_empty">Pick places first</string>
     <string name="layers_master">Show layers</string>

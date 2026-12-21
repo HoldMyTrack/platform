@@ -22,7 +22,7 @@ Search for places and addresses on the web map and both apps' maps (#1070). Draw
 
 - [x] Server: searches go through the OpenStreetMap Foundation's Nominatim, rate-limited and cached, with `DPIA.md` and the privacy policy naming the Foundation (#1071).
 - [x] Web: search on the map (#1072).
-- [ ] Android: search on the map (#1073).
+- [x] Android: search on the map (#1073).
 - [x] iOS: search on the map (#1074).
 
 ### Draw a track

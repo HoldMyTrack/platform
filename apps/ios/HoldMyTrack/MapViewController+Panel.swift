@@ -68,6 +68,7 @@ extension MapViewController {
             if next == .library, fresh { libraryPanel.start() }
             return
         }
+        closePlaceSearch(returnsFocus: false)
         let left = panelTab
         panelTab = next
         if left == .sync { syncPanel?.stop() }
@@ -114,6 +115,7 @@ extension MapViewController {
     /// to its day, which flies the camera there.
     func viewOnMap(track: String, day: String) {
         loadViewIfNeeded()
+        closePlaceSearch(returnsFocus: false)
         // The track's route is Normal mode's, on the Tracks tab.
         if pickedMode != .normal { pickMode(.normal) }
         if panelTab != .tracks { show(.tracks) }
@@ -683,6 +685,8 @@ final class MapHostViewController: UIViewController {
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         covered = navigationController.map { $0.topViewController !== self } ?? false
+        // You and back is no change of the map's own tab, which show(_:) would close it on.
+        if map.parent === self { map.closePlaceSearch(returnsFocus: false) }
     }
 
     /// Library's host: Library or Sync in the sheet, now if this host shows, else when it next does.

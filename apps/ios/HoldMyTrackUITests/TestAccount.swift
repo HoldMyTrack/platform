@@ -135,6 +135,15 @@ final class TestAccount {
         (try? call("GET", "/v2/private-locations", nil)) as? [[String: Any]] ?? []
     }
 
+    /// Adds a Private location around Cleveland's Public Square, and returns its id.
+    func addPrivateLocation(_ name: String) throws -> String {
+        let made = try call("POST", "/v2/private-locations", ["name": name, "lat": 41.4993, "lon": -81.6944, "radius_m": 200])
+        return try XCTUnwrap((made as? [String: Any])?["id"] as? String)
+    }
+
+    /// Deletes a Private location behind the app's back, as the web would.
+    func deletePrivateLocation(_ id: String) throws { try call("DELETE", "/v2/private-locations/\(id)", nil) }
+
     /// A Trip named name holding the tracks, every uploaded one unless given.
     func trip(_ name: String, tracks: [String]? = nil) throws {
         try call("POST", "/v2/trips", ["name": name, "description": "", "track_ids": tracks ?? ids])
@@ -148,6 +157,9 @@ final class TestAccount {
             (row["name"] as? String).map { ($0, row["track_ids"] as? [String] ?? []) }
         }, uniquingKeysWith: { first, _ in first })
     }
+
+    /// Deletes a track behind the app's back, as the web would.
+    func deleteTrack(_ id: String) throws { try call("DELETE", "/v2/tracks/\(id)", nil) }
 
     func delete() {
         _ = try? call("DELETE", "/v2/account", ["email": email])

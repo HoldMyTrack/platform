@@ -56,6 +56,22 @@
     <string name="coverage_updating">Карта ещё обновляется, поэтому Туман пока может быть неполным. Он обновится сам.</string>
     <string name="layers_button">Слои</string>
     <string name="places_button">Места</string>
+    <string name="place_search_open">Поиск мест</string>
+    <string name="place_search_placeholder">Поиск мест</string>
+    <string name="place_search_cancel">Отмена</string>
+    <string name="place_search_clear">Очистить поиск</string>
+    <string name="place_search_searching">Ищем…</string>
+    <string name="place_search_none">Ничего не найдено.</string>
+    <string name="place_search_by_nominatim">Поиск: OpenStreetMap Nominatim</string>
+    <string name="place_search_outlines">Сейчас можно найти только страны, регионы и города.</string>
+    <string name="place_search_osm_contributors">© участники OpenStreetMap</string>
+    <string name="place_search_failed">Не удалось связаться с HoldMyTrack.</string>
+    <plurals name="place_search_found">
+        <item quantity="one">Найдено %d место</item>
+        <item quantity="few">Найдено %d места</item>
+        <item quantity="many">Найдено %d мест</item>
+        <item quantity="other">Найдено %d места</item>
+    </plurals>
     <string name="places_master">Показывать места</string>
     <string name="places_master_empty">Сначала выберите места</string>
     <string name="layers_master">Показывать слои</string>

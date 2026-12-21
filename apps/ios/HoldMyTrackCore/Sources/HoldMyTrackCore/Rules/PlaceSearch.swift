@@ -78,14 +78,14 @@ public enum PlaceSearch {
         return answer
     }
 
-    /// What VoiceOver hears for an answer; nil for a failure, which shows as its own line.
-    public enum Announcement: Equatable, Sendable { case searching, none, found(Int) }
+    /// What VoiceOver hears for an answer.
+    public enum Announcement: Equatable, Sendable { case searching, none, found(Int), failed(String) }
 
-    public static func announcement(_ answer: PlaceSearchAnswer) -> Announcement? {
+    public static func announcement(_ answer: PlaceSearchAnswer) -> Announcement {
         switch answer.state {
         case .loading: .searching
-        case .failed: nil
-        case .done(let places, _): places.isEmpty ? Announcement.none : .found(places.count)
+        case .failed(let message): .failed(message)
+        case .done(let places, _): places.isEmpty ? .none : .found(places.count)
         }
     }
 

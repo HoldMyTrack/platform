@@ -146,6 +146,9 @@ class SpotsController(
 
     fun stopCapture() = capture.stop()
 
+    /** Back ends capture ([CaptureMode.stopOnBack]); there once [bind] has run. */
+    val stopCaptureOnBack get() = capture.stopOnBack
+
     /** A spot's Capture: capture mode on it, once precise location is granted. */
     private fun onCaptureTap(spot: Spot) {
         popup.close()

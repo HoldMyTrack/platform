@@ -114,6 +114,7 @@ class WireContractTest {
         response(SpotsInAreaJson.serializer().descriptor, "/spots", "get")
         response(SpotDetailJson.serializer().descriptor, "/spots/{id}", "get")
         response(SpotCapturesJson.serializer().descriptor, "/spots/captures", "get")
+        response(PlaceSearchJson.serializer().descriptor, "/places/search", "get")
         response(SpotCaptureJson.serializer().descriptor, "/spots/{id}/captures", "post", 201)
         response(SpotCaptureJson.serializer().descriptor, "/spots/{id}/captures", "post", 200)
         request(SpotCaptureRequestJson.serializer().descriptor, "/spots/{id}/captures", "post")
