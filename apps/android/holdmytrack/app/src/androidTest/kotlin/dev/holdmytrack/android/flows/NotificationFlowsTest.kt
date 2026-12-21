@@ -27,7 +27,7 @@ class NotificationFlowsTest {
     fun aFailedUploadPopsUpAndOpensTheListOnItsReason() {
         signIn(account)
         firstRead()
-        device.pressHome()
+        goHome()
         account.addFailing("broken.gpx")
         comeBack()
         need(id("pop_up_text"))
@@ -55,7 +55,7 @@ class NotificationFlowsTest {
         expect("no tracks yet", device.wait(Until.hasObject(tracksStat("0")), TIMEOUT_MS))
         tapUntil({ still(id("nav_tracks")) }) { device.hasObject(id("mode_bar")) }
         firstRead()
-        device.pressHome()
+        goHome()
         account.add("west-side.gpx", account.sample("west-side.gpx"))
         comeBack()
         need(id("pop_up_text"))
@@ -77,7 +77,7 @@ class NotificationFlowsTest {
         tapUntil({ still(id("you_notifications")) }) { device.hasObject(id("notifications_empty")) }
         tapUntil({ still(id("nav_tracks")) }) { device.hasObject(id("mode_bar")) }
         firstRead()
-        device.pressHome()
+        goHome()
         account.addFailing("broken.gpx")
         account.requestExport()
         comeBack()
@@ -95,7 +95,7 @@ class NotificationFlowsTest {
         tapUntil({ still(id("you_privacy")) }) { device.hasObject(id("privacy_add")) }
         scrollTo(id("privacy_download"))
         tapUntil({ still(id("privacy_download")) }) { device.hasObject(id("export_request")) }
-        device.pressHome()
+        goHome()
         account.requestExport()
         comeBack()
         need(id("pop_up_text"))
@@ -111,7 +111,7 @@ class NotificationFlowsTest {
         signIn(account)
         tapUntil({ still(id("nav_library")) }) { device.hasObject(id("library_search")) }
         firstRead()
-        device.pressHome()
+        goHome()
         account.add("west-side.gpx", account.sample("west-side.gpx"))
         comeBack()
         tapUntil({ still(id("library_search")) }) { keyboardShown() }
