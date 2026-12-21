@@ -27,6 +27,7 @@ import { insertionPoint, needsLift } from '../src/map/mapLayers.ts';
 import { pendingAnswer, pendingBatches, pendingChange, pendingWatched } from '../src/map/pending.ts';
 import { deleteDone } from '../src/apiError.ts';
 import { attachmentName } from '../src/attachmentName.ts';
+import { placeBox, reusesOutcome, searchText } from '../src/map/placeSearch.ts';
 import { emptyReason, pageQuery, pager } from '../src/library/libraryState.ts';
 import { fieldWrites } from '../src/ui/editSave.ts';
 import { downloadBlock } from '../src/ui/downloadTarget.ts';
@@ -84,6 +85,9 @@ export const rules = {
   },
   pendingBatches: ({ ids, size }) => pendingBatches(ids, size),
   attachmentName: ({ header }) => attachmentName(header ?? null),
+  placeSearchText: ({ text }) => searchText(text),
+  placeSearchReuse: ({ outcome }) => reusesOutcome(outcome),
+  placeBox: ({ bbox }) => placeBox(bbox),
   libraryPageQuery: ({ state, allTypes }) =>
     pageQuery({ ...state, distance: state.distance && { min: state.distance.min, max: state.distance.max ?? Infinity }, dates: { after: state.after ?? null, before: state.before ?? null } }, allTypes),
   libraryPager: ({ page, total, pageSize }) => pager(page, total, pageSize),

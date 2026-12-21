@@ -1,0 +1,157 @@
+/* The place search, first in the map's top-left row (PlaceSearch.tsx), and its results under it. */
+.place-search {
+  position: relative;
+  flex: 0 1 22rem;
+  min-width: 12rem;
+  pointer-events: auto;
+}
+
+.place-search__box {
+  display: flex;
+  align-items: center;
+  gap: var(--fm-space-6);
+  padding: 0 var(--fm-space-6) 0 var(--fm-space-10);
+  border-radius: var(--fm-radius-md);
+  background: var(--fm-surface);
+  box-shadow: var(--fm-shadow-sm);
+}
+
+.place-search__box:focus-within {
+  box-shadow: var(--fm-shadow-sm), 0 0 0 2px var(--fm-accent);
+}
+
+.place-search__icon {
+  flex: none;
+  color: var(--fm-ink-muted);
+}
+
+.place-search__input {
+  flex: 1;
+  min-width: 0;
+  padding: var(--fm-space-8) 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font: inherit;
+  font-size: var(--fm-text-sm);
+  color: var(--fm-ink);
+}
+
+/* The box draws its own ✕. */
+.place-search__input::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+.place-search__clear {
+  display: inline-flex;
+  flex: none;
+  padding: var(--fm-space-4);
+  border: 0;
+  border-radius: var(--fm-radius-sm);
+  background: transparent;
+  color: var(--fm-ink-muted);
+  cursor: pointer;
+}
+
+.place-search__clear:hover {
+  background: rgb(var(--fm-ink-rgb) / 7%);
+}
+
+.place-search__results {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 4;
+  max-height: 60vh;
+  overflow-y: auto;
+  border: 1px solid var(--fm-border-panel);
+  border-radius: var(--fm-radius-lg);
+  background: var(--fm-surface);
+  box-shadow: var(--fm-shadow-lg);
+  padding: var(--fm-space-6);
+}
+
+.place-search__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.place-search__place {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--fm-space-10);
+  width: 100%;
+  padding: var(--fm-space-8);
+  border: 0;
+  border-radius: var(--fm-radius-md);
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  color: var(--fm-ink);
+  cursor: pointer;
+}
+
+.place-search__place:hover,
+.place-search__place:focus-visible {
+  background: var(--fm-surface-tint);
+  outline: none;
+}
+
+.place-search__pin {
+  flex: none;
+  margin-top: 2px;
+  color: var(--fm-accent);
+}
+
+.place-search__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.place-search__name {
+  font-size: var(--fm-text-sm);
+  font-weight: var(--fm-weight-semibold);
+}
+
+.place-search__detail {
+  font-size: var(--fm-text-xs);
+  color: var(--fm-ink-muted);
+}
+
+.place-search__note {
+  margin: 0;
+  padding: var(--fm-space-8);
+  font-size: var(--fm-text-sm);
+  color: var(--fm-ink-muted);
+}
+
+.place-search__note--failed {
+  color: var(--fm-danger);
+}
+
+.place-search__source {
+  margin: var(--fm-space-6) 0 0;
+  padding: var(--fm-space-8) var(--fm-space-8) var(--fm-space-2);
+  border-top: 1px solid var(--fm-border);
+  font-size: var(--fm-text-xs);
+  color: var(--fm-ink-muted);
+}
+
+.place-search__source a {
+  color: var(--fm-accent-strong);
+}
+
+/* Read out by a screen reader, never seen: the results' text says the same. */
+.place-search__announce {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

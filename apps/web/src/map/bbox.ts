@@ -56,7 +56,15 @@ export function unionBBox(boxes: readonly BBox[]): BBox | null {
 /** Marks a camera move the app made, not the user: the list doesn't follow it (useAreaList.ts). */
 export const APP_FLIGHT = 'appFlight';
 
-/** `tag` rides on the flight's events, so a listener can tell its own `moveend` from another's. */
+/** A camera move the person made: by hand, or a flight tagged `{ [APP_FLIGHT]: false }`, as
+ *  a picked place's is. The list follows it, and it cancels the opening view (useOpeningView.ts). */
+export function personMove(event: object): boolean {
+  const e = event as Record<string, unknown>;
+  return Boolean(e.originalEvent) || e[APP_FLIGHT] === false;
+}
+
+/** `tag` rides on the flight's events, so a listener can tell its own `moveend` from another's.
+ *  `{ [APP_FLIGHT]: false }` makes it the person's move (`personMove`). */
 export function flyToBBox(map: MapLibreMap, bbox: BBox, tag: Record<string, unknown> = {}): void {
   const bounds: LngLatBoundsLike = [
     [bbox[0], bbox[1]],
@@ -66,5 +74,5 @@ export function flyToBBox(map: MapLibreMap, bbox: BBox, tag: Record<string, unkn
   const x = (clientWidth * (1 - FLY_FILL)) / 2;
   const y = (clientHeight * (1 - FLY_FILL)) / 2;
   const padding = { top: y, bottom: y, left: x, right: x };
-  map.fitBounds(bounds, { padding, maxZoom: MAX_FLY_ZOOM, duration: FLY_DURATION_MS }, { ...tag, [APP_FLIGHT]: true });
+  map.fitBounds(bounds, { padding, maxZoom: MAX_FLY_ZOOM, duration: FLY_DURATION_MS }, { [APP_FLIGHT]: true, ...tag });
 }

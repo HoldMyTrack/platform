@@ -966,6 +966,17 @@ export async function getSpotsInArea(
   return (await res.json()) as ResponseJson<'/spots', 'get'>;
 }
 
+/** A place or address a search found (FR-4.15). */
+export type Place = Schema<'Place'>;
+
+export type PlaceSearchResult = ResponseJson<'/places/search', 'get'>;
+
+/** `GET /v2/places/search`: what matches `q`, those near `bbox` (`viewParam`) first. Called only
+ *  on a submit: Nominatim's usage policy forbids searching as the person types. */
+export async function searchPlaces(q: string, bbox: string, signal?: AbortSignal): Promise<PlaceSearchResult> {
+  return getJson<PlaceSearchResult>(`/places/search?${new URLSearchParams({ q, bbox })}`, signal);
+}
+
 /** One place the account has captured with the Android app (FR-14.6). */
 export type SpotCapture = Schema<'SpotCapture'>;
 
