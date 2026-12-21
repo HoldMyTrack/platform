@@ -475,8 +475,12 @@ final class MapViewController: UIViewController, @preconcurrency MLNMapViewDeleg
             let lat = (box[1] + box[3]) / 2, lon = (box[0] + box[2]) / 2
             // MapLibre's world is 512 points wide at zoom 0.
             let degreesPerPoint = 360 / (512 * pow(2, maxZoom))
-            let halfLon = Double(mapView.bounds.width - padding.left - padding.right) / 2 * degreesPerPoint
-            let halfLat = Double(mapView.bounds.height - padding.top - padding.bottom) / 2 * degreesPerPoint * cos(lat * .pi / 180)
+            // The strip the fit fills: MapLibre adds its content inset to the padding.
+            let inset = mapView.contentInset
+            let width = mapView.bounds.width - padding.left - padding.right - inset.left - inset.right
+            let height = mapView.bounds.height - padding.top - padding.bottom - inset.top - inset.bottom
+            let halfLon = Double(width) / 2 * degreesPerPoint
+            let halfLat = Double(height) / 2 * degreesPerPoint * cos(lat * .pi / 180)
             target = MLNCoordinateBounds(sw: CLLocationCoordinate2D(latitude: lat - halfLat, longitude: lon - halfLon),
                                          ne: CLLocationCoordinate2D(latitude: lat + halfLat, longitude: lon + halfLon))
         }
