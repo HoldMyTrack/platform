@@ -230,13 +230,16 @@ class AreaController(
 
     /** Setting Dates moves the camera once onto what they match, wherever it is, asked for without
      *  an area, since the area holds only what's in view; the list then follows the new view.
-     *  Nothing matched leaves the camera. */
+     *  Nothing matched leaves the camera, and so does one moved before the answer
+     *  ([MapSession.fliesToDates]). */
     private fun datesFlight() {
         val dates = session.dates
+        val camera = framer()
+        val asked = camera?.moves
         HoldMyTrackApi.areaTracks(null, dates.after, dates.before) { result ->
             if (dates != session.dates) return@areaTracks
             val box = BoxUnion.of(FitBoxes.of(result.getOrNull()?.tracks.orEmpty()))
-            if (box == null) {
+            if (box == null || !session.fliesToDates(moved = camera?.moves != asked)) {
                 reloadList()
                 return@areaTracks
             }

@@ -52,7 +52,8 @@ class CameraFramer(
 
     /** Counts the camera's moves by the user or the app's flights, so an answer that lands after
      *  one leaves the camera where it went. */
-    private var moves = 0
+    var moves = 0
+        private set
 
     /** The moves count when an open Trip held the opening view's move back ([OpeningView.Move.HOLD]). */
     private var heldAt: Int? = null
