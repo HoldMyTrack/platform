@@ -99,6 +99,9 @@ async function holdAnswers(p, matching) {
   };
 }
 
+/** The area list's request, which names the view it's for. */
+const listRequest = (url) => url.pathname.endsWith('/v2/tracks/area') && url.searchParams.has('bbox');
+
 const mapCenter = (p) => p.evaluate(() => window.__holdmytrack.getCenter().toArray());
 
 /** Drags the map by hand and returns the center it settles on. */
@@ -122,6 +125,11 @@ async function scrollMap(p) {
   const start = await mapCenter(p);
   await p.mouse.move(canvas.x + canvas.width / 2 + 60, canvas.y + canvas.height / 2 + 30);
   await p.mouse.wheel(0, -100);
+  return settledAway(p, start);
+}
+
+/** The center the map settles on once it has left `start`. */
+async function settledAway(p, start) {
   await p.waitForFunction(
     ([lng, lat]) => {
       const map = window.__holdmytrack;
@@ -132,6 +140,34 @@ async function scrollMap(p) {
     { timeout: 10_000 },
   );
   return mapCenter(p);
+}
+
+/** Find my location, somewhere no sample track is. */
+async function findLocation(p) {
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ longitude: -80.5, latitude: 40.5 });
+  const start = await mapCenter(p);
+  await p.locator('.maplibregl-ctrl-geolocate').click();
+  return settledAway(p, start);
+}
+
+/** Waits for the map to settle on the track's `bbox`, close up. */
+const settledOn = (p, bbox) =>
+  p.waitForFunction(
+    (b) => {
+      const map = window.__holdmytrack;
+      const { lng, lat } = map.getCenter();
+      return !map.isMoving() && map.getZoom() > 8 && lng > b[0] && lng < b[2] && lat > b[1] && lat < b[3];
+    },
+    bbox,
+    { timeout: 15_000 },
+  );
+
+/** Focuses the oldest listed track by its row. */
+async function focusRow(p) {
+  const start = await mapCenter(p);
+  await p.locator('li[data-track-id] .tracks-panel__text').last().click();
+  return settledAway(p, start);
 }
 
 before(async () => {
@@ -370,14 +406,21 @@ describe('map flows', () => {
   });
 
   // A lone wheel tick's move comes without its DOM event (bbox.ts's onPersonMove).
-  for (const [how, move] of [['one wheel tick', scrollMap], ['a drag', dragMap]]) {
+  const personMoves = [
+    ['one wheel tick', scrollMap],
+    ['a drag', dragMap],
+    ['Find my location', findLocation],
+    ['focusing a row', focusRow],
+  ];
+  for (const [how, move] of personMoves) {
     it(`a late Dates answer leaves the map where the person moved it by ${how}`, async () => {
       await viewAll();
       const flight = await holdAnswers(page, flightRequest);
       try {
+        // Both tracks match, so the flight would frame the two and no single one.
         await page.getByTestId('dates-filter').click();
-        await page.getByTestId('dates-before').fill('2026-10-01');
-        await page.getByTestId('dates-before').press('Enter');
+        await page.getByTestId('dates-after').fill('2026-10-01');
+        await page.getByTestId('dates-after').press('Enter');
         await flight.asking;
         await page.keyboard.press('Escape');
         const moved = await move(page);
@@ -387,11 +430,177 @@ describe('map flows', () => {
         assert.deepEqual(await mapCenter(page), moved);
       } finally {
         await flight.release();
+        // Left set, the next flow's Dates would change nothing and ask nothing.
+        await page.getByTestId('dates-filter-clear').click();
       }
-      await page.getByTestId('dates-filter-clear').click();
       await viewAll();
     });
   }
+
+  it('a wheel at the zoom limit, or a resize after it, does not stop the Dates flight', async () => {
+    const id = ids['2026-10-01'];
+    const { bbox } = (await call('GET', '/tracks')).tracks.find((t) => t.id === id);
+    const zoom = () => page.evaluate(() => window.__holdmytrack.getZoom());
+    const canvas = await page.locator('.maplibregl-canvas').boundingBox();
+    const scrollOut = async () => {
+      await page.mouse.move(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2);
+      await page.mouse.wheel(0, 300);
+      await page.waitForTimeout(700);
+    };
+    // The globe holds minZoom at the equator; elsewhere its limit drifts as the map scrolls out.
+    await page.evaluate(() => window.__holdmytrack.jumpTo({ center: [0, 0], zoom: window.__holdmytrack.getMinZoom() }));
+    const limit = await zoom();
+    const flight = await holdAnswers(page, flightRequest);
+    const size = page.viewportSize();
+    try {
+      await page.getByTestId('dates-filter').click();
+      await page.getByTestId('dates-before').fill('2026-10-01');
+      await page.getByTestId('dates-before').press('Enter');
+      await flight.asking;
+      await page.keyboard.press('Escape');
+      await scrollOut();
+      assert.ok(Math.abs((await zoom()) - limit) < 1e-6, 'the map was at its limit');
+      await page.setViewportSize({ width: size.width - 100, height: size.height });
+      await page.waitForTimeout(500);
+      flight.answer();
+      await settledOn(page, bbox);
+    } finally {
+      await flight.release();
+      await page.setViewportSize(size);
+      await page.getByTestId('dates-filter-clear').click();
+    }
+    await viewAll();
+  });
+
+  it('Dates set while Find my location is still looking win over it', async () => {
+    const id = ids['2026-10-01'];
+    const { bbox } = (await call('GET', '/tracks')).tracks.find((t) => t.id === id);
+    await context.grantPermissions(['geolocation']);
+    const flight = await holdAnswers(page, flightRequest);
+    try {
+      await page.evaluate(() => {
+        Object.defineProperty(navigator.geolocation, 'getCurrentPosition', {
+          configurable: true,
+          value: (found) => (window.__answerLocation = () => found({ coords: { longitude: -80.5, latitude: 40.5, accuracy: 50 }, timestamp: Date.now() })),
+        });
+      });
+      await page.locator('.maplibregl-ctrl-geolocate').click();
+      await page.getByTestId('dates-filter').click();
+      await page.getByTestId('dates-before').fill('2026-10-01');
+      await page.getByTestId('dates-before').press('Enter');
+      await flight.asking;
+      await page.keyboard.press('Escape');
+      const start = await mapCenter(page);
+      await page.evaluate(() => window.__answerLocation());
+      await settledAway(page, start);
+      flight.answer();
+      await settledOn(page, bbox);
+    } finally {
+      await page.evaluate(() => delete navigator.geolocation.getCurrentPosition);
+      await flight.release();
+      await page.getByTestId('dates-filter-clear').click();
+    }
+    await viewAll();
+  });
+
+  it('a Library link gives up its focus once the person has set other Dates and focused a track', async () => {
+    const [linked, picked] = [ids['2026-10-01'], ids['2026-10-05']];
+    const pressed = (id) => tab.locator(`li[data-track-id="${id}"] [aria-pressed="true"]`);
+    const tab = await context.newPage();
+    const list = await holdAnswers(tab, listRequest);
+    try {
+      await tab.goto(`${BASE}/?track=${linked}&day=2026-10-01#map=5.00/41.45/-81.70`);
+      await list.asking;
+      await tab.getByTestId('dates-filter').click();
+      await tab.getByTestId('dates-after').fill('2026-10-05');
+      await tab.getByTestId('dates-after').press('Enter');
+      await tab.keyboard.press('Escape');
+      list.answer();
+      await tab.locator(`li[data-track-id="${picked}"] .tracks-panel__text`).click();
+      await pressed(picked).waitFor({ timeout: 10_000 });
+      await tab.waitForFunction(() => !window.__holdmytrack.isMoving(), undefined, { timeout: 10_000 });
+      await tab.getByTestId('dates-filter-clear').click();
+      await tab.evaluate(() => window.__holdmytrack.jumpTo({ center: [-81.7, 41.45], zoom: 5 }));
+      await tab.locator(`li[data-track-id="${linked}"]`).waitFor({ timeout: 15_000 });
+      await tab.waitForTimeout(500);
+      assert.equal(await pressed(picked).count(), 1);
+      assert.equal(await pressed(linked).count(), 0);
+    } finally {
+      await list.release();
+      await tab.close();
+    }
+  });
+
+  it('a Library link to a Private track reaches it though the map was moved after a flight to the rest of its day', async () => {
+    const id = ids['2026-10-01'];
+    const other = ids['2026-10-05'];
+    const tracks = (await call('GET', '/tracks')).tracks.filter((t) => t.id === id || t.id === other);
+    const { bbox } = tracks.find((t) => t.id === id);
+    const tab = await context.newPage();
+    const list = await holdAnswers(tab, listRequest);
+    try {
+      // The day as the flight sees it: the link's track Private, which it leaves out, and another one.
+      await tab.route(flightRequest, async (route) => {
+        const response = await route.fetch();
+        await route.fulfill({ response, json: { ...(await response.json()), tracks: tracks.map((t) => (t.id === id ? { ...t, private: true } : t)) } });
+      });
+      await tab.goto(`${BASE}/?track=${id}&day=2026-10-01#map=5.00/41.45/-81.70`);
+      await tab.waitForFunction(() => Boolean(window.__holdmytrack), undefined, { timeout: 60_000 });
+      await settledOn(tab, tracks.find((t) => t.id === other).bbox);
+      await dragMap(tab);
+      list.answer();
+      await tab.evaluate(() => window.__holdmytrack.jumpTo({ center: [-81.7, 41.45], zoom: 5 }));
+      await settledOn(tab, bbox);
+    } finally {
+      await list.release();
+      await tab.close();
+    }
+  });
+
+  it('a Library link reaches its track though Dates were set before the map loaded', async () => {
+    const id = ids['2026-10-01'];
+    const { bbox } = (await call('GET', '/tracks')).tracks.find((t) => t.id === id);
+    const tab = await context.newPage();
+    const basemap = await holdAnswers(tab, (url) => url.pathname.endsWith('.pmtiles'));
+    try {
+      // No flight lands, so only the focus can take the map to the track.
+      await tab.route(flightRequest, (route) => route.abort());
+      await tab.goto(`${BASE}/?track=${id}&day=2026-10-01#map=5.00/41.45/-81.70`);
+      await basemap.asking;
+      await tab.getByTestId('dates-filter').click();
+      await tab.getByTestId('dates-after').fill('2026-10-01');
+      await tab.getByTestId('dates-after').press('Enter');
+      await tab.getByTestId('dates-filter-clear').waitFor();
+      await tab.keyboard.press('Escape');
+      basemap.answer();
+      await tab.waitForFunction(() => Boolean(window.__holdmytrack), undefined, { timeout: 60_000 });
+      await settledOn(tab, bbox);
+    } finally {
+      await basemap.release();
+      await tab.close();
+    }
+  });
+
+  it('a Library link reaches its track though Dates are cleared before the answer', async () => {
+    const id = ids['2026-10-01'];
+    const { bbox } = (await call('GET', '/tracks')).tracks.find((t) => t.id === id);
+    const tab = await context.newPage();
+    const flight = await holdAnswers(tab, flightRequest);
+    const list = await holdAnswers(tab, listRequest);
+    try {
+      // Opened on a view the track is in, so the list has it without the flight.
+      await tab.goto(`${BASE}/?track=${id}&day=2026-10-01#map=5.00/41.45/-81.70`);
+      await flight.asking;
+      await tab.getByTestId('dates-filter-clear').click();
+      list.answer();
+      await settledOn(tab, bbox);
+      await tab.locator(`li[data-track-id="${id}"] [aria-pressed="true"]`).waitFor({ timeout: 20_000 });
+    } finally {
+      await list.release();
+      await flight.release();
+      await tab.close();
+    }
+  });
 
   it('a Library link reaches its track though the person moved the map before the answer', async () => {
     const id = ids['2026-10-01'];
@@ -412,6 +621,35 @@ describe('map flows', () => {
       assert.ok(lon > bbox[0] && lon < bbox[2] && lat > bbox[1] && lat < bbox[3], `center ${lon},${lat}`);
     } finally {
       await flight.release();
+      await tab.close();
+    }
+  });
+
+  it("a map moved after a Library link's flight stays there, and the track is focused once listed", async () => {
+    const id = ids['2026-10-01'];
+    const { bbox } = (await call('GET', '/tracks')).tracks.find((t) => t.id === id);
+    const tab = await context.newPage();
+    const list = await holdAnswers(tab, listRequest);
+    try {
+      await tab.goto(`${BASE}/?track=${id}&day=2026-10-01`);
+      await tab.waitForFunction(() => Boolean(window.__holdmytrack), undefined, { timeout: 60_000 });
+      await tab.waitForFunction(
+        (b) => {
+          const map = window.__holdmytrack;
+          const { lng, lat } = map.getCenter();
+          return !map.isMoving() && lng > b[0] && lng < b[2] && lat > b[1] && lat < b[3];
+        },
+        bbox,
+        { timeout: 30_000 },
+      );
+      const moved = await dragMap(tab);
+      list.answer();
+      await tab.locator(`li[data-track-id="${id}"] [aria-pressed="true"]`).waitFor({ timeout: 30_000 });
+      // Longer than a flight takes to start and land.
+      await tab.waitForTimeout(1500);
+      assert.deepEqual(await mapCenter(tab), moved);
+    } finally {
+      await list.release();
       await tab.close();
     }
   });

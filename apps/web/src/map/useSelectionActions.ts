@@ -1,4 +1,5 @@
 import { useCallback, type Dispatch } from 'react';
+import { ASKED_FLIGHT } from './bbox.ts';
 import type { MapSessionEvent } from './session.ts';
 import { invertedChecks } from './selection.ts';
 import type { Track } from '../api.ts';
@@ -33,12 +34,12 @@ export function useSelectionActions(
   checked: ReadonlySet<string>,
   target: ReadonlySet<string>,
   mapHiddenIds: ReadonlySet<string>,
-  fitTo: (tracks: Track[]) => void,
+  fitTo: (tracks: Track[], tag: Record<string, unknown>) => void,
 ): SelectionActions {
   const focus = useCallback(
     (id: string) => {
       dispatch({ type: 'focused', id });
-      fitTo(tracks.filter((a) => a.id === id && !mapHiddenIds.has(a.id)));
+      fitTo(tracks.filter((a) => a.id === id && !mapHiddenIds.has(a.id)), { [ASKED_FLIGHT]: true });
     },
     [dispatch, tracks, mapHiddenIds, fitTo],
   );
@@ -51,7 +52,7 @@ export function useSelectionActions(
   const checkAll = useCallback(() => dispatch({ type: 'checkedSet', ids: listed.map((a) => a.id) }), [dispatch, listed]);
   const invertChecked = useCallback(() => dispatch({ type: 'checkedSet', ids: invertedChecks(listed, checked) }), [dispatch, listed, checked]);
   const showTarget = useCallback(
-    () => fitTo(tracks.filter((a) => target.has(a.id) && !mapHiddenIds.has(a.id))),
+    () => fitTo(tracks.filter((a) => target.has(a.id) && !mapHiddenIds.has(a.id)), { [ASKED_FLIGHT]: true }),
     [tracks, target, mapHiddenIds, fitTo],
   );
   return { toggleChecked, toggleGroupVisibility, toggleType, setDistanceFilter, focus, clearFocus, clearChecked, checkAll, invertChecked, showTarget };

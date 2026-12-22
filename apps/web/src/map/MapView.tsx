@@ -3,7 +3,7 @@ import { Suspense, useCallback, useEffect, useMemo, useReducer, useRef, useState
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { listQuery, tracksQuery as tracksQueryFor } from './trackQuery.ts';
 import { areaLoad } from './areaLoad.ts';
-import { flyToBBox, unionBBox } from './bbox.ts';
+import { ASKED_FLIGHT, flyToBBox, unionBBox } from './bbox.ts';
 import { selectionBoxes } from './cameraRules.ts';
 import { mapTapsAct } from './exportFlow.ts';
 import type { MapMode } from './mapMode.ts';
@@ -203,12 +203,12 @@ export function MapView({ initialPrivateLocationsOpen = false, initialTripsOpen 
     mapHiddenIds,
   });
 
-  // Flies to the combined bounds of the given tracks; one track is its own bbox.
+  // Flies to the combined bounds of the given tracks; one track is its own bbox. [tag] as flyToBBox's.
   const fitToSelection = useCallback(
-    (selection: Track[]) => {
+    (selection: Track[], tag?: Record<string, unknown>) => {
       if (!map) return;
       const flyBounds = unionBBox(selectionBoxes(selection));
-      if (flyBounds) flyToBBox(map, flyBounds);
+      if (flyBounds) flyToBBox(map, flyBounds, tag);
     },
     [map],
   );
@@ -218,7 +218,7 @@ export function MapView({ initialPrivateLocationsOpen = false, initialTripsOpen 
   const select = useSelectionActions(dispatch, tracks, filteredTracks, checkedTrackIds, toolbarTargetIds, mapHiddenIds, fitToSelection);
   const focusTrack = select.focus;
   const clearFocus = select.clearFocus;
-  useViewOnMap(map, initialTrack, { mode: mapMode, tracks }, dispatch, focusTrack);
+  useViewOnMap(map, initialTrack, { mode: mapMode, tracks, dates, flyRequest: session.flyRequest, focused: focusedTrackId }, dispatch, focusTrack);
   const urlView = initial.hash.view != null;
   useOpeningView(map, dispatch, { keepCamera: urlView || tripId !== null || initialTrack !== null, country: user.country, earliest, historyReady: daysReady });
   const zoom = useAreaList(map, dispatch, tripId);
@@ -337,7 +337,7 @@ export function MapView({ initialPrivateLocationsOpen = false, initialTripsOpen 
     (track: Track) => {
       setHoveredTrackId(null);
       edit.startRoute(track.id);
-      fitToSelection([track]);
+      fitToSelection([track], { [ASKED_FLIGHT]: true });
     },
     [edit.startRoute, fitToSelection],
   );
