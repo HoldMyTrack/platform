@@ -3,6 +3,7 @@ import { ASKED_FLIGHT } from './bbox.ts';
 import type { MapSessionEvent } from './session.ts';
 import { invertedChecks } from './selection.ts';
 import type { Track } from '../api.ts';
+import { inDates, type DateFilter } from '../ui/dateFilter.ts';
 import type { DistanceRange } from '../ui/trackFacets.ts';
 
 interface SelectionActions {
@@ -34,14 +35,18 @@ export function useSelectionActions(
   checked: ReadonlySet<string>,
   target: ReadonlySet<string>,
   mapHiddenIds: ReadonlySet<string>,
+  dates: DateFilter,
   fitTo: (tracks: Track[], tag: Record<string, unknown>) => void,
 ): SelectionActions {
+  // The old rows stay until the list for new Dates lands. A flight to one those Dates leave out isn't the
+  // person's move, or it would cancel Dates' own and leave the map where the row then goes.
+  const flyTo = useCallback((shown: Track[]) => fitTo(shown, { [ASKED_FLIGHT]: shown.some((a) => inDates(a, dates)) }), [fitTo, dates]);
   const focus = useCallback(
     (id: string) => {
       dispatch({ type: 'focused', id });
-      fitTo(tracks.filter((a) => a.id === id && !mapHiddenIds.has(a.id)), { [ASKED_FLIGHT]: true });
+      flyTo(tracks.filter((a) => a.id === id && !mapHiddenIds.has(a.id)));
     },
-    [dispatch, tracks, mapHiddenIds, fitTo],
+    [dispatch, tracks, mapHiddenIds, flyTo],
   );
   const toggleChecked = useCallback((id: string) => dispatch({ type: 'checkToggled', id }), [dispatch]);
   const toggleGroupVisibility = useCallback(() => dispatch({ type: 'visibilityToggled' }), [dispatch]);
@@ -52,8 +57,8 @@ export function useSelectionActions(
   const checkAll = useCallback(() => dispatch({ type: 'checkedSet', ids: listed.map((a) => a.id) }), [dispatch, listed]);
   const invertChecked = useCallback(() => dispatch({ type: 'checkedSet', ids: invertedChecks(listed, checked) }), [dispatch, listed, checked]);
   const showTarget = useCallback(
-    () => fitTo(tracks.filter((a) => target.has(a.id) && !mapHiddenIds.has(a.id)), { [ASKED_FLIGHT]: true }),
-    [tracks, target, mapHiddenIds, fitTo],
+    () => flyTo(tracks.filter((a) => target.has(a.id) && !mapHiddenIds.has(a.id))),
+    [tracks, target, mapHiddenIds, flyTo],
   );
   return { toggleChecked, toggleGroupVisibility, toggleType, setDistanceFilter, focus, clearFocus, clearChecked, checkAll, invertChecked, showTarget };
 }

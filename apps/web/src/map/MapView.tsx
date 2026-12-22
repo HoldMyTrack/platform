@@ -215,7 +215,7 @@ export function MapView({ initialPrivateLocationsOpen = false, initialTripsOpen 
 
   // A mode change never moves the camera.
   const setMapMode = useCallback((mode: MapMode) => dispatch({ type: 'modeChanged', mode }), []);
-  const select = useSelectionActions(dispatch, tracks, filteredTracks, checkedTrackIds, toolbarTargetIds, mapHiddenIds, fitToSelection);
+  const select = useSelectionActions(dispatch, tracks, filteredTracks, checkedTrackIds, toolbarTargetIds, mapHiddenIds, dates, fitToSelection);
   const focusTrack = select.focus;
   const clearFocus = select.clearFocus;
   useViewOnMap(map, initialTrack, { mode: mapMode, tracks, dates, flyRequest: session.flyRequest, focused: focusedTrackId }, dispatch, focusTrack);

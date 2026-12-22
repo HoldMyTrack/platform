@@ -437,6 +437,31 @@ describe('map flows', () => {
     });
   }
 
+  it('focusing a row the new Dates leave out does not stop their flight', async () => {
+    const { bbox } = (await call('GET', '/tracks')).tracks.find((t) => t.id === ids['2026-10-01']);
+    await viewAll();
+    const flight = await holdAnswers(page, flightRequest);
+    const list = await holdAnswers(page, listRequest);
+    try {
+      await page.getByTestId('dates-filter').click();
+      await page.getByTestId('dates-before').fill('2026-10-01');
+      await page.getByTestId('dates-before').press('Enter');
+      await flight.asking;
+      await page.keyboard.press('Escape');
+      // The list for the new Dates is on its way, so the old rows are still there to click.
+      const start = await mapCenter(page);
+      await row(ids['2026-10-05']).locator('.tracks-panel__text').click();
+      await settledAway(page, start);
+      flight.answer();
+      await settledOn(page, bbox);
+    } finally {
+      await flight.release();
+      await list.release();
+      await page.getByTestId('dates-filter-clear').click();
+    }
+    await viewAll();
+  });
+
   it('a wheel at the zoom limit, or a resize after it, does not stop the Dates flight', async () => {
     const id = ids['2026-10-01'];
     const { bbox } = (await call('GET', '/tracks')).tracks.find((t) => t.id === id);
