@@ -52,6 +52,19 @@ class UploadFlowsTest {
         expect("Library caught up by itself", waitUntil(INGEST_MS) { device.findObject(id("library_count"))?.text?.startsWith("1 ") == true })
     }
 
+    /** The app left for the home screen with the keyboard up: the first Back on Upload still closes it (#1089). */
+    @Test
+    fun backClosesUploadAfterTheKeyboardWasLeftUp() = withFile("evening-loop.tcx", TCX) { account, file ->
+        signIn(account)
+        tapUntil({ still(id("place_search_button")) }) { device.hasObject(id("place_search_field")) }
+        expect("the keyboard up", waitUntil { keyboardShown() })
+        goHome()
+        open(file, TCX)
+        still(id("upload_shared_send"))
+        device.pressBack()
+        expect("Back closes Upload", device.wait(Until.gone(id("upload_sheet")), SHORT_MS))
+    }
+
     /** Runs [flow] with [name] in the phone's Downloads and a fresh account with no tracks, and
      *  removes both after. */
     private fun withFile(name: String, type: String, flow: (TestAccount, Uri) -> Unit) {

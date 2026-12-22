@@ -8,7 +8,7 @@ import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.activity.OnBackPressedCallback
+import android.window.OnBackInvokedDispatcher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -113,9 +113,9 @@ class UploadActivity : AppCompatActivity() {
         })
         if (slideIn) scrim.post { sheet.state = BottomSheetBehavior.STATE_EXPANDED }
         scrim.setOnClickListener { close() }
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() = close()
-        })
+        // Above the keyboard's own callback, which Android can leave registered in the app after Home
+        // with the keyboard up: it would take the first Back here (#1089). No field here needs it.
+        onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_OVERLAY) { close() }
         ViewCompat.setOnApplyWindowInsetsListener(scrim) { view, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             view.setPadding(bars.left, bars.top, bars.right, 0)
