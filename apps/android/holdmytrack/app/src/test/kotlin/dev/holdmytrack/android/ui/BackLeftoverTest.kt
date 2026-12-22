@@ -24,6 +24,16 @@ class BackLeftoverTest {
     }
 
     @Test
+    fun theFocusGoneToAnotherAppCountsAsLeftEachTime() {
+        repeat(2) {
+            leftover.focusLeft()
+            assertTrue(leftover.startClearing(typing = false))
+            leftover.cleared(done = true)
+            assertFalse(leftover.startClearing(typing = false))
+        }
+    }
+
+    @Test
     fun aFieldInUseLeavesItToTheNextWindow() {
         leftover.screenLeft(rotating = false)
         assertFalse(leftover.startClearing(typing = true))

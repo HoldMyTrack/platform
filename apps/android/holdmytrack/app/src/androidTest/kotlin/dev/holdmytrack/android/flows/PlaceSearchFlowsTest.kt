@@ -3,19 +3,24 @@ package dev.holdmytrack.android.flows
 import android.app.LocaleManager
 import android.content.Intent
 import android.os.LocaleList
+import android.provider.Settings
 import android.view.KeyEvent
 import android.view.View
+import android.view.inspector.WindowInspector
 import android.widget.EditText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.runner.lifecycle.ActivityLifecycleCallback
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.Until
 import dev.holdmytrack.android.MainActivity
 import dev.holdmytrack.android.SignInActivity
 import dev.holdmytrack.android.SyncActivity
+import dev.holdmytrack.android.panel.TripSheet
 import dev.holdmytrack.android.recording.RecordingService
+import java.util.regex.Pattern
 import org.junit.After
 import org.junit.AfterClass
 import org.junit.BeforeClass
@@ -212,6 +217,77 @@ class PlaceSearchFlowsTest {
         expect("and only the dialog", liveActivities().any { it is SyncActivity })
     }
 
+    /** In split screen nothing is paused as the other app takes the keyboard: the first Back still
+     *  closes a sheet over the map (#1101). Twice, since entering split screen does pause the map. */
+    @Test
+    fun theFirstBackClosesASheetAfterTypingInTheOtherAppInSplitScreen() = inSplitScreen {
+        repeat(2) {
+            openTheSearchInSplitScreen()
+            typeInTheOtherApp()
+            tapUntil({ still(id("place_search_cancel")) }) { !device.hasObject(id("place_search_field")) }
+            backClosesTheLayers()
+        }
+    }
+
+    /** The same with the field left in a sheet, whose window isn't the screen's. */
+    @Test
+    fun theFirstBackClosesASheetAfterAFormWasLeftForTheOtherAppInSplitScreen() = inSplitScreen {
+        openTheSearchInSplitScreen()
+        tapUntil({ still(id("place_search_cancel")) }) { !device.hasObject(id("place_search_field")) }
+        backClosesTheLayers()
+        val map = main()!!
+        instrumentation.runOnMainSync { TripSheet.create(map, "", emptyList()) {} }
+        tapUntil({ still(id("trip_dialog_name")) }) { waitUntil(2_000) { keyboardShown() } }
+        typeInTheOtherApp()
+        tapUntil({ still(By.desc("Cancel").pkg(context.packageName)) }) { !device.hasObject(id("trip_dialog_name")) }
+        backClosesTheLayers()
+    }
+
+    private fun inSplitScreen(block: () -> Unit) {
+        signIn(account)
+        val opener = main()!!
+        instrumentation.runOnMainSync {
+            opener.startActivity(
+                Intent(Settings.ACTION_SETTINGS)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK or Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT),
+            )
+        }
+        try {
+            expect("split screen", waitUntil { main()?.isInMultiWindowMode == true })
+            need(OTHER_APP)
+            block()
+        } finally {
+            OTHER_PACKAGES.forEach { device.executeShellCommand("am force-stop $it") }
+        }
+    }
+
+    private fun openTheSearchInSplitScreen() {
+        tapUntil({ still(id("place_search_button")) }) { device.hasObject(id("place_search_field")) }
+        // The tap that opened the search may be the one that gave the app the focus, too early for the keyboard.
+        tapUntil({ still(id("place_search_field")) }) { waitUntil(2_000) { keyboardShown() } }
+    }
+
+    /** Typing there, not only a tap, is what leaves the keyboard's Back callback behind. */
+    private fun typeInTheOtherApp() {
+        val map = main()!!
+        // Settings' search on the first round, its field already open on the next: both at the top.
+        val bounds = still(OTHER_APP).visibleBounds
+        device.click(bounds.centerX(), bounds.top + OTHER_FIELD_PX)
+        expect("the other app has the keyboard", waitUntil { WindowInspector.getGlobalWindowViews().none { it.hasWindowFocus() } && keyboardShown() })
+        device.executeShellCommand("input text wifi")
+        Thread.sleep(SETTLE_MS)
+        expect("the map still resumed", resumedActivity() === map)
+    }
+
+    private fun backClosesTheLayers() {
+        expect("the keyboard down", waitUntil { !keyboardShown() })
+        tapUntil({ still(id("layers_button")) }) { device.hasObject(id("layers_master")) }
+        Thread.sleep(SETTLE_MS)
+        device.pressBack()
+        expect("Back closes the sheet", device.wait(Until.gone(id("layers_master")), SHORT_MS))
+        expect("and only it", resumedActivity() is MainActivity)
+    }
+
     private fun openSignInAfterTheKeyboardWasLeftUp() {
         leaveWithTheKeyboardUp()
         launch()
@@ -280,6 +356,11 @@ class PlaceSearchFlowsTest {
     companion object {
         /** What Android sends a window that has just got the focus has landed by then. */
         const val SETTLE_MS = 1_000L
+
+        /** Settings, and its search, which is an app of its own. */
+        val OTHER_PACKAGES = listOf("com.android.settings", "com.google.android.settings.intelligence")
+        val OTHER_APP: BySelector = By.pkg(Pattern.compile(OTHER_PACKAGES.joinToString("|") { Pattern.quote(it) }))
+        const val OTHER_FIELD_PX = 130
 
         lateinit var account: TestAccount
 
