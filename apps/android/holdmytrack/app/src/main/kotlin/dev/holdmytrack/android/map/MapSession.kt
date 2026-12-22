@@ -29,11 +29,16 @@ class MapSession(private val panel: PanelState) {
     var flyRequest = false
         private set
 
+    /** Dates set by hand give way to a camera moved before their answer; a View on map's day
+     *  doesn't, since the user asked for that track. */
+    private var flyYields = false
+
     /** Dates changed ([DateFilter.setting]); [fly] moves the camera onto the matches once, never
      *  with a Trip open. */
     fun setDates(next: DateFilter, fly: Boolean) {
         dates = next
         flyRequest = fly && tripId == null
+        flyYields = true
     }
 
     /** The list is asked about this view; false for one it was already asked about. */
@@ -44,7 +49,10 @@ class MapSession(private val panel: PanelState) {
     }
 
     /** View on map for a track not listed: Dates on its own day, and the camera onto it. */
-    fun viewDay(day: String) = setDates(DateFilter(day, day), fly = true)
+    fun viewDay(day: String) {
+        setDates(DateFilter(day, day), fly = true)
+        flyYields = false
+    }
 
     fun enterTrip(id: String) {
         tripId = id
@@ -61,6 +69,9 @@ class MapSession(private val panel: PanelState) {
 
     /** Whether a flight was requested, which this answer uses up. */
     fun consumeFly(): Boolean = flyRequest.also { flyRequest = false }
+
+    /** Whether Dates' answer still moves the camera, [moved] since it was asked for. */
+    fun fliesToDates(moved: Boolean): Boolean = !moved || !flyYields
 
     /** Dates carried through a recreation. */
     fun restore(saved: DateFilter) {
