@@ -131,8 +131,9 @@
                     "PlaceSearchFlowsTest.theFirstBackClosesADialogAfterTheKeyboardWasLeftUp",
                     "PlaceSearchFlowsTest.theFirstBackWorksOnAScreenWithFieldsAfterComingBack", "PlaceSearchFlowsTest.aScreenOpenedAfterTheKeyboardWasLeftUpHasNoFieldFocused",
                     "PlaceSearchFlowsTest.theFirstBackLeavesTheMapAfterTheSearchIsCancelled",
-                    "PlaceSearchFlowsTest.theFirstBackClosesASheetAfterTypingInTheOtherAppInSplitScreen",
-                    "PlaceSearchFlowsTest.theFirstBackClosesASheetAfterAFormWasLeftForTheOtherAppInSplitScreen"], "ios": "No system Back on iOS."}
+                    "PlaceSearchFlowsTest.theFirstBackClosesASheetAfterTheOtherAppInSplitScreenWasTapped",
+                    "PlaceSearchFlowsTest.theFirstBackClosesASheetAfterAFormWasLeftForTheOtherAppInSplitScreen",
+                    "PlaceSearchFlowsTest.aRotationKeepsTheSearchsKeyboard"], "ios": "No system Back on iOS."}
      ]},
     {"id": "photos", "title": "Photos", "spec": "FR-2.10",
      "flows": [

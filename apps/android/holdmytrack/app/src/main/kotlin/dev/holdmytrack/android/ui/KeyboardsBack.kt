@@ -24,7 +24,7 @@ class BackLeftover {
     }
 
     /** No window of the app has the focus. In split screen that is all there is to tell by: the app
-     *  stays resumed while another one is typed in. */
+     *  stays resumed while another one is used (#1101). */
     fun focusLeft() {
         pending = true
     }
@@ -50,8 +50,7 @@ class BackLeftover {
  * next window to get it, where the callback takes the first Back and does nothing, or moves on with
  * the focus to the window after (#1098). Android lets go of the callback when the view that has the
  * input is removed, so a view made for that takes the focus and goes. Whether the keyboard was up
- * isn't asked: on its way in, it doesn't show in the window's insets yet. In split screen the callback
- * is left only once the other app has taken the keyboard, not merely the focus (#1101).
+ * isn't asked: on its way in, it doesn't show in the window's insets yet.
  */
 class KeyboardsBack {
     private val leftover = BackLeftover()
@@ -73,8 +72,10 @@ class KeyboardsBack {
     fun screenLeft(rotating: Boolean) = leftover.screenLeft(rotating)
 
     private fun clear() {
-        val focused = WindowInspector.getGlobalWindowViews().firstOrNull { it.hasWindowFocus() } ?: return leftover.focusLeft()
-        watch(focused)
+        val windows = WindowInspector.getGlobalWindowViews()
+        // Each of them, as the next one may not have the focus yet, and nothing else would tell when it does.
+        windows.forEach(::watch)
+        val focused = windows.firstOrNull { it.hasWindowFocus() } ?: return leftover.focusLeft()
         val window = focused as? ViewGroup ?: return
         val before = window.findFocus()
         if (!leftover.startClearing(typing = before?.onCheckIsTextEditor() == true)) return
