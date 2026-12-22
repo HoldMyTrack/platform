@@ -1,0 +1,54 @@
+path-legs:
+  post:
+    summary: One leg of a drawing, along mapped paths
+    description: >-
+      The way from one point to the next that the track's type allows: roads for a car, a bike's
+      ways for anything on wheels, and the paths open on foot for the rest. A type that follows neither, such as train, ferry or kayaking, gets no_path at any length. Ask for one leg at a
+      time: a few are worked on at once for everyone, and one that waits over 5 s comes back
+      unavailable. The points are kept in memory only and never logged.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [from, to, track_type]
+            description: The points may be at most 50 km apart in a straight line; past that the answer is path_leg_too_long.
+            properties:
+              from: { $ref: "#/point" }
+              to: { $ref: "#/point" }
+              track_type: { type: string, minLength: 1, maxLength: 50 }
+    responses:
+      "200":
+        description: The leg, or why there is none
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [result, path]
+              additionalProperties: false
+              properties:
+                result:
+                  type: string
+                  enum: [found, no_path, unavailable]
+                  description: no_path when no mapped path joins the points or the type follows none, unavailable when the path server is off, busy or failing. The client draws either leg freehand.
+                path:
+                  type: array
+                  items:
+                    type: array
+                    minItems: 2
+                    maxItems: 2
+                    items: { type: number }
+                  description: "[lon, lat] pairs from from to to, empty unless found. The ends lie on the path, up to 250 m from the points asked for."
+      "400": { $ref: "../components/responses.yaml#/Error" }
+      "401": { $ref: "../components/responses.yaml#/Unauthenticated" }
+      "403": { $ref: "../components/responses.yaml#/NotVerified" }
+      "429": { $ref: "../components/responses.yaml#/Error" }
+point:
+  type: object
+  additionalProperties: false
+  required: [lat, lon]
+  properties:
+    lat: { type: number, minimum: -90, maximum: 90 }
+    lon: { type: number, minimum: -180, maximum: 180 }

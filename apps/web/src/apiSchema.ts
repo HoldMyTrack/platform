@@ -2319,6 +2319,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/path-legs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * One leg of a drawing, along mapped paths
+         * @description The way from one point to the next that the track's type allows: roads for a car, a bike's ways for anything on wheels, and the paths open on foot for the rest. A type that follows neither, such as train, ferry or kayaking, gets no_path at any length. Ask for one leg at a time: a few are worked on at once for everyone, and one that waits over 5 s comes back unavailable. The points are kept in memory only and never logged.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        from: components["schemas"]["point"];
+                        to: components["schemas"]["point"];
+                        track_type: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description The leg, or why there is none */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /**
+                             * @description no_path when no mapped path joins the points or the type follows none, unavailable when the path server is off, busy or failing. The client draws either leg freehand.
+                             * @enum {string}
+                             */
+                            result: "found" | "no_path" | "unavailable";
+                            /** @description [lon, lat] pairs from from to to, empty unless found. The ends lie on the path, up to 250 m from the points asked for. */
+                            path: [
+                                number,
+                                number
+                            ][];
+                        };
+                    };
+                };
+                400: components["responses"]["Error"];
+                401: components["responses"]["Unauthenticated"];
+                403: components["responses"]["NotVerified"];
+                429: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/photos": {
         parameters: {
             query?: never;
@@ -4431,6 +4493,10 @@ export interface components {
                 number,
                 number
             ];
+        };
+        point: {
+            lat: number;
+            lon: number;
         };
         Photo: {
             /** Format: uuid */

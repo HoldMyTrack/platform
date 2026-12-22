@@ -18,7 +18,7 @@
 # Every service's container logs, bounded (docs/DEPLOY.md §6). Docker's default json-file
 # driver never rotates, so api/worker/Caddy logs would grow until the disk filled. `local` is
 # Docker's own compressed, rotating format, and `docker compose logs` reads it as before: at
-# most 5 files of 10 MB per container, about 50 MB for each of the five.
+# most 5 files of 10 MB per container, about 50 MB for each service.
 x-logging: &logging
   driver: local
   options:
@@ -118,6 +118,8 @@ services:
       SATELLITE_MONTHLY_REQUESTS: ${SATELLITE_MONTHLY_REQUESTS:-}
       # Where the map's place search goes (docs/DEPLOY.md §4); off leaves the outlines answering.
       NOMINATIM_URL: ${NOMINATIM_URL:-https://nominatim.openstreetmap.org}
+      # The path server for drawing (docs/DEPLOY.md §4); off draws every leg freehand.
+      BROUTER_URL: ${BROUTER_URL:-http://brouter:17777}
       # Files one account may upload an hour (docs/DEPLOY.md §4); raised only for a load test.
       UPLOADS_PER_HOUR: ${UPLOADS_PER_HOUR:-100}
       # Tile requests one account may make a minute (docs/DEPLOY.md §4); raised only for a load test.
@@ -252,6 +254,34 @@ services:
       # - /srv/holdmytrack/basemap/basemap.pmtiles:/srv/web/basemap/basemap.pmtiles:ro
     depends_on:
       - api
+
+  # The path server drawing asks for its legs (docs/IMPLEMENTATION.md §4.38), on the Docker
+  # network only. Its map data is loaded by scripts/brouter-segments.sh (docs/DEPLOY.md §6); the
+  # image is pinned because it reads only the data format it was built with.
+  brouter:
+    image: ghcr.io/abrensch/brouter:v1.7.11@sha256:6e069a87b82d51d464538a048e3e9228a3b028f9e28b7d4332212db425319720
+    restart: unless-stopped
+    logging: *logging
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    # BRouter prints every request, the points in it, and a container's log is kept and shipped
+    # (docs/DEPLOY.md §13), so those lines are dropped here.
+    command: ["sh", "-c", "/app/server.sh | grep --line-buffered -v ' -> '"]
+    environment:
+      SEGMENTSPATH: /data/segments4
+      # internal/pathserver's slots: with one more request BRouter stops the oldest.
+      MAXTHREADS: "2"
+      # maxRunningTime stays under internal/pathserver's requestTimeout.
+      JAVA_OPTS: "-Xmx256M -Xms64M -XX:+ExitOnOutOfMemoryError -DmaxRunningTime=10 -DuseRFCMimeType=false"
+    volumes:
+      # The directory holding segments4, not segments4 itself: a refresh swaps that by renaming,
+      # which a mount of it wouldn't see.
+      - ${BROUTER_DIR:-/srv/holdmytrack-brouter}:/data:ro
+    # Two legs at once use about 180 MB; one CPU leaves the other to the map and the database.
+    mem_limit: 512m
+    cpus: 1
 
   # Monitoring (docs/DEPLOY.md §13) — ships the containers' logs and the host's, Postgres's
   # and the app's metrics to Grafana Cloud, as ops/alloy/config.alloy says. Off unless

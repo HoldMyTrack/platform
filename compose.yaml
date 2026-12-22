@@ -169,6 +169,8 @@ services:
       SATELLITE_MONTHLY_REQUESTS: ${SATELLITE_MONTHLY_REQUESTS:-}
       # Where the map's place search goes (docs/DEPLOY.md §4); off leaves the outlines answering.
       NOMINATIM_URL: ${NOMINATIM_URL:-https://nominatim.openstreetmap.org}
+      # The path server for drawing, off unless its profile is on (docs/DEVELOPMENT.md).
+      BROUTER_URL: ${BROUTER_URL:-off}
       # Files one account may upload an hour (docs/DEPLOY.md §4); raise it for a load test.
       UPLOADS_PER_HOUR: ${UPLOADS_PER_HOUR:-100}
       # Tile requests one account may make a minute (docs/DEPLOY.md §4); raise it for a load test.
@@ -239,6 +241,29 @@ services:
       db: { condition: service_healthy }
       rustfs: { condition: service_started }
       migrate: { condition: service_completed_successfully }
+
+  # The path server, as in compose.prod.yml. Opt-in, since it needs map data downloaded first
+  # (docs/DEVELOPMENT.md, "Seeding a fresh database").
+  brouter:
+    profiles: ["paths"]
+    image: ghcr.io/abrensch/brouter:v1.7.11@sha256:6e069a87b82d51d464538a048e3e9228a3b028f9e28b7d4332212db425319720
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    # BRouter prints every request, the points in it, and a container's log is kept and shipped
+    # (docs/DEPLOY.md §13), so those lines are dropped here.
+    command: ["sh", "-c", "/app/server.sh | grep --line-buffered -v ' -> '"]
+    environment:
+      SEGMENTSPATH: /data/segments4
+      # internal/pathserver's slots: with one more request BRouter stops the oldest.
+      MAXTHREADS: "2"
+      # maxRunningTime stays under internal/pathserver's requestTimeout.
+      JAVA_OPTS: "-Xmx256M -Xms64M -XX:+ExitOnOutOfMemoryError -DmaxRunningTime=10 -DuseRFCMimeType=false"
+    volumes:
+      - ${BROUTER_DIR:-./.brouter}:/data:ro
+    mem_limit: 512m
+    cpus: 1
 
 volumes:
   web-node-modules:

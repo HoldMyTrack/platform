@@ -700,6 +700,30 @@ flowchart LR
 - A view across the antimeridian goes as no view: Nominatim takes a viewbox's corners in either order, so it would favour everything outside it.
 - The outlines match the start of `name`, and of `names` in a language other than English, cities only of `kind` `city`. The language key is written into the SQL, and the statement is planned per search, so the match uses the cities' index for that language (`0076_place_search_names.sql`); each app language needs its own, or a search reads every city. Places rank by bounding-box area: `ST_Area` over thousands of detailed outlines takes seconds. An outline across the antimeridian has a box from -180 to 180, so its box is taken from the outline shifted to 0–360 instead, and comes back with west greater than east. Nominatim's box for such a place is the same, so each search asks for outlines simplified to 0.1° and boxes it the same way.
 
+### 4.38 Path server (FR-5.13)
+
+`POST /v2/path-legs` (`internal/pathserver`) asks BRouter, a container of its own on the Docker network, for one leg:
+
+```mermaid
+flowchart LR
+    L[leg] --> S{slot within 5 s?}
+    S -- no --> U[unavailable]
+    S -- yes --> B[BRouter]
+    B -- "timeout, failure" --> U
+    B -- no way, no map data --> N[no_path]
+    B -- path --> E{ends within 250 m of the points?}
+    E -- no --> N
+    E -- yes --> F[found]
+```
+
+- BRouter looks for the nearest way up to 60 km from a point and answers as if nothing were wrong: a point in Lake Erie comes back as a street on the shore, 20 km away. Hence the check on the ends.
+- Past its `MAXTHREADS` BRouter stops the oldest route it is working on, so the API queues instead, and its slots must equal `MAXTHREADS` in both compose files. BRouter works on after its caller hangs up, so a slot is held until it answers, and its `maxRunningTime` stays under the API's timeout. The slots are per `api` process: a second one would overrun BRouter.
+- The demo gets one slot at most: its limit counts per address, so a script holding many could otherwise take them all.
+- BRouter prints each request with its points, so the container's command drops those lines before Docker keeps them and Alloy ships them (§5.8). The endpoint is a POST for the same reason.
+- Open sea has no map data file, so BRouter answers for it as it does for data that was never loaded: with an empty `segments4` directory every leg is `no_path`, not `unavailable`. `DEPLOY.md` §6's check tells them apart.
+- The data's format belongs to the BRouter release: a new set may need a new image, and the reverse.
+- The container mounts the directory above `segments4`, since a refresh swaps that by renaming and a mount of it would keep the old one.
+
 ## 5. Engineering Risks & Mitigations
 
 ### 5.1 Ingest path risk, per path

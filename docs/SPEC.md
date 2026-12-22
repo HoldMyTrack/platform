@@ -478,6 +478,14 @@ The list holds every track whose route crosses the visible map, of all time unle
 - Setting it moves the camera once onto the tracks it matches, wherever they are, unless the person moves the map first; clearing it leaves the camera.
 - It filters the Tracks tab and Normal mode's routes only, not Trips, the Privacy tab or Fog.
 
+### FR-5.13 A path between two points
+
+- `POST /v2/path-legs` finds the way between two points along the paths OpenStreetMap has, by the track's kind (FR-5.1): the roads open to a car for motor and buses, the ways a bike takes for wheels, solowheels and e-scooters, and the paths open on foot for every other type, an untyped track included. A type that moves on rails, water, snow, ice or in the air gets no path.
+- Where no mapped path joins the points, or none passes within 250 m of each, the answer says so instead of leading elsewhere. It also says when paths can't be looked up at the moment.
+- The points are at most 50 km apart in a straight line, for a type that gets paths. The path has no elevation.
+- The points stay on our own server, in memory only, without the account, and are never logged.
+- An account may ask for 1,000 an hour, as may a demo session's address.
+
 ## 8. FR-6 — Track Graph (Profile)
 
 ### FR-6.1 Contribution grid
@@ -807,7 +815,7 @@ Every track the account keeps, as one list not tied to the map's area.
 | :-- | :-- |
 | **Password storage** | bcrypt; plain text never stored or logged (FR-1.1). |
 | **Sessions** | Server-side, revocable, checked on every request (FR-1.4). |
-| **Rate limits** | Per address: signup, sign-in, password reset, demo (FR-1.1, FR-1.2, FR-1.5, FR-2.1). Per account: uploads, syncs, route editor, tiles, place searches, Trip sends (FR-3.1, FR-3.4, FR-5.7, FR-4.11, FR-4.15, FR-13.7). Counts restart with the server. |
+| **Rate limits** | Per address: signup, sign-in, password reset, demo (FR-1.1, FR-1.2, FR-1.5, FR-2.1). Per account: uploads, syncs, route editor, tiles, place searches, paths, Trip sends (FR-3.1, FR-3.4, FR-5.7, FR-4.11, FR-4.15, FR-5.13, FR-13.7). Counts restart with the server. |
 | **Non-blocking uploads** | The app stays usable while files are processed (FR-3.1). |
 | **No reload required** | Lists, totals and the map update as processing finishes. |
 | **Idempotency** | The same original (FR-3.3), sync record (FR-3.4) or reset token (FR-1.6) has no effect beyond the first. |

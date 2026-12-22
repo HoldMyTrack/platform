@@ -39,6 +39,7 @@ The tuning values have defaults to leave alone. A change to one needs `… up -d
 | `SIGNUPS_PER_HOUR` | 5 | a load test's `signup` runs (`SPEC.md` FR-1.1) | `api` |
 | `RATE_LIMITS` | on | never here: `off` lifts every request limit for local development, and `api` refuses it unless `APP_BASE_URL` is local | `api` |
 | `NOMINATIM_URL` | the OpenStreetMap Foundation's | never raised: set it to our own Nominatim, or `off` while the Foundation refuses us for good, leaving the outlines to answer (`IMPLEMENTATION.md` §4.37) | `api` |
+| `BROUTER_URL` | the `brouter` service | never raised: `off` answers every drawn leg as unavailable, for a deployment without the path server's map data (`IMPLEMENTATION.md` §4.38) | `api` |
 | `R2_DAILY_BUDGET_USD` | 2 | the R2 alerts (§13) show real use nearing it, or a load test runs (`SPEC.md` FR-16); a raise lifts the stages at once if the day's spend is under it | `api`, `worker` |
 | `MIN_ANDROID_BUILD` | empty | older Android builds must go (§10, `SPEC.md` §1.4) | `api` |
 | `MIN_IOS_BUILD` | empty | older iOS builds must go, as for Android (§10) | `api` |
@@ -120,7 +121,7 @@ Check from any machine: `curl -s -o /dev/null -w '%{http_code}\n' -H 'Range: byt
    ```
    GIT_SHA=$(git rev-parse --short HEAD) docker compose -f compose.prod.yml --env-file .env.prod up -d --build
    ```
-   `GIT_SHA` is per invocation, never in `.env.prod`; without it the stale-tab banner can't work. This builds the images, runs `migrate` once, and starts `db`, `api`, `worker` and `web`.
+   `GIT_SHA` is per invocation, never in `.env.prod`; without it the stale-tab banner can't work. This builds the images, runs `migrate` once, and starts `db`, `api`, `worker`, `brouter` and `web`.
 2. If the site isn't up within a couple of minutes, read `… logs web` for Caddy's certificate request.
 3. Make your own account an admin, to open `/admin` (`SPEC.md` FR-11): sign up on the site, then `… run --rm api set-admin you@example.com true` (`false` revokes). Nothing on the web can grant it.
 
@@ -197,6 +198,20 @@ Copy the GPX files into `demo_data/`, `photos/` into `demo_data/photos/`, and me
    ```
    With `--planet` it deletes every way the file lacks, so never pass it with a regional file. The same guard stops it with `the file is missing too many ways to be the whole planet`, deleting nothing.
 4. Delete `/tmp/bike-paths`.
+
+**Load or refresh the path server's map data** (`SPEC.md` FR-5.13), about once a quarter; until the first load every drawn leg finds no path. It is about 10 GB from brouter.de, and a refresh keeps the old set beside the new one, so check `df -h /srv` for 20 GB free (10 GB the first time).
+
+1. On the server, inside `tmux`, with `.env.prod`'s `BROUTER_DIR`; a re-run after an interruption keeps the files already complete:
+   ```
+   scripts/brouter-segments.sh /srv/holdmytrack-brouter
+   ```
+   BRouter reads the new files from the next request on, with no restart.
+2. Check that a route comes back, about 7 KB of GeoJSON through a park in Cleveland:
+   ```
+   … exec brouter wget -qO- 'http://127.0.0.1:17777/brouter?lonlats=-81.6125,41.5085|-81.6075,41.5120&profile=hiking-mountain&alternativeidx=0&format=geojson'
+   ```
+   `lookup version mismatch` means the data has moved past the image: go back with `cd /srv/holdmytrack-brouter && mv segments4 rejected && mv previous segments4`, delete `rejected`, and refresh again once `compose.prod.yml` has a newer BRouter.
+3. Delete `/srv/holdmytrack-brouter/previous`; the next refresh refuses to start while it exists.
 
 ## 7. Maintenance mode
 

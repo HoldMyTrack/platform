@@ -22,6 +22,9 @@ dist/
 # `make ui-compare`'s screenshots and page.
 /ui-compare/
 
+# The path server's map data in dev (scripts/brouter-segments.sh).
+/.brouter/
+
 # Compose variable interpolation only, never VITE_* — see .env.example for the three-tier
 # env-file convention. The example file is committed; the real one is not.
 /.env
