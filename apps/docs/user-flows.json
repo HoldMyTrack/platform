@@ -132,8 +132,12 @@
                     "PlaceSearchFlowsTest.theFirstBackWorksOnAScreenWithFieldsAfterComingBack", "PlaceSearchFlowsTest.aScreenOpenedAfterTheKeyboardWasLeftUpHasNoFieldFocused",
                     "PlaceSearchFlowsTest.theFirstBackLeavesTheMapAfterTheSearchIsCancelled",
                     "PlaceSearchFlowsTest.theFirstBackClosesASheetAfterTheOtherAppInSplitScreenWasTapped",
-                    "PlaceSearchFlowsTest.theFirstBackClosesASheetAfterAFormWasLeftForTheOtherAppInSplitScreen",
-                    "PlaceSearchFlowsTest.aRotationKeepsTheSearchsKeyboard"], "ios": "No system Back on iOS."}
+                    "PlaceSearchFlowsTest.theFirstBackClosesASheetAfterAFormWasLeftForTheOtherAppInSplitScreen"], "ios": "No system Back on iOS."},
+       {"id": "search-keeps-keyboard", "title": "The search has its keyboard after a rotation, a theme change while away, and a tap from the other app in split screen", "states": ["place-search"],
+        "android": ["PlaceSearchFlowsTest.aRotationKeepsTheSearchsKeyboard", "PlaceSearchFlowsTest.aThemeChangedWhileAwayKeepsTheSearchsKeyboard",
+                    "PlaceSearchFlowsTest.theTapThatComesBackFromTheOtherAppOpensTheSearchWithItsKeyboard"], "ios": null},
+       {"id": "search-keyboard-put-away", "title": "The search's keyboard, once put away, stays down over a rotation and a theme change while away", "states": ["place-search"],
+        "android": ["PlaceSearchFlowsTest.aRotationLeavesAKeyboardPutAwayDown", "PlaceSearchFlowsTest.aThemeChangedWhileAwayLeavesAKeyboardPutAwayDown"], "ios": null}
      ]},
     {"id": "photos", "title": "Photos", "spec": "FR-2.10",
      "flows": [

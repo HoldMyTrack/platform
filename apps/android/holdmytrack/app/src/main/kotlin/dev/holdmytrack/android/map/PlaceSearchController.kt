@@ -13,6 +13,7 @@ import android.text.style.URLSpan
 import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewTreeObserver
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
@@ -92,6 +93,10 @@ class PlaceSearchController(
     /** The search open before a recreation, opening again once the view is up; [close] drops it. */
     private var reopen: Runnable? = null
 
+    /** Whether the open search is to have its keyboard ([PlaceSearch.wantsKeyboard]). */
+    private var wantsKeyboard = true
+    private var keyboardShown = false
+
     val isOpen: Boolean get() = ::panel.isInitialized && panel.isVisible
 
     /** The pin, the search it was picked from and the answer, kept across a rotation: the field
@@ -101,6 +106,7 @@ class PlaceSearchController(
         out.putString(STATE_PINNED_FOR, pinnedFor)
         pinned?.let { out.putBundle(STATE_PINNED, placeBundle(listOf(it))) }
         out.putBoolean(STATE_OPEN, isOpen || reopen != null)
+        out.putBoolean(STATE_KEYBOARD, wantsKeyboard)
         out.putString(STATE_Q, answer?.q)
         out.putString(STATE_ASKED, asked)
         out.putString(STATE_LANGUAGE, askedIn)
@@ -119,7 +125,8 @@ class PlaceSearchController(
     private fun restore(saved: Bundle) {
         pinnedFor = saved.getString(STATE_PINNED_FOR)
         pinned = saved.getBundle(STATE_PINNED)?.let(::places)?.firstOrNull()
-        if (saved.getBoolean(STATE_OPEN)) reopen = Runnable { open() }.also(panel::post)
+        wantsKeyboard = saved.getBoolean(STATE_KEYBOARD, true)
+        if (saved.getBoolean(STATE_OPEN)) reopen = Runnable { show() }.also(panel::post)
         val q = saved.getString(STATE_Q) ?: return
         saved.getString(STATE_VIEW)?.let { return ask(q, it) }
         // A change of the app's language recreates the screen too: the next search asks in the new one.
@@ -187,6 +194,9 @@ class PlaceSearchController(
         ViewCompat.setOnApplyWindowInsetsListener(panel) { _, insets ->
             val top = insets.getInsets(WindowInsetsCompat.Type.systemBars()).top
             val keyboard = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+            val shown = insets.isVisible(WindowInsetsCompat.Type.ime())
+            if (isOpen) wantsKeyboard = PlaceSearch.wantsKeyboard(wantsKeyboard, keyboardShown, shown, panel.hasWindowFocus())
+            keyboardShown = shown
             val sides = insets.sides()
             // The map's own bottom edge, since the panel has no layout until it first opens.
             val at = IntArray(2).also(root::getLocationInWindow)
@@ -211,6 +221,11 @@ class PlaceSearchController(
     }
 
     fun open() {
+        if (!isOpen) wantsKeyboard = true
+        show()
+    }
+
+    private fun show() {
         reopen = null
         if (isOpen) return
         panel.isVisible = true
@@ -222,7 +237,30 @@ class PlaceSearchController(
         ViewCompat.requestApplyInsets(panel)
         renderAnswer()
         field.requestFocus()
-        field.post { keyboard()?.showSoftInput(field, InputMethodManager.SHOW_IMPLICIT) }
+        if (wantsKeyboard) askForKeyboard()
+    }
+
+    /** Asks for the keyboard once the window has the focus, if the search is still open: without the
+     *  focus Android ignores the request. The search can open before that: in a screen made again as
+     *  the app comes back (#1102), or by the tap that takes the focus from the other app in split
+     *  screen. */
+    private fun askForKeyboard() {
+        if (field.hasWindowFocus()) {
+            // Posted, as the field takes the keyboard's input only after the focus listeners have run;
+            // the focus can be gone again by then.
+            field.post {
+                if (!isOpen) return@post
+                if (field.hasWindowFocus()) keyboard()?.showSoftInput(field, InputMethodManager.SHOW_IMPLICIT) else askForKeyboard()
+            }
+            return
+        }
+        field.viewTreeObserver.addOnWindowFocusChangeListener(object : ViewTreeObserver.OnWindowFocusChangeListener {
+            override fun onWindowFocusChanged(hasFocus: Boolean) {
+                if (!hasFocus) return
+                field.viewTreeObserver.removeOnWindowFocusChangeListener(this)
+                askForKeyboard()
+            }
+        })
     }
 
     /** The search out of sight, its text, answer and pin kept. */
@@ -433,5 +471,6 @@ class PlaceSearchController(
         const val STATE_FAILED = "placeSearch.failed"
         const val STATE_VIEW = "placeSearch.view"
         const val STATE_OPEN = "placeSearch.open"
+        const val STATE_KEYBOARD = "placeSearch.keyboard"
     }
 }
