@@ -1,0 +1,11 @@
+{
+  "rule": "placeSearchCredit",
+  "description": "Which line says who answered a place search, under its results: nominatim, outlines for an answer that only countries, regions and cities were searched for while Nominatim can't answer, or outlinesDemo for the same in a demo session, which never reaches Nominatim, so asking again later finds no more. source is the answer's.",
+  "clients": ["web", "ios", "android"],
+  "cases": [
+    {"name": "Nominatim answered", "input": {"source": "nominatim", "demo": false}, "expected": "nominatim"},
+    {"name": "the outlines stood in for Nominatim", "input": {"source": "outlines", "demo": false}, "expected": "outlines"},
+    {"name": "the demo searches the outlines alone", "input": {"source": "outlines", "demo": true}, "expected": "outlinesDemo"},
+    {"name": "Nominatim's answer is credited to it in the demo too", "input": {"source": "nominatim", "demo": true}, "expected": "nominatim"}
+  ]
+}

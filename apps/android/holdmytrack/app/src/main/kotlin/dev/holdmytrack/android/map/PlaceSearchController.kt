@@ -32,6 +32,7 @@ import dev.holdmytrack.android.R
 import dev.holdmytrack.android.net.FailureText
 import dev.holdmytrack.android.net.HoldMyTrackApi
 import dev.holdmytrack.android.net.Place
+import dev.holdmytrack.android.net.Session
 import dev.holdmytrack.android.ui.sides
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
@@ -368,7 +369,13 @@ class PlaceSearchController(
 
     /** Under every answer: who searched, or that only the outlines did, and OpenStreetMap's credit. */
     private fun credit(context: Context, outlines: Boolean): CharSequence {
-        val by = context.getString(if (outlines) R.string.place_search_outlines else R.string.place_search_by_nominatim)
+        val by = context.getString(
+            when (PlaceSearch.credit(outlines, Session.isDemo)) {
+                PlaceSearch.Credit.NOMINATIM -> R.string.place_search_by_nominatim
+                PlaceSearch.Credit.OUTLINES -> R.string.place_search_outlines
+                PlaceSearch.Credit.OUTLINES_DEMO -> R.string.place_search_outlines_demo
+            },
+        )
         val contributors = context.getString(R.string.place_search_osm_contributors)
         return SpannableStringBuilder("$by · ").apply {
             val start = length

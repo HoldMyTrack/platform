@@ -507,6 +507,7 @@ export const ru: Record<MessageKey, string> & Record<string, string> = {
   'place_search.none': 'Ничего не найдено.',
   'place_search.osm_contributors': '© участники OpenStreetMap',
   'place_search.outlines': 'Сейчас можно найти только страны, регионы и города.',
+  'place_search.outlines_demo': 'В демо можно найти только страны, регионы и города. Зарегистрируйтесь, чтобы искать и адреса.',
   'place_search.placeholder': 'Поиск мест',
   'place_search.searching': 'Ищем…',
   'places.master': 'Показывать места',

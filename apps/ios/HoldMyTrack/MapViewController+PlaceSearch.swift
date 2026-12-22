@@ -119,7 +119,7 @@ extension MapViewController {
 
     private func renderPlaceSearch(announce: Bool = false) {
         let current = PlaceSearch.current(search.answer, text: search.panel.field.text ?? "")
-        search.panel.render(current)
+        search.panel.render(current, demo: account.isDemo)
         guard announce, placeSearchOpen, let current else { return }
         let words = switch PlaceSearch.announcement(current) {
         case .searching: String(localized: "placeSearch.searching", defaultValue: "Searching…", comment: "The map's place search: a search under way.")

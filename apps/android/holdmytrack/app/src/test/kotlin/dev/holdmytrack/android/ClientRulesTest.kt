@@ -230,6 +230,10 @@ class ClientRulesTest {
         },
         "placeSearchText" to { input -> JsonPrimitive(PlaceSearch.searchText(input.string("text")!!)) },
         "placeSearchReuse" to { input -> JsonPrimitive(PlaceSearch.reuses(PlaceSearch.Outcome.valueOf(input.string("outcome")!!.uppercase()))) },
+        "placeSearchCredit" to { input ->
+            val line = PlaceSearch.credit(outlines = input.string("source") == "outlines", demo = input["demo"]!!.jsonPrimitive.boolean)
+            JsonPrimitive(if (line == PlaceSearch.Credit.OUTLINES_DEMO) "outlinesDemo" else caseName(line.name))
+        },
         "placeSearchPin" to { input -> JsonPrimitive(PlaceSearch.keepsPin(input.string("pickedFor"), input.string("text")!!)) },
         "placeBox" to { input -> buildJsonArray { PlaceSearch.placeBox(input["bbox"]!!.jsonArray.map { it.jsonPrimitive.double }).forEach { add(JsonPrimitive(it)) } } },
         "pendingChange" to { input ->

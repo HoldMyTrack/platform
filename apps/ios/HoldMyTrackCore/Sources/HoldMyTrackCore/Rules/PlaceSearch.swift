@@ -64,6 +64,16 @@ public enum PlaceSearch {
         outcome == .loading || outcome == .nominatim
     }
 
+    /// The line under the results that says who answered.
+    public enum Credit: String, Sendable { case nominatim, outlines, outlinesDemo }
+
+    /// Which line an answer gets. The demo never reaches Nominatim, so its line doesn't suggest
+    /// that a later search finds more.
+    public static func credit(outlines: Bool, demo: Bool) -> Credit {
+        guard outlines else { return .nominatim }
+        return demo ? .outlinesDemo : .outlines
+    }
+
     /// Whether the field's text keeps the pin on the place picked from the search pickedFor: only
     /// while it still says that search, so any edit that changes it, emptying it included, takes
     /// the pin away.

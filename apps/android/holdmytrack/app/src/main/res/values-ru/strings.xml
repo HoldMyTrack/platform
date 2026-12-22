@@ -64,6 +64,7 @@
     <string name="place_search_none">Ничего не найдено.</string>
     <string name="place_search_by_nominatim">Поиск: OpenStreetMap Nominatim</string>
     <string name="place_search_outlines">Сейчас можно найти только страны, регионы и города.</string>
+    <string name="place_search_outlines_demo">В демо можно найти только страны, регионы и города. Зарегистрируйтесь, чтобы искать и адреса.</string>
     <string name="place_search_osm_contributors">© участники OpenStreetMap</string>
     <string name="place_search_failed">Не удалось связаться с HoldMyTrack.</string>
     <plurals name="place_search_found">

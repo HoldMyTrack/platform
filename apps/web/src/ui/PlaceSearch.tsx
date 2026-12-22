@@ -3,7 +3,7 @@ import type { Map as MapLibreMap } from 'maplibre-gl';
 import { MapPin, Search, X } from 'lucide-react';
 import { searchPlaces, type Place } from '../api.ts';
 import { APP_FLIGHT, flyToBBox } from '../map/bbox.ts';
-import { announcement, currentAnswer, keepsPin, placeBox, reusesOutcome, searchText, viewParam, type Answer } from '../map/placeSearch.ts';
+import { announcement, creditLine, currentAnswer, keepsPin, placeBox, reusesOutcome, searchText, viewParam, type Answer } from '../map/placeSearch.ts';
 import { setSearchedPlace } from '../map/searchedPlace.ts';
 import { t, tn } from '../i18n/index.ts';
 import { useDismiss } from './useDismiss.ts';
@@ -16,7 +16,7 @@ import { useDismiss } from './useDismiss.ts';
  * there as a move of the person's own, so the list follows it, and pins it (searchedPlaceGroup.ts)
  * while the box still says the search it was picked from: any edit that changes that takes it away.
  */
-export function PlaceSearch({ map }: { map: MapLibreMap }) {
+export function PlaceSearch({ map, isDemo }: { map: MapLibreMap; isDemo: boolean }) {
   const [text, setText] = useState('');
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [open, setOpen] = useState(false);
@@ -142,7 +142,7 @@ export function PlaceSearch({ map }: { map: MapLibreMap }) {
           </button>
         )}
       </form>
-      <div id={resultsId}>{shown && <Results answer={current} onPick={pick} />}</div>
+      <div id={resultsId}>{shown && <Results answer={current} isDemo={isDemo} onPick={pick} />}</div>
       <p className="place-search__announce" role="status">
         {shown ? spoken(current) : ''}
       </p>
@@ -157,7 +157,9 @@ function spoken(answer: Answer): string {
   return t(`place_search.${said.key}`);
 }
 
-function Results({ answer, onPick }: { answer: Answer; onPick: (place: Place) => void }) {
+const CREDIT = { nominatim: 'place_search.by_nominatim', outlines: 'place_search.outlines', outlinesDemo: 'place_search.outlines_demo' } as const;
+
+function Results({ answer, isDemo, onPick }: { answer: Answer; isDemo: boolean; onPick: (place: Place) => void }) {
   if (answer.state === 'loading') {
     return (
       <div className="place-search__results" data-testid="place-search-results">
@@ -194,7 +196,7 @@ function Results({ answer, onPick }: { answer: Answer; onPick: (place: Place) =>
       )}
       {/* Both answers are OpenStreetMap data, so both carry its credit. */}
       <p className="place-search__source" data-testid="place-search-source">
-        {source === 'outlines' ? t('place_search.outlines') : t('place_search.by_nominatim')} ·{' '}
+        {t(CREDIT[creditLine(source, isDemo)])} ·{' '}
         <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
           {t('place_search.osm_contributors')}
         </a>

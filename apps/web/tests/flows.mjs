@@ -567,6 +567,11 @@ describe('map flows', () => {
     await page.route('**/v2/places/search?**', async (route) => {
       const url = new URL(route.request().url());
       asked.push({ q: url.searchParams.get('q'), bbox: url.searchParams.get('bbox') });
+      if (url.searchParams.get('q') === 'Ohio') {
+        const place = { name: 'Ohio', detail: 'United States', lat: 40.4, lon: -82.7, bbox: [-84.8, 38.4, -80.5, 42.3] };
+        await route.fulfill({ json: { places: Array(10).fill(place), source: 'outlines' } });
+        return;
+      }
       const outlines = url.searchParams.get('q') === 'Italy';
       await route.fulfill({
         json: outlines
@@ -646,6 +651,16 @@ describe('map flows', () => {
       await page.getByTestId('place-search-source').filter({ hasText: 'Only countries, regions and cities' }).waitFor();
       await page.waitForTimeout(300);
       assert.equal(asked.length, before + 1);
+      // The credit shows whole under a list too long for the card.
+      await input.fill('Ohio');
+      await input.press('Enter');
+      await places.nth(9).waitFor();
+      const [card, credit] = await Promise.all(['place-search-results', 'place-search-source'].map((id) => page.getByTestId(id).boundingBox()));
+      assert.ok(credit.y + credit.height <= card.y + card.height, `credit ends at ${credit.y + credit.height}, the card at ${card.y + card.height}`);
+      await input.fill('Italy');
+      await input.press('Enter');
+      await page.getByTestId('place-search-source').waitFor();
+      await page.waitForTimeout(300);
       // A held Enter asks once, however many times it repeats.
       const held = asked.length;
       await input.focus();

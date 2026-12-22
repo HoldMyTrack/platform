@@ -116,6 +116,7 @@ let rules: [String: @Sendable (RuleJSON) throws -> RuleJSON] = [
     },
     "placeSearchText": { input in .string(PlaceSearch.searchText(input["text"].string!)) },
     "placeSearchReuse": { input in .bool(PlaceSearch.reuses(PlaceSearch.Outcome(rawValue: input["outcome"].string!)!)) },
+    "placeSearchCredit": { input in .string(PlaceSearch.credit(outlines: input["source"].string == "outlines", demo: input["demo"].bool!).rawValue) },
     "placeSearchPin": { input in .bool(PlaceSearch.keepsPin(pickedFor: input["pickedFor"].string, text: input["text"].string!)) },
     "placeBox": { input in .array(PlaceSearch.placeBox(input["bbox"].list!.map { $0.double! }).map { .num($0) }) },
     "recordingSendAllowed": { input in .bool(RecordingSends.sends(emailVerified: input["emailVerified"].bool!, isDemo: input["isDemo"].bool!)) },
