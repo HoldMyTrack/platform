@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { listQuery, tracksQuery } from '../src/map/trackQuery.ts';
-import { firstListFit } from '../src/map/cameraRules.ts';
+import { firstListFit, linkDropped, linkFlies } from '../src/map/cameraRules.ts';
 
 const track = (id, startedAt, { bbox = [0, 0, 1, 1], pending = false } = {}) => ({ id, startedAt, bbox, pending });
 const older = track('older', '2026-09-01T08:00:00Z');
@@ -30,4 +30,23 @@ test('the list is the open Trip, else the area under Dates; the tracks never tak
   assert.deepEqual(tracksQuery(null, { after: null, before: '2026-09-02' }), { to: '2026-09-02' });
   assert.deepEqual(tracksQuery(null, { after: null, before: null }), {});
   assert.deepEqual(tracksQuery('s', dates), { trip: 's' });
+});
+
+test("a Library link's camera goes to its track unless the person has moved on", () => {
+  assert.equal(linkFlies({ flown: true, moved: false }, true), true, 'the flight landed');
+  assert.equal(linkFlies({ flown: false, moved: false }, true), true, 'nothing flew');
+  assert.equal(linkFlies({ flown: false, moved: false }, false), true, 'Dates cleared before the flight');
+  assert.equal(linkFlies({ flown: true, moved: false }, false), false, 'Dates cleared after it');
+  assert.equal(linkFlies({ flown: true, moved: true }, true), false, 'the map moved after it');
+});
+
+test('a Library link is dropped once the person goes on to other Dates or another track', () => {
+  const link = { id: 'a', dayShown: true };
+  const still = { datesKept: true, flyRequest: true, focused: null };
+  assert.equal(linkDropped(link, still), false, "the link's own flight, or a click on the empty map");
+  assert.equal(linkDropped(link, { ...still, datesKept: false }), true, 'other Dates');
+  assert.equal(linkDropped({ ...link, dayShown: false }, { ...still, datesKept: false }), false, 'set while the map was loading');
+  assert.equal(linkDropped(link, { ...still, datesKept: false, flyRequest: false }), false, 'Dates cleared');
+  assert.equal(linkDropped(link, { ...still, focused: 'b' }), true, 'another track');
+  assert.equal(linkDropped(link, { ...still, focused: 'a' }), false);
 });

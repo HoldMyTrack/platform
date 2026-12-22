@@ -56,29 +56,114 @@ export function unionBBox(boxes: readonly BBox[]): BBox | null {
 /** Marks a camera move the app made, not the user: the list doesn't follow it (useAreaList.ts). */
 export const APP_FLIGHT = 'appFlight';
 
-/** A camera move the person made: by hand, or a flight tagged `{ [APP_FLIGHT]: false }`, as
- *  a picked place's is. The list follows it, and it cancels the opening view (useOpeningView.ts). */
+/** On an app flight the person asked for (a focused row, Focus on map): the list doesn't follow it,
+ *  and it's still their move (`personMove`). */
+export const ASKED_FLIGHT = 'askedFlight';
+
+/** A camera move the person made: by hand, Find my location (MapLibre's own tag), or a flight tagged
+ *  `{ [APP_FLIGHT]: false }`, as a picked place's is, or `ASKED_FLIGHT`. It cancels the opening view
+ *  (useOpeningView.ts) and Dates' flight (useDatesFlight.ts). */
 export function personMove(event: object): boolean {
   const e = event as Record<string, unknown>;
-  return Boolean(e.originalEvent) || e[APP_FLIGHT] === false;
+  return Boolean(e.originalEvent) || e[APP_FLIGHT] === false || e[ASKED_FLIGHT] === true || e.geolocateSource === true;
 }
 
-/** Calls [onMove] when the person starts moving the map; returns the way to stop. MapLibre starts a
- *  lone wheel tick's move without its DOM event, so an untagged move after a wheel counts too; a
- *  wheel that moves nothing, as at the zoom's limit, doesn't. */
-export function onPersonMove(map: Pick<MapLibreMap, 'on' | 'off'>, onMove: () => void): () => void {
-  let wheeled = false;
-  const onWheel = () => {
-    wheeled = true;
+/** How long after a wheel is handled an untagged move is still its own: MapLibre waits 40 ms for a
+ *  second tick, then a frame, which a busy page draws late. */
+const WHEEL_MOVE_MS = 1000;
+
+/** When Find my location was last pressed: its flight waits for the browser to find the position. */
+let locateAskedAt = -Infinity;
+export function locateAsked(): void {
+  locateAskedAt = performance.now();
+}
+
+/** Wheels closer together than this are one scroll, a trackpad's coasting included. */
+const SCROLL_GAP_MS = 200;
+
+/** More than the drift of a zoom held at its limit. */
+const ZOOM_CHANGE = 1e-6;
+
+type MovingMap = Pick<MapLibreMap, 'on' | 'off' | 'getZoom' | 'isMoving'>;
+
+/** An event of a flight, not of a gesture, which can stay open across it. */
+const ofFlight = (event: object) => APP_FLIGHT in event || 'geolocateSource' in event;
+
+/** Calls [onMove] when the person moves the map, with the time its gesture began, or Find my location
+ *  was pressed (on `performance.now()`'s clock); returns the way to stop. A move already under way, a flick
+ *  still gliding included, isn't a new one. Traps in MapLibre's events:
+ *  - a lone wheel tick's move starts without its DOM event, so an untagged move right after a wheel counts;
+ *  - a wheel at the zoom's limit starts a move too, so a scroll counts only once the zoom has changed;
+ *  - a wheel's move stays open for some 400 ms, and a new scroll or a drag joins it with no `movestart`
+ *    of its own, so every `move` is checked;
+ *  - a gesture stays open across a flight that starts in it, so a flight's events leave its state alone. */
+export function onPersonMove(map: MovingMap, onMove: (began: number) => void): () => void {
+  const underWay = map.isMoving();
+  let scroll = { began: -Infinity, last: underWay ? performance.now() : -Infinity, zoom: map.getZoom(), counted: false };
+  let wheelHandledAt = -Infinity;
+  /** What the move under way holds: a lone tick, whose events don't say so, and a gesture by hand already counted. */
+  let loneTick = false;
+  let handCounted = underWay;
+  const onWheel = ({ originalEvent }: { originalEvent: { timeStamp: number } }) => {
+    const at = originalEvent.timeStamp;
+    scroll = at - scroll.last > SCROLL_GAP_MS ? { began: at, last: at, zoom: map.getZoom(), counted: false } : { ...scroll, last: at };
+    wheelHandledAt = performance.now();
+  };
+  const check = (event: object) => {
+    if (ofFlight(event)) return;
+    const { originalEvent } = event as { originalEvent?: { type: string } };
+    if (originalEvent && originalEvent.type !== 'wheel') {
+      if (handCounted) return;
+      handCounted = true;
+      onMove(performance.now());
+    } else if ((loneTick || originalEvent) && !scroll.counted && Math.abs(map.getZoom() - scroll.zoom) >= ZOOM_CHANGE) {
+      scroll = { ...scroll, counted: true };
+      onMove(scroll.began);
+    }
   };
   const onMoveStart = (event: object) => {
-    if (personMove(event) || (wheeled && !(APP_FLIGHT in event))) onMove();
+    const { originalEvent, geolocateSource } = event as { originalEvent?: object; geolocateSource?: boolean };
+    if (ofFlight(event)) {
+      if (personMove(event)) onMove(geolocateSource ? locateAskedAt : performance.now());
+      return;
+    }
+    loneTick = !originalEvent && performance.now() - wheelHandledAt <= WHEEL_MOVE_MS;
+    handCounted = false;
+    check(event);
+  };
+  const onMoveEnd = (event: object) => {
+    if (ofFlight(event)) return;
+    loneTick = false;
+    handCounted = false;
   };
   map.on('wheel', onWheel);
   map.on('movestart', onMoveStart);
+  map.on('move', check);
+  map.on('moveend', onMoveEnd);
   return () => {
     map.off('wheel', onWheel);
     map.off('movestart', onMoveStart);
+    map.off('move', check);
+    map.off('moveend', onMoveEnd);
+  };
+}
+
+/** Calls [onFlight] when a flight [isFlight] picks starts, and [onMove] when the person moves the map after
+ *  it; returns the way to stop. A scroll begun before the flight and still coasting is not a new move. */
+export function onPersonMoveAfterFlight(map: MovingMap, isFlight: (event: object) => boolean, onMove: () => void, onFlight: () => void = () => {}): () => void {
+  let flownAt = Infinity;
+  const onMoveStart = (event: object) => {
+    if (!isFlight(event)) return;
+    flownAt = performance.now();
+    onFlight();
+  };
+  map.on('movestart', onMoveStart);
+  const stopListening = onPersonMove(map, (began) => {
+    if (began > flownAt) onMove();
+  });
+  return () => {
+    map.off('movestart', onMoveStart);
+    stopListening();
   };
 }
 

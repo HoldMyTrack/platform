@@ -6,6 +6,7 @@ import {
   NavigationControl,
   ScaleControl,
 } from 'maplibre-gl';
+import { locateAsked } from './bbox.ts';
 import { registerPmtilesProtocol } from './protocol.ts';
 import { configureMapLibreWorker } from './worker.ts';
 import { BASEMAP_SOURCE, buildStyle, SATELLITE_SOURCE, type Flavor } from './style.ts';
@@ -17,6 +18,14 @@ import { withApiCredentials } from './requestCredentials.ts';
 import type { ViewState } from './viewState.ts';
 import { API_BASE_URL } from '../api.ts';
 import { lang, t } from '../i18n/index.ts';
+
+/** MapLibre's Find my location, noting when it was pressed (bbox.ts's `onPersonMove`). */
+class LocateControl extends GeolocateControl {
+  override trigger(): boolean {
+    locateAsked();
+    return super.trigger();
+  }
+}
 
 /**
  * Owns one MapLibre Map's lifecycle for one container element.
@@ -126,7 +135,7 @@ export function useMapInstance({
     // nothing persisted or sent to the backend; showUserLocation just marks the found point
     // with the usual blue dot so the fly-to has a visible target to confirm against.
     instance.addControl(
-      new GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: false, showUserLocation: true }),
+      new LocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: false, showUserLocation: true }),
       'top-right',
     );
     // Seeded from whatever scaleUnit is at construction time; the effect below keeps it in

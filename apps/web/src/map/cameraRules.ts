@@ -1,11 +1,11 @@
-/** Where the camera goes when a Trip's list lands (FR-13.6), as plain values. */
+/** Where the camera goes when a Trip's list or a Library link's track lands (FR-13.6), as plain values. */
 import type { BBox, Track } from '../api.ts';
 
 type Framable = Pick<Track, 'bbox' | 'pending' | 'private'>;
 
 /** Whether a fit over several tracks frames this one (SPEC.md FR-5.8): not Pending, and not
  *  Private, whose bbox is its location's circle, which only focusing that row flies to. */
-function framed<T extends Framable>(track: T): track is T & { bbox: BBox } {
+export function framed<T extends Framable>(track: T): track is T & { bbox: BBox } {
   return track.bbox !== null && !track.pending && !track.private;
 }
 
@@ -30,4 +30,19 @@ export function firstListFit(tracks: readonly Track[], tripId: string | null, ur
   if (tripId === null || urlView) return [];
   const drawn = tracks.filter(framed);
   return drawn.length === 0 ? null : drawn;
+}
+
+/** Whether a Library link's camera goes to its track once it's listed. It stays when the person moved
+ *  the map after the flight that framed the track ([flown]), or cleared Dates after it. With no such
+ *  flight the map hasn't been to the track, so it goes. */
+export function linkFlies(link: { flown: boolean; moved: boolean }, datesKept: boolean): boolean {
+  return !link.moved && (datesKept || !link.flown);
+}
+
+/** Whether the person has gone on to something else before the link's track was listed: focused another
+ *  track, or set other Dates, about to fly. Dates set before the link's day was shown, while the map was
+ *  loading, are the ones it replaced; a focus cleared by a click on the map picks nothing else. */
+export function linkDropped(link: { id: string; dayShown: boolean }, state: { datesKept: boolean; flyRequest: boolean; focused: string | null }): boolean {
+  const otherDates = link.dayShown && !state.datesKept && state.flyRequest;
+  return otherDates || (state.focused !== null && state.focused !== link.id);
 }

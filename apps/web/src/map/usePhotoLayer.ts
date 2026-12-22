@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Map as MapLibreMap } from 'maplibre-gl';
+import { APP_FLIGHT } from './bbox.ts';
 import type { MapMode } from './mapMode.ts';
 import { GROUP_MAX_ZOOM, photoGroupAction, photoMarkerItems, photoScopeFor } from './photoMarkerItems.ts';
 import type { ExportPhotos } from './exportPhotos.ts';
@@ -59,7 +60,7 @@ export function usePhotoLayer(map: MapLibreMap | null, inputs: PhotoLayerInputs)
       if (!map) return;
       const action = photoGroupAction(markers.filter((item) => ids.includes(item.id)));
       if (action !== 'open') {
-        map.fitBounds(action.fit, { padding: 80, maxZoom: GROUP_MAX_ZOOM });
+        map.fitBounds(action.fit, { padding: 80, maxZoom: GROUP_MAX_ZOOM }, { [APP_FLIGHT]: false });
         return;
       }
       setOpenGroup({ ids, index: 0 });

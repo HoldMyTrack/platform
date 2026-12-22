@@ -10,6 +10,7 @@ import {
   savePrivateLocation,
   type PrivateLocation,
 } from '../api.ts';
+import { APP_FLIGHT } from '../map/bbox.ts';
 import { beneathBasemapLabels } from '../map/applyLayers.ts';
 import { PRIVATE_LOCATION_MAX_NAME_LEN, PRIVATE_LOCATION_MAX_RADIUS_M, PRIVATE_LOCATION_MIN_RADIUS_M } from '../limits.ts';
 import {
@@ -98,7 +99,7 @@ export function PrivateLocationsPanel({ map, readOnly, onChanged, onEditorOpen }
         // Opening the tab moves the map onto the location added last, focused.
         const last = openingLocation(list);
         if (last) {
-          map.flyTo({ center: [last.lon, last.lat], zoom: Math.max(map.getZoom(), 14) });
+          map.flyTo({ center: [last.lon, last.lat], zoom: Math.max(map.getZoom(), 14) }, { [APP_FLIGHT]: false });
           setFocusedId(last.id);
         }
       })
@@ -129,7 +130,7 @@ export function PrivateLocationsPanel({ map, readOnly, onChanged, onEditorOpen }
 
   const pickNow = useCallback(
     (location: PrivateLocation, intent: PickIntent, fly: boolean) => {
-      if (fly) map.flyTo({ center: [location.lon, location.lat], zoom: Math.max(map.getZoom(), 14) });
+      if (fly) map.flyTo({ center: [location.lon, location.lat], zoom: Math.max(map.getZoom(), 14) }, { [APP_FLIGHT]: false });
       setFocusedId(location.id);
       setError(null);
       if (intent === 'edit') {
@@ -150,7 +151,7 @@ export function PrivateLocationsPanel({ map, readOnly, onChanged, onEditorOpen }
       if (action === 'apply') pickNow(location, intent, fly);
       else if (action === 'confirm') setSwitchTo({ location, intent, fly });
       else if (action === 'keep') {
-        if (fly) map.flyTo({ center: [location.lon, location.lat], zoom: Math.max(map.getZoom(), 14) });
+        if (fly) map.flyTo({ center: [location.lon, location.lat], zoom: Math.max(map.getZoom(), 14) }, { [APP_FLIGHT]: false });
         if (intent === 'edit') onEditorOpen();
       }
     },
@@ -161,7 +162,7 @@ export function PrivateLocationsPanel({ map, readOnly, onChanged, onEditorOpen }
     const center = map.getCenter().wrap();
     // Zoomed out, a 200 m circle would be under a pixel — fly in on the same spot first.
     if (map.getZoom() < PRIVATE_LOCATIONS_MIN_PLACE_ZOOM) {
-      map.flyTo({ center, zoom: PRIVATE_LOCATIONS_MIN_PLACE_ZOOM + 2 });
+      map.flyTo({ center, zoom: PRIVATE_LOCATIONS_MIN_PLACE_ZOOM + 2 }, { [APP_FLIGHT]: false });
     }
     setDraft({ name: '', lon: center.lng, lat: center.lat, radiusM: DEFAULT_RADIUS_M });
     setFocusedId(null);
