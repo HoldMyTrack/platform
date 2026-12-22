@@ -1,8 +1,11 @@
 package dev.holdmytrack.android.flows
 
 import android.app.LocaleManager
+import android.content.Intent
 import android.os.LocaleList
 import android.view.KeyEvent
+import android.view.View
+import android.widget.EditText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.runner.lifecycle.ActivityLifecycleCallback
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
@@ -10,6 +13,8 @@ import androidx.test.runner.lifecycle.Stage
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Until
 import dev.holdmytrack.android.MainActivity
+import dev.holdmytrack.android.SignInActivity
+import dev.holdmytrack.android.SyncActivity
 import dev.holdmytrack.android.recording.RecordingService
 import org.junit.After
 import org.junit.AfterClass
@@ -140,6 +145,104 @@ class PlaceSearchFlowsTest {
         expect("the recording ends", device.wait(Until.gone(id("recording_status")), TIMEOUT_MS))
     }
 
+    /** The app left for the home screen with the search's keyboard up, then opened on another
+     *  screen: the first Back there closes it (#1098). */
+    @Test
+    fun theFirstBackWorksAfterTheKeyboardWasLeftUp() {
+        leaveWithTheKeyboardUp()
+        context.startActivity(Intent(context, SyncActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        backClosesHealthAccess()
+    }
+
+    /** The same with the map come back to first, and the screen opened from it. */
+    @Test
+    fun theFirstBackWorksOnAScreenOpenedAfterComingBack() {
+        leaveWithTheKeyboardUp()
+        launch()
+        tapUntil({ still(id("place_search_cancel")) }) { !device.hasObject(id("place_search_field")) }
+        expect("the keyboard down", waitUntil { !keyboardShown() })
+        val from = main()!!
+        instrumentation.runOnMainSync { from.startActivity(Intent(from, SyncActivity::class.java)) }
+        backClosesHealthAccess()
+    }
+
+    /** The same on the map itself, whose own window had the search's field in use on the way back. */
+    @Test
+    fun theFirstBackLeavesTheMapAfterTheSearchIsCancelled() {
+        leaveWithTheKeyboardUp()
+        launch()
+        tapUntil({ still(id("place_search_cancel")) }) { !device.hasObject(id("place_search_field")) }
+        expect("the keyboard down", waitUntil { !keyboardShown() })
+        Thread.sleep(SETTLE_MS)
+        device.pressBack()
+        expect("Back leaves the app", waitUntil(SHORT_MS) { resumedActivity() == null })
+    }
+
+    /** The same on a screen with text fields, which Android would focus in passing. */
+    @Test
+    fun theFirstBackWorksOnAScreenWithFieldsAfterComingBack() {
+        openSignInAfterTheKeyboardWasLeftUp()
+        device.pressBack()
+        expect("Back closes it", waitUntil(SHORT_MS) { liveActivities().none { it is SignInActivity } })
+    }
+
+    /** No field takes the cursor as a screen opens: it would bring autofill or the keyboard up. */
+    @Test
+    fun aScreenOpenedAfterTheKeyboardWasLeftUpHasNoFieldFocused() {
+        openSignInAfterTheKeyboardWasLeftUp()
+        val screen = liveActivities().single { it is SignInActivity }
+        var focused: View? = null
+        instrumentation.runOnMainSync { focused = screen.currentFocus }
+        expect("no field focused, not $focused", focused !is EditText)
+    }
+
+    /** The same with a dialog over the screen opened, as Health Connect asks for the rationale. */
+    @Test
+    fun theFirstBackClosesADialogAfterTheKeyboardWasLeftUp() {
+        leaveWithTheKeyboardUp()
+        context.startActivity(
+            Intent(context, SyncActivity::class.java).setAction("androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+        val button = By.res("android", "button1")
+        need(button)
+        Thread.sleep(SETTLE_MS)
+        device.pressBack()
+        expect("Back closes the dialog", device.wait(Until.gone(button), SHORT_MS))
+        expect("and only the dialog", liveActivities().any { it is SyncActivity })
+    }
+
+    private fun openSignInAfterTheKeyboardWasLeftUp() {
+        leaveWithTheKeyboardUp()
+        launch()
+        tapUntil({ still(id("place_search_cancel")) }) { !device.hasObject(id("place_search_field")) }
+        expect("the keyboard down", waitUntil { !keyboardShown() })
+        val from = main()!!
+        instrumentation.runOnMainSync { from.startActivity(Intent(from, SignInActivity::class.java)) }
+        expect("Sign in open", waitUntil { resumedActivity() is SignInActivity })
+        Thread.sleep(SETTLE_MS)
+    }
+
+    private fun leaveWithTheKeyboardUp() {
+        signIn(account)
+        tapUntil({ still(id("place_search_button")) }) { device.hasObject(id("place_search_field")) }
+        expect("the keyboard up", waitUntil { keyboardShown() })
+        goHome()
+    }
+
+    /** Back as from the launcher; [comeBack] waits for the bottom bar, which the keyboard covers. */
+    private fun launch() {
+        context.startActivity(context.packageManager.getLaunchIntentForPackage(context.packageName)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        need(id("place_search_field"))
+    }
+
+    private fun backClosesHealthAccess() {
+        expect("Health Connect access open", waitUntil { resumedActivity() is SyncActivity })
+        Thread.sleep(SETTLE_MS)
+        device.pressBack()
+        expect("Back closes it", waitUntil(SHORT_MS) { liveActivities().none { it is SyncActivity } })
+    }
+
     private fun main(): MainActivity? = liveActivities().filterIsInstance<MainActivity>().singleOrNull()
 
     /** The screen made again with the notification's Stop, which the system hands over once it has
@@ -175,6 +278,9 @@ class PlaceSearchFlowsTest {
     }
 
     companion object {
+        /** What Android sends a window that has just got the focus has landed by then. */
+        const val SETTLE_MS = 1_000L
+
         lateinit var account: TestAccount
 
         @BeforeClass

@@ -10,6 +10,7 @@ import dev.holdmytrack.android.net.HoldMyTrackApi
 import dev.holdmytrack.android.net.Session
 import dev.holdmytrack.android.panel.TrackTypes
 import dev.holdmytrack.android.settings.AppTheme
+import dev.holdmytrack.android.ui.KeyboardsBack
 import org.maplibre.android.MapLibre
 import org.maplibre.android.module.http.HttpRequestUtil
 
@@ -28,6 +29,8 @@ import org.maplibre.android.module.http.HttpRequestUtil
  * exists, and a client installed after that has already missed requests.
  */
 class HoldMyTrackApplication : Application() {
+
+    private val keyboardsBack = KeyboardsBack()
 
     override fun onCreate() {
         super.onCreate()
@@ -49,11 +52,14 @@ class HoldMyTrackApplication : Application() {
             override fun onActivityPreCreated(activity: Activity, savedInstanceState: Bundle?) {
                 (activity as? ComponentActivity)?.enableEdgeToEdge()
             }
-            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = keyboardsBack.watch(activity)
             override fun onActivityStarted(activity: Activity) = Unit
             // The Update screen waits for a screen in front (AppOutdated).
             override fun onActivityResumed(activity: Activity) = AppOutdated.resumed(activity)
-            override fun onActivityPaused(activity: Activity) = AppOutdated.paused()
+            override fun onActivityPaused(activity: Activity) {
+                AppOutdated.paused()
+                keyboardsBack.screenLeft(activity.isChangingConfigurations)
+            }
             override fun onActivityStopped(activity: Activity) = Unit
             override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
             override fun onActivityDestroyed(activity: Activity) = Unit

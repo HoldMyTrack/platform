@@ -125,7 +125,12 @@
        {"id": "edit-empties-search", "title": "Edit empties the search once it opens, and one that can't open keeps it",
         "android": null, "ios": ["PlaceSearchTests.testEditEmptiesTheSearchOnlyOnceItOpens"]},
        {"id": "private-location-empties-search", "title": "A Private location empties the search once its editor opens, and one that can't open keeps it",
-        "android": null, "ios": ["PlaceSearchTests.testAPrivateLocationEmptiesTheSearchOnlyOnceItOpens"]}
+        "android": null, "ios": ["PlaceSearchTests.testAPrivateLocationEmptiesTheSearchOnlyOnceItOpens"]},
+       {"id": "back-after-keyboard", "title": "The first Back works after the app was left with the search's keyboard up", "states": ["place-search"],
+        "android": ["PlaceSearchFlowsTest.theFirstBackWorksAfterTheKeyboardWasLeftUp", "PlaceSearchFlowsTest.theFirstBackWorksOnAScreenOpenedAfterComingBack",
+                    "PlaceSearchFlowsTest.theFirstBackClosesADialogAfterTheKeyboardWasLeftUp",
+                    "PlaceSearchFlowsTest.theFirstBackWorksOnAScreenWithFieldsAfterComingBack", "PlaceSearchFlowsTest.aScreenOpenedAfterTheKeyboardWasLeftUpHasNoFieldFocused",
+                    "PlaceSearchFlowsTest.theFirstBackLeavesTheMapAfterTheSearchIsCancelled"], "ios": "No system Back on iOS."}
      ]},
     {"id": "photos", "title": "Photos", "spec": "FR-2.10",
      "flows": [
