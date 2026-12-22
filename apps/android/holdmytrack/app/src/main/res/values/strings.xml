@@ -63,6 +63,7 @@
     <string name="place_search_none">Nothing found.</string>
     <string name="place_search_by_nominatim">Search by OpenStreetMap Nominatim</string>
     <string name="place_search_outlines">Only countries, regions and cities can be found right now.</string>
+    <string name="place_search_outlines_demo">The demo finds only countries, regions and cities. Sign up to search for addresses too.</string>
     <string name="place_search_osm_contributors">© OpenStreetMap contributors</string>
     <string name="place_search_failed">Couldn\'t reach HoldMyTrack.</string>
     <plurals name="place_search_found">

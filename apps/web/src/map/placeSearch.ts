@@ -44,6 +44,12 @@ export function reusesOutcome(outcome: SearchOutcome): boolean {
   return outcome === 'loading' || outcome === 'nominatim';
 }
 
+/** Which line says who answered, under the results. The demo never reaches Nominatim, so its line
+ *  doesn't suggest that a later search finds more. */
+export function creditLine(source: 'nominatim' | 'outlines', isDemo: boolean): 'nominatim' | 'outlines' | 'outlinesDemo' {
+  return source === 'outlines' && isDemo ? 'outlinesDemo' : source;
+}
+
 /** Whether the box's `text` keeps the pin on the place picked from the search for `pickedFor`:
  *  only while it still says that search, as the search reads it, so any edit that changes what
  *  it asks for, emptying it included, takes the pin away. */

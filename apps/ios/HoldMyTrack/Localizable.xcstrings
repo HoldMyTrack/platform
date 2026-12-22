@@ -667,6 +667,24 @@
         }
       }
     },
+    "placeSearch.outlinesDemo" : {
+      "comment" : "The map's place search in the demo, which searches only the server's outlines.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The demo finds only countries, regions and cities. Sign up to search for addresses too."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В демо можно найти только страны, регионы и города. Зарегистрируйтесь, чтобы искать и адреса."
+          }
+        }
+      }
+    },
     "placeSearch.placeholder" : {
       "comment" : "The map's place search: the field's hint.",
       "extractionState" : "manual",

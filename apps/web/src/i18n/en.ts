@@ -393,6 +393,7 @@ export const en = {
   'place_search.none': 'Nothing found.',
   'place_search.osm_contributors': '© OpenStreetMap contributors',
   'place_search.outlines': 'Only countries, regions and cities can be found right now.',
+  'place_search.outlines_demo': 'The demo finds only countries, regions and cities. Sign up to search for addresses too.',
   'place_search.placeholder': 'Search places',
   'place_search.searching': 'Searching…',
   'places.master': 'Show places',

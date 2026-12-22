@@ -501,6 +501,7 @@ export function MapView({ initialPrivateLocationsOpen = false, initialTripsOpen 
           {!editOpen && (
             <MapControls
               map={map}
+              isDemo={isDemo}
               mode={mapMode}
               onModeChange={changeMapMode}
               overlays={overlays}

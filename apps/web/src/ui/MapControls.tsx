@@ -16,6 +16,7 @@ import { lang, t } from '../i18n/index.ts';
 
 interface MapControlsProps {
   map: MapLibreMap | null;
+  isDemo: boolean;
   mode: MapMode;
   onModeChange: (mode: MapMode) => void;
   overlays: Overlays;
@@ -43,14 +44,14 @@ interface MapControlsProps {
 
 /** The controls over the map's top edge: the place search, the mode toggle with Fog's level menu, Layers, Places,
  *  Satellite, their notices, and the pills under them: places' Show in this area, and the area's cap. */
-export function MapControls({ map, mode, onModeChange, overlays, onOverlaysChange, flavor, satelliteAvailable, coverageRendering, explored, basemapUnreachable, satelliteFailed, spotsShown, layersOpen = false, placesOpen = false, fogLevelOpen = false, capped, info }: MapControlsProps) {
+export function MapControls({ map, isDemo, mode, onModeChange, overlays, onOverlaysChange, flavor, satelliteAvailable, coverageRendering, explored, basemapUnreachable, satelliteFailed, spotsShown, layersOpen = false, placesOpen = false, fogLevelOpen = false, capped, info }: MapControlsProps) {
   const row = useRef<HTMLDivElement>(null);
   const areaTop = useRowBottom(row);
   return (
     <>
       <div className="map-toggles">
         <div className="map-toggles__row" ref={row}>
-          {map && <PlaceSearch map={map} />}
+          {map && <PlaceSearch map={map} isDemo={isDemo} />}
           <MapModeToggle mode={mode} onChange={onModeChange} fogMenu={map && <FogLevelMenu map={map} explored={explored} forceOpen={fogLevelOpen} />} />
           {/* Layers and places switch on and off over either mode. */}
           <OverlaysMenu overlays={overlays} onChange={onOverlaysChange} flavor={flavor} forceOpen={layersOpen} />

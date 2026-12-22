@@ -68,6 +68,17 @@ object PlaceSearch {
      *  again, since Nominatim may answer now; the server caches neither. */
     fun reuses(outcome: Outcome): Boolean = outcome == Outcome.LOADING || outcome == Outcome.NOMINATIM
 
+    /** The line under the results that says who answered. */
+    enum class Credit { NOMINATIM, OUTLINES, OUTLINES_DEMO }
+
+    /** Which line an answer gets. The demo never reaches Nominatim, so its line doesn't suggest
+     *  that a later search finds more. */
+    fun credit(outlines: Boolean, demo: Boolean): Credit = when {
+        !outlines -> Credit.NOMINATIM
+        demo -> Credit.OUTLINES_DEMO
+        else -> Credit.OUTLINES
+    }
+
     /** Whether the field's [text] keeps the pin on the place picked from the search [pickedFor]:
      *  only while it still says that search, so any edit that changes it, emptying it included,
      *  takes the pin away. */

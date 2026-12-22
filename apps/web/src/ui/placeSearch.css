@@ -63,6 +63,8 @@
   left: 0;
   right: 0;
   z-index: 4;
+  display: flex;
+  flex-direction: column;
   max-height: 60vh;
   overflow-y: auto;
   border: 1px solid var(--fm-border-panel);
@@ -72,7 +74,10 @@
   padding: var(--fm-space-6);
 }
 
+/* The list scrolls, so who answered and OpenStreetMap's credit show however long it is. */
 .place-search__list {
+  min-height: 0;
+  overflow-y: auto;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -133,6 +138,7 @@
 }
 
 .place-search__source {
+  flex: none;
   margin: var(--fm-space-6) 0 0;
   padding: var(--fm-space-8) var(--fm-space-8) var(--fm-space-2);
   border-top: 1px solid var(--fm-border);

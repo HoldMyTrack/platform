@@ -110,8 +110,8 @@ final class PlaceSearchView: UIView, UITextFieldDelegate {
         if scrollHeight.constant != height { scrollHeight.constant = height }
     }
 
-    /// Shows answer under the field, or nothing.
-    func render(_ answer: PlaceSearchAnswer?) {
+    /// Shows answer under the field, or nothing. demo is whether the session is the demo's.
+    func render(_ answer: PlaceSearchAnswer?, demo: Bool) {
         list.arrangedSubviews.forEach { $0.removeFromSuperview() }
         foot.arrangedSubviews.forEach { $0.removeFromSuperview() }
         card.isHidden = answer == nil
@@ -130,7 +130,7 @@ final class PlaceSearchView: UIView, UITextFieldDelegate {
                 row.addAction(UIAction { [weak self] _ in self?.onPick?(place) }, for: .touchUpInside)
                 list.addArrangedSubview(row)
             }
-            foot.addArrangedSubview(credit(outlines: outlines))
+            foot.addArrangedSubview(credit(PlaceSearch.credit(outlines: outlines, demo: demo)))
         }
         setNeedsLayout()
     }
@@ -199,10 +199,12 @@ final class PlaceSearchView: UIView, UITextFieldDelegate {
     }
 
     /// Under every answer: who searched, or that only the outlines did, and OpenStreetMap's credit.
-    private func credit(outlines: Bool) -> UIView {
-        let by = outlines
-            ? String(localized: "placeSearch.outlines", defaultValue: "Only countries, regions and cities can be found right now.", comment: "The map's place search: Nominatim couldn't answer, so only the server's outlines did.")
-            : String(localized: "placeSearch.byNominatim", defaultValue: "Search by OpenStreetMap Nominatim", comment: "The map's place search: who answered, under the results.")
+    private func credit(_ line: PlaceSearch.Credit) -> UIView {
+        let by = switch line {
+        case .outlines: String(localized: "placeSearch.outlines", defaultValue: "Only countries, regions and cities can be found right now.", comment: "The map's place search: Nominatim couldn't answer, so only the server's outlines did.")
+        case .outlinesDemo: String(localized: "placeSearch.outlinesDemo", defaultValue: "The demo finds only countries, regions and cities. Sign up to search for addresses too.", comment: "The map's place search in the demo, which searches only the server's outlines.")
+        case .nominatim: String(localized: "placeSearch.byNominatim", defaultValue: "Search by OpenStreetMap Nominatim", comment: "The map's place search: who answered, under the results.")
+        }
         let contributors = String(localized: "placeSearch.osmContributors", defaultValue: "© OpenStreetMap contributors", comment: "The map's place search: OpenStreetMap's credit under the results, a link to its copyright page.")
         let font = Typeface.sans(DesignTokens.Text.sm)
         let text = NSMutableAttributedString(string: "\(by) · ", attributes: [.font: font, .foregroundColor: UIColor(resource: .inkSecondary)])
