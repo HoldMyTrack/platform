@@ -81,3 +81,13 @@ test('a flight is consumed once', () => {
   assert.equal(done.flyRequest, false);
   assert.equal(reduce(done, { type: 'flyConsumed' }), done);
 });
+
+test("Dates' flight yields to the person's move, and a Library link's doesn't", () => {
+  const dates = { after: '2026-10-05', before: '2026-10-05' };
+  const set = reduce(initialSession(null), { type: 'datesSet', dates, fly: true });
+  assert.equal(set.flyYields, true);
+  const linked = reduce(set, { type: 'dayViewed', day: '2026-10-05' });
+  assert.equal(linked.flyRequest, true);
+  assert.equal(linked.flyYields, false);
+  assert.equal(reduce(linked, { type: 'datesSet', dates, fly: true }).flyYields, true);
+});

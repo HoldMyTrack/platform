@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 // Plain .mjs, like editTrackOps.test.mjs: Node strips the types from the imported .ts module itself.
-import { APP_FLIGHT, personMove, unionBBox } from '../src/map/bbox.ts';
+import { APP_FLIGHT, onPersonMove, personMove, unionBBox } from '../src/map/bbox.ts';
 
 const round = (b) => b && b.map((v) => Math.round(v * 1000) / 1000);
 
@@ -29,4 +29,21 @@ test("a move by hand or a flight tagged as the person's counts as theirs; the ap
   assert.equal(personMove({ [APP_FLIGHT]: false }), true);
   assert.equal(personMove({ [APP_FLIGHT]: true }), false);
   assert.equal(personMove({}), false);
+});
+
+test('a lone wheel tick is the person\'s move once the map moves, and a wheel that moves nothing is not', () => {
+  const listeners = {};
+  const map = { on: (type, fn) => (listeners[type] = fn), off: (type) => delete listeners[type] };
+  let moves = 0;
+  const stop = onPersonMove(map, () => moves++);
+  listeners.movestart({});
+  assert.equal(moves, 0, 'an untagged move with no wheel before it');
+  listeners.wheel({});
+  assert.equal(moves, 0, 'the wheel alone');
+  listeners.movestart({ [APP_FLIGHT]: true });
+  assert.equal(moves, 0, "the app's own flight after it");
+  listeners.movestart({});
+  assert.equal(moves, 1);
+  stop();
+  assert.deepEqual(listeners, {});
 });

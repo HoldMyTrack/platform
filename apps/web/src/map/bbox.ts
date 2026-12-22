@@ -63,6 +63,25 @@ export function personMove(event: object): boolean {
   return Boolean(e.originalEvent) || e[APP_FLIGHT] === false;
 }
 
+/** Calls [onMove] when the person starts moving the map; returns the way to stop. MapLibre starts a
+ *  lone wheel tick's move without its DOM event, so an untagged move after a wheel counts too; a
+ *  wheel that moves nothing, as at the zoom's limit, doesn't. */
+export function onPersonMove(map: Pick<MapLibreMap, 'on' | 'off'>, onMove: () => void): () => void {
+  let wheeled = false;
+  const onWheel = () => {
+    wheeled = true;
+  };
+  const onMoveStart = (event: object) => {
+    if (personMove(event) || (wheeled && !(APP_FLIGHT in event))) onMove();
+  };
+  map.on('wheel', onWheel);
+  map.on('movestart', onMoveStart);
+  return () => {
+    map.off('wheel', onWheel);
+    map.off('movestart', onMoveStart);
+  };
+}
+
 /** `tag` rides on the flight's events, so a listener can tell its own `moveend` from another's.
  *  `{ [APP_FLIGHT]: false }` makes it the person's move (`personMove`). */
 export function flyToBBox(map: MapLibreMap, bbox: BBox, tag: Record<string, unknown> = {}): void {

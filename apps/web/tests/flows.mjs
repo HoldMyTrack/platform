@@ -73,6 +73,67 @@ async function viewAll() {
   await page.waitForFunction((n) => document.querySelectorAll('li[data-track-id]').length === n, tracks.length, { timeout: 30_000 });
 }
 
+/** The Dates flight's request: only it asks without an area. */
+const flightRequest = (url) => url.pathname.endsWith('/v2/tracks/area') && !url.searchParams.has('bbox');
+
+/** Holds the answers to `matching` requests on `p` until `answer()`. */
+async function holdAnswers(p, matching) {
+  let answer;
+  const held = new Promise((resolve) => (answer = resolve));
+  let asked;
+  const asking = new Promise((resolve) => (asked = resolve));
+  const hold = async (route) => {
+    asked();
+    await held;
+    // The app may have dropped the request by now.
+    await route.continue().catch(() => {});
+  };
+  await p.route(matching, hold);
+  return {
+    asking,
+    answer,
+    release: async () => {
+      answer();
+      await p.unroute(matching, hold);
+    },
+  };
+}
+
+const mapCenter = (p) => p.evaluate(() => window.__holdmytrack.getCenter().toArray());
+
+/** Drags the map by hand and returns the center it settles on. */
+async function dragMap(p) {
+  const canvas = await p.locator('.maplibregl-canvas').boundingBox();
+  const [x, y] = [canvas.x + canvas.width / 2, canvas.y + canvas.height / 2];
+  const start = await mapCenter(p);
+  await p.mouse.move(x, y);
+  await p.mouse.down();
+  await p.mouse.move(x + 120, y + 60, { steps: 5 });
+  await p.mouse.up();
+  await p.waitForFunction(() => !window.__holdmytrack.isMoving(), undefined, { timeout: 10_000 });
+  const moved = await mapCenter(p);
+  assert.notDeepEqual(moved, start);
+  return moved;
+}
+
+/** Zooms the map by one wheel tick, off its middle so the center moves, and returns the center it settles on. */
+async function scrollMap(p) {
+  const canvas = await p.locator('.maplibregl-canvas').boundingBox();
+  const start = await mapCenter(p);
+  await p.mouse.move(canvas.x + canvas.width / 2 + 60, canvas.y + canvas.height / 2 + 30);
+  await p.mouse.wheel(0, -100);
+  await p.waitForFunction(
+    ([lng, lat]) => {
+      const map = window.__holdmytrack;
+      const c = map.getCenter();
+      return !map.isMoving() && (c.lng !== lng || c.lat !== lat);
+    },
+    start,
+    { timeout: 10_000 },
+  );
+  return mapCenter(p);
+}
+
 before(async () => {
   // Vite allows one dev server per project; this suite's must start whatever else runs here,
   // the other suite's or `npm run dev`.
@@ -306,6 +367,53 @@ describe('map flows', () => {
     await page.getByTestId('dates-filter-clear').click();
     assert.equal((await page.getByTestId('dates-filter').textContent()).trim(), 'Dates');
     assert.deepEqual(await page.evaluate(() => window.__holdmytrack.getCenter().toArray()), center);
+  });
+
+  // A lone wheel tick's move comes without its DOM event (bbox.ts's onPersonMove).
+  for (const [how, move] of [['one wheel tick', scrollMap], ['a drag', dragMap]]) {
+    it(`a late Dates answer leaves the map where the person moved it by ${how}`, async () => {
+      await viewAll();
+      const flight = await holdAnswers(page, flightRequest);
+      try {
+        await page.getByTestId('dates-filter').click();
+        await page.getByTestId('dates-before').fill('2026-10-01');
+        await page.getByTestId('dates-before').press('Enter');
+        await flight.asking;
+        await page.keyboard.press('Escape');
+        const moved = await move(page);
+        flight.answer();
+        // Longer than the flight takes to start and land.
+        await page.waitForTimeout(1500);
+        assert.deepEqual(await mapCenter(page), moved);
+      } finally {
+        await flight.release();
+      }
+      await page.getByTestId('dates-filter-clear').click();
+      await viewAll();
+    });
+  }
+
+  it('a Library link reaches its track though the person moved the map before the answer', async () => {
+    const id = ids['2026-10-01'];
+    const { bbox } = (await call('GET', '/tracks')).tracks.find((t) => t.id === id);
+    const tab = await context.newPage();
+    const flight = await holdAnswers(tab, flightRequest);
+    try {
+      // No camera in the link, so the map waits on the world.
+      await tab.goto(`${BASE}/?track=${id}&day=2026-10-01`);
+      await tab.waitForFunction(() => Boolean(window.__holdmytrack), undefined, { timeout: 60_000 });
+      await flight.asking;
+      await scrollMap(tab);
+      await dragMap(tab);
+      flight.answer();
+      await tab.locator(`li[data-track-id="${id}"] [aria-pressed="true"]`).waitFor({ timeout: 30_000 });
+      await tab.waitForFunction(() => !window.__holdmytrack.isMoving(), undefined, { timeout: 10_000 });
+      const [lon, lat] = await mapCenter(tab);
+      assert.ok(lon > bbox[0] && lon < bbox[2] && lat > bbox[1] && lat < bbox[3], `center ${lon},${lat}`);
+    } finally {
+      await flight.release();
+      await tab.close();
+    }
   });
 
   it('8. the Edit window outlives its row in the list, and its track edit is still followed until it lands', async () => {

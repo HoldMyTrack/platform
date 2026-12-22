@@ -31,6 +31,9 @@ interface MapSession {
   tripId: string | null;
   /** The camera moves onto what's shown next: a Trip's list, or what Dates matches. */
   flyRequest: boolean;
+  /** The person moving the map first drops [flyRequest]: Dates they set, never a Library link's day,
+   *  since they asked for that track and the map waits for it on the world view. */
+  flyYields: boolean;
   selection: Selection;
   mode: MapMode;
   /** The checked group and focus as Normal mode left them, restored on the way back. */
@@ -69,7 +72,7 @@ export function emptySelection(): Selection {
 }
 
 export function initialSession(tripId: string | null): MapSession {
-  return { dates: ALL_TIME, area: null, tripId, flyRequest: false, selection: emptySelection(), mode: 'normal', modeSnapshot: null };
+  return { dates: ALL_TIME, area: null, tripId, flyRequest: false, flyYields: false, selection: emptySelection(), mode: 'normal', modeSnapshot: null };
 }
 
 /** The snapshot Fog holds, emptied: a Trip opened or closed there clears what Normal set aside. */
@@ -92,11 +95,11 @@ export function mapSessionReducer(state: MapSession, event: MapSessionEvent): Ma
   const select = (selection: Partial<Selection>): MapSession => ({ ...state, selection: { ...state.selection, ...selection } });
   switch (event.type) {
     case 'datesSet':
-      return { ...state, dates: event.dates, flyRequest: event.fly && state.tripId === null };
+      return { ...state, dates: event.dates, flyRequest: event.fly && state.tripId === null, flyYields: true };
     case 'areaLoaded':
       return sameArea(state.area, event.area) ? state : { ...state, area: event.area };
     case 'dayViewed':
-      return mapSessionReducer(state, { type: 'datesSet', dates: { after: event.day, before: event.day }, fly: true });
+      return { ...mapSessionReducer(state, { type: 'datesSet', dates: { after: event.day, before: event.day }, fly: true }), flyYields: false };
     case 'tripEntered':
       return { ...state, tripId: event.id, flyRequest: true, selection: emptySelection(), modeSnapshot: emptySnapshot(state.modeSnapshot) };
     case 'tripExited':

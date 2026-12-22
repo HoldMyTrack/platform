@@ -222,7 +222,7 @@ export function MapView({ initialPrivateLocationsOpen = false, initialTripsOpen 
   const urlView = initial.hash.view != null;
   useOpeningView(map, dispatch, { keepCamera: urlView || tripId !== null || initialTrack !== null, country: user.country, earliest, historyReady: daysReady });
   const zoom = useAreaList(map, dispatch, tripId);
-  useDatesFlight(map, dispatch, { flyRequest: session.flyRequest, tripId, dates });
+  useDatesFlight(map, dispatch, { flyRequest: session.flyRequest, flyYields: session.flyYields, tripId, dates });
   const areaState = areaLoad(zoom, tracks.length, tripId === null ? areaTotal : null);
   // Past the cap the map draws only the listed tracks, so the map and the list stay one set.
   const listedIds = useMemo(() => (areaState.capped ? tracks.map((a) => a.id) : null), [areaState.capped, tracks]);
