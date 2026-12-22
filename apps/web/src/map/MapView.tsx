@@ -218,7 +218,7 @@ export function MapView({ initialPrivateLocationsOpen = false, initialTripsOpen 
   const select = useSelectionActions(dispatch, tracks, filteredTracks, checkedTrackIds, toolbarTargetIds, mapHiddenIds, fitToSelection);
   const focusTrack = select.focus;
   const clearFocus = select.clearFocus;
-  useViewOnMap(map, initialTrack, { mode: mapMode, tracks }, dispatch, focusTrack);
+  useViewOnMap(map, initialTrack, { mode: mapMode, tracks, arriving: session.arriving }, dispatch, focusTrack);
   const urlView = initial.hash.view != null;
   useOpeningView(map, dispatch, { keepCamera: urlView || tripId !== null || initialTrack !== null, country: user.country, earliest, historyReady: daysReady });
   const zoom = useAreaList(map, dispatch, tripId);

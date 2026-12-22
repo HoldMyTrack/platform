@@ -31,6 +31,9 @@ interface MapSession {
   tripId: string | null;
   /** The camera moves onto what's shown next: a Trip's list, or what Dates matches. */
   flyRequest: boolean;
+  /** The track a Library link opened, focused once the list holds it; [moved] when the person has
+   *  moved the map since its day was flown to, so the focus leaves the camera. */
+  arriving: { id: string; moved: boolean } | null;
   selection: Selection;
   mode: MapMode;
   /** The checked group and focus as Normal mode left them, restored on the way back. */
@@ -44,11 +47,13 @@ export type MapSessionEvent =
   /** The list is asked about this view: a move of the map from zoom 4 (FR-5.11), the opening view, Dates' flight's end, or a Trip closed. */
   | { type: 'areaLoaded'; area: BBox }
   /** "View on map" for a track not listed: Dates on its own day, and the camera onto it. */
-  | { type: 'dayViewed'; day: string }
+  | { type: 'dayViewed'; id: string; day: string }
   | { type: 'tripEntered'; id: string }
   | { type: 'tripExited' }
   /** The camera has moved for the requested list. */
   | { type: 'flyConsumed' }
+  /** The person moved the map (bbox.ts's `onPersonMove`). */
+  | { type: 'personMoved' }
   | { type: 'modeChanged'; mode: MapMode }
   | { type: 'checkToggled'; id: string }
   | { type: 'checkedSet'; ids: Iterable<string> }
@@ -69,7 +74,7 @@ export function emptySelection(): Selection {
 }
 
 export function initialSession(tripId: string | null): MapSession {
-  return { dates: ALL_TIME, area: null, tripId, flyRequest: false, selection: emptySelection(), mode: 'normal', modeSnapshot: null };
+  return { dates: ALL_TIME, area: null, tripId, flyRequest: false, arriving: null, selection: emptySelection(), mode: 'normal', modeSnapshot: null };
 }
 
 /** The snapshot Fog holds, emptied: a Trip opened or closed there clears what Normal set aside. */
@@ -92,18 +97,26 @@ export function mapSessionReducer(state: MapSession, event: MapSessionEvent): Ma
   const select = (selection: Partial<Selection>): MapSession => ({ ...state, selection: { ...state.selection, ...selection } });
   switch (event.type) {
     case 'datesSet':
-      return { ...state, dates: event.dates, flyRequest: event.fly && state.tripId === null };
+      return { ...state, dates: event.dates, flyRequest: event.fly && state.tripId === null, arriving: null };
     case 'areaLoaded':
       return sameArea(state.area, event.area) ? state : { ...state, area: event.area };
     case 'dayViewed':
-      return mapSessionReducer(state, { type: 'datesSet', dates: { after: event.day, before: event.day }, fly: true });
+      return {
+        ...mapSessionReducer(state, { type: 'datesSet', dates: { after: event.day, before: event.day }, fly: true }),
+        arriving: { id: event.id, moved: false },
+      };
     case 'tripEntered':
-      return { ...state, tripId: event.id, flyRequest: true, selection: emptySelection(), modeSnapshot: emptySnapshot(state.modeSnapshot) };
+      return { ...state, tripId: event.id, flyRequest: true, arriving: null, selection: emptySelection(), modeSnapshot: emptySnapshot(state.modeSnapshot) };
     case 'tripExited':
       // The list returns to the area and Dates; the camera stays.
       return { ...state, tripId: null, flyRequest: false, selection: emptySelection(), modeSnapshot: emptySnapshot(state.modeSnapshot) };
     case 'flyConsumed':
       return state.flyRequest ? { ...state, flyRequest: false } : state;
+    case 'personMoved':
+      // The move wins over Dates' flight still waiting for its answer. A Library link's goes on:
+      // the person asked for that track, and the map waits for it on the world view.
+      if (state.flyRequest) return state.tripId === null && state.arriving === null ? { ...state, flyRequest: false } : state;
+      return state.arriving !== null && !state.arriving.moved ? { ...state, arriving: { ...state.arriving, moved: true } } : state;
     case 'modeChanged': {
       if (event.mode === state.mode) return state;
       // Fog can't select or focus: leaving Normal keeps the group and focus aside, and returning
@@ -123,7 +136,8 @@ export function mapSessionReducer(state: MapSession, event: MapSessionEvent): Ma
     case 'checkedSet':
       return select({ checked: new Set(event.ids) });
     case 'focused':
-      return state.selection.focused === event.id ? state : select({ focused: event.id });
+      if (state.selection.focused === event.id && state.arriving === null) return state;
+      return { ...select({ focused: event.id }), arriving: null };
     case 'visibilityToggled':
       return select({ hidden: toggledVisibility(state.selection.hidden, toolbarTarget(state.selection.checked, state.selection.focused)) });
     case 'typeToggled': {
