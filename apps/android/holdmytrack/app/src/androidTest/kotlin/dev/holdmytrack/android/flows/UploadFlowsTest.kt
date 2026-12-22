@@ -4,8 +4,11 @@ import android.content.ContentValues
 import android.content.Intent
 import android.net.Uri
 import android.provider.MediaStore
+import android.view.View
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.Until
+import dev.holdmytrack.android.R
+import dev.holdmytrack.android.UploadActivity
 import org.junit.AfterClass
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -34,6 +37,9 @@ class UploadFlowsTest {
         expect("the list empties", device.wait(Until.gone(id("upload_shared_names")), SHORT_MS))
         expect("landed as a track", account.waitForTracks(1, INGEST_MS))
         expect("nothing refused", device.findObject(id("upload_errors"))?.text.isNullOrEmpty())
+        // The way to Library came after the sheet opened, and all of it fits (#1099).
+        need(id("upload_see_library"))
+        expect("the sheet ends at the screen's edge", waitUntil(SHORT_MS) { sheetPastTheEdge() == 0 })
     }
 
     /** With Library showing and nothing touched, the upload's own watch reads it again once the
@@ -63,6 +69,19 @@ class UploadFlowsTest {
         still(id("upload_shared_send"))
         device.pressBack()
         expect("Back closes Upload", device.wait(Until.gone(id("upload_sheet")), SHORT_MS))
+    }
+
+    /** How far Upload's sheet runs past the bottom of the screen, in pixels, read in the app: UI
+     *  Automator clips what it reports to the screen. Null when Upload isn't on top. */
+    private fun sheetPastTheEdge(): Int? {
+        val upload = resumedActivity() as? UploadActivity ?: return null
+        var past = 0
+        instrumentation.runOnMainSync {
+            val sheet = upload.findViewById<View>(R.id.upload_sheet)
+            val at = IntArray(2).also(sheet::getLocationInWindow)
+            past = at[1] + sheet.height - sheet.rootView.height
+        }
+        return past
     }
 
     /** Runs [flow] with [name] in the phone's Downloads and a fresh account with no tracks, and
