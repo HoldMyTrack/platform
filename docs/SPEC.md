@@ -475,7 +475,7 @@ The list holds every track whose route crosses the visible map, of all time unle
 ### FR-5.12 DATES filter
 
 - From and To, local dates (FR-3.7), both inclusive and either optional; none set is all time. Each is bounded by the first track and today (the account's, FR-1.7), or the newest track when it's later, recorded in a zone ahead.
-- Setting it moves the camera once onto the tracks it matches, wherever they are; clearing it leaves the camera.
+- Setting it moves the camera once onto the tracks it matches, wherever they are, unless the person moves the map first; clearing it leaves the camera.
 - It filters the Tracks tab and Normal mode's routes only, not Trips, the Privacy tab or Fog.
 
 ## 8. FR-6 — Track Graph (Profile)

@@ -308,6 +308,49 @@ describe('map flows', () => {
     assert.deepEqual(await page.evaluate(() => window.__holdmytrack.getCenter().toArray()), center);
   });
 
+  it('a late Dates answer leaves the map where the person moved it', async () => {
+    await viewAll();
+    // Only the Dates flight asks without an area.
+    const flightRequest = (url) => url.pathname.endsWith('/v2/tracks/area') && !url.searchParams.has('bbox');
+    let answer;
+    const held = new Promise((resolve) => (answer = resolve));
+    let asked;
+    const asking = new Promise((resolve) => (asked = resolve));
+    const hold = async (route) => {
+      asked();
+      await held;
+      // The app may have dropped the request by now.
+      await route.continue().catch(() => {});
+    };
+    await page.route(flightRequest, hold);
+    try {
+      await page.getByTestId('dates-filter').click();
+      await page.getByTestId('dates-before').fill('2026-10-01');
+      await page.getByTestId('dates-before').press('Enter');
+      await asking;
+      await page.keyboard.press('Escape');
+      const canvas = await page.locator('.maplibregl-canvas').boundingBox();
+      const [x, y] = [canvas.x + canvas.width / 2, canvas.y + canvas.height / 2];
+      const start = await page.evaluate(() => window.__holdmytrack.getCenter().toArray());
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + 120, y + 60, { steps: 5 });
+      await page.mouse.up();
+      await page.waitForFunction(() => !window.__holdmytrack.isMoving(), undefined, { timeout: 10_000 });
+      const moved = await page.evaluate(() => window.__holdmytrack.getCenter().toArray());
+      assert.notDeepEqual(moved, start);
+      answer();
+      // Longer than the flight takes to start and land.
+      await page.waitForTimeout(1500);
+      assert.deepEqual(await page.evaluate(() => window.__holdmytrack.getCenter().toArray()), moved);
+    } finally {
+      answer();
+      await page.unroute(flightRequest, hold);
+    }
+    await page.getByTestId('dates-filter-clear').click();
+    await viewAll();
+  });
+
   it('8. the Edit window outlives its row in the list, and its track edit is still followed until it lands', async () => {
     const id = ids['2026-10-01'];
     await viewAll();

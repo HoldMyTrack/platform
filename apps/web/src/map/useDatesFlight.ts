@@ -1,7 +1,7 @@
 import { useEffect, type Dispatch } from 'react';
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { datesQuery } from './trackQuery.ts';
-import { flyToBBox, unionBBox } from './bbox.ts';
+import { flyToBBox, personMove, unionBBox } from './bbox.ts';
 import { viewArea } from './useAreaList.ts';
 import { listArea } from '../api.ts';
 import { fitBoxes } from './cameraRules.ts';
@@ -17,7 +17,8 @@ let flights = 0;
 /**
  * Setting Dates moves the camera once onto what they match, wherever it is (docs/SPEC.md
  * FR-5.12): asked for without an area, since the area holds only what's in view. The list then
- * follows the camera's new view. Nothing matched leaves the camera.
+ * follows the camera's new view. Nothing matched leaves the camera, and so does the person moving
+ * the map before the answer: their own move loads the list.
  */
 export function useDatesFlight(map: MapLibreMap | null, dispatch: Dispatch<MapSessionEvent>, state: { flyRequest: boolean; tripId: string | null; dates: DateFilter }): void {
   const { flyRequest, tripId, dates } = state;
@@ -30,8 +31,15 @@ export function useDatesFlight(map: MapLibreMap | null, dispatch: Dispatch<MapSe
       map.off('moveend', onMoveEnd);
       if (flight === flights) dispatch({ type: 'areaLoaded', area: viewArea(map) });
     };
+    const onMoveStart = (event: object) => {
+      if (!personMove(event)) return;
+      controller.abort();
+      dispatch({ type: 'flyConsumed' });
+    };
+    map.on('movestart', onMoveStart);
     listArea(datesQuery(dates), controller.signal)
       .then(({ tracks }) => {
+        if (controller.signal.aborted) return;
         const bounds = unionBBox(fitBoxes(tracks));
         if (!bounds) return;
         flight = ++flights;
@@ -43,6 +51,7 @@ export function useDatesFlight(map: MapLibreMap | null, dispatch: Dispatch<MapSe
       })
       // Consumed once answered: consuming first would re-run this effect and abort the request.
       .finally(() => {
+        map.off('movestart', onMoveStart);
         if (!controller.signal.aborted) dispatch({ type: 'flyConsumed' });
       });
     return () => controller.abort();
