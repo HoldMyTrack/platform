@@ -130,7 +130,10 @@
         "android": ["PlaceSearchFlowsTest.theFirstBackWorksAfterTheKeyboardWasLeftUp", "PlaceSearchFlowsTest.theFirstBackWorksOnAScreenOpenedAfterComingBack",
                     "PlaceSearchFlowsTest.theFirstBackClosesADialogAfterTheKeyboardWasLeftUp",
                     "PlaceSearchFlowsTest.theFirstBackWorksOnAScreenWithFieldsAfterComingBack", "PlaceSearchFlowsTest.aScreenOpenedAfterTheKeyboardWasLeftUpHasNoFieldFocused",
-                    "PlaceSearchFlowsTest.theFirstBackLeavesTheMapAfterTheSearchIsCancelled"], "ios": "No system Back on iOS."}
+                    "PlaceSearchFlowsTest.theFirstBackLeavesTheMapAfterTheSearchIsCancelled",
+                    "PlaceSearchFlowsTest.theFirstBackClosesASheetAfterTheOtherAppInSplitScreenWasTapped",
+                    "PlaceSearchFlowsTest.theFirstBackClosesASheetAfterAFormWasLeftForTheOtherAppInSplitScreen",
+                    "PlaceSearchFlowsTest.aRotationKeepsTheSearchsKeyboard"], "ios": "No system Back on iOS."}
      ]},
     {"id": "photos", "title": "Photos", "spec": "FR-2.10",
      "flows": [
