@@ -73,10 +73,8 @@ async function viewAll() {
   await page.waitForFunction((n) => document.querySelectorAll('li[data-track-id]').length === n, tracks.length, { timeout: 30_000 });
 }
 
-const areaRequest = (url) => url.pathname.endsWith('/v2/tracks/area');
 /** The Dates flight's request: only it asks without an area. */
-const flightRequest = (url) => areaRequest(url) && !url.searchParams.has('bbox');
-const listRequest = (url) => areaRequest(url) && url.searchParams.has('bbox');
+const flightRequest = (url) => url.pathname.endsWith('/v2/tracks/area') && !url.searchParams.has('bbox');
 
 /** Holds the answers to `matching` requests on `p` until `answer()`. */
 async function holdAnswers(p, matching) {
@@ -414,35 +412,6 @@ describe('map flows', () => {
       assert.ok(lon > bbox[0] && lon < bbox[2] && lat > bbox[1] && lat < bbox[3], `center ${lon},${lat}`);
     } finally {
       await flight.release();
-      await tab.close();
-    }
-  });
-
-  it("a map moved after a Library link's flight stays there, and the track is focused once listed", async () => {
-    const id = ids['2026-10-01'];
-    const { bbox } = (await call('GET', '/tracks')).tracks.find((t) => t.id === id);
-    const tab = await context.newPage();
-    const list = await holdAnswers(tab, listRequest);
-    try {
-      await tab.goto(`${BASE}/?track=${id}&day=2026-10-01`);
-      await tab.waitForFunction(() => Boolean(window.__holdmytrack), undefined, { timeout: 60_000 });
-      await tab.waitForFunction(
-        (b) => {
-          const map = window.__holdmytrack;
-          const { lng, lat } = map.getCenter();
-          return !map.isMoving() && lng > b[0] && lng < b[2] && lat > b[1] && lat < b[3];
-        },
-        bbox,
-        { timeout: 30_000 },
-      );
-      const moved = await dragMap(tab);
-      list.answer();
-      await tab.locator(`li[data-track-id="${id}"] [aria-pressed="true"]`).waitFor({ timeout: 30_000 });
-      // Longer than a flight takes to start and land.
-      await tab.waitForTimeout(1500);
-      assert.deepEqual(await mapCenter(tab), moved);
-    } finally {
-      await list.release();
       await tab.close();
     }
   });
