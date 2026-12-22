@@ -3,6 +3,7 @@ package dev.holdmytrack.android.map
 import dev.holdmytrack.android.net.Place
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -61,5 +62,22 @@ class PlaceSearchTest {
         assertNotNull(pin)
 
         assertTrue(pin!!.fill.startsWith("#") && pin.ring.startsWith("#"))
+    }
+
+    @Test
+    fun aKeyboardPutAwayIsNotWantedBack() {
+        assertFalse(PlaceSearch.wantsKeyboard(wanted = true, was = true, shown = false, focused = true))
+        assertTrue(PlaceSearch.wantsKeyboard(wanted = false, was = false, shown = true, focused = true))
+    }
+
+    @Test
+    fun aKeyboardGoneWithTheFocusIsStillWanted() {
+        assertTrue(PlaceSearch.wantsKeyboard(wanted = true, was = true, shown = false, focused = false))
+        assertFalse(PlaceSearch.wantsKeyboard(wanted = false, was = false, shown = true, focused = false))
+    }
+
+    @Test
+    fun aKeyboardNotYetUpIsStillWanted() {
+        assertTrue(PlaceSearch.wantsKeyboard(wanted = true, was = false, shown = false, focused = true))
     }
 }

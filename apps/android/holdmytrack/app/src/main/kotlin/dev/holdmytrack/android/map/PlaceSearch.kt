@@ -115,6 +115,13 @@ object PlaceSearch {
      *  measured from the window's: the bottom bar stays [below] the search, under the keyboard. */
     fun overKeyboard(keyboard: Int, below: Int): Int = (keyboard - below).coerceAtLeast(0)
 
+    /** Whether the open search is to have its keyboard when its screen is made again, from what it
+     *  was to have ([wanted]) and the keyboard going from [was] showing to [shown]. Only the person
+     *  puts it away while the window has the focus ([focused]): as the app is left, the focus goes
+     *  first. */
+    fun wantsKeyboard(wanted: Boolean, was: Boolean, shown: Boolean, focused: Boolean): Boolean =
+        if (focused && was != shown) shown else wanted
+
     /** The pin's source data: the picked place's point, or nothing. */
     fun pinFeatures(place: Place?): FeatureCollection =
         FeatureCollection.fromFeatures(listOfNotNull(place?.let { Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat)) }))

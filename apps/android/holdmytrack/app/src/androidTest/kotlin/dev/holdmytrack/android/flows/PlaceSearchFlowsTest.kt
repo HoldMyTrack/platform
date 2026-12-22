@@ -16,6 +16,7 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.Until
 import dev.holdmytrack.android.MainActivity
+import dev.holdmytrack.android.R
 import dev.holdmytrack.android.SignInActivity
 import dev.holdmytrack.android.SyncActivity
 import dev.holdmytrack.android.panel.TripSheet
@@ -267,6 +268,102 @@ class PlaceSearchFlowsTest {
         }
     }
 
+    /** A theme changed while the app was away makes the map again as it comes back: the search is
+     *  open with its keyboard, as it was left (#1102). */
+    @Test
+    fun aThemeChangedWhileAwayKeepsTheSearchsKeyboard() {
+        signIn(account)
+        tapUntil({ still(id("place_search_button")) }) { device.hasObject(id("place_search_field")) }
+        comeBackInAnotherTheme(
+            before = { expect("the keyboard up", waitUntil { keyboardShown() }) },
+            after = { expect("the keyboard up again", waitUntil(SHORT_MS) { keyboardShown() }) },
+        )
+    }
+
+    /** Put away to read the results, the keyboard doesn't come back over them. */
+    @Test
+    fun aThemeChangedWhileAwayLeavesAKeyboardPutAwayDown() {
+        openTheSearchAndPutItsKeyboardAway()
+        comeBackInAnotherTheme(before = {}, after = { expectNoKeyboard() })
+    }
+
+    /** The same over a rotation. */
+    @Test
+    fun aRotationLeavesAKeyboardPutAwayDown() {
+        openTheSearchAndPutItsKeyboardAway()
+        try {
+            for (landscape in listOf(true, false)) {
+                val old = main()!!
+                if (landscape) device.setOrientationLandscape() else device.setOrientationNatural()
+                expect("the screen made again", waitUntil { main().let { it != null && it !== old && it.hasWindowFocus() } })
+                expectNoKeyboard()
+            }
+        } finally {
+            device.unfreezeRotation()
+        }
+    }
+
+    private fun openTheSearchAndPutItsKeyboardAway() {
+        signIn(account)
+        tapUntil({ still(id("place_search_button")) }) { device.hasObject(id("place_search_field")) }
+        expect("the keyboard up", waitUntil { keyboardShown() })
+        // Android counts it as shown before the app sees it on screen.
+        Thread.sleep(SETTLE_MS)
+        putKeyboardAway()
+    }
+
+    private fun expectNoKeyboard() {
+        need(id("place_search_field"))
+        expect("the keyboard stays down", !waitUntil(2_000) { keyboardShown() })
+    }
+
+    /** Home, the other theme and back at once, until the search opened before its window had the
+     *  focus: the map is made again in time for that only when the theme is slow to land. */
+    private fun comeBackInAnotherTheme(before: () -> Unit, after: () -> Unit) {
+        val night = "yes" in device.executeShellCommand("cmd uimode night")
+        var early = false
+        val monitor = ActivityLifecycleMonitorRegistry.getInstance()
+        val watch = ActivityLifecycleCallback { activity, stage ->
+            if (activity !is MainActivity || stage != Stage.STARTED) return@ActivityLifecycleCallback
+            activity.window.decorView.viewTreeObserver.addOnPreDrawListener {
+                val open = activity.findViewById<View>(R.id.place_search)?.isShown == true
+                if (open && !activity.hasWindowFocus()) early = true
+                true
+            }
+        }
+        try {
+            var dark = !night
+            for (round in 1..THEME_ROUNDS) {
+                before()
+                goHome()
+                val old = main()
+                instrumentation.runOnMainSync { early = false; monitor.addLifecycleCallback(watch) }
+                device.executeShellCommand("cmd uimode night ${if (dark) "yes" else "no"}")
+                launch()
+                expect("the map made again", waitUntil { main().let { it != null && it !== old && it.hasWindowFocus() } })
+                instrumentation.runOnMainSync { monitor.removeLifecycleCallback(watch) }
+                after()
+                if (early) return
+                dark = !dark
+            }
+            expect("the search open before the focus in one of $THEME_ROUNDS rounds", false)
+        } finally {
+            instrumentation.runOnMainSync { monitor.removeLifecycleCallback(watch) }
+            device.executeShellCommand("cmd uimode night ${if (night) "yes" else "no"}")
+        }
+    }
+
+    /** The tap that opens the search is also the one that gives the app the focus. */
+    @Test
+    fun theTapThatComesBackFromTheOtherAppOpensTheSearchWithItsKeyboard() = inSplitScreen {
+        val map = main()!!
+        expect("the other app has the focus", waitUntil { !map.hasWindowFocus() })
+        Thread.sleep(SETTLE_MS)
+        still(id("place_search_button")).click()
+        need(id("place_search_field"))
+        expect("the keyboard up", waitUntil(SHORT_MS) { keyboardShown() })
+    }
+
     private fun inSplitScreen(block: () -> Unit) {
         signIn(account)
         val opener = main()!!
@@ -290,8 +387,7 @@ class PlaceSearchFlowsTest {
 
     private fun openTheSearchInSplitScreen() {
         tapUntil({ still(id("place_search_button")) }) { device.hasObject(id("place_search_field")) }
-        // The tap that opened the search may be the one that gave the app the focus, too early for the keyboard.
-        tapUntil({ still(id("place_search_field")) }) { waitUntil(2_000) { keyboardShown() } }
+        expect("the keyboard up", waitUntil { keyboardShown() })
     }
 
     /** On its search bar, a button there and not a field: with a field to type in, the keyboard
@@ -382,6 +478,8 @@ class PlaceSearchFlowsTest {
     companion object {
         /** What Android sends a window that has just got the focus has landed by then. */
         const val SETTLE_MS = 1_000L
+
+        const val THEME_ROUNDS = 5
 
         const val OTHER_PACKAGE = "com.android.settings"
         val OTHER_APP: BySelector = By.pkg(OTHER_PACKAGE)
