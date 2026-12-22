@@ -162,7 +162,9 @@
        {"id": "file-opened-in-app", "title": "A file opened in the app is listed on Upload and sent on a tap", "states": ["upload"],
         "android": ["UploadFlowsTest.aFileOpenedInTheAppIsUploaded"], "ios": ["YouTests.testAFileOpenedInTheAppIsUploaded"]},
        {"id": "upload-reaches-library", "title": "An upload that finishes processing reaches Library", "states": ["upload", "library-half"],
-        "android": ["UploadFlowsTest.anUploadThatFinishesProcessingReachesLibrary"], "ios": ["YouTests.testAnUploadThatFinishesProcessingReachesLibrary"]}
+        "android": ["UploadFlowsTest.anUploadThatFinishesProcessingReachesLibrary"], "ios": ["YouTests.testAnUploadThatFinishesProcessingReachesLibrary"]},
+       {"id": "upload-back-after-keyboard", "title": "Back closes Upload after the app was left with the keyboard up", "states": ["upload"],
+        "android": ["UploadFlowsTest.backClosesUploadAfterTheKeyboardWasLeftUp"], "ios": "No system Back on iOS."}
      ]},
     {"id": "library", "title": "Library", "spec": "FR-4.1",
      "flows": [
