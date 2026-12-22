@@ -1,6 +1,6 @@
 # Roadmap
 
-Last updated: 2026-12-20.
+Last updated: 2026-12-22.
 
 ## How to read this document
 
@@ -16,18 +16,9 @@ Can land alongside any other work (`IMPLEMENTATION.md` §5.7).
 
 - [ ] Serve the basemap as `/{z}/{x}/{y}` tiles Cloudflare can cache, with `pmtiles serve` on the droplet first: every range read reaches R2, since the free plan caches files only up to 512 MB (`IMPLEMENTATION.md` §5.4). Worth it once traffic grows: about 97,000 basemap requests in the 30 days to 2026-10-14 were under 1% of R2's free reads. The web style (`apps/web/src/map/style.ts`) and the server-built Android style (`mapstyle.go`) move from `pmtiles://` to the tile URL.
 
-### Place search
-
-Search for places and addresses on the web map and both apps' maps (#1070). Draw a track and Plans build on it.
-
-- [x] Server: searches go through the OpenStreetMap Foundation's Nominatim, rate-limited and cached, with `DPIA.md` and the privacy policy naming the Foundation (#1071).
-- [x] Web: search on the map (#1072).
-- [x] Android: search on the map (#1073).
-- [x] iOS: search on the map (#1074).
-
 ### Draw a track
 
-A past journey drawn on the web map becomes a kept track, for the years no device recorded (#1075). Starts once Place search is done.
+A past journey drawn on the web map becomes a kept track, for the years no device recorded (#1075).
 
 - [ ] Path server: BRouter in its own container, behind a rate-limited routing endpoint (#1076).
 - [ ] Drawn tracks on the server, with a stored flag that hides invented pace and moving time, and an ADR (#1077).
@@ -36,7 +27,7 @@ A past journey drawn on the web map becomes a kept track, for the years no devic
 
 ### Plans
 
-A route drawn before the journey, to send to a navigator and follow; it isn't a track (#1080). Starts once Place search and Draw a track are done.
+A route drawn before the journey, to send to a navigator and follow; it isn't a track (#1080). Starts once Draw a track is done.
 
 - [ ] Plans on the server, their own kind of record, with an ADR and `DPIA.md` (#1081).
 - [ ] Web: Draw saves a route as a plan, and a Plans tab lists them (#1082).
