@@ -391,6 +391,7 @@ type reprocess struct {
 	startedAt          time.Time
 	durationS          *int
 	endEstimated       bool
+	timezone           string // a drawing's own, else empty
 	editJSON           []byte
 	userEdit           bool
 	zonePoint          parse.Point
@@ -473,6 +474,7 @@ func prepareReprocess(ctx context.Context, pool *pgxpool.Pool, store *storage.St
 	}
 	// The zone is the piece's first recorded point's, before Private locations and the edit,
 	// as ingest looks it up (§4.30): a split piece starts somewhere else, an edit doesn't.
+	// A drawing brings its own.
 	zonePoint := act.Points[0]
 	piece := rng.Apply(act.Points, nil)
 	if len(piece) > 0 {
@@ -515,7 +517,7 @@ func prepareReprocess(ctx context.Context, pool *pgxpool.Pool, store *storage.St
 	return &reprocess{
 		userID: userID, trackID: trackID, points: points, pp: pp, startedAt: startedAt,
 		editJSON: editJSON, userEdit: userEdit, zonePoint: zonePoint, hiddenBy: hiddenBy, recStart: recStart,
-		recEnd: recEnd, durationS: durationS, endEstimated: act.EndEstimated, editable: editable, oldTiles: oldTiles, newTiles: newTiles,
+		recEnd: recEnd, durationS: durationS, endEstimated: act.EndEstimated, timezone: act.Timezone, editable: editable, oldTiles: oldTiles, newTiles: newTiles,
 	}, nil
 }
 
@@ -554,7 +556,7 @@ func (r *reprocess) applyRow(ctx context.Context, pool *pgxpool.Pool) error {
 			elevation_gain_m = $6, started_at = $7,
 			trajectory = `+trajectorySQL("$8", "$9", "$10", "$19")+`,
 			route_edit = CASE WHEN $12 THEN $11::jsonb ELSE route_edit END,
-			timezone = `+geo.TimezoneAtSQL("$13::float8", "$14::float8", "$2")+`,
+			timezone = COALESCE(NULLIF($21, ''), `+geo.TimezoneAtSQL("$13::float8", "$14::float8", "$2")+`),
 			recorded_started_at = $15, recorded_ended_at = $16,
 			editable_times = $17,
 			hidden_by = (SELECT id FROM privacy_zones WHERE id = NULLIF($18, '')::uuid AND user_id = $2)
@@ -565,7 +567,7 @@ func (r *reprocess) applyRow(ctx context.Context, pool *pgxpool.Pool) error {
 		editJSON, userEdit,
 		zonePoint.Lon, zonePoint.Lat,
 		recStart, recEnd,
-		editable, hiddenBy, pp.simpParts, r.endEstimated,
+		editable, hiddenBy, pp.simpParts, r.endEstimated, r.timezone,
 	); err != nil {
 		return fmt.Errorf("update track: %w", err)
 	}

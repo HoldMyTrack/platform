@@ -136,9 +136,10 @@ func loadTimezones(ctx context.Context, tx pgx.Tx, log *slog.Logger, r io.Reader
 			SELECT tzid, (ST_Dump(ST_Subdivide(
 				ST_CollectionExtract(ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON(geom), 4326)), 3), 256))).geom
 			FROM tz_geojson WHERE tzid IN (SELECT name FROM pg_timezone_names)`, nil},
+		// A drawn track keeps the zone its times were typed in.
 		{"tracks", `
 			UPDATE tracks a SET timezone = ` + TimezoneAtSQL("ST_X(ST_StartPoint(ST_GeometryN(a.trajectory, 1)))", "ST_Y(ST_StartPoint(ST_GeometryN(a.trajectory, 1)))", "a.user_id") + `
-			WHERE a.trajectory IS NOT NULL`, &stats.Tracks},
+			WHERE a.trajectory IS NOT NULL AND NOT a.drawn`, &stats.Tracks},
 	}
 	for _, s := range steps {
 		tag, err := tx.Exec(ctx, s.sql)

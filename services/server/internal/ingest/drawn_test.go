@@ -42,6 +42,8 @@ func drawnLine(n, brk int) parse.Track {
 func TestDrawnTimesOf(t *testing.T) {
 	act := drawnLine(10, 0)
 	all := act.Points
+	moved := append([]parse.Point{}, all...)
+	moved[9].Lat = 51
 	guessed, noStart := act, act
 	guessed.EndEstimated, noStart.StartAssumed = true, true
 	for name, tc := range map[string]struct {
@@ -56,6 +58,7 @@ func TestDrawnTimesOf(t *testing.T) {
 		"a point deleted inside":    {act, true, all, append(append([]parse.Point{}, all[:4]...), all[5:]...), true, true},
 		"start chopped":             {act, true, all, all[3:], false, false},
 		"end chopped":               {act, true, all, all[:7], false, false},
+		"end moved":                 {act, true, all, moved, false, false},
 		"split":                     {act, false, all[:5], all[:5], false, false},
 		"no end typed":              {guessed, true, all, all, false, false},
 		"no start typed":            {noStart, true, all, all, true, false},

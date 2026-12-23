@@ -123,7 +123,8 @@ func ClipEnds(points []parse.Point, zones []Zone) []parse.Point {
 // first segment out, the end is that segment's far point: any point placed on the segment
 // would lie on the line to the hidden one, so two such tracks would cross at it. Such an end
 // can lie past where AffectedTracks looks, so removing the location may leave the
-// track clipped further than it needs until it's next reprocessed, never less. An end that
+// track clipped further than it needs until it's next reprocessed, never less (a drawn track
+// always is: AffectedUnseenTracks). An end that
 // lands back inside a zone, on a track curving back in, starts over from where the track
 // leaves it again.
 func clipStart(points []parse.Point, zones []Zone, end byte) []parse.Point {

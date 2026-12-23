@@ -159,7 +159,8 @@ func persistClipped(ctx context.Context, pool *pgxpool.Pool, store *storage.Stor
 	// ingest_complete stays false until every step after this insert has run (the end of
 	// this function): a hidden track has none, so it is complete as inserted.
 	// timezone is the zone of the first recorded point, before Private locations clip it, so
-	// a track hidden by them still shows its times where it was recorded (§4.30).
+	// a track hidden by them still shows its times where it was recorded (§4.30). A drawing's is
+	// the one its times were typed in.
 	var trackID string
 	var inserted, complete bool
 	err = tx.QueryRow(ctx, `
@@ -177,7 +178,7 @@ func persistClipped(ctx context.Context, pool *pgxpool.Pool, store *storage.Stor
 				$9, $10,
 				`+trajectorySQL("$11", "$12", "$13", "$26")+`,
 				$14, NULLIF($15, ''), NULLIF($16, ''), $17,
-				`+geo.TimezoneAtSQL("$18::float8", "$19::float8", "$1")+`,
+				COALESCE(NULLIF($29, ''), `+geo.TimezoneAtSQL("$18::float8", "$19::float8", "$1")+`),
 				$20, $21, NULLIF($22::bigint, 0),
 				$23, NULLIF($24, '')::uuid, $25, $27, $28
 			)
@@ -199,7 +200,7 @@ func persistClipped(ctx context.Context, pool *pgxpool.Pool, store *storage.Stor
 		act.Points[0].Lon, act.Points[0].Lat,
 		recStart, recEnd, job.RawBytes,
 		EditableTimestamps(points) == nil, hiddenBy, len(act.Points), pp.simpParts,
-		act.Drawn, act.EndEstimated,
+		act.Drawn, act.EndEstimated, act.Timezone,
 	).Scan(&trackID, &inserted, &complete)
 	if err != nil {
 		return Result{}, nil, fmt.Errorf("ingest: persist track: %w", err)

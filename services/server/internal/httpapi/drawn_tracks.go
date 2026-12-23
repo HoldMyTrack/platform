@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -247,7 +248,8 @@ func (s *Server) handleDrawnTrack(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if key := drawnTimeError(req.Date, start, end, time.Now()); key != "" {
-		httpErrorT(w, r, http.StatusBadRequest, key, "year", firstDrawnYear)
+		// As text: a number would read "1,900".
+		httpErrorT(w, r, http.StatusBadRequest, key, "year", strconv.Itoa(firstDrawnYear))
 		return
 	}
 	if end.IsZero() {

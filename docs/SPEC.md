@@ -239,7 +239,7 @@ The apps record tracks on the phone and send each one the user saves; a discarde
 
 A track's times and dates are the wall clock where it was recorded, whatever the account's or viewer's zone.
 
-- The zone is the one the first recorded point lies in, before Private locations clip it; at sea, the nautical zone. A split part takes its own first point's. With no zone known, the account's at ingest.
+- The zone is the one the first recorded point lies in, before Private locations clip it; at sea, the nautical zone. A split part takes its own first point's; a drawn track, its parts and copies keep the one its times were given in (FR-3.8). With no zone known, the account's at ingest.
 - Every time of the track, its points and photos is shown in that zone, on the web and in the apps; a browser or phone that doesn't know the zone shows its own.
 - A track counts on its local date everywhere days are counted: date filtering, totals, drawn routes, the track graph and Trends.
 - The offset is the one in force on the track's date.
@@ -526,7 +526,7 @@ Circles a user marks so routes don't reveal where they start and end. The part o
 - An end the stretch carries back inside a Private location is cut again where the route next leaves it. The same clip runs on an edited route (FR-5.7).
 - Distance, duration, elevation gain, pace, coverage and the places it clears come from the visible part.
 - A track left with fewer than two points is kept with no geometry and a Private badge (FR-5.1), listed while its location's circle is in view (FR-5.11), and the Privacy tab counts them; moving or deleting the location brings it back. Its circle reaches nothing that leaves the owner's screen: no Trip copy (FR-13.8), export or map image is framed on it.
-- Every change is retroactive: tracks whose route comes within twice the radius of the old or new center go Pending until reprocessed from their originals, retried on failure. Locations that overlap clip as one shape, so for them the reach is each one's radius plus the largest among them. An upload being processed when a location is saved is clipped with it too. A route that started at its first recorded point past the edge (a recording with no point in the first radius) can end beyond that reach, and then stays clipped after its location is moved or deleted until something else reprocesses it.
+- Every change is retroactive: tracks whose route comes within twice the radius of the old or new center go Pending until reprocessed from their originals, retried on failure. Locations that overlap clip as one shape, so for them the reach is each one's radius plus the largest among them. An upload being processed when a location is saved is clipped with it too. A route that started at its first recorded point past the edge (a recording with no point in the first radius) can end beyond that reach, and then stays clipped after its location is moved or deleted until something else reprocesses it. A drawn track doesn't: every change reprocesses all of them.
 - Circles are drawn only on the Privacy tab, from zoom 4, never in an export. The tab lists them newest first; on the web, opening it highlights the top one and moves the map onto it.
 - Originals stay unclipped and are in the data download (FR-1.13). A Trip copy carries the sender's clipped route (FR-13.8).
 - A track ingested before Private locations existed keeps its fixed 100 m endpoint trim until reprocessed.

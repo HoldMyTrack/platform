@@ -86,6 +86,8 @@ type Track struct {
 	Drawn        bool
 	StartAssumed bool
 	EndEstimated bool
+	// Timezone is the zone a drawing's times were typed in; empty from every other source.
+	Timezone string
 }
 
 // ErrNoPoints is a file that parsed cleanly but holds no point with a position: an indoor

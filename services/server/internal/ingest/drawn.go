@@ -49,13 +49,14 @@ func drawnTimesOf(act parse.Track, whole bool, clipped, shown []parse.Point) dra
 	return t
 }
 
-// sameEnds reports whether b starts and ends at a's first and last points. A hidden track's
-// ends are as they were.
+// sameEnds reports whether b starts and ends at a's first and last points, where they were: a
+// route edit that moves a point keeps its time. A hidden track's ends are as they were.
 func sameEnds(a, b []parse.Point) bool {
 	if len(a) == 0 || len(b) == 0 {
 		return true
 	}
-	return a[0].Time.Equal(b[0].Time) && a[len(a)-1].Time.Equal(b[len(b)-1].Time)
+	same := func(p, q parse.Point) bool { return p.Time.Equal(q.Time) && p.Lat == q.Lat && p.Lon == q.Lon }
+	return same(a[0], b[0]) && same(a[len(a)-1], b[len(b)-1])
 }
 
 // Displayed is a track as it leaves the account: in a download, a Trip copy or an export.

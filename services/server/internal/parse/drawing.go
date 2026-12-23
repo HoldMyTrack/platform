@@ -67,7 +67,7 @@ func parseDrawing(r io.Reader) (Track, error) {
 func (d Drawing) Track() Track {
 	points := d.route()
 	spreadTimes(points, d.StartedAt, d.EndedAt)
-	return Track{TrackType: d.TrackType, Name: d.Name, Points: points, Drawn: true, StartAssumed: d.StartAssumed, EndEstimated: d.EndEstimated}
+	return Track{TrackType: d.TrackType, Name: d.Name, Points: points, Drawn: true, StartAssumed: d.StartAssumed, EndEstimated: d.EndEstimated, Timezone: d.Timezone}
 }
 
 // Meters is the length spreadTimes shares the time out over, gaps included.

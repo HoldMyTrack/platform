@@ -133,7 +133,8 @@ var ErrSplitConflict = errors.New("this track can't be split there any more")
 // a new Pending row for the points from at on, returning the new row's id. The new row copies
 // the track's type, name, description, raw payload and route edit, joins its Trips, and
 // takes over the photos placed after at. Its external_id is the original's with a suffix, so
-// re-importing the original still finds the original row and stays a no-op.
+// re-importing the original still finds the original row and stays a no-op. A drawn track's
+// piece has the times a reprocess gives it from the first (drawnTimesOf), in case that one fails.
 func insertSplitPiece(ctx context.Context, tx pgx.Tx, userID, trackID string, at int64) (string, error) {
 	var from, to *int64
 	var rawKey *string
@@ -157,8 +158,8 @@ func insertSplitPiece(ctx context.Context, tx pgx.Tx, userID, trackID string, at
 		SELECT user_id, source, source_detail,
 		       CASE WHEN external_id IS NULL THEN NULL
 		            ELSE left(split_part(external_id, '#split:', 1), 200) || '#split:' || $3::bigint::text END,
-		       track_type, to_timestamp($3::bigint / 1000.0), raw_payload_key, raw_bytes, raw_points, name, description,
-		       route_edit, true, COALESCE(split_group, id), $3::bigint, split_to, timezone, drawn, end_estimated
+		       track_type, CASE WHEN drawn THEN started_at ELSE to_timestamp($3::bigint / 1000.0) END, raw_payload_key, raw_bytes, raw_points, name, description,
+		       route_edit, true, COALESCE(split_group, id), $3::bigint, split_to, timezone, drawn, drawn
 		FROM tracks WHERE id = $1 AND user_id = $2
 		RETURNING id
 	`, trackID, userID, at).Scan(&pieceID); err != nil {

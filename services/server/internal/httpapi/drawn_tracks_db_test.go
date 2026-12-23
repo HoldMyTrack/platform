@@ -349,6 +349,9 @@ func TestDrawnTrackRefusals(t *testing.T) {
 		if err := json.Unmarshal(rec.Body.Bytes(), &e); err != nil || rec.Code != tc.status || e.Error != tc.code {
 			t.Errorf("%s: %d %s, want %d %s", name, rec.Code, rec.Body, tc.status, tc.code)
 		}
+		if e.Error == "drawn_date" && e.Message != "Choose a date from 1900 to today." {
+			t.Errorf("%s: %q", name, e.Message)
+		}
 	}
 	// A zigzag from pole to pole crosses more map squares than a track may.
 	zigzag, legs := []m{}, []m{}
@@ -392,4 +395,86 @@ func TestDrawnTrackNotQueued(t *testing.T) {
 	}
 	d.exec(`DROP FUNCTION refuse_drawn_job() CASCADE`)
 	d.draw(me, "one", "")
+}
+
+// A split part has the drawing's start and hides its end before its job has run, or if it fails.
+func TestDrawnSplitPartBeforeItsJob(t *testing.T) {
+	d := newDBTestWithS3(t, newMemS3())
+	me := d.newAccount(false)
+	id := d.draw(me, "split", "09:00")
+	at := d.secondStretch(id)
+	if ok, err := ingest.EnqueueRouteEdit(context.Background(), d.pool, ingest.EditJob{UserID: me.id, TrackID: id}, &at); err != nil || !ok {
+		t.Fatalf("enqueue: %v, %v", ok, err)
+	}
+	rows := d.listTracks(me)
+	if len(rows) != 2 || !rows[0].StartedAt.Equal(rows[1].StartedAt) {
+		t.Fatalf("rows %+v, want two with one start", rows)
+	}
+	for _, row := range rows {
+		if row.ID == id {
+			continue
+		}
+		if drawn, est, duration, _ := d.times(row.ID); !drawn || !est || duration != nil {
+			t.Errorf("the new part: drawn %v, estimated %v, duration %v", drawn, est, duration)
+		}
+	}
+}
+
+// The typed times are read in the zone they were typed in, wherever a part or a copy starts. The
+// test database has no zones, so a lookup gives the account's: changing that stands in for a
+// route that crosses into another.
+func TestDrawnTrackKeepsItsZone(t *testing.T) {
+	d := newDBTestWithS3(t, newMemS3())
+	me, them := d.newAccount(false), d.newAccount(false)
+	id := d.draw(me, "drive", "")
+	zone := d.listTracks(me)[0].Timezone
+	d.exec(`UPDATE users SET timezone = 'America/Chicago' WHERE id = ANY($1::uuid[])`, []string{me.id, them.id})
+	at := d.secondStretch(id)
+	d.editRoute(me, id, nil, &at)
+	var ids []string
+	for _, row := range d.listTracks(me) {
+		ids = append(ids, row.ID)
+	}
+	var created trip
+	d.decode(d.do(me, http.MethodPost, "/v2/trips", map[string]any{"name": "Old days", "track_ids": ids}), http.StatusCreated, &created)
+	d.sendAndAccept(me, them, created.ID)
+	for name, as := range map[string]account{"part": me, "copy": them} {
+		rows := d.listTracks(as)
+		if len(rows) != 2 {
+			t.Errorf("%s: %d tracks", name, len(rows))
+		}
+		for _, row := range rows {
+			if row.Timezone != zone || row.StartedAt.In(mustZone(t, row.Timezone)).Format("2006-01-02 15:04") != "2009-07-04 07:00" {
+				t.Errorf("%s: starts %v in %s, want 07:00 in %s", name, row.StartedAt, row.Timezone, zone)
+			}
+		}
+	}
+}
+
+// A long straight leg from home comes back when the Private location there is deleted, though
+// what was left of the route is nowhere near it.
+func TestDrawnTrackComesBackFromAPrivateLocation(t *testing.T) {
+	d := newDBTestWithS3(t, newMemS3())
+	me := d.newAccount(false)
+	d.privateLocation(me, 10, 50, 200)
+	type m = map[string]any
+	body := drawnBody("far", "")
+	body["points"] = []m{{"lat": 50, "lon": 10}, {"lat": 50, "lon": 10.07}, {"lat": 50, "lon": 10.1}}
+	body["legs"] = []m{{"mode": "freehand"}, {"mode": "freehand"}}
+	d.decode(d.do(me, http.MethodPost, "/v2/tracks/drawn", body), http.StatusAccepted, nil)
+	if _, err := ingest.Process(context.Background(), d.pool, d.srv.store, d.latestIngestJob(me)); err != nil {
+		t.Fatal(err)
+	}
+	before := *d.listTracks(me)[0].DistanceMeters
+	var location string
+	if err := d.pool.QueryRow(context.Background(), `SELECT id::text FROM privacy_zones WHERE user_id = $1`, me.id).Scan(&location); err != nil {
+		t.Fatal(err)
+	}
+	d.decode(d.do(me, http.MethodDelete, "/v2/private-locations/"+location, nil), http.StatusNoContent, nil)
+	if ids := d.runReprivacyJob(me); len(ids) != 1 {
+		t.Errorf("reprocessed %v, want the drawn track", ids)
+	}
+	if after := *d.listTracks(me)[0].DistanceMeters; before > 2500 || after < 7000 {
+		t.Errorf("%.0f m clipped, %.0f m after the location went; want about 2.1 km, then 7.2 km", before, after)
+	}
 }
