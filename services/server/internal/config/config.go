@@ -69,6 +69,9 @@ type Config struct {
 	// the OpenStreetMap Foundation's by default. "off" leaves the outlines alone answering.
 	NominatimURL             string
 	SatelliteMonthlyRequests int64
+	// BRouterURL is the path server drawing asks for its legs (internal/pathserver). "off", the
+	// default, answers every leg as unavailable.
+	BRouterURL string
 	// SkipEmailVerification bypasses the email-verification gate (docs/SPEC.md FR-1.8): every
 	// new signup is created already verified, and no verification email is sent. The dev stack
 	// turns it on, so its tests and a developer reach the map with no mailbox; on a real
@@ -183,7 +186,10 @@ func Load() (Config, error) {
 	}
 	// MapTiler Satellite's tile size and deepest level, the web client's defaults too.
 	var err error
-	if c.NominatimURL, err = nominatimURL(env("NOMINATIM_URL", "https://nominatim.openstreetmap.org")); err != nil {
+	if c.NominatimURL, err = serviceURL("NOMINATIM_URL", "https://nominatim.openstreetmap.org"); err != nil {
+		return c, err
+	}
+	if c.BRouterURL, err = serviceURL("BROUTER_URL", "off"); err != nil {
 		return c, err
 	}
 	if c.SatelliteTileSize, err = positiveInt("SATELLITE_TILE_SIZE", 512); err != nil {
@@ -389,17 +395,18 @@ func databaseURL(user, pass, host, port, name string) string {
 	return u.String()
 }
 
-// nominatimURL checks NOMINATIM_URL: "off", in any case, is none, and anything else must be an
-// http or https URL without a query. A value that only fails when a search is sent would fail
-// every search, each error quoting the search's text into the logs.
-func nominatimURL(v string) (string, error) {
+// serviceURL reads the address of a service the API asks, def when unset: "off", in any case, is
+// none, and anything else must be an http or https URL without a query. A value that only fails
+// when a request is sent would fail every one, each error quoting what was asked into the logs.
+func serviceURL(name, def string) (string, error) {
+	v := env(name, def)
 	if strings.EqualFold(strings.TrimSpace(v), "off") {
 		return "", nil
 	}
 	v = strings.TrimSuffix(v, "/")
 	u, err := url.Parse(v)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.RawQuery != "" || u.Fragment != "" {
-		return "", fmt.Errorf("config: NOMINATIM_URL must be an http or https URL without a query, or off, got %q", v)
+		return "", fmt.Errorf("config: %s must be an http or https URL without a query, or off, got %q", name, v)
 	}
 	return v, nil
 }

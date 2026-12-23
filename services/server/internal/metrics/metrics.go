@@ -83,6 +83,13 @@ var (
 		Help: "Place searches by what answered them.",
 	}, []string{"source"})
 
+	// PathLegs counts the legs asked of the path server (internal/pathserver) by result: "found",
+	// "no_path" or "unavailable". A run of "unavailable" means BRouter is down or overloaded.
+	PathLegs = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "holdmytrack_path_legs_total",
+		Help: "Legs asked of the path server by result.",
+	}, []string{"result"})
+
 	// MailSent counts the emails this process tried to send, by outcome ("sent" or "failed"): a
 	// failure is only logged where it happens, so this is what notices the provider refusing
 	// every message (internal/mail). Both outcomes start at zero (init), since increase() can't
@@ -112,7 +119,7 @@ func init() {
 	Registry.MustRegister(
 		collectors.NewGoCollector(),
 		collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}),
-		HTTPRequests, HTTPDuration, HTTPPanics, JobsFinished, JobDuration, IngestRefused, R2Operations, MailSent, MailUp, PlaceSearches,
+		HTTPRequests, HTTPDuration, HTTPPanics, JobsFinished, JobDuration, IngestRefused, R2Operations, MailSent, MailUp, PlaceSearches, PathLegs,
 	)
 	MailSent.WithLabelValues("sent")
 	MailSent.WithLabelValues("failed")

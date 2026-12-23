@@ -115,7 +115,7 @@ func TestSkipsVerificationInPublic(t *testing.T) {
 }
 
 // A NOMINATIM_URL that would fail every search fails the start instead (internal/placesearch).
-func TestNominatimURL(t *testing.T) {
+func TestServiceURL(t *testing.T) {
 	for v, want := range map[string]string{
 		"https://nominatim.openstreetmap.org": "https://nominatim.openstreetmap.org",
 		"https://nominatim.example/":          "https://nominatim.example",
@@ -124,13 +124,15 @@ func TestNominatimURL(t *testing.T) {
 		"Off":                                 "",
 		" OFF ":                               "",
 	} {
-		if got, err := nominatimURL(v); err != nil || got != want {
-			t.Errorf("nominatimURL(%q) = %q, %v; want %q", v, got, err, want)
+		t.Setenv("NOMINATIM_URL", v)
+		if got, err := serviceURL("NOMINATIM_URL", ""); err != nil || got != want {
+			t.Errorf("serviceURL(%q) = %q, %v; want %q", v, got, err, want)
 		}
 	}
 	for _, bad := range []string{"https://nominatim.example/%zz", "nominatim.example", "ftp://nominatim.example", "https://", "https://n.example/?key=1", "no"} {
-		if _, err := nominatimURL(bad); err == nil {
-			t.Errorf("nominatimURL(%q) accepted", bad)
+		t.Setenv("NOMINATIM_URL", bad)
+		if _, err := serviceURL("NOMINATIM_URL", ""); err == nil {
+			t.Errorf("serviceURL(%q) accepted", bad)
 		}
 	}
 }

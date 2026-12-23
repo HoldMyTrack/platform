@@ -64,6 +64,7 @@ HoldMyTrack keeps the outdoor tracks a user chooses to bring in and draws them a
 | Server logs with account ids, no routes or emails | System | Server, then Grafana Cloud (US) | Rotated on the server; 14 days at Grafana |
 | Daily service statistics: counts, sums, percentiles and maximums across all accounts, none naming an account; country groups under 5 accounts folded into one, itself of at least 5 or left out | System | Database; the newest day's largest per-account track count and original bytes, without the account, also at Grafana Cloud (US) | Indefinitely; 14 days at Grafana |
 | The text of each map search and, when it shows 50 km or less each way, the map's view, rounded to about 1 km, with the answer | User | API process memory, not the account | Up to a day, emptied by each deploy |
+| The two points of each leg drawn along paths, and the path between them | User | Memory of the API and the path server on the same server, not logged | Until answered; the path server keeps its latest points, without the account, until newer ones replace them or it restarts |
 | A web visitor's hash of address and browser under a random daily salt, for the unique-visitor count | System | Database | Deleted with the salt once that day's statistics are taken, within 2 days |
 | Nightly backups: database dump, originals, photos, avatars | System | Cloudflare R2 | Up to 8 weeks after deletion; newest 3 dumps also on the server |
 | Data download archive | User's request | Cloudflare R2 | 7 days |

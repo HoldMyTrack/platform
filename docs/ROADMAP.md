@@ -20,7 +20,7 @@ Can land alongside any other work (`IMPLEMENTATION.md` §5.7).
 
 A past journey drawn on the web map becomes a kept track, for the years no device recorded (#1075).
 
-- [ ] Path server: BRouter in its own container, behind a rate-limited routing endpoint (#1076).
+- [x] Path server: BRouter in its own container, behind a rate-limited routing endpoint (#1076).
 - [ ] Drawn tracks on the server, with a stored flag that hides invented pace and moving time, and an ADR (#1077).
 - [ ] Web drawing tool: Draw beside Upload, with Edit route's tools plus Follow paths and Freehand (#1078).
 - [ ] The drawing tool edits every track on the web and replaces the current editor (#1079).

@@ -47,6 +47,7 @@ flowchart LR
         caddy["Caddy<br/>TLS (Let's Encrypt) · serves /assets/* ·<br/>reverse-proxies everything else"]
         api["api<br/>Go binary, serve mode<br/>/v2/* API · tracks + fog tiles · pages"]
         worker["worker<br/>same binary, work mode<br/>ingest · fog rendering"]
+        brouter["brouter<br/>BRouter on our copy of its map data<br/>paths for drawing"]
         pg[("PostgreSQL 16 + PostGIS<br/>all tables + job queue ·<br/>users.map_version")]
     end
     subgraph CF["Cloudflare"]
@@ -60,6 +61,7 @@ flowchart LR
     android -->|"HTTPS /v2/* · /tiles/v1/*"| caddy
     caddy --> api
     api -->|queries · enqueue| pg
+    api -->|one leg at a time| brouter
     worker -->|dequeue SKIP LOCKED · writes| pg
     api -->|put raw uploads · get PNGs, avatars| priv
     worker -->|get raw · put PNGs| priv
@@ -68,7 +70,7 @@ flowchart LR
     edge --> pub
 ```
 
-Everything server-side runs as one binary in two modes (`serve` and `work`) against one database, deployed on a single VPS at `https://holdmytrack.com` (`IMPLEMENTATION.md` §5.8).
+Everything of ours server-side runs as one binary in two modes (`serve` and `work`) against one database, deployed on a single VPS at `https://holdmytrack.com` (`IMPLEMENTATION.md` §5.8).
 
 The API, tracks and fog tiles and every page come from one origin through Caddy. That origin is not proxied through Cloudflare, whose proxy caps uploads at 100 MB, so each browser or phone caches the app's tiles itself under a per-account version that moves whenever any of them may have changed (`IMPLEMENTATION.md` §4.2.6). The CDN serves only the basemap, and its free plan edge-caches only fonts and sprites; range reads into the archive reach R2 (`IMPLEMENTATION.md` §5.4). Postgres stores keys for object-storage items, never their bytes. Local dev reads the same planet basemap, with RustFS standing in for the private bucket (`docs/DEVELOPMENT.md`).
 
@@ -94,6 +96,7 @@ The API, tracks and fog tiles and every page come from one origin through Caddy.
 * **Frontend (web)**: server-rendered pages with Go's `html/template` (`services/server/internal/web`), one layout and header, `<details>` menus and plain form POSTs, no JavaScript by default (ADR-0012). The map page is the React app, and Library a React island in a server page sharing its components: React 19, TypeScript, Vite 8, **MapLibre GL JS** driven directly because the layer stack is imperatively ordered; no SSR framework, since the map has no SEO surface. Verified versions (2026-09): `maplibre-gl` 6.9.0, `pmtiles` 4.5.0, `@protomaps/basemaps` 5.7.2. The web app is also an ingest client: it owns Path 3 and the no-signup demo.
 * **Mobile**: native **Kotlin** on Android (§3) and **Swift** on iOS (§4). Health Connect's and HealthKit's route APIs are native-only, so a cross-platform framework would need native modules for what matters most. Android came first as the more constrained platform (`VISION.md` §4.1), so the sync contract iOS inherits is designed against the harder case. Client rules are written in each language, held equal by shared test cases (ADR-0049).
 * **Basemap**: self-hosted **Protomaps** planet build, served from `tiles.holdmytrack.com` to Production and local dev alike (`IMPLEMENTATION.md` §5.4, `docs/DEPLOY.md` §5). Self-hosting is three artifacts: the `.pmtiles` archive, the font glyph PBFs and the sprite sheet; production must not hotlink the last two from `protomaps.github.io`. **Satellite imagery** is the one tile source not self-hosted: optional, off unless a deployment configures a provider (`IMPLEMENTATION.md` §4.26).
+* **Path server**: **BRouter** in its own container, for drawing along mapped paths (`IMPLEMENTATION.md` §4.38). It routes the planet on foot, by bike and by car from 10 GB of files read off disk, in 512 MB of memory.
 * **Object storage**: Cloudflare **R2**, for zero egress: the basemap and its assets, raw ingest payloads, fog rasters, avatars, and photos as a resized copy and a thumbnail, never the original (ADR-0024). Locally **RustFS** stands in, reached through `minio-go/v7`, which is built for S3-compatible endpoints and pulls in far less than the AWS SDK.
 
 ### 2.1 Two map documents, three renderers
