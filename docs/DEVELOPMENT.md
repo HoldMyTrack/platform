@@ -68,7 +68,7 @@ caffeinate -i scripts/dev-whole-world.sh   # Linux: systemd-inhibit --what=idle:
 docker compose up -d
 ```
 
-It sets the planet basemap, downloads the path server's 10 GB, loads Fog's outlines and the timezones unless the database has them, and makes and imports Spots and bike paths from the 95 GB planet file. The planet takes about 1.5 hours to download; it needs `osmium-tool`, `duckdb` if the outlines aren't loaded, and 120 GB of disk, most of it free again once `.planet/` is deleted. Its header lists the steps, which can be run one at a time, such as `scripts/dev-whole-world.sh basemap paths`. A setting `.env` or `apps/web/.env.local` already has is left alone.
+It sets the planet basemap, downloads the path server's 10 GB, loads Fog's outlines and the timezones unless the database has them, and makes and imports Spots and bike paths from the 95 GB planet file. The planet takes about 1.5 hours to download; it needs `osmium-tool`, `duckdb` if the outlines aren't loaded, and 120 GB of disk, most of it free again once `.planet/` is deleted. Its header lists the steps, which can be run one at a time, such as `scripts/dev-whole-world.sh basemap paths`. A setting `.env` or `apps/web/.env.local` already has is left alone, except that `COMPOSE_PROFILES` gains `paths`.
 
 ### Admin, stats and the Android WebView
 

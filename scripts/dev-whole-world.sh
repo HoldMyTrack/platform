@@ -25,6 +25,8 @@
 #   MAP_STYLE    the style document the basemap's address is read from, production's if unset.
 #
 set -euo pipefail
+# The containers read what this makes as other users.
+umask 022
 
 cd "$(dirname "$0")/.."
 MAP_STYLE=${MAP_STYLE:-https://holdmytrack.com/v2/map/style/light}
@@ -60,6 +62,21 @@ setting() {
   [[ ! -s "$file" || -z "$(tail -c 1 "$file")" ]] || echo >> "$file"
   echo "$key=$value" >> "$file"
   log "$file: $key=$value"
+}
+
+# profile <name>: adds it to .env's COMPOSE_PROFILES, a comma-separated list, beside any there.
+profile() {
+  local name=$1 current rest
+  current=$(sed -n 's/^COMPOSE_PROFILES=//p' .env 2> /dev/null | tail -1 || true)
+  if [[ -z "$current" ]]; then
+    setting .env COMPOSE_PROFILES "$name"
+  elif [[ ! "$current" =~ ^[A-Za-z0-9_.,-]+$ ]]; then
+    die "Add $name to COMPOSE_PROFILES in .env by hand, then run this again: it holds more than a plain list ($current)."
+  elif [[ ",$current," != *",$name,"* ]]; then
+    rest=$(grep -v '^COMPOSE_PROFILES=' .env || true)
+    printf '%s\n' "$rest" "COMPOSE_PROFILES=$current,$name" > .env
+    log ".env: COMPOSE_PROFILES=$current,$name"
+  fi
 }
 
 query() { docker compose exec -T db sh -c "psql -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\" -Atc \"$1\""; }
@@ -119,7 +136,7 @@ step_paths() {
   else
     scripts/brouter-segments.sh "$dir"
   fi
-  setting .env COMPOSE_PROFILES paths
+  profile paths
   setting .env BROUTER_URL http://brouter:17777
 }
 
