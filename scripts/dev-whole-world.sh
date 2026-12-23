@@ -95,7 +95,8 @@ shared() { # <dir>
 built=
 api() {
   if [[ -z "$built" ]]; then
-    docker compose build api migrate
+    # worker too: its image would otherwise stay behind the schema.
+    docker compose build api migrate worker
     docker compose up -d --wait db
     docker compose run --rm migrate
     built=1
