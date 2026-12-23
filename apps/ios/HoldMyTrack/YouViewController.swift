@@ -189,7 +189,7 @@ final class YouViewController: UITableViewController {
         numbersRead = now
         numbersTask?.cancel()
         numbersTask = Task { [weak self, api = flow.api!] in
-            let days = try? await api.trackDays(from: ProfileStats.firstDay, to: "\(now.today.prefix(4))-12-31")
+            let days = try? await api.allTrackDays()
             guard !Task.isCancelled, let self else { return }
             // A failed read is made again on the next showing.
             guard let days else { return self.numbersRead = nil }

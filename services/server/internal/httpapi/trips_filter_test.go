@@ -78,6 +78,8 @@ func TestTripFilter(t *testing.T) {
 		{"days=10&trip=" + trip.ID, "2026-05-01", []string{"2026-05-01", "2026-05-03"}},
 		{"days=10&before=2026-05-03&trip=" + trip.ID, "2026-05-01", []string{"2026-05-01"}},
 		{"from=2026-05-01&to=2026-05-31&trip=" + trip.ID, "2026-05-01", []string{"2026-05-01", "2026-05-03"}},
+		{"all=true", "2026-05-01", []string{"2026-05-01", "2026-05-02", "2026-05-03"}},
+		{"all=true&trip=" + trip.ID, "2026-05-01", []string{"2026-05-01", "2026-05-03"}},
 		{"days=10&trip=" + empty.ID, "", []string{}},
 		{"days=10&trip=" + theirTrip.ID, "", []string{}},
 	} {

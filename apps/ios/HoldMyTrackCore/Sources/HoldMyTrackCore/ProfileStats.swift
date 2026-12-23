@@ -18,10 +18,6 @@ public struct TrackDay: Equatable, Sendable {
 /// (services/server/internal/httpapi/profile_page.go), as Android's ProfileStats. The days are
 /// the histogram's buckets: ascending, never one without a track.
 public enum ProfileStats {
-    /// The first day a track can have, a drawn one's (root docs/SPEC.md FR-3.8). The server refuses
-    /// a histogram from before it.
-    public static let firstDay = "1900-01-01"
-
     public struct Totals: Equatable, Sendable {
         public let count: Int
         public let distanceMeters: Double

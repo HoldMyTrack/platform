@@ -249,7 +249,7 @@ A track's times and dates are the wall clock where it was recorded, whatever the
 A past journey no device recorded can be saved as a drawing, which becomes a track (`POST /v2/tracks/drawn`, ADR-0051).
 
 - A drawing is 2 to 10,000 points and the leg between each two: along paths (FR-5.13), a straight line, or a gap that is no part of the route, as Break leaves (FR-5.7). At least one leg isn't a gap, and a drawing with no stretch of at least 1 meter is refused. With the paths' own points it holds at most 50,000.
-- It has a date from 1900 to today, a type and an optional name, start and end time, all local where it starts (FR-3.7). With no start time it starts at 00:00; an end not later than the start is the next day's.
+- It has a date, today or earlier, a type and an optional name, start and end time, all local where it starts (FR-3.7). With no start time it starts at 00:00; an end not later than the start is the next day's.
 - The points' times run evenly by distance from the start to the end or, with no end time, to one estimated from a typical speed for its type. It has no elevation. A start or an end later than now is refused.
 - Its pace, speed and moving time are never shown, and it has no pace bands (FR-4.6). Its end is shown only when it was given, and its elapsed time only when the start was too.
 - Its start is always the drawing's. A split, or a route edit that moves either end of the route, hides the end and elapsed time; a Private location leaves both as given.

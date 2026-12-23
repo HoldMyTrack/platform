@@ -155,7 +155,7 @@ tracks_drawn:
               date:
                 type: string
                 format: date
-                description: The local date where the drawing starts, from 1900 to today.
+                description: The local date where the drawing starts, today or earlier.
               start_time:
                 type: string
                 pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
@@ -513,12 +513,16 @@ tracks_info:
       "429": { $ref: "../components/responses.yaml#/Error" }
 tracks_histogram:
   get:
-    summary: Per-day totals, by a page of track days or by a calendar window
+    summary: Per-day totals, by a page of track days, for all time or by a calendar window
     description: >-
-      With days, the most recent days that have a track (before `before`, when given);
+      With days, the most recent days that have a track (before `before`, when given); with all, every one there is;
       otherwise every day with one in from–to, which default to the 12 months up to today.
-      Buckets are in ascending date order either way. No type filter; trip narrows it to one Trip.
+      Buckets are in ascending date order every way. No type filter; trip narrows it to one Trip.
     parameters:
+      - name: all
+        in: query
+        description: All-time mode, every day that has a track, however old. The other modes' parameters are ignored.
+        schema: { type: boolean }
       - name: days
         in: query
         description: Track-day mode, at most this many days (capped by the server).
@@ -543,10 +547,10 @@ tracks_histogram:
                 bucket: { type: string, enum: [day] }
                 from:
                   type: string
-                  description: The window, inclusive; in track-day mode the first returned day, empty when none was.
+                  description: The calendar window, inclusive; otherwise the first returned day, empty when none was.
                 to:
                   type: string
-                  description: The window, inclusive; in track-day mode the last returned day, empty when none was.
+                  description: The calendar window, inclusive; otherwise the last returned day, empty when none was.
                 buckets:
                   type: array
                   items:

@@ -121,6 +121,30 @@ func mustZone(t *testing.T, name string) *time.Location {
 }
 
 // Trips and Trends count a drawn track and its distance, and only recorded time.
+// A drawing of any past date is saved and counted, on its own local day.
+func TestDrawnTrackOfAnyAge(t *testing.T) {
+	d := newDBTestWithS3(t, newMemS3())
+	me := d.newAccount(false)
+	for _, date := range []string{"0002-01-01", "1812-06-24", "1969-12-31"} {
+		body := drawnBody("old-"+date, "")
+		body["date"] = date
+		delete(body, "start_time")
+		d.decode(d.do(me, http.MethodPost, "/v2/tracks/drawn", body), http.StatusAccepted, nil)
+		if res, err := ingest.Process(context.Background(), d.pool, d.srv.store, d.latestIngestJob(me)); err != nil || !res.Persisted {
+			t.Fatalf("%s: ingest %+v, %v", date, res, err)
+		}
+	}
+	var hist trackHistogramResponse
+	d.decode(d.do(me, http.MethodGet, "/v2/tracks/histogram?all=true", nil), http.StatusOK, &hist)
+	if len(hist.Buckets) != 3 || hist.Buckets[0].Date != "0002-01-01" || hist.Buckets[1].Date != "1812-06-24" ||
+		hist.From != "0002-01-01" || hist.To != "1969-12-31" || hist.Earliest != "0002-01-01" {
+		t.Errorf("all time: %+v", hist)
+	}
+	if got := len(d.listTracks(me)); got != 3 {
+		t.Errorf("listed %d tracks, want 3", got)
+	}
+}
+
 func TestDrawnTrackAddsNoTime(t *testing.T) {
 	d := newDBTestWithS3(t, newMemS3())
 	me := d.newAccount(false)
@@ -371,7 +395,7 @@ func TestDrawnTrackRefusals(t *testing.T) {
 		code   string
 	}{
 		"tomorrow":        {m{"date": time.Now().AddDate(0, 0, 2).Format("2006-01-02")}, http.StatusBadRequest, "drawn_date"},
-		"too long ago":    {m{"date": "1899-01-01"}, http.StatusBadRequest, "drawn_date"},
+		"the zero year":   {m{"date": "0001-01-01"}, http.StatusBadRequest, "invalid_request"},
 		"a future end":    {m{"date": hourAgo.Format("2006-01-02"), "start_time": hourAgo.Format("15:04"), "end_time": hourAgo.Add(2 * time.Hour).Format("15:04")}, http.StatusBadRequest, "drawn_end_ahead"},
 		"no type":         {m{"track_type": " "}, http.StatusBadRequest, "track_type_required"},
 		"a bad id":        {m{"external_id": "../x"}, http.StatusBadRequest, "invalid_request"},
@@ -388,7 +412,7 @@ func TestDrawnTrackRefusals(t *testing.T) {
 		if err := json.Unmarshal(rec.Body.Bytes(), &e); err != nil || rec.Code != tc.status || e.Error != tc.code {
 			t.Errorf("%s: %d %s, want %d %s", name, rec.Code, rec.Body, tc.status, tc.code)
 		}
-		if e.Error == "drawn_date" && e.Message != "Choose a date from 1900 to today." {
+		if e.Error == "drawn_date" && e.Message != "Choose today's date or an earlier one." {
 			t.Errorf("%s: %q", name, e.Message)
 		}
 	}

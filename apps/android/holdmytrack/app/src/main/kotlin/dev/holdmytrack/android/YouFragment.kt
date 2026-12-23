@@ -199,10 +199,10 @@ class YouFragment : Fragment(R.layout.fragment_you), YouPage {
     /** Every track day: the tab's numbers and its recent weeks. A failed read is
      *  made again on the next show. */
     private fun loadNumbers(today: LocalDate, asked: Int) {
-        HoldMyTrackApi.trackDays(ProfileStats.FIRST_DAY, "${today.year}-12-31") { result ->
-            if (asked != numbersAsked) return@trackDays
-            val days = result.getOrNull() ?: run { numbersRead = null; return@trackDays }
-            if (view == null) return@trackDays
+        HoldMyTrackApi.allTrackDays { result ->
+            if (asked != numbersAsked) return@allTrackDays
+            val days = result.getOrNull() ?: run { numbersRead = null; return@allTrackDays }
+            if (view == null) return@allTrackDays
             val stats = ProfileStats.statsOf(days.days)
             setStat(R.id.you_stat_tracks, R.string.profile_card_tracks, PanelFormat.count(resources, stats.count))
             setStat(R.id.you_stat_distance, R.string.profile_card_distance, PanelFormat.totalDistance(resources, stats.distanceMeters))

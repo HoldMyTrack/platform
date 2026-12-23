@@ -1407,7 +1407,7 @@ export interface paths {
                         external_id: string;
                         /**
                          * Format: date
-                         * @description The local date where the drawing starts, from 1900 to today.
+                         * @description The local date where the drawing starts, today or earlier.
                          */
                         date: string;
                         /** @description Local where the drawing starts; 00:00 when absent. */
@@ -1969,12 +1969,14 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Per-day totals, by a page of track days or by a calendar window
-         * @description With days, the most recent days that have a track (before `before`, when given); otherwise every day with one in from–to, which default to the 12 months up to today. Buckets are in ascending date order either way. No type filter; trip narrows it to one Trip.
+         * Per-day totals, by a page of track days, for all time or by a calendar window
+         * @description With days, the most recent days that have a track (before `before`, when given); with all, every one there is; otherwise every day with one in from–to, which default to the 12 months up to today. Buckets are in ascending date order every way. No type filter; trip narrows it to one Trip.
          */
         get: {
             parameters: {
                 query?: {
+                    /** @description All-time mode, every day that has a track, however old. The other modes' parameters are ignored. */
+                    all?: boolean;
                     /** @description Track-day mode, at most this many days (capped by the server). */
                     days?: number;
                     /** @description Track-day mode, only days strictly before this local date. */
@@ -2001,9 +2003,9 @@ export interface paths {
                         "application/json": {
                             /** @enum {string} */
                             bucket: "day";
-                            /** @description The window, inclusive; in track-day mode the first returned day, empty when none was. */
+                            /** @description The calendar window, inclusive; otherwise the first returned day, empty when none was. */
                             from: string;
-                            /** @description The window, inclusive; in track-day mode the last returned day, empty when none was. */
+                            /** @description The calendar window, inclusive; otherwise the last returned day, empty when none was. */
                             to: string;
                             buckets: {
                                 /** Format: date */

@@ -1384,14 +1384,12 @@ object HoldMyTrackApi {
     }
 
     /**
-     * `GET /v2/tracks/histogram?from=&to=` — every day with track in a calendar window,
-     * both ends inclusive (`docs/IMPLEMENTATION.md` §4.8). Profile asks for everything up to the
-     * end of this year in one call, the same single query the web's page runs for its grids.
+     * `GET /v2/tracks/histogram?all=true` — every day with track, however old: the You tab's
+     * numbers and recent weeks (`ProfileStats`).
      */
-    fun trackDays(from: String, to: String, onResult: (Result<TrackDayPage>) -> Unit) {
+    fun allTrackDays(onResult: (Result<TrackDayPage>) -> Unit) {
         val url = (BuildConfig.API_BASE_URL + API_V2 + "/tracks/histogram").toHttpUrl().newBuilder()
-            .addQueryParameter("from", from)
-            .addQueryParameter("to", to)
+            .addQueryParameter("all", "true")
             .build()
         call(Request.Builder().url(url).build(), ::parseTrackDays, onResult)
     }
