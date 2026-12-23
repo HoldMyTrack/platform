@@ -17,7 +17,6 @@ import (
 
 	"github.com/HoldMyTrack/platform/services/server/internal/export"
 	"github.com/HoldMyTrack/platform/services/server/internal/ingest"
-	"github.com/HoldMyTrack/platform/services/server/internal/parse"
 	"github.com/HoldMyTrack/platform/services/server/internal/storage"
 )
 
@@ -26,13 +25,13 @@ import (
 // descriptions and photos, and the owner's Spots captures over the same span — the
 // `export-demo-tracks` CLI subcommand, run against a live deployment to pick real
 // tracks for the Demo Customer's history (SeedDemoCustomer). Each file holds the points
-// the owner sees on the map (ingest.DisplayedPoints: clipped by their Private locations, with
+// the owner sees on the map (ingest.DisplayedTrack: clipped by their Private locations, with
 // their route edit applied), never the original upload: demo_data/ is committed to a public
 // repository, so what the owner's zones and edits removed must not be in it at all, not just
 // hidden behind the demo account's own.
 //
 // Files are named "<YYYY-MM-DD> <slug>.gpx" from the start date in UTC and the track's name
-// (or type). A file already in outDir is never overwritten; the name gets a -2, -3, ... suffix
+// (or type). A drawn track is refused. A file already in outDir is never overwritten; the name gets a -2, -3, ... suffix
 // instead, so several exports into one directory accumulate. Any failure stops the export,
 // naming the track id.
 //
@@ -148,20 +147,26 @@ func exportDemoTrack(ctx context.Context, pool *pgxpool.Pool, store *storage.Sto
 		trackType   string
 		name        *string
 		description *string
+		drawn       bool
 	)
 	err := pool.QueryRow(ctx,
-		`SELECT user_id, track_type, name, description FROM tracks WHERE id = $1`, trackID,
-	).Scan(&owner, &trackType, &name, &description)
+		`SELECT user_id, track_type, name, description, drawn FROM tracks WHERE id = $1`, trackID,
+	).Scan(&owner, &trackType, &name, &description, &drawn)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", demoManifestEntry{}, "", demoSpan{}, errors.New("not found")
 	}
 	if err != nil {
 		return "", demoManifestEntry{}, "", demoSpan{}, err
 	}
-	points, err := ingest.DisplayedPoints(ctx, pool, store, trackID)
+	if drawn {
+		// GPX can't say so, and the demo would show a pace worked out from its made-up times.
+		return "", demoManifestEntry{}, "", demoSpan{}, errors.New("drawn tracks can't be exported for the demo account")
+	}
+	shown, err := ingest.DisplayedTrack(ctx, pool, store, trackID)
 	if err != nil {
 		return "", demoManifestEntry{}, "", demoSpan{}, err
 	}
+	points := shown.Points
 	if points == nil {
 		return "", demoManifestEntry{}, "", demoSpan{}, errors.New("no visible track: hidden entirely by Private locations")
 	}
@@ -192,7 +197,7 @@ func exportDemoTrack(ctx context.Context, pool *pgxpool.Pool, store *storage.Sto
 	if err := f.Close(); err != nil {
 		return "", demoManifestEntry{}, "", demoSpan{}, err
 	}
-	photos, err := exportDemoPhotos(ctx, pool, store, outDir, trackID, strings.TrimSuffix(filename, ".gpx"), points)
+	photos, err := exportDemoPhotos(ctx, pool, store, outDir, trackID, strings.TrimSuffix(filename, ".gpx"), shown)
 	if err != nil {
 		return "", demoManifestEntry{}, "", demoSpan{}, err
 	}
@@ -206,7 +211,7 @@ func exportDemoTrack(ctx context.Context, pool *pgxpool.Pool, store *storage.Sto
 // fields for the manifest. route_at is clamped to the exported track's span, as every read
 // clamps it to the drawn track (photoSelect), so a moment Private locations or Edit track cut
 // away isn't carried into the file.
-func exportDemoPhotos(ctx context.Context, pool *pgxpool.Pool, store *storage.Store, outDir, trackID, base string, points []parse.Point) ([]demoManifestPhoto, error) {
+func exportDemoPhotos(ctx context.Context, pool *pgxpool.Pool, store *storage.Store, outDir, trackID, base string, shown ingest.Displayed) ([]demoManifestPhoto, error) {
 	rows, err := pool.Query(ctx, `
 		SELECT id, image_key, taken_at, route_at, COALESCE(caption, ''), content_type, thumb_content_type, width, height
 		FROM track_photos WHERE track_id = $1 ORDER BY route_at, created_at`, trackID)
@@ -238,6 +243,7 @@ func exportDemoPhotos(ctx context.Context, pool *pgxpool.Pool, store *storage.St
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return nil, err
 	}
+	points := shown.Points
 	start, end := points[0].Time, points[len(points)-1].Time
 	photos := make([]demoManifestPhoto, 0, len(all))
 	for n, s := range all {
@@ -262,6 +268,7 @@ func exportDemoPhotos(ctx context.Context, pool *pgxpool.Pool, store *storage.St
 				return nil, fmt.Errorf("photo %s: %w", s.id, err)
 			}
 		}
+		p.RouteAt = shown.At(p.RouteAt)
 		if p.RouteAt.Before(start) {
 			p.RouteAt = start
 		} else if p.RouteAt.After(end) {

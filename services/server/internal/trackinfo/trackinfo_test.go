@@ -55,6 +55,51 @@ func TestOneTrack(t *testing.T) {
 	}
 }
 
+// A drawn track shows the end only when it was typed, and never a pace or speed.
+func TestDrawnTrack(t *testing.T) {
+	l := i18n.Get("en")
+	walk := Track{Type: "walking", StartedAt: start, Timezone: "UTC", DistanceMeters: ptr(5000.0), ElevationGainM: ptr(0.0), Drawn: true}
+	want := []Line{{"Type", "Walking"}, {"Start", "Sep 27, 2026, 5:12 AM"}, {"Distance", "5.0 km"}}
+	if got := Of([]Track{walk}, l, false); !reflect.DeepEqual(got.Lines, want) || got.Note != "" {
+		t.Errorf("no end typed: %v, note %q", got.Lines, got.Note)
+	}
+	walk.EndedAt = ptr(start.Add(time.Hour))
+	if m := labels(Of([]Track{walk}, l, false)); m["End"] != "Sep 27, 2026, 6:12 AM" || m["Elapsed time"] != "" {
+		t.Errorf("only the end typed: %v", m)
+	}
+	walk.DurationSeconds = ptr[int32](3600)
+	got := Of([]Track{walk}, l, false)
+	m := labels(got)
+	if m["End"] != "Sep 27, 2026, 6:12 AM" || m["Elapsed time"] != "1h 0m" || m["Pace"] != "" || m["Moving time"] != "" {
+		t.Errorf("end typed: %v", got.Lines)
+	}
+
+	recorded := Track{Type: "walking", StartedAt: start, Timezone: "UTC", DurationSeconds: ptr[int32](1800), MovingSeconds: ptr[int32](1500), DistanceMeters: ptr(2000.0)}
+	m = labels(Of([]Track{walk, recorded}, l, false))
+	if m["Distance"] != "7 km" || m["Moving time"] != "25m" || m["Elapsed time"] != "30m" {
+		t.Errorf("a group counts a drawn track's distance and none of its time: %v", m)
+	}
+}
+
+// A group's last end is left out when the track it would come from is a drawing with no end typed.
+func TestGroupEndingWithADrawnTrack(t *testing.T) {
+	l := i18n.Get("en")
+	recorded := Track{Type: "walking", StartedAt: start, Timezone: "UTC", DurationSeconds: ptr[int32](1800)}
+	drawn := Track{Type: "walking", StartedAt: start.Add(24 * time.Hour), Timezone: "UTC", Drawn: true}
+	m := labels(Of([]Track{drawn, recorded}, l, false))
+	if end, ok := m["Last end"]; ok || m["First start"] != "Sep 27, 2026, 5:12 AM" {
+		t.Errorf("drawing last, no end typed: last end %q in %v", end, m)
+	}
+	drawn.EndedAt = ptr(drawn.StartedAt.Add(time.Hour))
+	if m = labels(Of([]Track{drawn, recorded}, l, false)); m["Last end"] != "Sep 28, 2026, 6:12 AM" {
+		t.Errorf("drawing last, end typed: %v", m)
+	}
+	drawn.EndedAt, drawn.StartedAt = nil, start.Add(-24*time.Hour)
+	if m = labels(Of([]Track{recorded, drawn}, l, false)); m["Last end"] != "Sep 27, 2026, 5:42 AM" {
+		t.Errorf("drawing first: %v", m)
+	}
+}
+
 func TestPrivateTrack(t *testing.T) {
 	got := Of([]Track{{Type: "hiking", StartedAt: start, Timezone: "UTC", Private: true}}, i18n.Get("en"), false)
 	if len(got.Lines) != 2 || got.Lines[0].Label != "Type" || got.Lines[1].Label != "Start" {

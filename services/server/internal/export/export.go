@@ -55,7 +55,7 @@ func FileName(requested time.Time, n, of int) string {
 //   - originals/: every file uploaded or synced, as it arrived, once each — the track's own
 //     data, before Private locations clipped it.
 //   - tracks/: every track as GPX, as the owner's map shows it — clipped, with its track
-//     edit applied (ingest.DisplayedPoints).
+//     edit applied (ingest.DisplayedTrack).
 //   - photos/: the stored copy of each photo.
 //   - account.json: the account, every track's details and which files are its, Trips,
 //     Private locations and captured places. Written last, so it can name every file.
@@ -123,7 +123,8 @@ func Build(ctx context.Context, pool *pgxpool.Pool, store *storage.Store, userID
 
 		// A track that can't be rebuilt (a raw payload that no longer parses) is marked
 		// rather than failing the whole archive; the original is still in it.
-		points, err := ingest.DisplayedPoints(ctx, pool, store, act.ID)
+		shown, err := ingest.DisplayedTrack(ctx, pool, store, act.ID)
+		points := shown.Points
 		switch {
 		case err != nil:
 			act.GPXUnavailable = true
@@ -139,6 +140,9 @@ func Build(ctx context.Context, pool *pgxpool.Pool, store *storage.Store, userID
 
 		for n := range act.Photos {
 			p := &act.Photos[n]
+			if points != nil {
+				p.RouteAt = shown.At(p.RouteAt).UTC() // as the track's GPX file times it
+			}
 			file := fmt.Sprintf("photos/%s %d.%s", base, n+1, p.ext)
 			if err := a.add(file, false, func(w io.Writer) error { return a.copyObject(w, p.key) }); err != nil {
 				return nil, fmt.Errorf("track %s: photo: %w", act.ID, err)
@@ -161,7 +165,7 @@ func Build(ctx context.Context, pool *pgxpool.Pool, store *storage.Store, userID
 }
 
 // editWait bounds how long Build waits for the account's route edits and Private location
-// changes to finish: until they do, a track's route can't be rebuilt (DisplayedPoints).
+// changes to finish: until they do, a track's route can't be rebuilt (DisplayedTrack).
 // They take seconds; a variable so a test needn't wait.
 var editWait = 2 * time.Minute
 

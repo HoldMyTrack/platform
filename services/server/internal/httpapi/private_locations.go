@@ -285,11 +285,11 @@ func (s *Server) changePrivateLocations(ctx context.Context, userID string, chan
 			}
 			add(found)
 		}
-		hidden, err := ingest.AffectedHiddenTracks(ctx, tx, userID)
+		unseen, err := ingest.AffectedUnseenTracks(ctx, tx, userID)
 		if err != nil {
 			return err
 		}
-		add(hidden)
+		add(unseen)
 		if err := ingest.EnqueueReprivacy(ctx, tx, userID, ingest.LocationChange{ID: changed.id, Deleted: changed.deleted}, ids); err != nil {
 			return err
 		}

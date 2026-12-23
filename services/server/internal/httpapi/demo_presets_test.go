@@ -14,6 +14,7 @@ import (
 	"testing/fstest"
 	"time"
 
+	"github.com/HoldMyTrack/platform/services/server/internal/ingest"
 	"github.com/HoldMyTrack/platform/services/server/internal/parse"
 )
 
@@ -192,7 +193,7 @@ func TestDemoPhotosRoundTrip(t *testing.T) {
 
 	out := t.TempDir()
 	points := []parse.Point{{Time: photoTrackStart}, {Time: photoTrackStart.Add(time.Minute)}}
-	photos, err := exportDemoPhotos(ctx, d.pool, d.srv.store, out, walk, "2026-05-01 Walk", points)
+	photos, err := exportDemoPhotos(ctx, d.pool, d.srv.store, out, walk, "2026-05-01 Walk", ingest.Displayed{Points: points})
 	if err != nil {
 		t.Fatal(err)
 	}

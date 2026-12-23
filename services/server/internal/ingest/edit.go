@@ -303,17 +303,6 @@ func finishRouteEdit(ctx context.Context, pool *pgxpool.Pool, jobID int64, job E
 	return tx.Commit(ctx)
 }
 
-// DisplayedPoints returns a track's points as its owner sees them: parsed from the raw
-// payload, clipped against the owner's current Private locations, with the stored route edit
-// applied, narrowed to its piece of a split (§4.7.8) — the full-resolution points the displayed
-// trajectory was simplified from. Nil when
-// nothing is left to show. Used by the demo export (httpapi's ExportDemoTracks), which
-// must never carry what the owner's zones and edits removed.
-func DisplayedPoints(ctx context.Context, pool *pgxpool.Pool, store *storage.Store, trackID string) ([]parse.Point, error) {
-	points, _, err := DisplayedPointsCounted(ctx, pool, store, trackID)
-	return points, err
-}
-
 // ErrTrackNotFound is a track that doesn't exist, or no longer does.
 var ErrTrackNotFound = errors.New("track not found")
 
@@ -321,51 +310,59 @@ var ErrTrackNotFound = errors.New("track not found")
 // applied: its stored trajectory and edit may disagree until the job lands.
 var ErrEditPending = errors.New("an edit or Private location change is still being applied")
 
-// DisplayedPointsCounted is DisplayedPoints, also returning how many points the whole original
-// holds (tracks.raw_points), which it parsed to get them.
-func DisplayedPointsCounted(ctx context.Context, pool *pgxpool.Pool, store *storage.Store, trackID string) ([]parse.Point, int, error) {
-	var userID, sourceDetail string
+// DisplayedTrack is a track as its owner sees it: parsed from the raw payload, clipped against
+// the owner's current Private locations, with the stored route edit applied, narrowed to its piece
+// of a split (§4.7.8). Everything that leaves the account is written from it, so it must never
+// carry what the owner's zones and edits removed.
+func DisplayedTrack(ctx context.Context, pool *pgxpool.Pool, store *storage.Store, trackID string) (Displayed, error) {
+	var userID, sourceDetail, timezone string
 	var rawKey *string
 	var storedEdit []byte
 	var editPending bool
 	var rng SplitRange
 	err := pool.QueryRow(ctx, `
 		SELECT user_id, COALESCE(source_detail, ''), raw_payload_key, route_edit, edit_pending,
-		       split_from, split_to
+		       split_from, split_to, timezone
 		FROM tracks WHERE id = $1
-	`, trackID).Scan(&userID, &sourceDetail, &rawKey, &storedEdit, &editPending, &rng.From, &rng.To)
+	`, trackID).Scan(&userID, &sourceDetail, &rawKey, &storedEdit, &editPending, &rng.From, &rng.To, &timezone)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, 0, ErrTrackNotFound
+		return Displayed{}, ErrTrackNotFound
 	}
 	if err != nil {
-		return nil, 0, err
+		return Displayed{}, err
 	}
 	if rawKey == nil {
-		return nil, 0, errors.New("no raw payload stored")
+		return Displayed{}, errors.New("no raw payload stored")
 	}
 	if editPending {
-		return nil, 0, ErrEditPending
+		return Displayed{}, ErrEditPending
 	}
-	points, zones, rawPoints, err := loadPiecePoints(ctx, pool, store, userID, sourceDetail, *rawKey, rng)
+	act, points, zones, err := loadPiecePoints(ctx, pool, store, userID, sourceDetail, *rawKey, rng)
 	if err != nil {
-		return nil, 0, err
+		return Displayed{}, err
 	}
+	var edit *RouteEdit
 	if storedEdit != nil && points != nil {
-		var edit RouteEdit
-		if err := json.Unmarshal(storedEdit, &edit); err != nil {
-			return nil, rawPoints, fmt.Errorf("stored track edit unreadable: %w", err)
+		edit = &RouteEdit{}
+		if err := json.Unmarshal(storedEdit, edit); err != nil {
+			return Displayed{RawPoints: len(act.Points)}, fmt.Errorf("stored track edit unreadable: %w", err)
 		}
 		points = edit.ApplyClipped(points, zones)
 	}
-	if len(points) < 2 {
-		return nil, rawPoints, nil
+	if leftHidden(rng.Apply(act.Points, nil), points) {
+		points = nil
 	}
-	return points, rawPoints, nil
+	var times *drawnTimes
+	if act.Drawn {
+		t := drawnTimesOf(act, rng.IsWhole(), edit)
+		times = &t
+	}
+	return newDisplayed(points, times, act, timezone), nil
 }
 
 // errFewPointsAfterEdit is a user's edit leaving less than a line — rejected, unlike a Private
 // location hiding the whole track, which is a valid outcome (the track just has no geometry).
-var errFewPointsAfterEdit = errors.New("no stretch of 2 points survives the edit")
+var errFewPointsAfterEdit = errors.New("the edit leaves less than 1 meter of route")
 
 // reprocessTrack re-derives one track from its raw payload: parse, clip against the
 // account's current Private locations, apply a route edit, then update metrics, trajectory,
@@ -392,6 +389,9 @@ type reprocess struct {
 	points             []parse.Point
 	pp                 preparedTrack
 	startedAt          time.Time
+	durationS          *int
+	endEstimated       bool
+	timezone           string // a drawing's own, else empty
 	editJSON           []byte
 	userEdit           bool
 	zonePoint          parse.Point
@@ -463,7 +463,8 @@ func prepareReprocess(ctx context.Context, pool *pgxpool.Pool, store *storage.St
 			return nil, err
 		}
 	}
-	if len(points) < 2 || editJSON != nil && !parse.HasLine(points) {
+	piece := rng.Apply(act.Points, nil)
+	if leftHidden(piece, points) {
 		points = nil // hidden by Private locations, or by a stored edit on top of them
 	}
 
@@ -473,8 +474,8 @@ func prepareReprocess(ctx context.Context, pool *pgxpool.Pool, store *storage.St
 	}
 	// The zone is the piece's first recorded point's, before Private locations and the edit,
 	// as ingest looks it up (§4.30): a split piece starts somewhere else, an edit doesn't.
+	// A drawing brings its own.
 	zonePoint := act.Points[0]
-	piece := rng.Apply(act.Points, nil)
 	if len(piece) > 0 {
 		zonePoint = piece[0]
 	}
@@ -493,6 +494,12 @@ func prepareReprocess(ctx context.Context, pool *pgxpool.Pool, store *storage.St
 		}
 		startedAt = points[0].Time
 	}
+	durationS := &pp.m.durationS
+	if act.Drawn {
+		times := drawnTimesOf(act, rng.IsWhole(), edit)
+		startedAt, durationS = times.start, times.durationS
+		act.EndEstimated = times.end.IsZero()
+	}
 	oldTiles, err := TrackTiles(ctx, pool, trackID)
 	if err != nil {
 		return nil, fmt.Errorf("read old tiles: %w", err)
@@ -509,7 +516,7 @@ func prepareReprocess(ctx context.Context, pool *pgxpool.Pool, store *storage.St
 	return &reprocess{
 		userID: userID, trackID: trackID, points: points, pp: pp, startedAt: startedAt,
 		editJSON: editJSON, userEdit: userEdit, zonePoint: zonePoint, hiddenBy: hiddenBy, recStart: recStart,
-		recEnd: recEnd, editable: editable, oldTiles: oldTiles, newTiles: newTiles,
+		recEnd: recEnd, durationS: durationS, endEstimated: act.EndEstimated, timezone: act.Timezone, editable: editable, oldTiles: oldTiles, newTiles: newTiles,
 	}, nil
 }
 
@@ -536,28 +543,30 @@ func (r *reprocess) applyRow(ctx context.Context, pool *pgxpool.Pool) error {
 	}
 	defer tx.Rollback(ctx) //nolint:errcheck // no-op once committed
 
-	// started_at moves with a Chop — the track now starts where its first kept point does.
+	// started_at moves with a Chop — the track now starts where its first kept point does — except
+	// a drawn track's, whose times drawnTimesOf decides.
 	// route_edit is only rewritten by a user's edit; a reprivacy pass leaves it as stored.
 	// hidden_by is NULL when its location was deleted since the clip, which that deletion's own
 	// job reruns.
 	if _, err := tx.Exec(ctx, `
 		UPDATE tracks SET
-			distance_meters = $3, duration_seconds = $4, moving_seconds = $5,
+			distance_meters = $3, duration_seconds = $4,
+			moving_seconds = CASE WHEN NOT drawn THEN $5::int END, end_estimated = $20,
 			elevation_gain_m = $6, started_at = $7,
 			trajectory = `+trajectorySQL("$8", "$9", "$10", "$19")+`,
 			route_edit = CASE WHEN $12 THEN $11::jsonb ELSE route_edit END,
-			timezone = `+geo.TimezoneAtSQL("$13::float8", "$14::float8", "$2")+`,
+			timezone = COALESCE(NULLIF($21, ''), `+geo.TimezoneAtSQL("$13::float8", "$14::float8", "$2")+`),
 			recorded_started_at = $15, recorded_ended_at = $16,
 			editable_times = $17,
 			hidden_by = (SELECT id FROM privacy_zones WHERE id = NULLIF($18, '')::uuid AND user_id = $2)
 		WHERE id = $1 AND user_id = $2
 	`, trackID, userID,
-		m.distanceM, m.durationS, m.movingS, m.elevationGainM, startedAt,
+		m.distanceM, r.durationS, m.movingS, m.elevationGainM, startedAt,
 		pp.simpLons, pp.simpLats, pp.simpTs,
 		editJSON, userEdit,
 		zonePoint.Lon, zonePoint.Lat,
 		recStart, recEnd,
-		editable, hiddenBy, pp.simpParts,
+		editable, hiddenBy, pp.simpParts, r.endEstimated, r.timezone,
 	); err != nil {
 		return fmt.Errorf("update track: %w", err)
 	}

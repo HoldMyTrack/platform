@@ -183,6 +183,7 @@ func TestTake(t *testing.T) {
 		"tracks_by_source.healthconnect":  1,
 		"tracks_by_source.recorded":       3,
 		"tracks_by_source.healthkit":      0,
+		"tracks_by_source.drawn":          0,
 		"tracks_added_by_source.upload":   2,
 		"photos":                          3,
 		"storage_bytes.photos":            1500,

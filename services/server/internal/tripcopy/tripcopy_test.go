@@ -31,7 +31,7 @@ func TestSourceDetail(t *testing.T) {
 		name *string
 		want string
 	}{{&name, "Morning loop.gpx"}, {&blank, "running.gpx"}, {nil, "running.gpx"}} {
-		if got := sourceDetail(source{trackType: "running", name: tc.name}); got != tc.want {
+		if got := sourceDetail(source{trackType: "running", name: tc.name}, ".gpx"); got != tc.want {
 			t.Errorf("name %v: got %q, want %q", tc.name, got, tc.want)
 		}
 	}

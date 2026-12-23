@@ -19,8 +19,8 @@ Every built feature of the server and the web app; the apps' own behavior is in 
 
 | Term | Meaning |
 | :-- | :-- |
-| **Track** | One recorded outing with a start time and usually a GPS route. Never any heart rate or other health data (ADR-0017). |
-| **Original** | The file uploaded or the record synced, kept as it arrived so the track can be rebuilt from it. |
+| **Track** | One outing, recorded or drawn (FR-3.8), with a start time and usually a GPS route. Never any heart rate or other health data (ADR-0017). |
+| **Original** | The file uploaded, the record synced or the drawing saved, kept as it arrived so the track can be rebuilt from it. |
 | **Registered user** | An account with an email and password, a linked Google or Facebook identity, or both. |
 | **Demo user** | A visitor in a session on the shared, read-only Demo Customer account (FR-2). |
 | **Fog of War** | A map mode that veils everywhere the account has never recorded a track. |
@@ -239,10 +239,24 @@ The apps record tracks on the phone and send each one the user saves; a discarde
 
 A track's times and dates are the wall clock where it was recorded, whatever the account's or viewer's zone.
 
-- The zone is the one the first recorded point lies in, before Private locations clip it; at sea, the nautical zone. A split part takes its own first point's. With no zone known, the account's at ingest.
+- The zone is the one the first recorded point lies in, before Private locations clip it; at sea, the nautical zone. A split part takes its own first point's; a drawn track, its parts and copies keep the one its times were given in (FR-3.8). With no zone known, the account's at ingest.
 - Every time of the track, its points and photos is shown in that zone, on the web and in the apps; a browser or phone that doesn't know the zone shows its own.
 - A track counts on its local date everywhere days are counted: date filtering, totals, drawn routes, the track graph and Trends.
 - The offset is the one in force on the track's date.
+
+### FR-3.8 Drawn tracks
+
+A past journey no device recorded can be saved as a drawing, which becomes a track (`POST /v2/tracks/drawn`, ADR-0051).
+
+- A drawing is 2 to 10,000 points and the leg between each two: along paths (FR-5.13), a straight line, or a gap that is no part of the route, as Break leaves (FR-5.7). At least one leg isn't a gap, and a drawing with no stretch of at least 1 meter is refused. With the paths' own points it holds at most 50,000.
+- It has a date from 1900 to today, a type and an optional name, start and end time, all local where it starts (FR-3.7). With no start time it starts at 00:00; an end not later than the start is the next day's.
+- The points' times run evenly by distance from the start to the end or, with no end time, to one estimated from a typical speed for its type. It has no elevation. A start or an end later than now is refused.
+- Its pace, speed and moving time are never shown, and it has no pace bands (FR-4.6). Its end is shown only when it was given, and its elapsed time only when the start was too.
+- Its start is always the drawing's. A split, or a route edit that moves either end of the route, hides the end and elapsed time; a Private location leaves both as given.
+- It counts as a track, with its distance, in Trips, Trends and every other total, and adds no time to any.
+- Fog, places, Private locations (FR-7.1), Edit route and Split work as for any track; photos go by position before time (FR-15.2). A Trip copy of it (FR-13.8) is a drawn track too. The copy, and a GPX download (FR-17.2) with its made-up times, run evenly from the start over the visible route alone, so they don't say how much a Private location hides.
+- The drawing is the track's original, kept as drawn. Sent again with the same id, it is the same track.
+- At most 100 an hour per account, refused ones included, within the account's limits (FR-1.14). A demo session can't save one.
 
 ## 6. FR-4 — Map Visualization
 
@@ -406,7 +420,7 @@ Between two points: Chop (keep the part between them), Bridge (remove it and joi
 
 - Needs a real account and one non-Pending track with a stored original and a route whose timestamps exist and run forward. The track list says which of these a track lacks, and whether photos can be added (FR-15.1).
 - The editor gets the points already clipped against Private locations, so hidden ends never reach the client.
-- A moved point keeps its time and elevation. An added point goes between two neighbours, with a time between theirs and its elevation from theirs, or none when either lacks one. No edit can leave no stretch of two points.
+- A moved point keeps its time and elevation. An added point goes between two neighbours, with a time between theirs and its elevation from theirs, or none when either lacks one. An edit leaving no stretch of at least 1 meter is refused.
 - A Bridge counts its join like any other part of the route, the same as deleting each point inside it. A Break leaves one track of two stretches: across the gap only elapsed time counts, not distance, moving time, elevation gain, pace, coverage or the places it clears, and nothing is drawn there.
 - Saving reprocesses the track from its original: distance, duration, moving time, elevation gain, start time, route, coverage, the places it clears (FR-4.2).
 - The result is clipped against Private locations again, so an edit can't uncover an end inside one; the editor's preview doesn't show that clip.
@@ -442,16 +456,16 @@ stateDiagram-v2
 - At most one track is Focused, by clicking its row or route; any number are Checked. Bold is either, on the map and in its image (FR-4.7). The toolbar acts on the Checked ones when any are, else the Focused one. A Type or Distance filter that hides a Checked track unchecks it.
 - On the web they're independent and checking never moves the camera; in the apps focusing unchecks the rest, and the first check takes the Focused one in (`apps/docs/SPEC.md` FR-2.7).
 - Hiding keeps Focused and Checked; camera fits skip Hidden. A fit over several tracks (the opening view, Dates, a Trip's, the toolbar's over Checked ones) skips Pending and Private ones too, so only a Private row framed alone frames its location's circle (FR-5.11). Opening or closing a Trip clears Hidden, Focused and Checked; a list reloaded for a new area or Dates keeps them on tracks still listed (FR-5.11). Fog sets Focused and Checked aside until Normal.
-- Info, on the toolbar, shows one track's type, start and end, distance, moving and elapsed time, pace on foot or speed otherwise, and elevation gain; for several, their count, first start, last end and totals, a Private track counting without adding to them. It says that moving time leaves out stretches slower than 1.8 km/h (1.1 mph), and while the Focused track is drawn in pace bands it shows their legend.
+- Info, on the toolbar, shows one track's type, start and end, distance, moving and elapsed time, pace on foot or speed otherwise, and elevation gain; for several, their count, first start, last end (left out when the last is a drawn track with no end given) and totals, a Private track counting without adding to them. It says that moving time leaves out stretches slower than 1.8 km/h (1.1 mph), and while the Focused track is drawn in pace bands it shows their legend.
 - Pending wins over Hidden, and reprocessing never changes visibility: a hidden track stays hidden after Pending clears.
 - Leaving Pending brings the route back at once, and Fog once redrawn.
-- A track entirely inside Private locations is Normal with no geometry.
+- A track entirely inside Private locations, or left with no line outside them, is Normal with no geometry.
 
 ### FR-5.9 Split a track
 
 A track is split in two at a point on its route. Each part is a full track, and the original is never changed.
 
-- A split needs what Edit route needs (FR-5.7). The split point belongs to both parts, each needing at least two points. One split per edit session, whose edit applies to both.
+- A split needs what Edit route needs (FR-5.7). The split point belongs to both parts, each needing a stretch of at least 1 meter. One split per edit session, whose edit applies to both.
 - The track keeps the part before the point. A new track gets the rest with the same type, name, description and edit, joins the original's Trips, and takes the photos after the point.
 - Both parts are Pending until reprocessed; each starts at its first point.
 - A split point inside a Private location leaves both parts ending outside it. A split leaving a part entirely inside Private locations is refused unless the client confirms; that part is then kept with no route (FR-7.1).
@@ -490,7 +504,7 @@ The list holds every track whose route crosses the visible map, of all time unle
 
 ### FR-6.1 Contribution grid
 
-A private page, `/profile`: one cell per calendar day by local date, one block per year back to the first track, shaded by count (none, one, two, three or more) or by distance in quantiles of the account's own active days that year.
+A private page, `/profile`: one cell per calendar day by local date, one block for the current year and each earlier one with a track, shaded by count (none, one, two, three or more) or by distance in quantiles of the account's own active days that year.
 
 ### FR-6.2 All-time and per-year stat cards
 
@@ -512,7 +526,7 @@ Circles a user marks so routes don't reveal where they start and end. The part o
 - An end the stretch carries back inside a Private location is cut again where the route next leaves it. The same clip runs on an edited route (FR-5.7).
 - Distance, duration, elevation gain, pace, coverage and the places it clears come from the visible part.
 - A track left with fewer than two points is kept with no geometry and a Private badge (FR-5.1), listed while its location's circle is in view (FR-5.11), and the Privacy tab counts them; moving or deleting the location brings it back. Its circle reaches nothing that leaves the owner's screen: no Trip copy (FR-13.8), export or map image is framed on it.
-- Every change is retroactive: tracks whose route comes within twice the radius of the old or new center go Pending until reprocessed from their originals, retried on failure. Locations that overlap clip as one shape, so for them the reach is each one's radius plus the largest among them. An upload being processed when a location is saved is clipped with it too. A route that started at its first recorded point past the edge (a recording with no point in the first radius) can end beyond that reach, and then stays clipped after its location is moved or deleted until something else reprocesses it.
+- Every change is retroactive: tracks whose route comes within twice the radius of the old or new center go Pending until reprocessed from their originals, retried on failure. Locations that overlap clip as one shape, so for them the reach is each one's radius plus the largest among them. An upload being processed when a location is saved is clipped with it too. A route that started at its first recorded point past the edge (a recording with no point in the first radius) can end beyond that reach, and then stays clipped after its location is moved or deleted until something else reprocesses it. A drawn track doesn't: every change reprocesses all of them.
 - Circles are drawn only on the Privacy tab, from zoom 4, never in an export. The tab lists them newest first; on the web, opening it highlights the top one and moves the map onto it.
 - Originals stay unclipped and are in the data download (FR-1.13). A Trip copy carries the sender's clipped route (FR-13.8).
 - A track ingested before Private locations existed keeps its fixed 100 m endpoint trim until reprocessed.
@@ -526,7 +540,7 @@ An account only sees its own data. Every endpoint takes the account from the ses
 ### FR-8.1 Trends
 
 - Weekly (Monday to Sunday) or monthly totals of count, distance, moving time and elevation gain by local date (FR-3.7), for a window defaulting to the trailing 12 months, every bucket returned, empty ones as zeroes.
-- A track with no moving time counts its elapsed time. Shown on the Profile page. Best efforts and personal bests are out of scope (§22).
+- A track with no moving time counts its elapsed time, a drawn one none (FR-3.8). Shown on the Profile page. Best efforts and personal bests are out of scope (§22).
 
 ## 11. FR-9 — Public pages: About, Help, Contacts, privacy policy, Android test suite
 
@@ -653,7 +667,7 @@ A Trip is a hand-picked, private set of the account's tracks with a name, an opt
 
 ### FR-13.1 A Trip
 
-- Totals (count, distance, moving and elapsed time, and per track type) cover all its tracks with no date bound; a track with no moving time counts its elapsed time.
+- Totals (count, distance, moving and elapsed time, and per track type) cover all its tracks with no date bound; a track with no moving time counts its elapsed time, a drawn one none (FR-3.8).
 - A Trip copied from someone else's (FR-13.8) names them while the original Trip exists.
 
 ### FR-13.2 Create, rename and delete
@@ -763,8 +777,8 @@ The user's own photos on a track, each at a moment on its route, so a track or T
 - A photo's place is a moment on the route, never a stored position; its position is worked out on every read.
 - A moment the user chose places it there, clamped to the route.
 - Otherwise its capture time does, on the route or within 5 minutes of either end (placing it at that end).
-- A capture time without a zone is read in the track's zone (FR-3.7), else in the UTC offset nearest it, in 15-minute steps from −12:00 to +14:00, that puts it on the route.
-- Else an EXIF position within 500 m of the route places it at the nearest point. Else the upload is refused for the user to choose.
+- A capture time without a zone is read in the track's zone (FR-3.7), else in the UTC offset nearest it, in 15-minute steps from −12:00 to +14:00, that puts it on the route. On a drawn track it is read in the track's zone only.
+- Else an EXIF position within 500 m of the route places it at the nearest point. On a drawn track, whose times are made up (FR-3.8), the position is tried before the capture time. Else the upload is refused for the user to choose.
 - A moment outside the drawn route (cut off by Edit route or a Private location) shows at the nearest end, and is kept so the photo returns if the route does. A photo on a stretch passing through a Private location shows nothing the route doesn't (FR-7.1).
 
 ### FR-15.3 Listing and images

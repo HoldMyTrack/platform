@@ -34,7 +34,7 @@ TrackRow:
     moving_seconds:
       type: integer
       nullable: true
-      description: The time a client shows for the track, as Trips and Trends sum it; elapsed time where the source gave no moving time.
+      description: The time a client shows for the track, as Trips and Trends sum it; elapsed time where the source gave no moving time, and null for a drawn track.
     description: { type: string, nullable: true }
     bbox:
       type: array

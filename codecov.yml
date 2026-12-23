@@ -13,7 +13,7 @@ coverage:
       default:
         informational: true
 
-# ios.yml, and ci.yml's go, web and android jobs, run only on changes to what they read, so a
+# ios.yml runs only by hand, and ci.yml's go, web and android jobs on changes to what they read, so a
 # commit one skips keeps that flag's last report instead of reading as no coverage.
 flags:
   go:

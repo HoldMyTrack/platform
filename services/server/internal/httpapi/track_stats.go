@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -248,9 +249,9 @@ func dateWindow(q url.Values, now time.Time, loc *time.Location) (first, last ti
 		return first, last, badRequest{errors.New(`"from" must not be after "to"`)}
 	}
 	// Every bucket in the window is a row: 0001-01-01 to 9999-12-31 would be half a million
-	// weekly ones. 1970 is before any GPS track, and the Android profile asks from it.
-	if earliest := time.Date(1970, 1, 1, 0, 0, 0, 0, loc); first.Before(earliest) {
-		return first, last, badRequest{errors.New(`"from" must be 1970-01-01 or later`)}
+	// weekly ones. No track is older than the earliest drawing.
+	if earliest := time.Date(firstDrawnYear, 1, 1, 0, 0, 0, 0, loc); first.Before(earliest) {
+		return first, last, badRequest{fmt.Errorf(`"from" must be %d-01-01 or later`, firstDrawnYear)}
 	}
 	if latest := now.AddDate(2, 0, 0); last.After(latest) {
 		return first, last, badRequest{errors.New(`"to" must be within two years from now`)}
@@ -315,14 +316,14 @@ type trackStatsBlock struct {
 // $1 (the bucket) is a bound parameter, not string-interpolated: date_trunc accepts its
 // first argument as a plain value.
 //
-// moving_seconds falls back to duration_seconds per row where it is NULL, so a period of
-// tracks without a moving time isn't undercounted.
+// Its time is each row's shownSecondsSQL, so a period of tracks without a moving time isn't
+// undercounted.
 const trackTrendsQuery = `
 WITH sums AS (
   SELECT date_trunc($1::text, ` + localStartedAt + `)::date AS period,
          COUNT(*) AS count,
          COALESCE(SUM(distance_meters), 0) AS distance,
-         COALESCE(SUM(COALESCE(moving_seconds, duration_seconds)), 0) AS moving,
+         COALESCE(SUM(` + shownSecondsSQL + `), 0) AS moving,
          COALESCE(SUM(elevation_gain_m), 0) AS gain
   FROM tracks
   WHERE user_id = $2

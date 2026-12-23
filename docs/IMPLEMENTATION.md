@@ -34,6 +34,8 @@ erDiagram
         geometry trajectory "line per stretch, M = epoch s"
         text raw_payload_key
         bool edit_pending
+        bool drawn
+        bool end_estimated
         uuid hidden_by FK
         uuid split_group
         uuid origin_id
@@ -62,7 +64,7 @@ No `tier` column (`VISION.md` §6.1). The demo account is a row recognized by it
 
 ### 3.3 `tracks`
 
-Idempotency is `idx_tracks_dedupe` on `(user_id, source, external_id)` plus the persist step's `ON CONFLICT` (§4.0). `trajectory` is simplified display geometry, one line per stretch (ADR-0050), and coverage never comes from it. Its M is epoch seconds, which photos are placed by (§3.22), and its longitudes continue past ±180 (§4.1). A NULL `trajectory` has one cause: the route lies entirely inside Private locations. `hidden_by` is then the location the track is listed under (§7), and NULL whenever `trajectory` isn't. `split_group` and `origin_id` have no foreign key: a split group outlives its first row (§4.7.8) and a copy outlives its original (§3.25). No bbox column: PostGIS has no default GiST operator class for `box2d`, and the GiST index on `trajectory` already serves `&&`. `raw_points` is the original's point count, which bounds a GPX download (§4.35).
+Idempotency is `idx_tracks_dedupe` on `(user_id, source, external_id)` plus the persist step's `ON CONFLICT` (§4.0). `trajectory` is simplified display geometry, one line per stretch (ADR-0050), and coverage never comes from it. Its M is epoch seconds, which photos are placed by (§3.22), and its longitudes continue past ±180 (§4.1). A NULL `trajectory` has one cause: the route lies entirely inside Private locations. `hidden_by` is then the location the track is listed under (§7), and NULL whenever `trajectory` isn't. `split_group` and `origin_id` have no foreign key: a split group outlives its first row (§4.7.8) and a copy outlives its original (§3.25). No bbox column: PostGIS has no default GiST operator class for `box2d`, and the GiST index on `trajectory` already serves `&&`. `raw_points` is the original's point count, which bounds a GPX download (§4.35). `drawn` and `end_estimated` mark made-up times (§4.0.5).
 
 ### 3.6 `fog_tiles`
 
@@ -187,6 +189,8 @@ flowchart LR
     P1["Path 1: provider webhook<br/>(not built)"] --> PS[["provider_sync job"]]
     P2["Path 2: Health Connect,<br/>in-app recording"] --> SY["POST /v2/sync/tracks<br/>id = record id"]
     P3["Path 3: .gpx .fit .tcx"] --> UP["POST /v2/tracks/upload<br/>id = sha256(bytes)"]
+    DR["Drawing"] --> DT["POST /v2/tracks/drawn<br/>id = the client's"]
+    DT --> CK
     SY --> CK{"(user, source, id)<br/>already stored?"}
     UP --> CK
     CK -->|yes| DUP[already processed]
@@ -211,6 +215,15 @@ Path 2's endpoint (`sync_tracks.go`); each track gets its own result. It is idem
 #### 4.0.4 In-app GPS recording
 
 A stopped recording posts to §4.0.3 with `source = "recorded"` and a UUID minted at recording start, so a retried submit is recognized. It goes there directly, not into Health Connect or HealthKit for Path 2 to read back: writing would need a route-write permission, and reading back would bring Health Connect's foreground-only route reads to points the app already holds. The cost is that other apps on the phone never see a recording. It is the one path that sets `name` and `description` at ingest. Its `track_type` is free text, which is why §4.0.3 bounds it. The app side is `apps/android/docs/IMPLEMENTATION.md` §5 and `apps/ios/docs/IMPLEMENTATION.md` §5.
+
+#### 4.0.5 `POST /v2/tracks/drawn`
+
+A drawing (FR-3.8, ADR-0051) is checked and enqueued like an upload, with `parse.Drawing` as its original under the extension `.drawing`, which no upload may have. Traps:
+- **The start's zone is looked up in the request**, since the clock times typed mean nothing without it, and the original keeps the moments they came to. The zone is kept in the drawing and never looked up again, or a split part starting in another zone, or a later timezone release, would show the typed time as another one, perhaps on another day.
+- **Every point has a millisecond of its own** (`spreadTimes`), since a route edit names a point by it (§4.7.7). So the shortest span, a minute, bounds how many points a drawing may hold.
+- **A row or total reads a track's time through `shownSecondsSQL`.** Falling back to `duration_seconds` by hand would count a drawn track's typed span as time recorded.
+- **`moving_seconds` is NULL while `drawn`, and `duration_seconds` while `end_estimated`**, on ingest and on every reprocess. `drawnTimesOf` decides `started_at`, the duration and `end_estimated` from the original each time, so a reset route edit brings a typed end back. It looks for a moved end on the route before Private locations clip it, since one can cover the cut. An end typed with no start leaves `duration_seconds` NULL, and Info reads the end from `recorded_ended_at`.
+- **The trajectory's times never leave the account.** They are ids for route edits, splits and photos, and at their even pace the first visible one tells how much a Private location hides. `ingest.DisplayedTrack` times the visible points afresh for downloads, archives and Trip copies, and `Displayed.At` moves a photo's moment with them.
 
 ### 4.1 Ingestion pipeline
 
@@ -387,7 +400,7 @@ flowchart TD
 
 #### 4.7.8 Split a track (FR-5.9)
 
-**A piece is a row over the same raw payload, narrowed to a stretch** (`split_group`, `split_from`, `split_to`, inclusive, so pieces share the point they meet at). Everything that turns a raw payload into points narrows through `LoadPiecePoints`, after the Private location clip and before the edit (the reprocess, `DisplayedPoints`, the editor), and clips the narrowed ends again, since a split made at home leaves an end inside a zone. The range sits outside `route_edit`, so Reset returns a piece to its own stretch. Both pieces start with the same `route_edit`, and Apply puts every added point among whatever points it is given, so the reprocess and the split check take only the added points inside the piece's range (`RouteEdit.ForPiece`).
+**A piece is a row over the same raw payload, narrowed to a stretch** (`split_group`, `split_from`, `split_to`, inclusive, so pieces share the point they meet at). Everything that turns a raw payload into points narrows through `LoadPiecePoints`, after the Private location clip and before the edit (the reprocess, `DisplayedTrack`, the editor), and clips the narrowed ends again, since a split made at home leaves an end inside a zone. The range sits outside `route_edit`, so Reset returns a piece to its own stretch. Both pieces start with the same `route_edit`, and Apply puts every added point among whatever points it is given, so the reprocess and the split check take only the added points inside the piece's range (`RouteEdit.ForPiece`).
 
 **Split rides on the route edit**: one request and job, with the new piece Pending from its insert. Its `external_id` is the original's plus `#split:<ms>`, so a re-import still matches the original row and pieces never collide. If the job fails, the new piece has no geometry.
 
@@ -450,7 +463,7 @@ sequenceDiagram
 
 **Seeded at deploy through the real ingest** (`seed-demo-customer`), since seeding per visitor would take minutes. `demo_data/manifest.json` carries what a file can't (names, photos, Trips, captures) and is applied on every run. Its keys are stable across deployments: a capture names its place by OSM type and id, not `spots.id`. `--reset` exists because the idempotent skip is blind to edits.
 
-**The export** (`export-demo-tracks`) writes `DisplayedPoints`, never the original, because `demo_data/` is in a public repository: what zones and edits removed must be absent from the file. Captures are those between the run's first and last point, except places reaching into the owner's Private locations. Traps: the demo's own Private locations clip again when seeding, and two people's recordings of one outing both stay (§4.6), so export one.
+**The export** (`export-demo-tracks`) writes `DisplayedTrack`, never the original, because `demo_data/` is in a public repository: what zones and edits removed must be absent from the file. A drawn track is refused, since GPX can't mark its times as made up (ADR-0051). Captures are those between the run's first and last point, except places reaching into the owner's Private locations. Traps: the demo's own Private locations clip again when seeding, and two people's recordings of one outing both stay (§4.6), so export one.
 
 **Per-address limits key on `clientIP`**, which reads Caddy's `X-Forwarded-For`.
 
@@ -514,7 +527,7 @@ sequenceDiagram
     R->>A: accept
     A->>DB: DELETE trip_sends, notification read, INSERT trip_copy job, one transaction
     W->>DB: Trip's tracks not yet received
-    W->>W: DisplayedPoints as GPX under the recipient's raw prefix
+    W->>W: DisplayedTrack as GPX, or a drawing for a drawn track, under the recipient's raw prefix
     W->>W: ingest.Process as the recipient, source trip
     W->>DB: trip_copies, received_origins, photo rows sharing files
     W->>DB: bump the recipient's version
@@ -600,13 +613,13 @@ The routes are under `/v2/photos` because the mux rejects `/v2/tracks/{id}/photo
 
 ### 4.29 Downloading your data (FR-1.13)
 
-A request is an `exports` row and an `export` job, made under a lock on the `users` row, so repeated taps return the one being prepared. The worker's long lane builds it (§4.1). Each route is written from `DisplayedPoints` and each raw payload once. The email links to Settings, never to the archive. A part is served through `http.ServeContent`, so a Range request resumes it, to its account or to the holder of an export link: the Android app makes one per part for the system download manager, which would otherwise keep the session's token in a database outside the app. A link names one part and lasts a day, or until its export ends or the account's sign-ins are ended. The weekly limit counts from `users.last_export_ready_at`, stamped in the statement that marks an export ready, because a new request expires the earlier row and the sweep deletes it.
+A request is an `exports` row and an `export` job, made under a lock on the `users` row, so repeated taps return the one being prepared. The worker's long lane builds it (§4.1). Each route is written from `DisplayedTrack` and each raw payload once. The email links to Settings, never to the archive. A part is served through `http.ServeContent`, so a Range request resumes it, to its account or to the holder of an export link: the Android app makes one per part for the system download manager, which would otherwise keep the session's token in a database outside the app. A link names one part and lasts a day, or until its export ends or the account's sign-ins are ended. The weekly limit counts from `users.last_export_ready_at`, stamped in the statement that marks an export ready, because a new request expires the earlier row and the sweep deletes it.
 
 ### 4.30 Each track's own timezone (FR-3.7)
 
 **The track's zone, for labels and grouping alike.** The account's zone would show a 07:00 run in Tokyo at 18:00 the day before, and the viewing device's would group the same history differently on a laptop and a phone. Labels in one zone and grouping in another would put a row near midnight in a different day from its slider slot. A source's own offset is no substitute: GPX and TCX carry none, and an offset has no history. The polygons sit in PostGIS like the country outlines (§4.2.4), not in a Go library such as `tzf`, whose simplified copy would be a second geography. A track entirely inside a Private location still carries its zone, far coarser than the location it hides.
 
-`tracks.timezone` is an IANA name, never an offset, so `AT TIME ZONE` gives the offset in force on the track's date. It is looked up at ingest from the first recorded point, before clipping, with the account's zone where no polygon contains it; a reprocess looks again, which changes only split pieces. The `timezones-with-oceans` set gives a point at sea a zone, where the `-now` variant would merge zones whose clocks agree only today. `seed-timezones` re-matches every track in its transaction; a zone the database's tzdata doesn't know is skipped and logged, since converting to it would fail. Grouping reads `localStartedAt` per row, and no local-time column is stored, since one would freeze each offset. `ORDER BY started_at` stays: across zones, local times can disagree with the order things happened.
+`tracks.timezone` is an IANA name, never an offset, so `AT TIME ZONE` gives the offset in force on the track's date. It is looked up at ingest from the first recorded point, before clipping, with the account's zone where no polygon contains it; a reprocess looks again, which changes only split pieces. A drawn track's comes from its drawing instead (§4.0.5). The `timezones-with-oceans` set gives a point at sea a zone, where the `-now` variant would merge zones whose clocks agree only today. `seed-timezones` re-matches every recorded track in its transaction; a zone the database's tzdata doesn't know is skipped and logged, since converting to it would fail. Grouping reads `localStartedAt` per row, and no local-time column is stored, since one would freeze each offset. `ORDER BY started_at` stays: across zones, local times can disagree with the order things happened.
 
 ### 4.31 The API contract (`services/server/api/`)
 
@@ -635,7 +648,7 @@ Traps:
 
 ### 4.35 GPX download (FR-17.2)
 
-`GET /v2/tracks/gpx` writes each track from `DisplayedPoints` with the data download's `WriteGPX` and file names, so the two can't differ. **Every check needing no parse runs before any original is read**: ownership, state and size, and only a request passing them counts against the hourly limit. Size is `tracks.raw_points`, the original's point count, since parsing originals is the cost and the simplified `trajectory` undercounts it. Ingest sets it and a split piece copies it. A track kept before it existed is counted as the download parses it, the count stored for every track sharing the original, and the request refused once the total passes the cap; a `count_points` job per account (migration 0064, main lane) counts the rest in the background, skipping an original it can't read. **The file is built in a temporary file and sent with its length**, so an original that no longer reads refuses the whole request instead of cutting a download short, and memory holds one track's points at a time. The server deletes a temporary file a crash left behind when it next starts. It is a GET, so a browser can download it with the session cookie and no script.
+`GET /v2/tracks/gpx` writes each track from `DisplayedTrack` with the data download's `WriteGPX` and file names, so the two can't differ. **Every check needing no parse runs before any original is read**: ownership, state and size, and only a request passing them counts against the hourly limit. Size is `tracks.raw_points`, the original's point count, since parsing originals is the cost and the simplified `trajectory` undercounts it. Ingest sets it and a split piece copies it. A track kept before it existed is counted as the download parses it, the count stored for every track sharing the original, and the request refused once the total passes the cap; a `count_points` job per account (migration 0064, main lane) counts the rest in the background, skipping an original it can't read. **The file is built in a temporary file and sent with its length**, so an original that no longer reads refuses the whole request instead of cutting a download short, and memory holds one track's points at a time. The server deletes a temporary file a crash left behind when it next starts. It is a GET, so a browser can download it with the session cookie and no script.
 
 ### 4.36 Notifications (FR-9.7)
 
@@ -779,7 +792,7 @@ The topology is `ARCHITECTURE.md` §1.2's diagram and the steps are `DEPLOY.md`.
 
 Privacy is applied at ingest (ADR-0002): once §4.1 step 3 drops a point, no render bug, cached raster or export can contain it.
 - **Private locations** (§3.7, FR-7.1): ends are clipped with a secret random stretch (§4.1). A pass-through stays whole: it reveals neither end, splitting would force a multi-part `trajectory` on every consumer, and a bridging line would still draw a chord through the circle.
-- **Retroactive application**: each change enqueues its reprocessing in the same transaction. The affected tracks are those whose `trajectory` comes within twice the old or new radius plus a margin (an end lies up to a radius past the edge, and the trajectory is simplified), and every fully hidden one. When locations overlap, an end can leave through another one's edge, so `ingest.AffectedTracks` searches the whole overlapping cluster, each location by its radius plus the cluster's largest. A change takes a per-account lock (`ingest.LockZones`) that ingest also takes to save a track, rereading the locations under it and clipping again if they changed: otherwise an upload clipped just before a change and saved just after it would be neither clipped by it nor found by it. One `reprivacy` job reprocesses the batch with each stored edit, rendering once before and once after for the whole batch (§4.2.5). **Re-clipping is why privacy is applied on the server, not before upload.**
+- **Retroactive application**: each change enqueues its reprocessing in the same transaction. The affected tracks are those whose `trajectory` comes within twice the old or new radius plus a margin (an end lies up to a radius past the edge, and the trajectory is simplified), every fully hidden one, and every drawn one, whose long straight leg can be cut back far beyond that reach (`AffectedUnseenTracks`). When locations overlap, an end can leave through another one's edge, so `ingest.AffectedTracks` searches the whole overlapping cluster, each location by its radius plus the cluster's largest. A change takes a per-account lock (`ingest.LockZones`) that ingest also takes to save a track, rereading the locations under it and clipping again if they changed: otherwise an upload clipped just before a change and saved just after it would be neither clipped by it nor found by it. One `reprivacy` job reprocesses the batch with each stored edit, rendering once before and once after for the whole batch (§4.2.5). **Re-clipping is why privacy is applied on the server, not before upload.**
 - **Hidden tracks are listed by their location's circle** (FR-5.11): `tracks.hidden_by` is the location holding the first of the track's points inside any, the first by salt where locations overlap, written by ingest and every reprocess (a location deleted mid-job leaves it NULL until that deletion's own job). The area list matches it when the view's point nearest the circle's center lies within the radius (`hiddenInAreaSQL`), and every row query gives it the circle's bbox (`trackBBoxColumns`). That bbox goes only to the owner's own list: a Trip copy skips tracks with no route (§4.23), and nothing else that leaves the account reads it. Each client's fits over several tracks leave such a row out (the `fitBoxes` and `selectionBoxes` client rules), so a camera only lands on the circle from framing that row alone.
 - **The web editor**'s circles exist only while the Privacy tab is mounted, so they never reach an export.
 - **Raw payloads** keep the unclipped points: private, encrypted server-side, never publicly addressable, and the most sensitive thing held (§5.7).

@@ -18,7 +18,8 @@ type trackInfoRequest struct {
 
 const trackInfoQuery = `
 SELECT track_type, started_at, timezone, duration_seconds, moving_seconds, distance_meters::float8,
-       elevation_gain_m::float8, trajectory IS NULL
+       elevation_gain_m::float8, trajectory IS NULL, drawn,
+       CASE WHEN drawn AND NOT end_estimated THEN recorded_ended_at END
   FROM tracks
  WHERE user_id = $1 AND id = ANY($2::uuid[])
  ORDER BY started_at DESC, id DESC`
@@ -70,7 +71,7 @@ func (s *Server) trackInfoTracks(ctx context.Context, userID string, ids []strin
 	}
 	tracks, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (trackinfo.Track, error) {
 		var a trackinfo.Track
-		err := row.Scan(&a.Type, &a.StartedAt, &a.Timezone, &a.DurationSeconds, &a.MovingSeconds, &a.DistanceMeters, &a.ElevationGainM, &a.Private)
+		err := row.Scan(&a.Type, &a.StartedAt, &a.Timezone, &a.DurationSeconds, &a.MovingSeconds, &a.DistanceMeters, &a.ElevationGainM, &a.Private, &a.Drawn, &a.EndedAt)
 		return a, err
 	})
 	if err != nil {

@@ -111,7 +111,11 @@ func persistClipped(ctx context.Context, pool *pgxpool.Pool, store *storage.Stor
 		act.TrackType = job.TrackType
 	}
 	// A track entirely inside Private locations is still persisted, just with no geometry:
-	// dropping it would lose it for good, even after the location that hides it is deleted.
+	// dropping it would lose it for good, even after the location that hides it is deleted. So is
+	// one they leave no line of, such as a point either side of a gap.
+	if leftHidden(act.Points, points) {
+		points = nil
+	}
 	hidden := points == nil
 	var hiddenBy string
 	if hidden {
@@ -133,6 +137,11 @@ func persistClipped(ctx context.Context, pool *pgxpool.Pool, store *storage.Stor
 		startedAt = points[0].Time
 	}
 	m := pp.m
+	durationS := &m.durationS
+	if act.Drawn {
+		times := drawnTimesOf(act, true, nil)
+		startedAt, durationS = times.start, times.durationS
+	}
 
 	// Saved under the Private locations' lock, after checking they are still the ones the track
 	// was clipped with: a change made since might not have found this track (LockZones).
@@ -154,7 +163,8 @@ func persistClipped(ctx context.Context, pool *pgxpool.Pool, store *storage.Stor
 	// ingest_complete stays false until every step after this insert has run (the end of
 	// this function): a hidden track has none, so it is complete as inserted.
 	// timezone is the zone of the first recorded point, before Private locations clip it, so
-	// a track hidden by them still shows its times where it was recorded (§4.30).
+	// a track hidden by them still shows its times where it was recorded (§4.30). A drawing's is
+	// the one its times were typed in.
 	var trackID string
 	var inserted, complete bool
 	err = tx.QueryRow(ctx, `
@@ -165,16 +175,16 @@ func persistClipped(ctx context.Context, pool *pgxpool.Pool, store *storage.Stor
 				elevation_gain_m, started_at,
 				trajectory, raw_payload_key, name, description, ingest_complete,
 				timezone, recorded_started_at, recorded_ended_at, raw_bytes,
-				editable_times, hidden_by, raw_points
+				editable_times, hidden_by, raw_points, drawn, end_estimated
 			) VALUES (
 				$1, $2, $3, $4,
-				$5, $6, $7, $8,
+				$5, $6, $7, CASE WHEN NOT $27 THEN $8::int END,
 				$9, $10,
 				`+trajectorySQL("$11", "$12", "$13", "$26")+`,
 				$14, NULLIF($15, ''), NULLIF($16, ''), $17,
-				`+geo.TimezoneAtSQL("$18::float8", "$19::float8", "$1")+`,
+				COALESCE(NULLIF($29, ''), `+geo.TimezoneAtSQL("$18::float8", "$19::float8", "$1")+`),
 				$20, $21, NULLIF($22::bigint, 0),
-				$23, NULLIF($24, '')::uuid, $25
+				$23, NULLIF($24, '')::uuid, $25, $27, $28
 			)
 			ON CONFLICT (user_id, source, external_id) WHERE external_id IS NOT NULL DO NOTHING
 			RETURNING id
@@ -187,13 +197,14 @@ func persistClipped(ctx context.Context, pool *pgxpool.Pool, store *storage.Stor
 		LIMIT 1
 	`,
 		job.UserID, job.Source, job.SourceDetail, job.ExternalID,
-		act.TrackType, m.distanceM, m.durationS, m.movingS,
+		act.TrackType, m.distanceM, durationS, m.movingS,
 		m.elevationGainM, startedAt,
 		pp.simpLons, pp.simpLats, pp.simpTs,
 		job.RawPayloadKey, act.Name, act.Description, hidden,
 		act.Points[0].Lon, act.Points[0].Lat,
 		recStart, recEnd, job.RawBytes,
 		EditableTimestamps(points) == nil, hiddenBy, len(act.Points), pp.simpParts,
+		act.Drawn, act.EndEstimated, act.Timezone,
 	).Scan(&trackID, &inserted, &complete)
 	if err != nil {
 		return Result{}, nil, fmt.Errorf("ingest: persist track: %w", err)

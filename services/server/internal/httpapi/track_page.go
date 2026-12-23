@@ -50,7 +50,7 @@ var trackSortKeys = map[string]string{
 	"started":  "started_at",
 	"added":    "created_at",
 	"distance": "(CASE WHEN trajectory IS NOT NULL THEN distance_meters END)",
-	"moving":   "(CASE WHEN trajectory IS NOT NULL THEN COALESCE(moving_seconds, duration_seconds) END)",
+	"moving":   "(CASE WHEN trajectory IS NOT NULL THEN " + shownSecondsSQL + " END)",
 }
 
 // parseTrackPage reads `page`, `sort`, `q`, `min_distance` and `max_distance`. paged is false

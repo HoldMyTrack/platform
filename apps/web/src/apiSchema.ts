@@ -1383,6 +1383,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tracks/drawn": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save a track drawn on the map; checked here, stored as a track in a job */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description The client's own id for the drawing. Sent again with the same one, it is the same track. */
+                        external_id: string;
+                        /**
+                         * Format: date
+                         * @description The local date where the drawing starts, from 1900 to today.
+                         */
+                        date: string;
+                        /** @description Local where the drawing starts; 00:00 when absent. */
+                        start_time?: string;
+                        /** @description Local where the drawing starts, the next day's when not later than start_time. Absent, the end is estimated and never shown. An end later than now is refused. */
+                        end_time?: string;
+                        track_type: string;
+                        name?: string;
+                        /** @description The points placed, in order. */
+                        points: components["schemas"]["point"][];
+                        /** @description One fewer than points; the leg at i joins the points at i and i + 1. At least one isn't a gap. */
+                        legs: {
+                            /**
+                             * @description Along path, a straight line, or a gap that is no part of the route.
+                             * @enum {string}
+                             */
+                            mode: "paths" | "freehand" | "gap";
+                            /** @description [lon, lat] pairs, as POST /path-legs answered them; only with paths, and required there. The points and every path hold at most 50,000 positions together. */
+                            path?: [
+                                [
+                                    number,
+                                    number
+                                ][],
+                                [
+                                    number,
+                                    number
+                                ][],
+                                ...[
+                                    number,
+                                    number
+                                ][][]
+                            ];
+                        }[];
+                    };
+                };
+            };
+            responses: {
+                /** @description This drawing is a track already */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["drawn_track_result"];
+                    };
+                };
+                /** @description Queued; GET /uploads/{external_id} says how it went */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["drawn_track_result"];
+                    };
+                };
+                400: components["responses"]["Error"];
+                401: components["responses"]["Unauthenticated"];
+                403: components["responses"]["Forbidden"];
+                409: components["responses"]["OverLimit"];
+                /** @description The drawing can't become a track; error says why: too_large or implausible. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                429: components["responses"]["Error"];
+                500: components["responses"]["Error"];
+                503: components["responses"]["DailyCapacity"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tracks/area": {
         parameters: {
             query?: never;
@@ -1965,7 +2069,7 @@ export interface paths {
                                 /** @description Unix seconds. */
                                 time_s: number;
                             }[];
-                            /** @description Runs of points by pace band, slowest 0 to fastest 4, over the route's own speeds; neighbouring runs share their boundary point. */
+                            /** @description Runs of points by pace band, slowest 0 to fastest 4, over the route's own speeds; neighbouring runs share their boundary point. Empty for a drawn track, whose speeds are all 0. */
                             bands: {
                                 band: number;
                                 /** @description The run's first point's index. */
@@ -4195,7 +4299,7 @@ export interface components {
             name: string | null;
             distance_meters: number | null;
             duration_seconds: number | null;
-            /** @description The time a client shows for the track, as Trips and Trends sum it; elapsed time where the source gave no moving time. */
+            /** @description The time a client shows for the track, as Trips and Trends sum it; elapsed time where the source gave no moving time, and null for a drawn track. */
             moving_seconds: number | null;
             description: string | null;
             /** @description [minLon, minLat, maxLon, maxLat]; east may pass 180 across the antimeridian. A track with no route has the bbox of the Private location's circle it is listed under (docs/SPEC.md FR-5.11), or null while it has none. */
@@ -4255,6 +4359,15 @@ export interface components {
             /** @description The file's SHA-256, what GET /uploads/{external_id} takes. */
             external_id: string;
             filename: string;
+        };
+        point: {
+            lat: number;
+            lon: number;
+        };
+        drawn_track_result: {
+            /** @enum {string} */
+            status: "enqueued" | "already_processed";
+            external_id: string;
         };
         /** @description A track as a list row shows it; GET /tracks/{id} has the rest. */
         AreaTrackRow: {
@@ -4493,10 +4606,6 @@ export interface components {
                 number,
                 number
             ];
-        };
-        point: {
-            lat: number;
-            lon: number;
         };
         Photo: {
             /** Format: uuid */

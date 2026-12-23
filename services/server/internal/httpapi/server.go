@@ -94,6 +94,8 @@ type Server struct {
 	// placeSearch answers the map's search (place_search.go); outlines only until SetPlaceSearch.
 	placeSearch    *placesearch.Service
 	pathLegLimiter *fixedWindowLimiter
+	// drawnTrackLimiter bounds drawn tracks (drawn_tracks.go).
+	drawnTrackLimiter *fixedWindowLimiter
 	// pathServer finds drawing's paths (path_legs.go); unavailable until SetPathServer.
 	pathServer      *pathserver.Service
 	budget          *budget.Gate
@@ -132,6 +134,7 @@ func New(pool *pgxpool.Pool, store *storage.Store, log *slog.Logger, mailer mail
 		googleNonceLimiter:    newFixedWindowLimiter(googleNoncesPerHour, time.Hour),
 		placeSearchLimiter:    newFixedWindowLimiter(placeSearchesPerHour, time.Hour),
 		pathLegLimiter:        newFixedWindowLimiter(pathLegsPerHour, time.Hour),
+		drawnTrackLimiter:     newFixedWindowLimiter(drawnTracksPerHour, time.Hour),
 	}
 	s.SetPlaceSearch("", "")
 	s.SetPathServer("")
@@ -240,6 +243,7 @@ func New(pool *pgxpool.Pool, store *storage.Store, log *slog.Logger, mailer mail
 	s.mux.HandleFunc(route("GET", "/coverage/status"), s.requireVerified(s.handleCoverageStatus))
 	s.mux.HandleFunc(route("GET", "/map/layers"), s.requireVerified(s.handleMapLayers))
 	s.mux.HandleFunc(route("GET", "/places/search"), s.requireVerified(s.handlePlaceSearch))
+	s.mux.HandleFunc(route("POST", "/tracks/drawn"), s.requireNotDemo(s.budgeted(budget.AddingPaused, s.handleDrawnTrack)))
 	s.mux.HandleFunc(route("POST", "/path-legs"), s.requireVerified(s.handlePathLeg))
 	s.mux.HandleFunc(route("POST", "/sync/tracks"), s.requireNotDemo(s.budgeted(budget.AddingPaused, s.handleSyncTracks)))
 	s.mux.HandleFunc(route("POST", "/sync/known"), s.requireNotDemo(s.handleSyncKnown))
@@ -477,7 +481,7 @@ const maxJSONBodyBytes = 1 << 20
 
 // ownBodyLimitRoutes are the routes whose handler bounds the body itself, at a size above
 // maxJSONBodyBytes: the multipart uploads (a track file, a photo, an avatar), a phone
-// sync's batch of tracks, and the overlap check over everything a phone could offer. Matched by route, never by the client's Content-Type, which any
+// sync's batch of tracks, a drawing, and the overlap check over everything a phone could offer. Matched by route, never by the client's Content-Type, which any
 // caller can set to skip the cap on a JSON route.
 var ownBodyLimitRoutes = map[string]bool{
 	"POST " + apiPrefix + "/tracks/upload":   true,
@@ -485,6 +489,7 @@ var ownBodyLimitRoutes = map[string]bool{
 	"POST " + apiPrefix + "/account/avatar":  true,
 	"POST " + apiPrefix + "/sync/tracks":     true,
 	"POST " + apiPrefix + "/tracks/overlaps": true,
+	"POST " + apiPrefix + "/tracks/drawn":    true,
 	"POST /settings/avatar":                  true,
 }
 

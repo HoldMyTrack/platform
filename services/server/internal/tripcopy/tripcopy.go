@@ -18,6 +18,7 @@ import (
 	"github.com/HoldMyTrack/platform/services/server/internal/export"
 	"github.com/HoldMyTrack/platform/services/server/internal/fog"
 	"github.com/HoldMyTrack/platform/services/server/internal/ingest"
+	"github.com/HoldMyTrack/platform/services/server/internal/parse"
 	"github.com/HoldMyTrack/platform/services/server/internal/storage"
 )
 
@@ -65,8 +66,8 @@ type source struct {
 //     one with the Trip's name and description when there's none, or it was deleted;
 //   - each track the recipient hasn't received before — an original is received once,
 //     ever (received_origins), and one they recorded themselves, or hold a copy of, is skipped;
-//   - from the points the sender sees (ingest.DisplayedPoints: their Private locations and track
-//     edit applied), written as GPX and run through the ordinary ingest as the recipient's
+//   - from the points the sender sees (ingest.DisplayedTrack: their Private locations and track
+//     edit applied), written as GPX, or as a drawing for a drawn track, and run through the ordinary ingest as the recipient's
 //     track, so the recipient's own Private locations apply on top;
 //   - with its name, type and description, and its photos as the recipient's rows over the same
 //     image files.
@@ -202,40 +203,59 @@ func targetTrip(ctx context.Context, pool *pgxpool.Pool, job Job, name string, d
 	return target, nil
 }
 
-// sourceDetail is the file name a copy is listed under: its name, or its type when it has none.
-func sourceDetail(src source) string {
+// sourceDetail is the file name a copy is listed under: its name, or its type when it has none,
+// with its original's extension, which says how to read it back.
+func sourceDetail(src source, ext string) string {
 	label := src.trackType
 	if src.name != nil && *src.name != "" {
 		label = *src.name
 	}
-	return export.Slug(label) + ".gpx"
+	return export.Slug(label) + ext
+}
+
+// copyOriginal is the file a copy is made from, and its extension: a drawing for a drawn track,
+// so the copy knows which of its times to hide, else GPX.
+func copyOriginal(src source, shown ingest.Displayed) ([]byte, string, error) {
+	if d, ok := shown.Drawing(valueOf(src.name), src.trackType); ok {
+		data, err := json.Marshal(d)
+		return data, parse.DrawingExt, err
+	}
+	var gpx bytes.Buffer
+	err := export.WriteGPX(&gpx, export.GPXTrack{Name: valueOf(src.name), Description: valueOf(src.description), Type: src.trackType, Points: shown.Points})
+	return gpx.Bytes(), ".gpx", err
+}
+
+// copiedPhoto is a photo just copied, at the sender's moment on the route.
+type copiedPhoto struct {
+	ID      string
+	RouteAt time.Time
 }
 
 // copyTrack makes the recipient's copy of src in target, reporting whether it added one. An
 // track whose track the sender's Private locations hide entirely adds nothing.
 func copyTrack(ctx context.Context, pool *pgxpool.Pool, store *storage.Store, recipientID, target string, src source) (bool, error) {
-	points, err := ingest.DisplayedPoints(ctx, pool, store, src.id)
+	shown, err := ingest.DisplayedTrack(ctx, pool, store, src.id)
 	if err != nil {
 		return false, err
 	}
-	if points == nil {
+	if shown.Points == nil {
 		return false, nil
 	}
-	var gpx bytes.Buffer
-	if err := export.WriteGPX(&gpx, export.GPXTrack{Name: valueOf(src.name), Description: valueOf(src.description), Type: src.trackType, Points: points}); err != nil {
+	original, ext, err := copyOriginal(src, shown)
+	if err != nil {
 		return false, err
 	}
-	rawKey := fmt.Sprintf("raw/%s/%s/%s.gpx", recipientID, Source, src.origin)
-	if err := store.Put(ctx, rawKey, bytes.NewReader(gpx.Bytes()), int64(gpx.Len())); err != nil {
+	rawKey := fmt.Sprintf("raw/%s/%s/%s%s", recipientID, Source, src.origin, ext)
+	if err := store.Put(ctx, rawKey, bytes.NewReader(original), int64(len(original))); err != nil {
 		return false, err
 	}
 	res, err := ingest.Process(ctx, pool, store, ingest.Job{
 		UserID:        recipientID,
 		Source:        Source,
-		SourceDetail:  sourceDetail(src),
+		SourceDetail:  sourceDetail(src, ext),
 		ExternalID:    src.origin,
 		RawPayloadKey: rawKey,
-		RawBytes:      int64(gpx.Len()),
+		RawBytes:      int64(len(original)),
 		TrackType:     src.trackType,
 	})
 	if err != nil {
@@ -254,13 +274,26 @@ func copyTrack(ctx context.Context, pool *pgxpool.Pool, store *storage.Store, re
 	// FOR KEY SHARE holds the sender's photo rows until commit, so a photo deleted meanwhile
 	// waits, and then finds this copy's row naming its files and leaves them
 	// (ingest.RemoveUnreferencedPhotoFiles).
-	if _, err := tx.Exec(ctx, `
+	rows, err := tx.Query(ctx, `
 		WITH src AS (SELECT * FROM track_photos WHERE track_id = $1 FOR KEY SHARE)
 		INSERT INTO track_photos (user_id, track_id, taken_at, route_at, content_type, thumb_content_type, width, height, bytes, caption, image_key)
 		SELECT $2, $3, taken_at, route_at, content_type, thumb_content_type, width, height, bytes, caption, image_key FROM src
-		WHERE NOT EXISTS (SELECT 1 FROM track_photos p WHERE p.track_id = $3 AND p.image_key = src.image_key)`,
-		src.id, recipientID, res.TrackID); err != nil {
+		WHERE NOT EXISTS (SELECT 1 FROM track_photos p WHERE p.track_id = $3 AND p.image_key = src.image_key)
+		RETURNING id::text, route_at`,
+		src.id, recipientID, res.TrackID)
+	if err != nil {
 		return false, err
+	}
+	photos, err := pgx.CollectRows(rows, pgx.RowToStructByPos[copiedPhoto])
+	if err != nil {
+		return false, err
+	}
+	for _, p := range photos {
+		if at := shown.At(p.RouteAt); !at.Equal(p.RouteAt) {
+			if _, err := tx.Exec(ctx, `UPDATE track_photos SET route_at = $2 WHERE id = $1`, p.ID, at); err != nil {
+				return false, err
+			}
+		}
 	}
 	if _, err := tx.Exec(ctx, `INSERT INTO trip_tracks (trip_id, track_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
 		target, res.TrackID); err != nil {

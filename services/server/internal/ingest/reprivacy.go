@@ -77,14 +77,16 @@ func AffectedTracks(ctx context.Context, tx pgx.Tx, userID string, lat, lon floa
 	return pgx.CollectRows(rows, pgx.RowTo[string])
 }
 
-// AffectedHiddenTracks is AffectedTracks for the tracks a location change can
-// bring back but that have no trajectory to search by — those entirely inside Private
-// locations. There are few, and reprocessing one that stays hidden changes nothing.
-func AffectedHiddenTracks(ctx context.Context, tx pgx.Tx, userID string) ([]string, error) {
+// AffectedUnseenTracks is AffectedTracks for the tracks a location change can bring back but
+// whose trajectory doesn't say so: those entirely inside Private locations, which have none, and
+// every drawn one. A drawn straight leg can be kilometers long, and one that starts inside a
+// location is cut back to its far point (clipStart), beyond where AffectedTracks looks. There are
+// few of either, and reprocessing one the change doesn't touch changes nothing.
+func AffectedUnseenTracks(ctx context.Context, tx pgx.Tx, userID string) ([]string, error) {
 	rows, err := tx.Query(ctx, `
 		SELECT id FROM tracks
 		WHERE user_id = $1 AND raw_payload_key IS NOT NULL
-		  AND trajectory IS NULL
+		  AND (trajectory IS NULL OR drawn)
 	`, userID)
 	if err != nil {
 		return nil, err

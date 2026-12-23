@@ -26,7 +26,7 @@ type statsCardRequest struct {
 }
 
 const statsCardQuery = `
-SELECT track_type, distance_meters, COALESCE(moving_seconds, duration_seconds), elevation_gain_m,
+SELECT track_type, distance_meters, ` + shownSecondsSQL + `, elevation_gain_m,
        trajectory IS NULL, edit_pending
   FROM tracks
  WHERE user_id = $1 AND id = ANY($2::uuid[])

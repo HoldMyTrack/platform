@@ -163,12 +163,13 @@ func (s *Server) trackSpan(ctx context.Context, trackID string) (start, end floa
 // user's own choice (chosen, clamped to the track) wins. Otherwise the capture time places it
 // when it falls within the track, photoTimeSlack either side clamped to that end; failing that,
 // its EXIF position places it at the nearest point of the track, if that's within
-// photoSnapMaxM. With none of these, routeAt is nil: the user has to say. errPhotoNoTrack for an
+// photoSnapMaxM. A drawn track tries the position first. With none of these, routeAt is nil: the user has to say. errPhotoNoTrack for an
 // track with no route, which can't hold a photo.
 //
 // A wall-clock time with no zone is read in the track's own zone first (§4.30: where the
 // camera's clock was, most likely), or the account's (accountLoc) if that one can't be loaded;
-// if that misses the track, in whichever UTC offset puts it on the track, the nearest to it.
+// if that misses the track, in whichever UTC offset puts it on the track, the nearest to it. On a
+// drawn track only the first is tried.
 func (s *Server) placePhoto(ctx context.Context, trackID string, clock photoClock, accountLoc *time.Location, at *[2]float64, chosen *time.Time) (takenAt, routeAt *time.Time, err error) {
 	start, end, hasTrack, err := s.trackSpan(ctx, trackID)
 	if err != nil {
@@ -177,19 +178,28 @@ func (s *Server) placePhoto(ctx context.Context, trackID string, clock photoCloc
 	if !hasTrack {
 		return nil, nil, errPhotoNoTrack
 	}
-	onTrack := func(t time.Time) bool { return nearTrack(t, start, end) }
+	var tz string
+	var drawn bool
+	if err := s.pool.QueryRow(ctx, `SELECT timezone, drawn FROM tracks WHERE id = $1`, trackID).Scan(&tz, &drawn); err != nil {
+		return nil, nil, err
+	}
+	// Landing on a drawn track's made-up times says nothing about a camera's zone, so its clock is
+	// read in the track's own.
+	onTrack := func(t time.Time) bool { return drawn || nearTrack(t, start, end) }
 
 	takenAt = clock.at
 	if clock.local != nil {
 		home := accountLoc
-		var tz string
-		if err := s.pool.QueryRow(ctx, `SELECT timezone FROM tracks WHERE id = $1`, trackID).Scan(&tz); err != nil {
-			return nil, nil, err
-		}
 		if loc, err := zoneinfo.Load(tz); err == nil {
 			home = loc
 		}
 		takenAt = resolveWallClock(*clock.local, home, onTrack)
+	}
+	// A drawn track's times are made up, so where the photo says it was taken comes before when.
+	if drawn && chosen == nil && at != nil {
+		if routeAt, err = s.snapToTrack(ctx, trackID, at[0], at[1], photoSnapMaxM); err != nil || routeAt != nil {
+			return takenAt, routeAt, err
+		}
 	}
 	if routeAt = photoMoment(start, end, takenAt, chosen); routeAt != nil || at == nil {
 		return takenAt, routeAt, nil

@@ -21,7 +21,7 @@ const areaTracksLimit = 1000
 // areaRowColumns is a slim row: what a list row shows and what flying to it needs. The Edit
 // window reads the rest (GET /v2/tracks/{id}). Order matches scanAreaRow.
 var areaRowColumns = `id, started_at, timezone, track_type, name, distance_meters,
-       COALESCE(moving_seconds, duration_seconds),
+       ` + shownSecondsSQL + `,
        ` + trackBBoxColumns + `,
        edit_pending, trajectory IS NULL,
        ` + trackTripsColumn

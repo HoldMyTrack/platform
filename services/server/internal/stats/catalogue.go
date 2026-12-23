@@ -31,7 +31,7 @@ acct AS (
 `
 
 // sources are tracks.source's values.
-var sources = []string{"upload", "healthconnect", "healthkit", "recorded"}
+var sources = []string{"upload", "healthconnect", "healthkit", "recorded", "drawn"}
 
 // activeSince is the SQL for "last seen in the n days ending with D".
 func activeSince(n int) string {

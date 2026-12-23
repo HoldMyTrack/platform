@@ -46,7 +46,15 @@ func TestContractLimitsMatchTheHandlers(t *testing.T) {
 		return int(*f)
 	}
 
+	maxItems := func(s *openapi3.Schema) int {
+		if s.MaxItems == nil {
+			return -1
+		}
+		return int(*s.MaxItems)
+	}
+
 	track := body("PATCH", "/tracks/{id}")
+	drawn := body("POST", "/tracks/drawn")
 	trip := body("POST", "/trips")
 	location := body("POST", "/private-locations")
 	for _, tc := range []struct {
@@ -55,6 +63,9 @@ func TestContractLimitsMatchTheHandlers(t *testing.T) {
 	}{
 		{"track_type", maxLength(property(track, "track_type")), maxTrackTypeLen},
 		{"track_type of a leg", maxLength(property(body("POST", "/path-legs"), "track_type")), maxTrackTypeLen},
+		{"track_type of a drawing", maxLength(property(drawn, "track_type")), maxTrackTypeLen},
+		{"name of a drawing", maxLength(property(drawn, "name")), maxTrackNameLen},
+		{"points of a drawing", maxItems(property(drawn, "points")), maxDrawnPoints},
 		{"track name", maxLength(property(track, "name")), maxTrackNameLen},
 		{"track description", maxLength(property(track, "description")), maxTrackDescriptionLen},
 		{"Trip name", maxLength(property(trip, "name")), maxTripNameLen},

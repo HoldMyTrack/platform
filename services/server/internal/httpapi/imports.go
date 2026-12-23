@@ -86,10 +86,10 @@ func importTitle(l *i18n.Localizer, source, filename string) string {
 	}
 }
 
-// sourceLabel names a phone sync's source: "Health Connect", "HealthKit" or "GPS Logger".
+// sourceLabel names where a synced or drawn track came from, such as "Health Connect".
 func sourceLabel(l *i18n.Localizer, source string) string {
 	switch source {
-	case "healthconnect", "healthkit", "recorded":
+	case "healthconnect", "healthkit", "recorded", drawnSource:
 		return l.T("imports.source." + source)
 	default:
 		return source

@@ -43,11 +43,15 @@ func Stretches(points []Point) [][]Point {
 	return append(out, points[start:])
 }
 
-// HasLine reports whether any stretch of points holds two or more: whether there is a route
-// to draw.
+// MinLineM is the shortest stretch that makes a route, in meters: points in one place draw nothing
+// anyone could see or would keep.
+const MinLineM = 1
+
+// HasLine reports whether any stretch of points is at least MinLineM long: whether there is a
+// route to draw.
 func HasLine(points []Point) bool {
 	for _, s := range Stretches(points) {
-		if len(s) >= 2 {
+		if Meters(s) >= MinLineM {
 			return true
 		}
 	}
@@ -81,6 +85,13 @@ type Track struct {
 	// from TCX, FIT and health-service sync. ingest.Process stores them when non-empty.
 	Name        string
 	Description string
+	// Drawn is a drawing's (Drawing): its points' times are made up, so nothing shows a pace, a
+	// speed or a moving time from them. StartAssumed and EndEstimated are ends nobody typed.
+	Drawn        bool
+	StartAssumed bool
+	EndEstimated bool
+	// Timezone is the zone a drawing's times were typed in; empty from every other source.
+	Timezone string
 }
 
 // ErrNoPoints is a file that parsed cleanly but holds no point with a position: an indoor
@@ -121,6 +132,8 @@ func ByExtensionUpTo(filename string, r io.Reader, maxPoints int) (Track, error)
 		return parseFIT(r, maxPoints)
 	case ".json":
 		return ParseJSON(r)
+	case DrawingExt:
+		return parseDrawing(r)
 	default:
 		return Track{}, fmt.Errorf("parse: %w %q", ErrUnsupportedFormat, filepath.Ext(filename))
 	}

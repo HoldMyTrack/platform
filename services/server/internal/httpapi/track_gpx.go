@@ -238,7 +238,8 @@ func (s *Server) writeGPXDownload(ctx context.Context, f io.Writer, tracks []gpx
 	total := gpxPoints(tracks)
 	for i := range tracks {
 		t := &tracks[i]
-		points, rawPoints, err := ingest.DisplayedPointsCounted(ctx, s.pool, s.store, t.ID)
+		shown, err := ingest.DisplayedTrack(ctx, s.pool, s.store, t.ID)
+		points, rawPoints := shown.Points, shown.RawPoints
 		switch {
 		case ctx.Err() != nil:
 			return "", "", ctx.Err()

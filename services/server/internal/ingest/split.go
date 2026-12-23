@@ -67,25 +67,24 @@ func (r SplitRange) Apply(points []parse.Point, zones []Zone) []parse.Point {
 // editor shows and the split check counts — plus the zones they were clipped with. Nil points
 // when the piece lies entirely inside Private locations.
 func LoadPiecePoints(ctx context.Context, pool *pgxpool.Pool, store *storage.Store, userID, sourceDetail, rawKey string, rng SplitRange) ([]parse.Point, []Zone, error) {
-	points, zones, _, err := loadPiecePoints(ctx, pool, store, userID, sourceDetail, rawKey, rng)
+	_, points, zones, err := loadPiecePoints(ctx, pool, store, userID, sourceDetail, rawKey, rng)
 	return points, zones, err
 }
 
-// loadPiecePoints is LoadPiecePoints, also returning how many points the whole original holds
-// (tracks.raw_points).
-func loadPiecePoints(ctx context.Context, pool *pgxpool.Pool, store *storage.Store, userID, sourceDetail, rawKey string, rng SplitRange) ([]parse.Point, []Zone, int, error) {
+// loadPiecePoints is LoadPiecePoints, also returning the whole original.
+func loadPiecePoints(ctx context.Context, pool *pgxpool.Pool, store *storage.Store, userID, sourceDetail, rawKey string, rng SplitRange) (parse.Track, []parse.Point, []Zone, error) {
 	act, points, zones, err := loadClippedPoints(ctx, pool, store, userID, sourceDetail, rawKey)
 	if err != nil || points == nil {
-		return nil, zones, len(act.Points), err
+		return act, nil, zones, err
 	}
 	if points = rng.Apply(points, zones); len(points) < 2 {
-		return nil, zones, len(act.Points), nil
+		return act, nil, zones, nil
 	}
-	return points, zones, len(act.Points), nil
+	return act, points, zones, nil
 }
 
 // ErrSplitTooClose is a split leaving one side with less than a line.
-var ErrSplitTooClose = errors.New("a split needs at least two points on each side")
+var ErrSplitTooClose = errors.New("a split needs at least 1 meter of route on each side")
 
 // ErrSplitHidden is a split leaving one side entirely inside Private locations — a part saved
 // with no track, as any track entirely inside them is (FR-7.1), which comes back when the
@@ -96,8 +95,8 @@ var ErrSplitTooClose = errors.New("a split needs at least two points on each sid
 var ErrSplitHidden = errors.New("one side of the split lies inside a private location")
 
 // CheckSplit reports whether splitting at the point timestamped at leaves both pieces a track.
-// points are the piece's own clipped points, before the edit. A side with fewer than two
-// points once the edit is applied is too close (ErrSplitTooClose); one that has them, but
+// points are the piece's own clipped points, before the edit. A side with less than
+// a line once the edit is applied is too close (ErrSplitTooClose); one that has them, but
 // loses them when it's worked out the way reprocessTrack will — narrowed to its side of at
 // (the point itself on both), clipped against zones, edit applied, clipped again — lies inside
 // a Private location (ErrSplitHidden).
@@ -134,7 +133,8 @@ var ErrSplitConflict = errors.New("this track can't be split there any more")
 // a new Pending row for the points from at on, returning the new row's id. The new row copies
 // the track's type, name, description, raw payload and route edit, joins its Trips, and
 // takes over the photos placed after at. Its external_id is the original's with a suffix, so
-// re-importing the original still finds the original row and stays a no-op.
+// re-importing the original still finds the original row and stays a no-op. A drawn track's
+// piece has the times a reprocess gives it from the first (drawnTimesOf), in case that one fails.
 func insertSplitPiece(ctx context.Context, tx pgx.Tx, userID, trackID string, at int64) (string, error) {
 	var from, to *int64
 	var rawKey *string
@@ -153,13 +153,13 @@ func insertSplitPiece(ctx context.Context, tx pgx.Tx, userID, trackID string, at
 		INSERT INTO tracks (
 			user_id, source, source_detail, external_id, track_type, started_at,
 			raw_payload_key, raw_bytes, raw_points, name, description, route_edit, edit_pending,
-			split_group, split_from, split_to, timezone
+			split_group, split_from, split_to, timezone, drawn, end_estimated
 		)
 		SELECT user_id, source, source_detail,
 		       CASE WHEN external_id IS NULL THEN NULL
 		            ELSE left(split_part(external_id, '#split:', 1), 200) || '#split:' || $3::bigint::text END,
-		       track_type, to_timestamp($3::bigint / 1000.0), raw_payload_key, raw_bytes, raw_points, name, description,
-		       route_edit, true, COALESCE(split_group, id), $3::bigint, split_to, timezone
+		       track_type, CASE WHEN drawn THEN started_at ELSE to_timestamp($3::bigint / 1000.0) END, raw_payload_key, raw_bytes, raw_points, name, description,
+		       route_edit, true, COALESCE(split_group, id), $3::bigint, split_to, timezone, drawn, drawn
 		FROM tracks WHERE id = $1 AND user_id = $2
 		RETURNING id
 	`, trackID, userID, at).Scan(&pieceID); err != nil {
