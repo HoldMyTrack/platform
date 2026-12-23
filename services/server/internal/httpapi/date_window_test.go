@@ -12,6 +12,8 @@ func TestDateWindowSpan(t *testing.T) {
 	for q, ok := range map[string]bool{
 		"from=0001-01-01&to=2026-12-31": true,
 		"from=0000-01-01&to=2026-12-31": false,
+		"to=0001-06-01":                 false,
+		"to=0002-06-01":                 true,
 		"from=2025-01-01&to=2028-11-15": true,
 		"from=0001-01-01&to=9999-12-31": false,
 		"from=2025-01-01&to=2028-11-16": false,

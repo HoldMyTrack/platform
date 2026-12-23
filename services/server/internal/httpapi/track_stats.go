@@ -159,8 +159,8 @@ func (s *Server) handleTrackHistogram(w http.ResponseWriter, r *http.Request) {
 }
 
 // earliestTrack is the local date the account's first track started on — or the
-// Trip's, when trip is set — nil when there is none: the histogram's `earliest`, and how far
-// back the Profile page's year grids go. A date, at midnight UTC.
+// Trip's, when trip is set — nil when there is none: the histogram's `earliest`. A date,
+// at midnight UTC.
 func (s *Server) earliestTrack(ctx context.Context, userID string, trip *string) (*time.Time, error) {
 	var earliest *time.Time
 	err := s.pool.QueryRow(ctx,
@@ -174,7 +174,7 @@ func (s *Server) earliestTrack(ctx context.Context, userID string, trip *string)
 
 // dailyTotals is the histogram's calendar-window query for the local dates [first, end): one
 // bucket per local day with track, ascending, over one Trip's tracks when trip is
-// set — the JSON endpoint's `?from=&to=` mode and the Profile page's year grids both read it.
+// set — the JSON endpoint's `?from=&to=` mode.
 func (s *Server) dailyTotals(ctx context.Context, userID string, first, end time.Time, trip *string) ([]histogramBucket, error) {
 	return s.scanHistogramBuckets(ctx, trackHistogramQuery, userID, sqlDate(first), sqlDate(end), trip)
 }
@@ -205,7 +205,8 @@ func (s *Server) trackDayPage(r *http.Request, q url.Values, trip *string) ([]hi
 	return s.trackDays(r.Context(), userIDFromContext(r.Context()), before, &limit, trip)
 }
 
-// trackDays is the most recent days with track, before one and at most limit of them when given.
+// trackDays is the most recent days with track, before one and at most limit of them when given;
+// with neither, all of them, which the You tab and the Profile page both total, so they agree.
 // Buckets come back newest-first from the LIMIT and are reversed here, so every response this
 // endpoint sends is in ascending date order regardless of which mode produced it — a client
 // should not have to check.
@@ -250,9 +251,12 @@ func dateWindow(q url.Values, now time.Time, loc *time.Location) (first, last ti
 	}
 	first = last.AddDate(0, -histogramWindowMonths, 0)
 	if v := q.Get("from"); v != "" {
-		if first, err = time.ParseInLocation(dateLayout, v, loc); err != nil || first.Year() < 1 { // Postgres has no year 0
+		if first, err = time.ParseInLocation(dateLayout, v, loc); err != nil {
 			return first, last, badRequest{errors.New(`invalid "from" date, want YYYY-MM-DD`)}
 		}
+	}
+	if first.Year() < 1 { // Postgres has no year 0
+		return first, last, badRequest{errors.New("the window must start in year 1 or later")}
 	}
 	if first.After(last) {
 		return first, last, badRequest{errors.New(`"from" must not be after "to"`)}

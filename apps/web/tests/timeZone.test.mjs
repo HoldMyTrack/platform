@@ -18,5 +18,6 @@ test("today is the account's calendar day, read at the moment asked (FR-1.7)", (
   assert.equal(todayIn('Asia/Tokyo', lateEvening), '2026-09-13');
   assert.equal(todayIn('America/New_York', lateEvening), '2026-09-12');
   assert.equal(todayIn('UTC', new Date('2026-09-13T00:00:01Z')), '2026-09-13');
+  assert.equal(todayIn('UTC', new Date('0812-06-24T12:00:00Z')), '0812-06-24');
   assert.match(todayIn('Mars/Olympus_Mons', lateEvening), /^\d{4}-\d{2}-\d{2}$/);
 });
