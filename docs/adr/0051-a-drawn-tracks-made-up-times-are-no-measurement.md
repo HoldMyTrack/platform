@@ -1,4 +1,4 @@
-# ADR-0051: A drawn track is a track whose made-up times are never shown
+# ADR-0051: A drawn track is a track whose made-up times never count as measured
 
 ## Status
 
@@ -13,7 +13,8 @@ Journeys from before someone had a watch or HoldMyTrack can be drawn on the map 
 - **A drawn track is a row of `tracks`** under source `drawn`, through the same ingest as every other. Fog, places, photos, Private locations, Trips and route edits work on it with no code of their own.
 - **Its original is the drawing**: the points placed, each leg's mode and the path it followed, and the span they are timed over (`parse.Drawing`). A path is kept as drawn, since asking again after a map update may give another one.
 - **Its points are timed evenly by distance** between its start and its end, or an end estimated from a typical speed for its type.
-- **Two stored flags keep made-up times out of sight.** `drawn` leaves moving time NULL, pace and speed unshown, and the track's time out of every total. `end_estimated` hides the end and elapsed time too: nobody typed an end, or a split or a route edit moved an end of the route. They are columns, since every total reads them, worked out from the original on every reprocess.
+- **Two stored flags keep made-up times out of Info and totals.** `drawn` leaves moving time NULL, pace and speed unshown, and the track's time out of every total. `end_estimated` hides the end and elapsed time too: nobody typed an end, or a split or a route edit moved an end of the route. They are columns, since every total reads them, worked out from the original on every reprocess.
+- **Photos and Edit route show the made-up times**, as on any track: there a time says where on the route a photo or a point is, so clients need no case for a drawn track.
 - **What leaves the account is timed afresh over the visible route.** The stored times all run at one pace from a start anyone can read, so in a Trip copy or a download the first visible one would give away how much of the route a Private location hides. A Trip copy's original is a drawing of the visible route.
 
 ## Alternatives considered
@@ -26,6 +27,6 @@ Journeys from before someone had a watch or HoldMyTrack can be drawn on the map 
 
 ## Consequences
 
-- **A new reader of `duration_seconds` or of the trajectory's times has to check `drawn`** before showing or adding up a time (`shownSecondsSQL`), and one that writes a track out of the account has to go through `ingest.DisplayedTrack`.
+- **A new reader of `duration_seconds` or of the trajectory's times has to check `drawn`** before showing an end, a duration or a pace, or adding up a time (`shownSecondsSQL`), and one that writes a track out of the account has to go through `ingest.DisplayedTrack`.
 - **A downloaded GPX file holds the made-up times**, since HoldMyTrack refuses one without any. Uploaded again, or to another service, it is a recorded track with an even pace.
 - **A drawing's original holds points inside Private locations**, as every original does, so whatever opens it again has to clip it before it reaches a client.
