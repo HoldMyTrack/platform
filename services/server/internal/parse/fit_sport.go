@@ -1,6 +1,10 @@
 package parse
 
-import "fmt"
+import (
+	"fmt"
+	"maps"
+	"slices"
+)
 
 // fitSportNames and fitSubSportNames are the FIT SDK's "sport" and "sub_sport" enum types
 // (global message 18 "session", fields 5 and 6), transcribed programmatically from
@@ -122,6 +126,14 @@ var fitSubSportNames = map[byte]string{
 	58:  "virtual_activity",
 	59:  "obstacle",
 	254: "all",
+}
+
+// FITTypes is every track type a FIT file's sport and sub-sport can be stored as, sorted, but for
+// the "sport_N" of a value the tables lack.
+func FITTypes() []string {
+	names := slices.AppendSeq(slices.Collect(maps.Values(fitSportNames)), maps.Values(fitSubSportNames))
+	slices.Sort(names)
+	return slices.Compact(names)
 }
 
 // sportName resolves a session message's sport/sub_sport enum pair to the single string
