@@ -57,7 +57,7 @@ After a change to how Fog tiles are drawn (`internal/fog`), `docker compose run 
 
 Spots (`SPEC.md` FR-14) needs an import: cut a small extract with `scripts/spots-extract.sh <work-dir> <geofabrik-pbf-url>` from a [Geofabrik](https://download.geofabrik.de/) region (`docs/DEPLOY.md` §6), put `spots.geojsonseq` in `/tmp/spots`, and run `docker compose run --rm -v /tmp/spots:/data:ro api import-spots /data/spots.geojsonseq`. Bike paths (`SPEC.md` FR-4.9) likewise: `scripts/bike-paths-extract.sh <work-dir> <geofabrik-url>` (the Spots work-dir reuses its download), then `docker compose run --rm -v /tmp/bike-paths:/data:ro api import-bike-paths /data/bike-paths.geojsonseq`.
 
-The path server for drawing (`SPEC.md` FR-5.13) is off in dev. To turn it on, download the 5° squares you'll draw in, named by their south-west corner (Cleveland and Columbus are in two: `scripts/brouter-segments.sh .brouter W85_N40 W85_N35`, about 180 MB), uncomment `COMPOSE_PROFILES` and `BROUTER_URL` in the root `.env` (`.env.example`), and run `docker compose up -d`. A leg outside those squares finds no path.
+The path server for drawing (`SPEC.md` FR-5.13) is off in dev. To turn it on, download the 5° squares you'll draw in, named by their south-west corner (Cleveland and Columbus are in two: `scripts/brouter-segments.sh .brouter W85_N40 W85_N35`, about 180 MB), uncomment `COMPOSE_PROFILES` and `BROUTER_URL` in the root `.env` (`.env.example`), and run `docker compose up -d`. A leg outside those squares finds no path; a later run with other squares adds them.
 
 ### Admin, stats and the Android WebView
 

@@ -3,9 +3,9 @@ path-legs:
     summary: One leg of a drawing, along mapped paths
     description: >-
       The way from one point to the next that the track's type allows: roads for a car, a bike's
-      ways for anything on wheels, and the paths open on foot for the rest. A type that follows neither, such as train, ferry or kayaking, gets no_path at any length. Ask for one leg at a
-      time: a few are worked on at once for everyone, and one that waits over 5 s comes back
-      unavailable. The points are kept in memory only and never logged.
+      ways for anything on wheels, and the paths open on foot for the rest. A type that follows neither, such as train, ferry or kayaking, gets no_path at any length. An account's legs are
+      worked on one at a time, and one that waits over 5 s comes back unavailable, so send the next
+      once the last is answered. The points are kept in memory only and never logged.
     requestBody:
       required: true
       content:
@@ -14,7 +14,7 @@ path-legs:
             type: object
             additionalProperties: false
             required: [from, to, track_type]
-            description: The points may be at most 50 km apart in a straight line; past that the answer is path_leg_too_long.
+            description: The points may be at most 30 km apart in a straight line; past that the answer is path_leg_too_long.
             properties:
               from: { $ref: "#/point" }
               to: { $ref: "#/point" }
