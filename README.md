@@ -48,6 +48,7 @@ holdmytrack/
 │   ├── boundaries-ocean.sql     # the sea it cuts, from OpenStreetMap's coastline
 │   ├── lib/osm-download.sh      # the OSM download and checksum both OSM extract scripts share
 │   ├── brouter-segments.sh      # loads or refreshes the path server's map data, on the server (docs/DEPLOY.md §6)
+│   ├── dev-whole-world.sh       # gives the local dev stack the whole world's data (docs/DEVELOPMENT.md)
 │   ├── check-doc-refs.sh        # fails on a citation whose heading no longer exists (AGENTS.md)
 │   ├── check-doc-style.sh       # fails on the writing rules a pattern can catch (AGENTS.md)
 │   ├── check-user-flows.py      # fails on a UI test apps/docs/user-flows.json doesn't name, or a named one missing

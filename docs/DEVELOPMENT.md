@@ -59,6 +59,17 @@ Spots (`SPEC.md` FR-14) needs an import: cut a small extract with `scripts/spots
 
 The path server for drawing (`SPEC.md` FR-5.13) is off in dev. To turn it on, download the 5° squares you'll draw in, named by their south-west corner (Cleveland and Columbus are in two: `scripts/brouter-segments.sh .brouter W85_N40 W85_N35`, about 180 MB), uncomment `COMPOSE_PROFILES` and `BROUTER_URL` in the root `.env` (`.env.example`), and run `docker compose up -d`. A leg outside those squares finds no path; a later run with other squares adds them.
 
+### The whole world in dev
+
+The setup above covers a small region. To develop and test against everything production has, run this once, in place of the region downloads:
+
+```bash
+caffeinate -i scripts/dev-whole-world.sh   # Linux: systemd-inhibit --what=idle:sleep scripts/dev-whole-world.sh
+docker compose up -d
+```
+
+It sets the planet basemap, downloads the path server's 10 GB, loads Fog's outlines and the timezones unless the database has them, and makes and imports Spots and bike paths from the 95 GB planet file. The planet takes about 1.5 hours to download; it needs `osmium-tool`, `duckdb` if the outlines aren't loaded, and 120 GB of disk, most of it free again once `.planet/` is deleted. Its header lists the steps, which can be run one at a time, such as `scripts/dev-whole-world.sh basemap paths`. A setting `.env` or `apps/web/.env.local` already has is left alone, except that `COMPOSE_PROFILES` gains `paths`.
+
 ### Admin, stats and the Android WebView
 
 For the admin panel (`/admin`, `IMPLEMENTATION.md` §4.20), sign up locally and run `docker compose run --rm api set-admin you@example.com true`.
