@@ -32,8 +32,9 @@ const (
 	// maxSnapM is how far from a point asked for its path may start or end. BRouter looks for the
 	// nearest way up to 60 km off, so a point in a lake is answered with a street on its shore.
 	maxSnapM = 250
-	// slots is how many legs BRouter works on at once, its MAXTHREADS in both compose files. One
-	// more and it stops the oldest unfinished, so the rest wait here.
+	// slots is how many legs BRouter works on at once, one under its MAXTHREADS in both compose
+	// files. At that number it stops the oldest unfinished, so the rest wait here; the one to
+	// spare is for a leg it has answered and not yet counted as finished.
 	slots = 2
 	// slotWait is how long a leg waits for its turn.
 	slotWait = 5 * time.Second
@@ -100,7 +101,9 @@ var (
 		"kite", "kiting", "sled", "sledding", "sledging", "tobogganing", "luge", "jumpmaster", "drone", "cable", "gondola", "rowboat",
 		"trainride", "ferryride", "boatride", // GPX and TCX types arrive in lower case
 	}
-	placeWords  = []string{"rail", "railway", "train", "tram", "metro", "ferry", "boat", "water", "snow", "ice", "plane", "flight", "fly", "cruise"}
+	placeWords = []string{"rail", "railway", "train", "tram", "metro", "ferry", "boat", "water", "snow", "ice", "plane", "flight", "fly", "cruise"}
+	// roadWords are a car's and a bus's that KindOf doesn't know.
+	roadWords   = []string{"bus", "busride", "minibus", "carride"}
 	onPathStems = []string{"walk", "hik", "trail", "trek", "run", "jog", "cycl", "bik"}
 )
 
@@ -114,14 +117,20 @@ func Profile(trackType string) string {
 	if offPath(t, words) {
 		return ""
 	}
-	switch tracktype.KindOf(trackType) {
+	kind := tracktype.KindOf(trackType)
+	if kind == tracktype.Other {
+		// KindOf reads "CarRide" as one word.
+		kind = tracktype.KindOf(strings.Join(words, "_"))
+	}
+	switch kind {
 	case tracktype.Motor:
 		return "car-vario"
 	case tracktype.Wheels, tracktype.Solowheel, tracktype.EScooter:
 		return "trekking"
-	}
-	if slices.Contains(words, "bus") {
-		return "car-vario"
+	case tracktype.Other:
+		if slices.ContainsFunc(words, func(w string) bool { return slices.Contains(roadWords, w) }) {
+			return "car-vario"
+		}
 	}
 	return "hiking-mountain"
 }

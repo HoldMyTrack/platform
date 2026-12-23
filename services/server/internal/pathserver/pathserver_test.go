@@ -37,7 +37,9 @@ func TestProfile(t *testing.T) {
 		"train": "", "tram": "", "subway": "", "ferry": "", "flying": "", "kayaking": "", "cross_country_skiing": "",
 		"ice_skating": "", "stand_up_paddleboarding": "", "Swimming": "",
 		"cycling": "trekking", "Solowheel": "trekking", "e_scooter": "trekking",
-		"driving": "car-vario", "motorcycling": "car-vario",
+		"driving": "car-vario", "motorcycling": "car-vario", "car_ride": "car-vario", "CarRide": "car-vario",
+		"carride": "car-vario", "BusRide": "car-vario", "busride": "car-vario", "minibus": "car-vario",
+		"walk_to_bus": "hiking-mountain", "bus_stop_walk": "hiking-mountain",
 	} {
 		if got := Profile(typ); got != want {
 			t.Errorf("Profile(%q) = %q, want %q", typ, got, want)

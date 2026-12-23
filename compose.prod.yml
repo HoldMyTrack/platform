@@ -272,8 +272,9 @@ services:
     # directory until it restarts.
     command: ["sh", "-c", "java $$JAVA_OPTS -cp /app/brouter.jar btools.server.RouteServer /data/segments4 /profiles2 /customprofiles 17777 $$MAXTHREADS | grep --line-buffered -v ' -> '"]
     environment:
-      # internal/pathserver's slots: with one more request BRouter stops the oldest.
-      MAXTHREADS: "2"
+      # One over internal/pathserver's slots: at this many BRouter stops the oldest, and it counts
+      # a leg for a moment after answering it.
+      MAXTHREADS: "3"
       # maxRunningTime stays under internal/pathserver's requestTimeout.
       JAVA_OPTS: "-Xmx256M -Xms64M -XX:+ExitOnOutOfMemoryError -DmaxRunningTime=10 -DuseRFCMimeType=false"
     volumes:
