@@ -362,7 +362,7 @@ func DisplayedTrack(ctx context.Context, pool *pgxpool.Pool, store *storage.Stor
 
 // errFewPointsAfterEdit is a user's edit leaving less than a line — rejected, unlike a Private
 // location hiding the whole track, which is a valid outcome (the track just has no geometry).
-var errFewPointsAfterEdit = errors.New("no stretch of 2 points survives the edit")
+var errFewPointsAfterEdit = errors.New("the edit leaves less than 1 meter of route")
 
 // reprocessTrack re-derives one track from its raw payload: parse, clip against the
 // account's current Private locations, apply a route edit, then update metrics, trajectory,

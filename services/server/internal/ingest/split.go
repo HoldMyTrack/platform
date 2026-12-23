@@ -84,7 +84,7 @@ func loadPiecePoints(ctx context.Context, pool *pgxpool.Pool, store *storage.Sto
 }
 
 // ErrSplitTooClose is a split leaving one side with less than a line.
-var ErrSplitTooClose = errors.New("a split needs at least two points on each side")
+var ErrSplitTooClose = errors.New("a split needs at least 1 meter of route on each side")
 
 // ErrSplitHidden is a split leaving one side entirely inside Private locations — a part saved
 // with no track, as any track entirely inside them is (FR-7.1), which comes back when the
@@ -95,8 +95,8 @@ var ErrSplitTooClose = errors.New("a split needs at least two points on each sid
 var ErrSplitHidden = errors.New("one side of the split lies inside a private location")
 
 // CheckSplit reports whether splitting at the point timestamped at leaves both pieces a track.
-// points are the piece's own clipped points, before the edit. A side with fewer than two
-// points once the edit is applied is too close (ErrSplitTooClose); one that has them, but
+// points are the piece's own clipped points, before the edit. A side with less than
+// a line once the edit is applied is too close (ErrSplitTooClose); one that has them, but
 // loses them when it's worked out the way reprocessTrack will — narrowed to its side of at
 // (the point itself on both), clipped against zones, edit applied, clipped again — lies inside
 // a Private location (ErrSplitHidden).

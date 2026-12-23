@@ -30,7 +30,7 @@ func TestDescribeRouteEdit(t *testing.T) {
 		{"unnamed", with(named, func(e *ingest.EditOutcome) { e.Name = " " }), true, "Route edit saved: Biking, May 1, 2026", ""},
 		{"split", with(named, func(e *ingest.EditOutcome) { e.Split = true }), true, "Track split: Ridge", ""},
 		{"failed", with(named, func(e *ingest.EditOutcome) { e.Code, e.Kept = ingest.FailEditTooShort, true }), true,
-			"Route edit couldn't be saved: Ridge", "The edit leaves no stretch of at least two points. The track keeps its previous route."},
+			"Route edit couldn't be saved: Ridge", "The edit leaves less than 1 meter of route. The track keeps its previous route."},
 		{"unfinished", with(named, func(e *ingest.EditOutcome) { e.Code = ingest.FailInternal }), true,
 			"Route edit couldn't be finished: Ridge", "Something went wrong on our side while processing it."},
 		{"split failed, deleted since", with(named, func(e *ingest.EditOutcome) { e.Split, e.Code = true, ingest.FailInternal }), false,

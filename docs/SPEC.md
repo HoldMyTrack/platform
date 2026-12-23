@@ -248,7 +248,7 @@ A track's times and dates are the wall clock where it was recorded, whatever the
 
 A past journey no device recorded can be saved as a drawing, which becomes a track (`POST /v2/tracks/drawn`, ADR-0051).
 
-- A drawing is 2 to 10,000 points and the leg between each two: along paths (FR-5.13), a straight line, or a gap that is no part of the route, as Break leaves (FR-5.7). At least one leg isn't a gap. With the paths' own points it holds at most 50,000.
+- A drawing is 2 to 10,000 points and the leg between each two: along paths (FR-5.13), a straight line, or a gap that is no part of the route, as Break leaves (FR-5.7). At least one leg isn't a gap, and a drawing with no stretch of at least 1 meter is refused. With the paths' own points it holds at most 50,000.
 - It has a date from 1900 to today, a type and an optional name, start and end time, all local where it starts (FR-3.7). With no start time it starts at 00:00; an end not later than the start is the next day's.
 - The points' times run evenly by distance from the start to the end or, with no end time, to one estimated from a typical speed for its type. It has no elevation. A start or an end later than now is refused.
 - Its pace, speed and moving time are never shown, and it has no pace bands (FR-4.6). Its end is shown only when it was given, and its elapsed time only when the start was too.
@@ -420,7 +420,7 @@ Between two points: Chop (keep the part between them), Bridge (remove it and joi
 
 - Needs a real account and one non-Pending track with a stored original and a route whose timestamps exist and run forward. The track list says which of these a track lacks, and whether photos can be added (FR-15.1).
 - The editor gets the points already clipped against Private locations, so hidden ends never reach the client.
-- A moved point keeps its time and elevation. An added point goes between two neighbours, with a time between theirs and its elevation from theirs, or none when either lacks one. No edit can leave no stretch of two points.
+- A moved point keeps its time and elevation. An added point goes between two neighbours, with a time between theirs and its elevation from theirs, or none when either lacks one. An edit leaving no stretch of at least 1 meter is refused.
 - A Bridge counts its join like any other part of the route, the same as deleting each point inside it. A Break leaves one track of two stretches: across the gap only elapsed time counts, not distance, moving time, elevation gain, pace, coverage or the places it clears, and nothing is drawn there.
 - Saving reprocesses the track from its original: distance, duration, moving time, elevation gain, start time, route, coverage, the places it clears (FR-4.2).
 - The result is clipped against Private locations again, so an edit can't uncover an end inside one; the editor's preview doesn't show that clip.
@@ -465,7 +465,7 @@ stateDiagram-v2
 
 A track is split in two at a point on its route. Each part is a full track, and the original is never changed.
 
-- A split needs what Edit route needs (FR-5.7). The split point belongs to both parts, each needing at least two points. One split per edit session, whose edit applies to both.
+- A split needs what Edit route needs (FR-5.7). The split point belongs to both parts, each needing a stretch of at least 1 meter. One split per edit session, whose edit applies to both.
 - The track keeps the part before the point. A new track gets the rest with the same type, name, description and edit, joins the original's Trips, and takes the photos after the point.
 - Both parts are Pending until reprocessed; each starts at its first point.
 - A split point inside a Private location leaves both parts ending outside it. A split leaving a part entirely inside Private locations is refused unless the client confirms; that part is then kept with no route (FR-7.1).
@@ -717,7 +717,7 @@ Accepting puts a Trip and tracks in the recipient's account that are theirs from
 - The first accepted copy makes a new Trip with its name and description; a later one adds to it, or, if the recipient deleted it, makes a new one with only what they haven't received.
 - Each track is made from its route as the sender sees it, with the sender's Private locations and edits applied, then treated as the recipient's upload: their Private locations apply too, and it counts in their Fog, totals, regions and Trends. Type, name, description and photos come with it.
 - An account receives each original track once, ever: one it already received, recorded or holds is left out, so a deleted copy doesn't return and a copy sent back to its recorder adds nothing. With nothing to add, no Trip is made unless the Trip is empty.
-- A track with no route, hidden entirely by the sender's Private locations, or drawn and cut down to one place, isn't copied; one being reprocessed is copied once that finishes.
+- A track with no route, or hidden entirely by the sender's Private locations, isn't copied; one being reprocessed is copied once that finishes.
 - Neither side's later changes, deletions or account deletion reach the other.
 - A Trip deleted, or whose owner is being deleted, before the copy is made adds nothing.
 

@@ -43,11 +43,15 @@ func Stretches(points []Point) [][]Point {
 	return append(out, points[start:])
 }
 
-// HasLine reports whether any stretch of points holds two or more: whether there is a route
-// to draw.
+// MinLineM is the shortest stretch that makes a route, in meters: points in one place draw nothing
+// anyone could see or would keep.
+const MinLineM = 1
+
+// HasLine reports whether any stretch of points is at least MinLineM long: whether there is a
+// route to draw.
 func HasLine(points []Point) bool {
 	for _, s := range Stretches(points) {
-		if len(s) >= 2 {
+		if Meters(s) >= MinLineM {
 			return true
 		}
 	}

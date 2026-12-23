@@ -51,10 +51,11 @@ func drawnTimesOf(act parse.Track, whole bool, edit *RouteEdit) drawnTimes {
 	return t
 }
 
-// sameEnds reports whether b starts and ends at a's first and last points, where they were: a
+// sameEnds reports whether the route of b starts and ends at a's first and last points, where they were: a
 // route edit that moves a point keeps its time. Whole turns of the world between two longitudes
 // are no move: an edit brings the first point left back into −180…180 (unwrapLons).
 func sameEnds(a, b []parse.Point) bool {
+	a, b = withoutLoneEnds(a), withoutLoneEnds(b)
 	if len(a) == 0 || len(b) == 0 {
 		return false
 	}
@@ -62,6 +63,18 @@ func sameEnds(a, b []parse.Point) bool {
 		return p.Time.Equal(q.Time) && p.Lat == q.Lat && math.Abs(math.Remainder(p.Lon-q.Lon, 360)) < 1e-9
 	}
 	return same(a[0], b[0]) && same(a[len(a)-1], b[len(b)-1])
+}
+
+// withoutLoneEnds is points without the one-point stretches at either end, which draw nothing: a
+// Break on the last leg keeps the last point, and the route ends before it.
+func withoutLoneEnds(points []parse.Point) []parse.Point {
+	for len(points) == 1 || len(points) > 1 && points[1].Break {
+		points = points[1:]
+	}
+	for n := len(points); n > 0 && points[n-1].Break; n = len(points) {
+		points = points[:n-1]
+	}
+	return points
 }
 
 // Displayed is a track as it leaves the account: in a download, a Trip copy or an export.

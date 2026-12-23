@@ -550,13 +550,11 @@ func TestDrawnTrackLeftWithNoLineIsHidden(t *testing.T) {
 	check("reprocessed")
 }
 
-// An out-and-back whose far point was deleted is one place twice: a Trip copy leaves it out and
-// still brings the tracks after it.
-func TestTripCopyPastADrawingInOnePlace(t *testing.T) {
-	s3 := newMemS3()
-	d := newDBTestWithS3(t, s3)
+// An edit leaving an out-and-back one place twice is refused, and the track stays as it was.
+func TestRouteEditLeavingOnePlaceIsRefused(t *testing.T) {
+	d := newDBTestWithS3(t, newMemS3())
 	ctx := context.Background()
-	me, friend := d.newAccount(false), d.newAccount(false)
+	me := d.newAccount(false)
 	type m = map[string]any
 	body := drawnBody("back", "")
 	body["points"] = []m{{"lat": 50, "lon": 10}, {"lat": 50, "lon": 10.02}, {"lat": 50, "lon": 10}}
@@ -570,15 +568,12 @@ func TestTripCopyPastADrawingInOnePlace(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	d.editRoute(me, res.TrackID, &ingest.RouteEdit{Drop: []int64{points[1].Time.UnixMilli()}}, nil)
-	var routed bool
-	if err := d.pool.QueryRow(ctx, `SELECT trajectory IS NOT NULL FROM tracks WHERE id = $1`, res.TrackID).Scan(&routed); err != nil || !routed {
-		t.Fatalf("the edited track has a route: %v, %v", routed, err)
+	job := ingest.EditJob{UserID: me.id, TrackID: res.TrackID, Edit: &ingest.RouteEdit{Drop: []int64{points[1].Time.UnixMilli()}}}
+	if err := ingest.ProcessRouteEdit(ctx, d.pool, d.srv.store, 0, job); err == nil || !strings.Contains(err.Error(), "less than 1 meter") {
+		t.Errorf("edit: %v", err)
 	}
-	later := d.recorded(s3, me, "Later", time.Date(2026, 5, 1, 9, 0, 0, 0, time.UTC), 10)
-	d.sendAndAccept(me, friend, d.newTrip(me, "Trip", res.TrackID, later))
-	if rows := d.listTracks(friend); len(rows) != 1 || d.copiedTrack(rows[0].ID).origin != later {
-		t.Errorf("copied %+v, want the later track alone", rows)
+	if after := *d.listTracks(me)[0].DistanceMeters; after < 2000 {
+		t.Errorf("%.0f m after a refused edit", after)
 	}
 }
 

@@ -71,3 +71,24 @@ func equalInts(a, b []int) bool {
 	}
 	return true
 }
+
+func TestHasLine(t *testing.T) {
+	at := func(m float64, brk bool) Point { return Point{Lat: m / 111195, Break: brk} }
+	for name, tc := range map[string]struct {
+		points []Point
+		want   bool
+	}{
+		"nothing":                   {nil, false},
+		"one point":                 {[]Point{at(0, false)}, false},
+		"one place twice":           {[]Point{at(0, false), at(0, false)}, false},
+		"under a meter":             {[]Point{at(0, false), at(0.9, false)}, false},
+		"over a meter":              {[]Point{at(0, false), at(1.1, false)}, true},
+		"over a meter, there, back": {[]Point{at(0, false), at(0.6, false), at(0, false)}, true},
+		"a gap between two points":  {[]Point{at(0, false), at(500, true)}, false},
+		"short stretches":           {[]Point{at(0, false), at(0.6, false), at(500, true), at(500.6, false)}, false},
+	} {
+		if got := HasLine(tc.points); got != tc.want {
+			t.Errorf("%s: %v", name, got)
+		}
+	}
+}

@@ -88,8 +88,8 @@ func HiddenBy(points []parse.Point, zones []Zone) string {
 
 // leftHidden reports whether points, what Private locations and a route edit left of whole, are
 // nothing to show: fewer than two, or no line where whole had one, such as a point either side of
-// a gap. A recording that never had a line, each fix in a segment of its own, still clears Fog
-// where it stands (computeTouchedTiles).
+// a gap. A recording that never had a line, one that never moved or with each fix in a segment of
+// its own, still clears Fog where it stands (computeTouchedTiles).
 func leftHidden(whole, points []parse.Point) bool {
 	return len(points) < 2 || !parse.HasLine(points) && parse.HasLine(whole)
 }

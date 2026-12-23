@@ -214,14 +214,9 @@ func sourceDetail(src source, ext string) string {
 }
 
 // copyOriginal is the file a copy is made from, and its extension: a drawing for a drawn track,
-// so the copy knows which of its times to hide, else GPX. Nil for a drawing a route edit left in
-// one place, an out-and-back without its far point: read back, it holds no line, and ingest would
-// refuse it and every later track of the Trip with it.
+// so the copy knows which of its times to hide, else GPX.
 func copyOriginal(src source, shown ingest.Displayed) ([]byte, string, error) {
 	if d, ok := shown.Drawing(valueOf(src.name), src.trackType); ok {
-		if !parse.HasLine(d.Track().Points) {
-			return nil, "", nil
-		}
 		data, err := json.Marshal(d)
 		return data, parse.DrawingExt, err
 	}
@@ -247,7 +242,7 @@ func copyTrack(ctx context.Context, pool *pgxpool.Pool, store *storage.Store, re
 		return false, nil
 	}
 	original, ext, err := copyOriginal(src, shown)
-	if err != nil || original == nil {
+	if err != nil {
 		return false, err
 	}
 	rawKey := fmt.Sprintf("raw/%s/%s/%s%s", recipientID, Source, src.origin, ext)
