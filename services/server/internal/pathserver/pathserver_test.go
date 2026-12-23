@@ -7,11 +7,15 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/HoldMyTrack/platform/services/server/internal/parse"
+	"github.com/HoldMyTrack/platform/services/server/internal/tracktype"
 )
 
 var (
@@ -58,28 +62,46 @@ func TestProfileOffPaths(t *testing.T) {
 		jumpmaster rc_drone train tram subway ferry
 		motor_boating motorboat kiteboarding cable_car railway light_rail metro sledding boat_ride train_ride flight
 		AlpineSki NordicSki BackcountrySki WaterSki StandUpPaddling freediving IceSkate SnowSports TrainRide trainride FerryRide
-		RowingMachine rowboat SkyDive skydive yachting parachuting snowkiting packrafting river_cruise`
+		RowingMachine rowboat SkyDive skydive yachting parachuting snowkiting packrafting river_cruise resort swim_to_bike_transition`
 	on := map[string]string{
 		"hiking-mountain": `running treadmill running_treadmill street trail trail_running track walking walk casual_walking
 			speed_walking hiking mountaineering backcountry snowshoeing horseback_riding equestrian rock_climbing hunting fishing
-			golf downhill commuting mixed_surface training strength_training cardio_training flexibility_training core_training
+			golf training strength_training cardio_training flexibility_training core_training
 			cross_training step_training unknown generic other_workout triathlon track_and_field transition navigate
 			rail_trail iceland_hike skipping waterfall_walk service_walk snow_walk ferry_walk rail_trail_ride business_trip Evening
-			TrailRun SnowShoeing snow_shoeing snow-shoeing FlyFishing fly_fishing cross_train CrossTrain`,
+			TrailRun SnowShoeing snow_shoeing snow-shoeing FlyFishing fly_fishing cross_train CrossTrain
+			mountain_climb road_trip all fitness_equipment basketball soccer tennis american_football multisport tactical boxing
+			floor_climbing spin elliptical stair_climbing warm_up match exercise challenge indoor_walking indoor_running yoga
+			pilates track_me map virtual_activity obstacle badminton baseball boot_camp calisthenics cricket dancing
+			exercise_class fencing football_american football_australian frisbee_disc guided_breathing gymnastics handball
+			high_intensity_interval_training martial_arts racquetball rugby softball squash stair_climbing_machine stretching
+			table_tennis volleyball weightlifting`,
 		"trekking": `cycling road_cycling mountain_biking gravel_cycling e_biking e_bike_fitness e_bike_mountain bmx cyclocross
-			hand_cycling track_cycling inline_skating skating wheelchair roller_skiing roller_hockey skateboarding Solowheel`,
-		"car-vario": `driving motorcycling motocross bus BusRide moped truck taxi TaxiRide coach schoolbus school_bus`,
+			hand_cycling track_cycling inline_skating skating wheelchair roller_skiing roller_hockey skateboarding Solowheel road Road
+			mountain downhill recumbent commuting mixed_surface biking biking_stationary indoor_cycling bike_to_run_transition
+			run_to_bike_transition`,
+		"car-vario": `driving motorcycling motocross bus BusRide moped truck taxi TaxiRide coach schoolbus school_bus atv`,
 	}
 	for _, typ := range strings.Fields(off) {
 		if got := Profile(typ); got != "" {
 			t.Errorf("Profile(%q) = %q, want none", typ, got)
 		}
 	}
+	listed := map[string]bool{}
+	for _, typ := range strings.Fields(off) {
+		listed[typ] = true
+	}
 	for want, types := range on {
 		for _, typ := range strings.Fields(types) {
+			listed[typ] = true
 			if got := Profile(typ); got != want {
 				t.Errorf("Profile(%q) = %q, want %q", typ, got, want)
 			}
+		}
+	}
+	for _, typ := range slices.Concat(parse.FITTypes(), tracktype.Catalog) {
+		if !listed[typ] {
+			t.Errorf("%q has no expected profile here: add it to the list for what it follows", typ)
 		}
 	}
 }

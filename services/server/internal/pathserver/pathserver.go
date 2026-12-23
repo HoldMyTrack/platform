@@ -115,12 +115,19 @@ var (
 	placeWords = []string{"rail", "railway", "train", "tram", "metro", "ferry", "boat", "water", "snow", "ice", "plane", "flight", "fly", "cruise"}
 	// roadWords are a motor vehicle's that KindOf doesn't know.
 	roadWords = []string{
-		"bus", "busride", "minibus", "schoolbus", "coach", "carride", "taxi", "truck", "moped", "motocross",
+		"bus", "busride", "minibus", "schoolbus", "coach", "carride", "taxi", "truck", "moped", "motocross", "atv",
 	}
 	// wheelWords are a bike's.
-	wheelWords  = []string{"bmx"}
+	wheelWords  = []string{"bmx", "recumbent"}
 	onPathStems = []string{
 		"walk", "hik", "trail", "trek", "run", "jog", "cycl", "bik", "snow_shoe", "fly_fish", "cross_train",
+	}
+	// fitProfiles are FIT sub-sports, stored without their sport, whose name alone doesn't say what
+	// moves: Garmin has "resort" under skiing and the others under cycling. They match only as the
+	// whole type, since "mountain_climb" is on foot.
+	fitProfiles = map[string]string{
+		"road": "trekking", "mountain": "trekking", "downhill": "trekking", "commuting": "trekking",
+		"mixed_surface": "trekking", "resort": "",
 	}
 )
 
@@ -130,6 +137,9 @@ var (
 // since "motor_boating" and "cable_car" carry a car's words.
 func Profile(trackType string) string {
 	t := strings.ToLower(trackType)
+	if profile, ok := fitProfiles[t]; ok {
+		return profile
+	}
 	words := typeWords(trackType)
 	if offPath(t, words) {
 		return ""
