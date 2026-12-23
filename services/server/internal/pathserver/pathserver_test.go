@@ -3,12 +3,13 @@ package pathserver
 import (
 	"bytes"
 	"context"
-	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -54,7 +55,8 @@ func TestProfileOffPaths(t *testing.T) {
 		snowboarding snowmobiling snow_sports ice_skating ice_hockey flying hang_gliding paragliding sky_diving wingsuit
 		jumpmaster rc_drone train tram subway ferry
 		motor_boating motorboat kiteboarding cable_car railway light_rail metro sledding boat_ride train_ride flight
-		AlpineSki NordicSki BackcountrySki WaterSki StandUpPaddling freediving IceSkate SnowSports`
+		AlpineSki NordicSki BackcountrySki WaterSki StandUpPaddling freediving IceSkate SnowSports TrainRide trainride FerryRide
+		RowingMachine rowboat SkyDive skydive yachting parachuting snowkiting packrafting river_cruise`
 	on := `running treadmill running_treadmill street trail trail_running track walking walk casual_walking speed_walking
 		hiking mountaineering backcountry snowshoeing horseback_riding equestrian rock_climbing hunting fishing golf
 		cycling road_cycling mountain_biking gravel_cycling e_biking e_bike_fitness e_bike_mountain bmx cyclocross hand_cycling
@@ -62,7 +64,7 @@ func TestProfileOffPaths(t *testing.T) {
 		training strength_training cardio_training flexibility_training core_training cross_training step_training unknown generic
 		other_workout triathlon track_and_field transition navigate roller_skiing roller_hockey
 		rail_trail_ride rail_trail iceland_hike skipping waterfall_walk service_walk snow_walk ferry_walk
-		skateboarding Solowheel business_trip Evening`
+		skateboarding Solowheel business_trip Evening TrailRun BusRide`
 	for _, typ := range strings.Fields(off) {
 		if got := Profile(typ); got != "" {
 			t.Errorf("Profile(%q) = %q, want none", typ, got)
@@ -81,7 +83,7 @@ func TestLegFound(t *testing.T) {
 		asked = r.URL.Query()
 		_, _ = w.Write([]byte(park))
 	})
-	path, result := s.Leg(context.Background(), from, to, "cycling", false)
+	path, result := s.Leg(context.Background(), "me", from, to, "cycling")
 	if result != Found || len(path) != 3 || path[0] != [2]float64{-81.612423, 41.508453} {
 		t.Fatalf("got %v %v", result, path)
 	}
@@ -121,7 +123,7 @@ func TestLegNotFound(t *testing.T) {
 			w.WriteHeader(tc.status)
 			_, _ = w.Write([]byte(tc.body))
 		})
-		path, result := s.Leg(context.Background(), from, to, "walking", false)
+		path, result := s.Leg(context.Background(), "me", from, to, "walking")
 		if result != tc.want || path != nil {
 			t.Errorf("%s: got %v %v, want %v", tc.name, result, path, tc.want)
 		}
@@ -134,27 +136,27 @@ func TestLegNotFound(t *testing.T) {
 func TestLegServerDown(t *testing.T) {
 	s, logged := brouter(t, nil)
 	s.baseURL = "http://127.0.0.1:1"
-	if _, result := s.Leg(context.Background(), from, to, "walking", false); result != Unavailable {
+	if _, result := s.Leg(context.Background(), "me", from, to, "walking"); result != Unavailable {
 		t.Errorf("got %v", result)
 	}
 	if logged.Len() == 0 || strings.Contains(logged.String(), "41.5") || strings.Contains(logged.String(), "lonlats") {
 		t.Errorf("logged %q", logged)
 	}
-	if _, result := New("", slog.Default()).Leg(context.Background(), from, to, "walking", false); result != Unavailable {
+	if _, result := New("", slog.Default()).Leg(context.Background(), "me", from, to, "walking"); result != Unavailable {
 		t.Errorf("off: got %v", result)
 	}
 }
 
 func TestLegAcrossTheAntimeridian(t *testing.T) {
 	s, _ := brouter(t, func(http.ResponseWriter, *http.Request) { t.Error("asked") })
-	if _, result := s.Leg(context.Background(), Point{-17, 179.99}, Point{-17, -179.99}, "walking", false); result != NoPath {
+	if _, result := s.Leg(context.Background(), "me", Point{-17, 179.99}, Point{-17, -179.99}, "walking"); result != NoPath {
 		t.Errorf("got %v", result)
 	}
 }
 
 func TestTooLong(t *testing.T) {
-	if TooLong(Point{0, 0}, Point{0.44, 0}, "walking") || !TooLong(Point{0, 0}, Point{0.46, 0}, "walking") {
-		t.Error("the limit isn't between 48 and 52 km")
+	if TooLong(Point{0, 0}, Point{0.26, 0}, "walking") || !TooLong(Point{0, 0}, Point{0.28, 0}, "walking") {
+		t.Error("the limit isn't between 28 and 32 km")
 	}
 	if TooLong(Point{0, 0}, Point{3, 0}, "train") {
 		t.Error("a type that follows no path has no longest leg")
@@ -163,36 +165,36 @@ func TestTooLong(t *testing.T) {
 
 func TestLegOffPaths(t *testing.T) {
 	s, _ := brouter(t, func(http.ResponseWriter, *http.Request) { t.Error("asked") })
-	if _, result := s.Leg(context.Background(), from, to, "train", false); result != NoPath {
+	if _, result := s.Leg(context.Background(), "me", from, to, "train"); result != NoPath {
 		t.Errorf("got %v", result)
 	}
 }
 
-// BRouter never has more than its slots at once, the demo one of them, and a slot stays taken
-// while BRouter works for a caller that has gone.
+// BRouter never has more than its slots at once, an account never more than one of them, and a
+// slot stays taken while BRouter works for a caller that has gone.
 func TestSlots(t *testing.T) {
-	started, finish := make(chan string, 10), make(chan struct{})
-	s, _ := brouter(t, func(w http.ResponseWriter, r *http.Request) {
-		started <- r.URL.Query().Get("profile")
+	started, finish := make(chan struct{}, 10), make(chan struct{})
+	s, _ := brouter(t, func(w http.ResponseWriter, _ *http.Request) {
+		started <- struct{}{}
 		<-finish
 		_, _ = w.Write([]byte(park))
 	})
 	s.slotWait = 50 * time.Millisecond
 	results := make(chan Result, 2)
-	leg := func(ctx context.Context, typ string, demo bool) {
-		_, r := s.Leg(ctx, from, to, typ, demo)
-		results <- r
+	leg := func(ctx context.Context, account string) Result {
+		_, r := s.Leg(ctx, account, from, to, "walking")
+		return r
 	}
 	ctx, leave := context.WithCancel(context.Background())
-	go leg(ctx, "walking", true)
+	go func() { results <- leg(ctx, "a") }()
 	<-started
 	leave()
-	if _, r := s.Leg(context.Background(), from, to, "walking", true); r != Unavailable {
-		t.Errorf("a second demo leg: %v", r)
+	if r := leg(context.Background(), "a"); r != Unavailable {
+		t.Errorf("an account's second leg: %v", r)
 	}
-	go leg(context.Background(), "driving", false)
+	go func() { results <- leg(context.Background(), "b") }()
 	<-started
-	if _, r := s.Leg(context.Background(), from, to, "walking", false); r != Unavailable {
+	if r := leg(context.Background(), "c"); r != Unavailable {
 		t.Errorf("past the slots: %v", r)
 	}
 	close(finish)
@@ -201,10 +203,38 @@ func TestSlots(t *testing.T) {
 			t.Errorf("a leg that held a slot: %v", r)
 		}
 	}
-	if _, r := s.Leg(context.Background(), from, to, "walking", true); r != Found {
+	if r := leg(context.Background(), "a"); r != Found {
 		t.Errorf("once they're free: %v", r)
 	}
 	if len(started) != 1 {
-		t.Error(fmt.Sprint("asked ", len(started), " times after the first two, want 1"))
+		t.Errorf("asked %d times after the first two, want 1", len(started))
+	}
+	if n := len(s.accounts.turns); n != 0 {
+		t.Errorf("%d accounts kept with no leg", n)
+	}
+}
+
+// An account's legs sent together are answered one after another.
+func TestLegsTakeTurns(t *testing.T) {
+	var now, most atomic.Int32
+	s, _ := brouter(t, func(w http.ResponseWriter, _ *http.Request) {
+		if n := now.Add(1); n > most.Load() {
+			most.Store(n)
+		}
+		time.Sleep(5 * time.Millisecond)
+		now.Add(-1)
+		_, _ = w.Write([]byte(park))
+	})
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Go(func() {
+			if _, r := s.Leg(context.Background(), "me", from, to, "walking"); r != Found {
+				t.Errorf("got %v", r)
+			}
+		})
+	}
+	wg.Wait()
+	if most.Load() != 1 {
+		t.Errorf("%d of one account's legs at once", most.Load())
 	}
 }

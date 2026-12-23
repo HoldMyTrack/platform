@@ -16,6 +16,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 
@@ -24,9 +25,10 @@ import (
 )
 
 const (
-	// MaxLegKm is the longest leg in a straight line: BRouter's time grows with it, to about 4 s
-	// at 45 km with two at once on one CPU.
-	MaxLegKm = 50
+	// MaxLegKm is the longest leg in a straight line. BRouter's time grows with it and with how
+	// dense the city is: with two at once on one CPU, 30 km across Tokyo took up to 4 s and 49 km
+	// ran into its 10 s limit.
+	MaxLegKm = 30
 	// maxSnapM is how far from a point asked for its path may start or end. BRouter looks for the
 	// nearest way up to 60 km off, so a point in a lake is answered with a street on its shore.
 	maxSnapM = 250
@@ -63,21 +65,21 @@ type Service struct {
 	client  *http.Client
 	log     *slog.Logger
 	slots   chan struct{}
-	// demoSlots keeps the demo to one slot: its limit counts per address, so a script holding
-	// many addresses could otherwise take every slot.
-	demoSlots chan struct{}
-	slotWait  time.Duration
+	// accounts holds each account to one leg at a time, so none takes every slot. The demo is one
+	// account for all its visitors.
+	accounts accountTurns
+	slotWait time.Duration
 }
 
 // New is a Service on the BRouter at baseURL, or one that answers Unavailable when it is empty.
 func New(baseURL string, log *slog.Logger) *Service {
 	return &Service{
-		baseURL:   baseURL,
-		client:    &http.Client{Timeout: requestTimeout},
-		log:       log,
-		slots:     make(chan struct{}, slots),
-		demoSlots: make(chan struct{}, 1),
-		slotWait:  slotWait,
+		baseURL:  baseURL,
+		client:   &http.Client{Timeout: requestTimeout},
+		log:      log,
+		slots:    make(chan struct{}, slots),
+		accounts: accountTurns{turns: map[string]*turn{}},
+		slotWait: slotWait,
 	}
 }
 
@@ -91,13 +93,14 @@ var (
 		"paddl", "kayak", "canoe", "sail", "swim", "diving", "scuba", "snorkel", "surfing", "windsurf", "kitesurf",
 		"kiteboard", "wakeboard", "whitewater", "watersport", "boating", "skiing", "skitour", "snowboard", "snowmobil",
 		"snowsport", "iceskat", "glid", "flying", "wingsuit", "wingfoil", "helicopter", "aircraft", "airplane", "balloon",
-		"subway", "monorail", "funicular",
+		"subway", "monorail", "funicular", "rowingmachine", "skydiv", "yacht", "parachut", "snowkit", "packraft",
 	}
 	offPathWords = []string{
 		"surf", "sup", "dive", "raft", "rafting", "rowing", "rower", "indoorrowing", "motorboat", "speedboat", "apnea",
-		"kite", "kiting", "sled", "sledding", "sledging", "tobogganing", "luge", "jumpmaster", "drone", "cable", "gondola",
+		"kite", "kiting", "sled", "sledding", "sledging", "tobogganing", "luge", "jumpmaster", "drone", "cable", "gondola", "rowboat",
+		"trainride", "ferryride", "boatride", // GPX and TCX types arrive in lower case
 	}
-	placeWords  = []string{"rail", "railway", "train", "tram", "metro", "ferry", "boat", "water", "snow", "ice", "plane", "flight", "fly"}
+	placeWords  = []string{"rail", "railway", "train", "tram", "metro", "ferry", "boat", "water", "snow", "ice", "plane", "flight", "fly", "cruise"}
 	onPathStems = []string{"walk", "hik", "trail", "trek", "run", "jog", "cycl", "bik"}
 )
 
@@ -107,7 +110,7 @@ var (
 // since "motor_boating" and "cable_car" carry a car's words.
 func Profile(trackType string) string {
 	t := strings.ToLower(trackType)
-	words := strings.FieldsFunc(t, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+	words := typeWords(trackType)
 	if offPath(t, words) {
 		return ""
 	}
@@ -121,6 +124,24 @@ func Profile(trackType string) string {
 		return "car-vario"
 	}
 	return "hiking-mountain"
+}
+
+// typeWords splits a type into its words, in lower case: "TrainRide" and "train_ride" are both
+// train and ride.
+func typeWords(trackType string) []string {
+	var spaced strings.Builder
+	lower := false
+	for _, r := range trackType {
+		switch {
+		case !unicode.IsLetter(r) && !unicode.IsDigit(r):
+			r = ' '
+		case lower && unicode.IsUpper(r):
+			spaced.WriteByte(' ')
+		}
+		lower = unicode.IsLower(r)
+		spaced.WriteRune(unicode.ToLower(r))
+	}
+	return strings.Fields(spaced.String())
 }
 
 // offPath reports whether the type t, in lower case and split into words, follows no path.
@@ -143,9 +164,9 @@ func TooLong(from, to Point, trackType string) bool {
 	return Profile(trackType) != "" && meters(from, to) > MaxLegKm*1000
 }
 
-// Leg is the path from one point to the other for trackType, as [lon, lat] pairs, empty unless
-// Found.
-func (s *Service) Leg(ctx context.Context, from, to Point, trackType string, demo bool) ([][2]float64, Result) {
+// Leg is the path from one point to the other for account's trackType, as [lon, lat] pairs, empty
+// unless Found.
+func (s *Service) Leg(ctx context.Context, account string, from, to Point, trackType string) ([][2]float64, Result) {
 	profile := Profile(trackType)
 	if profile == "" {
 		return nil, NoPath
@@ -157,7 +178,7 @@ func (s *Service) Leg(ctx context.Context, from, to Point, trackType string, dem
 	if math.Abs(from.Lon-to.Lon) > 180 {
 		return nil, NoPath
 	}
-	release, ok := s.acquire(ctx, demo)
+	release, ok := s.acquire(ctx, account)
 	if !ok {
 		return nil, Unavailable
 	}
@@ -177,29 +198,57 @@ func (s *Service) Leg(ctx context.Context, from, to Point, trackType string, dem
 	return path, Found
 }
 
-// acquire takes a slot, the demo's own first, waiting up to slotWait for both.
-func (s *Service) acquire(ctx context.Context, demo bool) (release func(), ok bool) {
+// acquire takes account's turn and then a slot, waiting up to slotWait for both.
+func (s *Service) acquire(ctx context.Context, account string) (release func(), ok bool) {
 	ctx, cancel := context.WithTimeout(ctx, s.slotWait)
 	defer cancel()
-	if demo {
-		select {
-		case s.demoSlots <- struct{}{}:
-		case <-ctx.Done():
-			return nil, false
-		}
+	done, ok := s.accounts.take(ctx, account)
+	if !ok {
+		return nil, false
 	}
 	select {
 	case s.slots <- struct{}{}:
-		return func() {
-			<-s.slots
-			if demo {
-				<-s.demoSlots
-			}
-		}, true
+		return func() { <-s.slots; done() }, true
 	case <-ctx.Done():
-		if demo {
-			<-s.demoSlots
+		done()
+		return nil, false
+	}
+}
+
+// accountTurns lets one caller at a time through per account, keeping only the accounts that have
+// one now.
+type accountTurns struct {
+	mu    sync.Mutex
+	turns map[string]*turn
+}
+
+type turn struct {
+	taken chan struct{}
+	// callers is how many hold or wait for it.
+	callers int
+}
+
+func (a *accountTurns) take(ctx context.Context, account string) (done func(), ok bool) {
+	a.mu.Lock()
+	t := a.turns[account]
+	if t == nil {
+		t = &turn{taken: make(chan struct{}, 1)}
+		a.turns[account] = t
+	}
+	t.callers++
+	a.mu.Unlock()
+	leave := func() {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		if t.callers--; t.callers == 0 {
+			delete(a.turns, account)
 		}
+	}
+	select {
+	case t.taken <- struct{}{}:
+		return func() { <-t.taken; leave() }, true
+	case <-ctx.Done():
+		leave()
 		return nil, false
 	}
 }
