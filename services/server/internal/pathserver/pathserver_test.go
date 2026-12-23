@@ -44,25 +44,31 @@ func TestProfile(t *testing.T) {
 	}
 }
 
-// The types on water, snow, ice, rails or in the air that the FIT parser, the catalog and the
-// phones name, none of which follows a path, and names close to theirs that do.
+// The types the FIT parser, the catalog and the two apps' health reads name, and names people
+// and other apps give, by whether they follow paths.
 func TestProfileOffPaths(t *testing.T) {
-	for _, typ := range []string{
-		"swimming", "swimming_open_water", "lap_swimming", "open_water", "rowing", "indoor_rowing", "paddling", "boating", "motor_boating",
-		"motorboat", "sailing", "kayaking", "rafting", "whitewater", "surfing", "windsurfing", "kitesurfing", "kiteboarding",
-		"wakeboarding", "water_skiing", "stand_up_paddleboarding", "single_gas_diving", "gauge_diving", "apnea_diving",
-		"apnea_hunting", "scuba_diving", "cross_country_skiing", "alpine_skiing", "skate_skiing", "indoor_skiing", "snowboarding",
-		"snowmobiling", "ice_skating", "IceSkate", "flying", "hang_gliding", "paragliding", "sky_diving", "wingsuit", "jumpmaster",
-		"rc_drone", "train", "tram", "subway", "metro", "railway", "ferry", "cable_car",
-	} {
+	off := `swimming swimming_open_water swimming_pool lap_swimming rowing indoor_rowing rowing_machine
+		paddling boating sailing kayaking rafting whitewater surfing windsurfing kitesurfing wakeboarding water_skiing
+		stand_up_paddleboarding open_water water_sports water_polo water_fitness scuba_diving single_gas_diving multi_gas_diving
+		gauge_diving apnea_diving apnea_hunting cross_country_skiing alpine_skiing skate_skiing indoor_skiing skiing
+		snowboarding snowmobiling snow_sports ice_skating ice_hockey flying hang_gliding paragliding sky_diving wingsuit
+		jumpmaster rc_drone train tram subway ferry
+		motor_boating motorboat kiteboarding cable_car railway light_rail metro sledding boat_ride train_ride flight
+		AlpineSki NordicSki BackcountrySki WaterSki StandUpPaddling freediving IceSkate SnowSports`
+	on := `running treadmill running_treadmill street trail trail_running track walking walk casual_walking speed_walking
+		hiking mountaineering backcountry snowshoeing horseback_riding equestrian rock_climbing hunting fishing golf
+		cycling road_cycling mountain_biking gravel_cycling e_biking e_bike_fitness e_bike_mountain bmx cyclocross hand_cycling
+		track_cycling downhill inline_skating skating wheelchair driving motorcycling motocross bus commuting mixed_surface
+		training strength_training cardio_training flexibility_training core_training cross_training step_training unknown generic
+		other_workout triathlon track_and_field transition navigate roller_skiing roller_hockey
+		rail_trail_ride rail_trail iceland_hike skipping waterfall_walk service_walk snow_walk ferry_walk
+		skateboarding Solowheel business_trip Evening`
+	for _, typ := range strings.Fields(off) {
 		if got := Profile(typ); got != "" {
 			t.Errorf("Profile(%q) = %q, want none", typ, got)
 		}
 	}
-	for _, typ := range []string{
-		"trail", "training", "flexibility_training", "waterfall_walk", "service_walk", "inline_skating", "skateboarding", "roller_skiing",
-		"downhill", "street", "track", "driving", "motocross", "mountaineering", "snowshoeing", "business_trip",
-	} {
+	for _, typ := range strings.Fields(on) {
 		if Profile(typ) == "" {
 			t.Errorf("Profile(%q) is none", typ)
 		}
