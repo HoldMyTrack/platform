@@ -13,7 +13,6 @@ import (
 	"github.com/HoldMyTrack/platform/services/server/internal/i18n"
 	"github.com/HoldMyTrack/platform/services/server/internal/ingest"
 	"github.com/HoldMyTrack/platform/services/server/internal/parse"
-	"github.com/HoldMyTrack/platform/services/server/internal/tracktype"
 	"github.com/HoldMyTrack/platform/services/server/internal/zoneinfo"
 )
 
@@ -26,11 +25,10 @@ const drawnTracksPerHour = 100
 
 const (
 	// maxDrawnPoints bounds the points placed, and maxDrawnRoutePoints those and the paths
-	// between them: about 1,000 km along paths. The shortest span, minDrawnSpan, has a
+	// between them: about 1,000 km along paths. The shortest span, ingest.MinDrawnSpan, has a
 	// millisecond for each (parse.Drawing).
 	maxDrawnPoints      = 10_000
 	maxDrawnRoutePoints = 50_000
-	minDrawnSpan        = time.Minute
 	// maxDrawnBodyBytes holds maxDrawnRoutePoints as JSON with room to spare.
 	maxDrawnBodyBytes = 6 << 20
 )
@@ -114,40 +112,64 @@ func (r drawnTrackRequest) drawingOf() (points []parse.DrawnPoint, legs []parse.
 // drawnSpan is when a drawing starts and, with an end time, ends, on the clock in loc. No start is
 // midnight. An end not later than the start is the next day's; no end is the zero time.
 func drawnSpan(date, startTime, endTime string, loc *time.Location) (start, end time.Time, err error) {
+	day, err := time.Parse(dateLayout, date)
+	if err != nil {
+		return time.Time{}, time.Time{}, errors.New(`invalid "date", want YYYY-MM-DD`)
+	}
 	if startTime == "" {
 		startTime = "00:00"
 	}
-	const layout = "2006-01-02 15:04"
-	// Go reads "7:30" too, which the comparison below would take for later than "10:00".
-	if start, err = time.ParseInLocation(layout, date+" "+startTime, loc); err != nil || len(startTime) != 5 {
-		return time.Time{}, time.Time{}, errors.New(`invalid "date" or "start_time", want YYYY-MM-DD and HH:MM`)
+	if start, err = localMoment(day, startTime, loc); err != nil {
+		return time.Time{}, time.Time{}, errors.New(`invalid "start_time", want HH:MM`)
 	}
 	if endTime == "" {
 		return start, time.Time{}, nil
 	}
-	if end, err = time.ParseInLocation(layout, date+" "+endTime, loc); err != nil || len(endTime) != 5 {
-		return time.Time{}, time.Time{}, errors.New(`invalid "end_time", want HH:MM`)
-	}
 	// Compared as typed: a clock change can put a later time on the clock earlier.
 	if endTime <= startTime {
-		end = end.AddDate(0, 0, 1)
+		day = day.AddDate(0, 0, 1)
 	}
-	if end.Sub(start) < minDrawnSpan {
-		end = start.Add(minDrawnSpan)
+	if end, err = localMoment(day, endTime, loc); err != nil {
+		return time.Time{}, time.Time{}, errors.New(`invalid "end_time", want HH:MM`)
+	}
+	if end.Sub(start) < ingest.MinDrawnSpan {
+		end = start.Add(ingest.MinDrawnSpan)
 	}
 	return start, end, nil
 }
 
-// estimatedEnd is when a journey of meters by trackType that began at start would be over.
-func estimatedEnd(start time.Time, meters float64, trackType string) time.Time {
-	hours := meters / 1000 / tracktype.TypicalKmh(trackType)
-	return start.Add(max(minDrawnSpan, time.Duration(hours*float64(time.Hour)).Truncate(time.Second)))
+// localMoment is hhmm on day's date in loc. A time the clocks skip, midnight in some zones, is the
+// moment they went forward: Go may read it as one before the change, the day before.
+func localMoment(day time.Time, hhmm string, loc *time.Location) (time.Time, error) {
+	clock, err := time.Parse("15:04", hhmm)
+	if err != nil || len(hhmm) != 5 { // Go reads "7:30" too, which sorts after "10:00"
+		return time.Time{}, errors.New("want HH:MM")
+	}
+	want := time.Date(day.Year(), day.Month(), day.Day(), clock.Hour(), clock.Minute(), 0, 0, time.UTC)
+	t := time.Date(day.Year(), day.Month(), day.Day(), clock.Hour(), clock.Minute(), 0, 0, loc)
+	got := time.Date(t.Year(), t.Month(), t.Day(), t.Hour(), t.Minute(), 0, 0, time.UTC)
+	from, to := t.ZoneBounds()
+	switch {
+	case got.Before(want):
+		return to, nil
+	case got.After(want):
+		return from, nil
+	}
+	return t, nil
 }
 
-// drawnDateAllowed reports whether a drawing can start at start: a journey already begun, from
-// firstDrawnYear on.
-func drawnDateAllowed(start, now time.Time) bool {
-	return start.Year() >= firstDrawnYear && !start.After(now)
+// drawnTimeError is the message key for a drawing dated outside firstDrawnYear to today, or
+// starting or ending (zero for no end typed) after now; "" when its times are fine.
+func drawnTimeError(date string, start, end, now time.Time) string {
+	switch {
+	case date < fmt.Sprintf("%d-01-01", firstDrawnYear), date > now.In(start.Location()).Format(dateLayout):
+		return "error.drawn_date"
+	case start.After(now):
+		return "error.drawn_start_ahead"
+	case end.After(now):
+		return "error.drawn_end_ahead"
+	}
+	return ""
 }
 
 // handleDrawnTrack serves `POST /v2/tracks/drawn` (docs/SPEC.md FR-3.8): it checks the drawing and
@@ -218,17 +240,21 @@ func (s *Server) handleDrawnTrack(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d := parse.Drawing{TrackType: req.TrackType, Name: req.Name, Timezone: zone, Points: points, Legs: legs}
-	if d.StartedAt, d.EndedAt, err = drawnSpan(req.Date, req.StartTime, req.EndTime, zoneinfo.LoadOr(zone, time.UTC)); err != nil {
+	d.StartAssumed = req.StartTime == ""
+	start, end, err := drawnSpan(req.Date, req.StartTime, req.EndTime, zoneinfo.LoadOr(zone, time.UTC))
+	if err != nil {
 		writeAPIError(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	if !drawnDateAllowed(d.StartedAt, time.Now()) {
-		httpErrorT(w, r, http.StatusBadRequest, "error.drawn_date", "year", firstDrawnYear)
+	if key := drawnTimeError(req.Date, start, end, time.Now()); key != "" {
+		httpErrorT(w, r, http.StatusBadRequest, key, "year", firstDrawnYear)
 		return
 	}
-	if d.EndedAt.IsZero() {
-		d.EndedAt, d.EndEstimated = estimatedEnd(d.StartedAt, d.Meters(), d.TrackType), true
+	if end.IsZero() {
+		end, d.EndEstimated = ingest.EstimatedEnd(start, d.Meters(), d.TrackType), true
 	}
+	// UTC, since JSON drops the seconds of an old zone's offset (Bogotá's was -04:56:16).
+	d.StartedAt, d.EndedAt = start.UTC(), end.UTC()
 
 	act := d.Track()
 	if !parse.HasLine(act.Points) {

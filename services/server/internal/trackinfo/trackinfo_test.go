@@ -63,6 +63,10 @@ func TestDrawnTrack(t *testing.T) {
 	if got := Of([]Track{walk}, l, false); !reflect.DeepEqual(got.Lines, want) || got.Note != "" {
 		t.Errorf("no end typed: %v, note %q", got.Lines, got.Note)
 	}
+	walk.EndedAt = ptr(start.Add(time.Hour))
+	if m := labels(Of([]Track{walk}, l, false)); m["End"] != "Sep 27, 2026, 6:12 AM" || m["Elapsed time"] != "" {
+		t.Errorf("only the end typed: %v", m)
+	}
 	walk.DurationSeconds = ptr[int32](3600)
 	got := Of([]Track{walk}, l, false)
 	m := labels(got)

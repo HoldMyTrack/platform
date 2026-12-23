@@ -1412,7 +1412,7 @@ export interface paths {
                         date: string;
                         /** @description Local where the drawing starts; 00:00 when absent. */
                         start_time?: string;
-                        /** @description Local where the drawing starts, the next day's when not later than start_time. Absent, the end is estimated and never shown. */
+                        /** @description Local where the drawing starts, the next day's when not later than start_time. Absent, the end is estimated and never shown. An end later than now is refused. */
                         end_time?: string;
                         track_type: string;
                         name?: string;

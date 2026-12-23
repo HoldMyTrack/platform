@@ -44,10 +44,6 @@ type Job struct {
 	// the parsed value". A copy of a Trip (tripcopy) and the demo seed set it: their GPX
 	// carries no type of its own, and they already know the track's.
 	TrackType string `json:"track_type,omitempty"`
-	// Drawn and EndEstimated mark a copy of a drawn track, whose GPX can't say so itself; a
-	// drawing's own original does (parse.Drawing).
-	Drawn        bool `json:"drawn,omitempty"`
-	EndEstimated bool `json:"end_estimated,omitempty"`
 	// Checked is a job whose file a request ran Check on before enqueuing it (EnqueueRaw), so
 	// Process doesn't run it again. A Trip copy or the demo seed leaves it false.
 	Checked bool `json:"checked,omitempty"`
@@ -114,8 +110,6 @@ func persistClipped(ctx context.Context, pool *pgxpool.Pool, store *storage.Stor
 	if job.TrackType != "" {
 		act.TrackType = job.TrackType
 	}
-	act.Drawn = act.Drawn || job.Drawn
-	act.EndEstimated = act.EndEstimated || job.EndEstimated
 	// A track entirely inside Private locations is still persisted, just with no geometry:
 	// dropping it would lose it for good, even after the location that hides it is deleted.
 	hidden := points == nil
@@ -139,6 +133,11 @@ func persistClipped(ctx context.Context, pool *pgxpool.Pool, store *storage.Stor
 		startedAt = points[0].Time
 	}
 	m := pp.m
+	durationS := &m.durationS
+	if act.Drawn {
+		times := drawnTimesOf(act, true, points, points)
+		startedAt, durationS = times.start, times.durationS
+	}
 
 	// Saved under the Private locations' lock, after checking they are still the ones the track
 	// was clipped with: a change made since might not have found this track (LockZones).
@@ -174,7 +173,7 @@ func persistClipped(ctx context.Context, pool *pgxpool.Pool, store *storage.Stor
 				editable_times, hidden_by, raw_points, drawn, end_estimated
 			) VALUES (
 				$1, $2, $3, $4,
-				$5, $6, CASE WHEN NOT $28 THEN $7::int END, CASE WHEN NOT $27 THEN $8::int END,
+				$5, $6, $7, CASE WHEN NOT $27 THEN $8::int END,
 				$9, $10,
 				`+trajectorySQL("$11", "$12", "$13", "$26")+`,
 				$14, NULLIF($15, ''), NULLIF($16, ''), $17,
@@ -193,7 +192,7 @@ func persistClipped(ctx context.Context, pool *pgxpool.Pool, store *storage.Stor
 		LIMIT 1
 	`,
 		job.UserID, job.Source, job.SourceDetail, job.ExternalID,
-		act.TrackType, m.distanceM, m.durationS, m.movingS,
+		act.TrackType, m.distanceM, durationS, m.movingS,
 		m.elevationGainM, startedAt,
 		pp.simpLons, pp.simpLats, pp.simpTs,
 		job.RawPayloadKey, act.Name, act.Description, hidden,

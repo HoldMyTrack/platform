@@ -163,74 +163,160 @@ func TestDrawnTrackIsKeptAsDrawn(t *testing.T) {
 	}
 }
 
-// Private locations, a route edit with a split, and a Trip copy leave a drawn track drawn.
-func TestDrawnTrackStaysDrawn(t *testing.T) {
+// editRoute runs a route edit's job to its end, split at a point's time when at isn't nil.
+func (d *dbTest) editRoute(as account, id string, edit *ingest.RouteEdit, at *int64) {
+	d.t.Helper()
+	ctx := context.Background()
+	job := ingest.EditJob{UserID: as.id, TrackID: id, Edit: edit}
+	if ok, err := ingest.EnqueueRouteEdit(ctx, d.pool, job, at); err != nil || !ok {
+		d.t.Fatalf("enqueue edit: %v, %v", ok, err)
+	}
+	var jobID int64
+	var payload []byte
+	if err := d.pool.QueryRow(ctx, `SELECT id, payload FROM jobs WHERE user_id = $1 AND kind = 'edit_route' ORDER BY id DESC LIMIT 1`, as.id).Scan(&jobID, &payload); err != nil {
+		d.t.Fatal(err)
+	}
+	if err := json.Unmarshal(payload, &job); err != nil {
+		d.t.Fatal(err)
+	}
+	if err := ingest.ProcessRouteEdit(ctx, d.pool, d.srv.store, jobID, job); err != nil {
+		d.t.Fatalf("edit: %v", err)
+	}
+}
+
+// secondStretch is the moment id's second stretch starts, unix milliseconds.
+func (d *dbTest) secondStretch(id string) int64 {
+	d.t.Helper()
+	obj, err := ingest.DisplayedTrack(context.Background(), d.pool, d.srv.store, id)
+	if err != nil {
+		d.t.Fatal(err)
+	}
+	for i, p := range obj.Points {
+		if i > 0 && p.Break {
+			return p.Time.UnixMilli()
+		}
+	}
+	d.t.Fatal("one stretch")
+	return 0
+}
+
+// A split leaves neither part's end known, so both hide it and start when the drawing does. A
+// reset brings the typed end back.
+func TestDrawnTrackCutHidesItsEnd(t *testing.T) {
 	d := newDBTestWithS3(t, newMemS3())
 	me := d.newAccount(false)
+	chopped, split := d.draw(me, "chopped", "09:00"), d.draw(me, "split", "09:00")
+
+	points, err := ingest.DisplayedPoints(context.Background(), d.pool, d.srv.store, chopped)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.editRoute(me, chopped, &ingest.RouteEdit{Drop: []int64{points[0].Time.UnixMilli()}}, nil)
+	if _, est, duration, _ := d.times(chopped); !est || duration != nil {
+		t.Errorf("first point deleted: estimated %v, duration %v", est, duration)
+	}
+	if m := d.infoLabels(me, chopped); m["Start"] != "Jul 4, 2009, 7:00 AM" || m["End"] != "" || m["Elapsed time"] != "" {
+		t.Errorf("Info after the cut: %v", m)
+	}
+	d.editRoute(me, chopped, nil, nil)
+	if _, est, duration, _ := d.times(chopped); est || duration == nil || *duration != 7200 {
+		t.Errorf("reset: estimated %v, duration %v", est, duration)
+	}
+
+	at := d.secondStretch(split)
+	d.editRoute(me, split, nil, &at)
+	rows := d.listTracks(me)
+	if len(rows) != 3 {
+		t.Fatalf("%d tracks, want two and a split part", len(rows))
+	}
+	for _, row := range rows {
+		if row.ID == chopped {
+			continue
+		}
+		drawn, est, duration, moving := d.times(row.ID)
+		local := row.StartedAt.In(mustZone(t, row.Timezone)).Format("15:04:05")
+		if !drawn || !est || duration != nil || moving != nil || local != "07:00:00" {
+			t.Errorf("part %s: drawn %v, estimated %v, duration %v, moving %v, start %s", row.ID, drawn, est, duration, moving, local)
+		}
+	}
+}
+
+// Nothing that leaves the account says how much of a drawn track a Private location hides: a
+// copy and a download run from the drawing's own start to its end over the visible route alone.
+func TestDrawnTrackKeepsWhatIsHiddenSecret(t *testing.T) {
+	d := newDBTestWithS3(t, newMemS3())
+	me, them := d.newAccount(false), d.newAccount(false)
 	ctx := context.Background()
 	d.privateLocation(me, 10, 50, 200)
 	guessed, typed := d.draw(me, "guessed", ""), d.draw(me, "typed", "09:00")
+	start := time.Date(2009, 7, 4, 7, 0, 0, 0, mustZone(t, d.listTracks(me)[0].Timezone))
 
-	var clipped bool
-	if err := d.pool.QueryRow(ctx, `SELECT ST_DWithin(ST_StartPoint(ST_GeometryN(trajectory, 1))::geography, ST_MakePoint(10, 50)::geography, 200)
-		FROM tracks WHERE id = $1`, typed).Scan(&clipped); err != nil || clipped {
-		t.Errorf("starts inside the Private location: %v, %v", clipped, err)
+	// The owner still sees the times they typed.
+	if m := d.infoLabels(me, typed); m["Start"] != "Jul 4, 2009, 7:00 AM" || m["End"] != "Jul 4, 2009, 9:00 AM" || m["Elapsed time"] != "2h 0m" {
+		t.Errorf("the owner's Info: %v", m)
+	}
+	// Placed by its position, on the last leg.
+	var photo photoJSON
+	d.decode(d.uploadPhoto(me, testJPEG(t, 40, 30), testJPEG(t, 8, 6), map[string]string{
+		"track_id": typed, "taken_at": start.Add(time.Minute).Format(time.RFC3339), "lon": "10.035", "lat": "50",
+	}), http.StatusCreated, &photo)
+	if photo.Lon == nil || *photo.Lon < 10.0349 || *photo.Lon > 10.0351 {
+		t.Errorf("photo at %v, want where its position says, not its time", photo.Lon)
 	}
 
-	var middle int64
-	if err := d.pool.QueryRow(ctx, `SELECT (ST_M(ST_StartPoint(ST_GeometryN(trajectory, 2))) * 1000)::bigint FROM tracks WHERE id = $1`, typed).Scan(&middle); err != nil {
-		t.Fatal(err)
-	}
 	for _, id := range []string{guessed, typed} {
-		job := ingest.EditJob{UserID: me.id, TrackID: id}
-		var at *int64
-		if id == typed {
-			at = &middle
-		}
-		if ok, err := ingest.EnqueueRouteEdit(ctx, d.pool, job, at); err != nil || !ok {
-			t.Fatalf("enqueue edit: %v, %v", ok, err)
-		}
-		var jobID int64
-		var payload []byte
-		if err := d.pool.QueryRow(ctx, `SELECT id, payload FROM jobs WHERE user_id = $1 AND kind = 'edit_route' ORDER BY id DESC LIMIT 1`, me.id).Scan(&jobID, &payload); err != nil {
+		points, err := ingest.DisplayedPoints(ctx, d.pool, d.srv.store, id)
+		if err != nil {
 			t.Fatal(err)
 		}
-		if err := json.Unmarshal(payload, &job); err != nil {
-			t.Fatal(err)
-		}
-		if err := ingest.ProcessRouteEdit(ctx, d.pool, d.srv.store, jobID, job); err != nil {
-			t.Fatalf("edit: %v", err)
-		}
-	}
-	rows := d.listTracks(me)
-	if len(rows) != 3 {
-		t.Fatalf("%d tracks, want the two and a split piece", len(rows))
-	}
-	var ids []string
-	for _, row := range rows {
-		ids = append(ids, row.ID)
-		drawn, est, duration, moving := d.times(row.ID)
-		if !drawn || moving != nil || est != (duration == nil) || est != (row.ID == guessed) {
-			t.Errorf("track %s after the edit: drawn %v, estimated %v, duration %v, moving %v", row.ID, drawn, est, duration, moving)
+		if points[0].Lon <= 10 || !points[0].Time.Equal(start) {
+			t.Errorf("download starts at %v, %v; want the drawing's start at a clipped point", points[0].Time, points[0].Lon)
 		}
 	}
 
-	them := d.newAccount(false)
 	var created trip
-	d.decode(d.do(me, http.MethodPost, "/v2/trips", map[string]any{"name": "Old days", "track_ids": ids}), http.StatusCreated, &created)
+	d.decode(d.do(me, http.MethodPost, "/v2/trips", map[string]any{"name": "Old days", "track_ids": []string{guessed, typed}}), http.StatusCreated, &created)
 	d.sendAndAccept(me, them, created.ID)
 	copies, estimated := d.listTracks(them), 0
 	for _, row := range copies {
 		drawn, est, duration, moving := d.times(row.ID)
-		if !drawn || moving != nil || est != (duration == nil) {
-			t.Errorf("copy: drawn %v, estimated %v, duration %v, moving %v", drawn, est, duration, moving)
+		var first time.Time
+		if err := d.pool.QueryRow(ctx, `SELECT to_timestamp(ST_M(ST_StartPoint(ST_GeometryN(trajectory, 1)))) FROM tracks WHERE id = $1`, row.ID).Scan(&first); err != nil {
+			t.Fatal(err)
+		}
+		if !drawn || moving != nil || est != (duration == nil) || !first.Equal(start) || !row.StartedAt.Equal(start) {
+			t.Errorf("copy: drawn %v, estimated %v, duration %v, moving %v, starts %v on the route and %v in the list", drawn, est, duration, moving, first, row.StartedAt)
 		}
 		if est {
 			estimated++
+			continue
+		}
+		var got struct {
+			Photos []photoJSON `json:"photos"`
+		}
+		d.decode(d.do(them, http.MethodGet, "/v2/photos?track="+row.ID, nil), http.StatusOK, &got)
+		if len(got.Photos) != 1 || got.Photos[0].Lon == nil || *got.Photos[0].Lon < 10.0349 || *got.Photos[0].Lon > 10.0351 {
+			t.Errorf("the copy's photos %+v, want it in the same place", got.Photos)
 		}
 	}
-	if len(copies) != 3 || estimated != 1 {
+	if len(copies) != 2 || estimated != 1 {
 		t.Errorf("%d copies, %d with a guessed end", len(copies), estimated)
+	}
+}
+
+// An end typed with no start shows no elapsed time: nobody said when it began.
+func TestDrawnTrackWithOnlyAnEnd(t *testing.T) {
+	d := newDBTestWithS3(t, newMemS3())
+	me := d.newAccount(false)
+	body := drawnBody("end", "10:00")
+	delete(body, "start_time")
+	d.decode(d.do(me, http.MethodPost, "/v2/tracks/drawn", body), http.StatusAccepted, nil)
+	res, err := ingest.Process(context.Background(), d.pool, d.srv.store, d.latestIngestJob(me))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := d.infoLabels(me, res.TrackID); m["End"] != "Jul 4, 2009, 10:00 AM" || m["Elapsed time"] != "" {
+		t.Errorf("Info: %v", m)
 	}
 }
 
@@ -239,6 +325,7 @@ func TestDrawnTrackRefusals(t *testing.T) {
 	me := d.newAccount(false)
 	type m = map[string]any
 	point := m{"lat": 50, "lon": 10}
+	hourAgo := time.Now().UTC().Add(-time.Hour) // the test database has no zones, so UTC is local
 	for name, tc := range map[string]struct {
 		change m
 		status int
@@ -246,6 +333,7 @@ func TestDrawnTrackRefusals(t *testing.T) {
 	}{
 		"tomorrow":        {m{"date": time.Now().AddDate(0, 0, 2).Format("2006-01-02")}, http.StatusBadRequest, "drawn_date"},
 		"too long ago":    {m{"date": "1899-01-01"}, http.StatusBadRequest, "drawn_date"},
+		"a future end":    {m{"date": hourAgo.Format("2006-01-02"), "start_time": hourAgo.Format("15:04"), "end_time": hourAgo.Add(2 * time.Hour).Format("15:04")}, http.StatusBadRequest, "drawn_end_ahead"},
 		"no type":         {m{"track_type": " "}, http.StatusBadRequest, "track_type_required"},
 		"a bad id":        {m{"external_id": "../x"}, http.StatusBadRequest, "invalid_request"},
 		"a missing leg":   {m{"legs": []m{{"mode": "freehand"}}}, http.StatusBadRequest, "invalid_request"},

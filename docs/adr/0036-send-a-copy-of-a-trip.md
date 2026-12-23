@@ -16,7 +16,7 @@ The request was to give the trip to the people who were on it, as theirs, and to
 
 **The recipient accepts or declines each copy.** They get a notification email and an item in the Trips tab. Nothing enters an account until its owner accepts. Repeat sends of the same Trip to the same person wait as one item, and deleting the Trip withdraws it.
 
-**Accepting copies the Trip as it is at that moment.** The first copy is a new Trip with the sender's name and description. Each track is made from the sender's displayed points — the sender's Private locations and route edit already applied (`ingest.DisplayedPoints`) — written as a GPX file and run through the ordinary ingest as the recipient's track, so the recipient's own Private locations and duplicate check apply on top. Its name, type and description come with it, and its photos as rows of the recipient's own that point at the same image files. A track with no visible route, hidden entirely by the sender's Private locations, isn't copied.
+**Accepting copies the Trip as it is at that moment.** The first copy is a new Trip with the sender's name and description. Each track is made from the sender's displayed points — the sender's Private locations and route edit already applied (`ingest.DisplayedTrack`) — written as a GPX file, or as a drawing for a drawn track (ADR-0051), and run through the ordinary ingest as the recipient's track, so the recipient's own Private locations and duplicate check apply on top. Its name, type and description come with it, and its photos as rows of the recipient's own that point at the same image files. A track with no visible route, hidden entirely by the sender's Private locations, isn't copied.
 
 **Sending again delivers only what's new.** A later copy of the same Trip adds the tracks the recipient hasn't received to the Trip the earlier copy made, or to a new one if they deleted it. Every copy remembers the original track it descends from, and an account receives each original once, ever: a copy the recipient deleted doesn't come back, and a copy sent back to the person who recorded it adds nothing.
 
@@ -35,7 +35,7 @@ The request was to give the trip to the people who were on it, as theirs, and to
 
 ## Consequences
 
-- One new worker job, the copy, built from pieces that exist: `ingest.DisplayedPoints`, `export.WriteGPX` and the ingest pipeline. It is the only place that reads another account's data, and only while copying.
+- One new worker job, the copy, built from pieces that exist: `ingest.DisplayedTrack`, `export.WriteGPX` and the ingest pipeline. It is the only place that reads another account's data, and only while copying.
 - A copy costs the recipient's storage for its tracks and masks, as if they had uploaded the file themselves; photo files aren't duplicated.
 - Photo deletion and the account and demo purges have to count references to an image file instead of removing a whole `photos/{id}/` prefix.
 - Account deletion stays total: everything an account owns goes, and a recipient's copies are theirs, not the sender's.

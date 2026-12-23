@@ -67,21 +67,20 @@ func (r SplitRange) Apply(points []parse.Point, zones []Zone) []parse.Point {
 // editor shows and the split check counts — plus the zones they were clipped with. Nil points
 // when the piece lies entirely inside Private locations.
 func LoadPiecePoints(ctx context.Context, pool *pgxpool.Pool, store *storage.Store, userID, sourceDetail, rawKey string, rng SplitRange) ([]parse.Point, []Zone, error) {
-	points, zones, _, err := loadPiecePoints(ctx, pool, store, userID, sourceDetail, rawKey, rng)
+	_, points, zones, err := loadPiecePoints(ctx, pool, store, userID, sourceDetail, rawKey, rng)
 	return points, zones, err
 }
 
-// loadPiecePoints is LoadPiecePoints, also returning how many points the whole original holds
-// (tracks.raw_points).
-func loadPiecePoints(ctx context.Context, pool *pgxpool.Pool, store *storage.Store, userID, sourceDetail, rawKey string, rng SplitRange) ([]parse.Point, []Zone, int, error) {
+// loadPiecePoints is LoadPiecePoints, also returning the whole original.
+func loadPiecePoints(ctx context.Context, pool *pgxpool.Pool, store *storage.Store, userID, sourceDetail, rawKey string, rng SplitRange) (parse.Track, []parse.Point, []Zone, error) {
 	act, points, zones, err := loadClippedPoints(ctx, pool, store, userID, sourceDetail, rawKey)
 	if err != nil || points == nil {
-		return nil, zones, len(act.Points), err
+		return act, nil, zones, err
 	}
 	if points = rng.Apply(points, zones); len(points) < 2 {
-		return nil, zones, len(act.Points), nil
+		return act, nil, zones, nil
 	}
-	return points, zones, len(act.Points), nil
+	return act, points, zones, nil
 }
 
 // ErrSplitTooClose is a split leaving one side with less than a line.

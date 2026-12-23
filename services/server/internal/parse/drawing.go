@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"slices"
 	"time"
 )
 
@@ -45,6 +46,8 @@ type Drawing struct {
 	Timezone  string    `json:"timezone"`
 	StartedAt time.Time `json:"started_at"`
 	EndedAt   time.Time `json:"ended_at"`
+	// StartAssumed is a StartedAt at midnight because no time was typed.
+	StartAssumed bool `json:"start_assumed,omitempty"`
 	// EndEstimated is an EndedAt worked out from a typical speed, not typed.
 	EndEstimated bool         `json:"end_estimated"`
 	Points       []DrawnPoint `json:"points"`
@@ -64,13 +67,15 @@ func parseDrawing(r io.Reader) (Track, error) {
 func (d Drawing) Track() Track {
 	points := d.route()
 	spreadTimes(points, d.StartedAt, d.EndedAt)
-	return Track{TrackType: d.TrackType, Name: d.Name, Points: points, Drawn: true, EndEstimated: d.EndEstimated}
+	return Track{TrackType: d.TrackType, Name: d.Name, Points: points, Drawn: true, StartAssumed: d.StartAssumed, EndEstimated: d.EndEstimated}
 }
 
 // Meters is the length spreadTimes shares the time out over, gaps included.
-func (d Drawing) Meters() float64 {
+func (d Drawing) Meters() float64 { return Meters(d.route()) }
+
+// Meters is the length of points, gaps included.
+func Meters(points []Point) float64 {
 	var total float64
-	points := d.route()
 	for i := 1; i < len(points); i++ {
 		total += metersBetween(points[i-1], points[i])
 	}
@@ -95,6 +100,13 @@ func (d Drawing) route() []Point {
 			}
 		}
 	}
+	return out
+}
+
+// SpreadTimes is points timed evenly by distance from start to end, as a drawing's are.
+func SpreadTimes(points []Point, start, end time.Time) []Point {
+	out := slices.Clone(points)
+	spreadTimes(out, start, end)
 	return out
 }
 

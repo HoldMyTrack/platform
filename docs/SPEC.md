@@ -250,10 +250,11 @@ A past journey no device recorded can be saved as a drawing, which becomes a tra
 
 - A drawing is 2 to 10,000 points and the leg between each two: along paths (FR-5.13), a straight line, or a gap that is no part of the route, as Break leaves (FR-5.7). At least one leg isn't a gap. With the paths' own points it holds at most 50,000.
 - It has a date from 1900 to today, a type and an optional name, start and end time, all local where it starts (FR-3.7). With no start time it starts at 00:00; an end not later than the start is the next day's.
-- The points' times run evenly by distance from the start to the end or, with no end time, to one estimated from a typical speed for its type. It has no elevation.
-- Its pace, speed and moving time are never shown, and it has no pace bands (FR-4.6). Its end and elapsed time are shown only when the end was given.
+- The points' times run evenly by distance from the start to the end or, with no end time, to one estimated from a typical speed for its type. It has no elevation. A start or an end later than now is refused.
+- Its pace, speed and moving time are never shown, and it has no pace bands (FR-4.6). Its end is shown only when it was given, and its elapsed time only when the start was too.
+- Its start is always the drawing's. A split, or a route edit that moves either end of the route, hides the end and elapsed time; a Private location leaves both as given.
 - It counts as a track, with its distance, in Trips, Trends and every other total, and adds no time to any.
-- Fog, places, photos (FR-15.2), Private locations (FR-7.1), Edit route and Split work as for any track. A Trip copy of it (FR-13.8) hides its times too. Its GPX download (FR-17.2) holds the made-up times.
+- Fog, places, Private locations (FR-7.1), Edit route and Split work as for any track; photos go by position before time (FR-15.2). A Trip copy of it (FR-13.8) is a drawn track too. The copy, and a GPX download (FR-17.2) with its made-up times, run evenly from the start over the visible route alone, so they don't say how much a Private location hides.
 - The drawing is the track's original, kept as drawn. Sent again with the same id, it is the same track.
 - At most 100 an hour per account, refused ones included, within the account's limits (FR-1.14). A demo session can't save one.
 
@@ -777,7 +778,7 @@ The user's own photos on a track, each at a moment on its route, so a track or T
 - A moment the user chose places it there, clamped to the route.
 - Otherwise its capture time does, on the route or within 5 minutes of either end (placing it at that end).
 - A capture time without a zone is read in the track's zone (FR-3.7), else in the UTC offset nearest it, in 15-minute steps from −12:00 to +14:00, that puts it on the route.
-- Else an EXIF position within 500 m of the route places it at the nearest point. Else the upload is refused for the user to choose.
+- Else an EXIF position within 500 m of the route places it at the nearest point. On a drawn track, whose times are made up (FR-3.8), the position is tried before the capture time. Else the upload is refused for the user to choose.
 - A moment outside the drawn route (cut off by Edit route or a Private location) shows at the nearest end, and is kept so the photo returns if the route does. A photo on a stretch passing through a Private location shows nothing the route doesn't (FR-7.1).
 
 ### FR-15.3 Listing and images

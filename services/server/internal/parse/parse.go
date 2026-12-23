@@ -82,8 +82,9 @@ type Track struct {
 	Name        string
 	Description string
 	// Drawn is a drawing's (Drawing): its points' times are made up, so nothing shows a pace, a
-	// speed or a moving time from them. EndEstimated is one whose end is a guess too.
+	// speed or a moving time from them. StartAssumed and EndEstimated are ends nobody typed.
 	Drawn        bool
+	StartAssumed bool
 	EndEstimated bool
 }
 

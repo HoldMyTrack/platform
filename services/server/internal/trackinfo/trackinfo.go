@@ -29,8 +29,10 @@ type Track struct {
 	// Private is a track entirely inside Private locations: no route, distance or time.
 	Private bool
 	// Drawn is a track drawn on the map: it has no pace or speed and adds no time to a group's.
-	// Its DurationSeconds is null when its end is a guess (ADR-0051).
+	// Its DurationSeconds is null unless its start and end were both typed (ADR-0051).
 	Drawn bool
+	// EndedAt is a drawn track's typed end, null for none.
+	EndedAt *time.Time
 }
 
 // Line is one line of Info.
@@ -63,8 +65,8 @@ func one(a Track, l *i18n.Localizer, imperial bool) Info {
 	if a.Private {
 		return Info{Lines: lines, Note: l.T("track_info.private")}
 	}
-	if a.DurationSeconds != nil {
-		lines = append(lines, Line{l.T("track_info.end"), when(l, a.StartedAt.Add(time.Duration(*a.DurationSeconds)*time.Second), a.Timezone)})
+	if end := a.end(); end != nil {
+		lines = append(lines, Line{l.T("track_info.end"), when(l, *end, a.Timezone)})
 	}
 	if a.DistanceMeters != nil {
 		lines = append(lines, Line{l.T("track_info.distance"), web.FormatDistance(l, *a.DistanceMeters, imperial)})
@@ -105,8 +107,8 @@ func group(tracks []Track, l *i18n.Localizer, imperial bool) Info {
 			first = a
 		}
 		end := a.StartedAt
-		if a.DurationSeconds != nil && !a.Private {
-			end = end.Add(time.Duration(*a.DurationSeconds) * time.Second)
+		if e := a.end(); e != nil && !a.Private {
+			end = *e
 		}
 		if last == nil || end.After(lastEnd) {
 			last, lastEnd = a, end
@@ -149,6 +151,15 @@ func group(tracks []Track, l *i18n.Localizer, imperial bool) Info {
 		lines = append(lines, Line{l.T("track_info.elevation"), e})
 	}
 	return Info{Lines: lines, Note: note}
+}
+
+// end is when the track ended, nil when that isn't known.
+func (a Track) end() *time.Time {
+	if a.Drawn || a.DurationSeconds == nil {
+		return a.EndedAt
+	}
+	t := a.StartedAt.Add(time.Duration(*a.DurationSeconds) * time.Second)
+	return &t
 }
 
 // shownSeconds is the time a row shows: moving time, else the elapsed duration.

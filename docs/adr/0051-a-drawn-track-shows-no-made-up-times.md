@@ -13,17 +13,19 @@ Journeys from before someone had a watch or HoldMyTrack can be drawn on the map 
 - **A drawn track is a row of `tracks`** under source `drawn`, through the same ingest as every other. Fog, places, photos, Private locations, Trips and route edits work on it with no code of their own.
 - **Its original is the drawing**: the points placed, each leg's mode and the path it followed, and the span they are timed over (`parse.Drawing`). A path is kept as drawn, since asking again after a map update may give another one.
 - **Its points are timed evenly by distance** between its start and its end, or an end estimated from a typical speed for its type.
-- **Two stored flags keep made-up times out of sight.** `drawn` leaves moving time NULL, pace and speed unshown, and the track's time out of every total. `end_estimated` leaves the elapsed time NULL too. They are columns, since a Trip copy's original is a GPX file, which can't carry them, and every total reads them.
+- **Two stored flags keep made-up times out of sight.** `drawn` leaves moving time NULL, pace and speed unshown, and the track's time out of every total. `end_estimated` hides the end and elapsed time too: nobody typed an end, or a split or a route edit moved an end of the route. They are columns, since every total reads them, worked out from the original on every reprocess.
+- **What leaves the account is timed afresh over the visible route.** The stored times all run at one pace from a start anyone can read, so in a Trip copy or a download the first visible one would give away how much of the route a Private location hides. A Trip copy's original is a drawing of the visible route.
 
 ## Alternatives considered
 
 - **A kind of record of its own**, as a plan will be (#1080). Every reader of tracks would need a second source for the same map, list, Trip and Fog.
 - **Points with no times.** Photo placement, route edits, splits and stretches all rely on them, so each would need a second way to work.
+- **Timing the stored points over the visible route too.** A route edit, a split and a photo each name a point by its time, so a changed Private location would leave them pointing elsewhere.
 - **Showing the estimated pace.** It would sit in Trends and Trips beside measured ones with nothing to tell them apart.
 - **Storing the drawing as GPX.** It has no place for a leg's mode, so the drawing couldn't be opened again as it was drawn.
 
 ## Consequences
 
-- **A new reader of `duration_seconds` or of the trajectory's times has to check `drawn`** before showing or adding up a time (`shownSecondsSQL`).
+- **A new reader of `duration_seconds` or of the trajectory's times has to check `drawn`** before showing or adding up a time (`shownSecondsSQL`), and one that writes a track out of the account has to go through `ingest.DisplayedTrack`.
 - **A downloaded GPX file holds the made-up times**, since HoldMyTrack refuses one without any. Uploaded again, or to another service, it is a recorded track with an even pace.
 - **A drawing's original holds points inside Private locations**, as every original does, so whatever opens it again has to clip it before it reaches a client.

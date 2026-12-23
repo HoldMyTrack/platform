@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"encoding/json"
 	"errors"
 	"testing"
 	"time"
@@ -41,32 +42,59 @@ func TestDrawnSpan(t *testing.T) {
 	}
 }
 
-func TestEstimatedEnd(t *testing.T) {
-	start := time.Date(2009, 7, 4, 0, 0, 0, 0, time.UTC)
-	if got := estimatedEnd(start, 9000, "walking"); !got.Equal(start.Add(2 * time.Hour)) {
-		t.Errorf("9 km on foot ends at %v", got)
-	}
-	if walk, drive := estimatedEnd(start, 9000, "walking"), estimatedEnd(start, 9000, "driving"); !drive.Before(walk) {
-		t.Errorf("a drive takes until %v, a walk %v", drive, walk)
-	}
-	if got := estimatedEnd(start, 1, "walking"); !got.Equal(start.Add(minDrawnSpan)) {
-		t.Errorf("1 m ends at %v", got)
+// A time the clocks skip is the moment they went forward, never the day before; the drawing's own
+// JSON keeps an old zone's odd offset to the second.
+func TestDrawnSpanInAwkwardZones(t *testing.T) {
+	for _, tc := range []struct{ zone, date, start, want string }{
+		{"America/Sao_Paulo", "2009-10-18", "", "2009-10-18 01:00:00"},
+		{"America/Santiago", "2012-09-02", "", "2012-09-02 01:00:00"},
+		{"America/Havana", "2010-03-14", "", "2010-03-14 01:00:00"},
+		{"America/New_York", "2026-03-08", "02:30", "2026-03-08 03:00:00"},
+		{"Europe/Berlin", "2026-03-29", "02:30", "2026-03-29 03:00:00"},
+		{"America/Bogota", "1910-05-05", "", "1910-05-05 00:00:00"},
+		{"Africa/Monrovia", "1960-05-05", "07:00", "1960-05-05 07:00:00"},
+	} {
+		loc, err := time.LoadLocation(tc.zone)
+		if err != nil {
+			t.Fatal(err)
+		}
+		start, _, err := drawnSpan(tc.date, tc.start, "", loc)
+		if err != nil {
+			t.Errorf("%s: %v", tc.zone, err)
+			continue
+		}
+		data, err := json.Marshal(parse.Drawing{StartedAt: start.UTC()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var kept parse.Drawing
+		if err := json.Unmarshal(data, &kept); err != nil {
+			t.Fatal(err)
+		}
+		if got := kept.StartedAt.In(loc).Format("2006-01-02 15:04:05"); got != tc.want {
+			t.Errorf("%s: %s %q starts at %s, want %s", tc.zone, tc.date, tc.start, got, tc.want)
+		}
 	}
 }
 
-func TestDrawnDateAllowed(t *testing.T) {
+func TestDrawnTimeError(t *testing.T) {
 	now := time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC)
+	hour := func(h int) time.Time { return time.Date(2026, 12, 23, h, 0, 0, 0, time.UTC) }
 	for _, tc := range []struct {
-		start time.Time
-		want  bool
+		date       string
+		start, end time.Time
+		want       string
 	}{
-		{now, true},
-		{now.Add(time.Minute), false},
-		{time.Date(1900, 1, 1, 0, 0, 0, 0, time.UTC), true},
-		{time.Date(1899, 12, 31, 0, 0, 0, 0, time.UTC), false},
+		{"2026-12-23", hour(12), time.Time{}, ""},
+		{"2026-12-23", hour(9), hour(11), ""},
+		{"2026-12-23", hour(19), time.Time{}, "error.drawn_start_ahead"},
+		{"2026-12-23", hour(9), hour(23), "error.drawn_end_ahead"},
+		{"2026-12-24", hour(24), time.Time{}, "error.drawn_date"},
+		{"1900-01-01", time.Date(1900, 1, 1, 0, 0, 0, 0, time.UTC), time.Time{}, ""},
+		{"1899-12-31", time.Date(1899, 12, 31, 0, 0, 0, 0, time.UTC), time.Time{}, "error.drawn_date"},
 	} {
-		if got := drawnDateAllowed(tc.start, now); got != tc.want {
-			t.Errorf("%v: %v", tc.start, got)
+		if got := drawnTimeError(tc.date, tc.start, tc.end, now); got != tc.want {
+			t.Errorf("%s, %v to %v: %q, want %q", tc.date, tc.start, tc.end, got, tc.want)
 		}
 	}
 }
