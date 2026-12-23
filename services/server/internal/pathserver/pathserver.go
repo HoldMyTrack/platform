@@ -122,12 +122,14 @@ var (
 	onPathStems = []string{
 		"walk", "hik", "trail", "trek", "run", "jog", "cycl", "bik", "snow_shoe", "fly_fish", "cross_train",
 	}
-	// fitProfiles are FIT sub-sports, stored without their sport, whose name alone doesn't say what
-	// moves: Garmin has "resort" under skiing and the others under cycling. They match only as the
-	// whole type, since "mountain_climb" is on foot.
-	fitProfiles = map[string]string{
+	// wholeTypes match only as the whole type, since "mountain_climb" is on foot and so is
+	// "horse_ride". The first are FIT sub-sports, stored without their sport: Garmin has "resort"
+	// and "backcountry" under skiing and the others under cycling. The rest are Strava's rides.
+	wholeTypes = map[string]string{
 		"road": "trekking", "mountain": "trekking", "downhill": "trekking", "commuting": "trekking",
-		"mixed_surface": "trekking", "resort": "",
+		"mixed_surface": "trekking", "resort": "", "backcountry": "",
+		"ride": "trekking", "gravelride": "trekking", "gravel_ride": "trekking", "virtualride": "trekking",
+		"virtual_ride": "trekking",
 	}
 )
 
@@ -137,7 +139,7 @@ var (
 // since "motor_boating" and "cable_car" carry a car's words.
 func Profile(trackType string) string {
 	t := strings.ToLower(trackType)
-	if profile, ok := fitProfiles[t]; ok {
+	if profile, ok := wholeTypes[t]; ok {
 		return profile
 	}
 	words := typeWords(trackType)
@@ -155,6 +157,10 @@ func Profile(trackType string) string {
 	case tracktype.Wheels, tracktype.Solowheel, tracktype.EScooter:
 		return "trekking"
 	case tracktype.Other:
+		// KindOf reads a bike on snow or ice as neither.
+		if strings.Contains(t, "bik") || strings.Contains(t, "cycl") {
+			return "trekking"
+		}
 		if slices.ContainsFunc(words, func(w string) bool { return slices.Contains(roadWords, w) }) {
 			return "car-vario"
 		}
@@ -226,6 +232,10 @@ func (s *Service) Leg(ctx context.Context, caller Caller, from, to Point, trackT
 	defer release()
 	// BRouter works on after its caller hangs up, so the slot is held until it answers.
 	path, err := s.fetch(context.WithoutCancel(ctx), from, to, profile)
+	if errors.Is(err, errTooSlow) {
+		s.log.Warn("path server ran out of time on a leg", "err", err)
+		return nil, NoPath
+	}
 	if errors.Is(err, errNoPath) || pastWestEdge(err, from, to) {
 		return nil, NoPath
 	}
@@ -306,6 +316,11 @@ func (a *callerTurns) take(ctx context.Context, key string) (done func(), ok boo
 // errNoPath is BRouter finding no way between the points.
 var errNoPath = errors.New("no path")
 
+// errTooSlow is BRouter reaching its maxRunningTime. Within MaxLegKm that is mostly two places no
+// road joins, such as an island with a network of its own, which it searches in full: asking again
+// would only take another slot for as long.
+var errTooSlow = errors.New("search ran out of time")
+
 // noPathMessages are the parts of BRouter's plain-text errors that mean there is no way: no map
 // data there (open sea has no file), no way near a point, or two that don't connect. Any other
 // error is a failure.
@@ -356,6 +371,9 @@ func brouterError(status int, message string) error {
 			if strings.Contains(message, m) {
 				return errNoPath
 			}
+		}
+		if strings.HasPrefix(message, "pass") && strings.Contains(message, " timeout after ") {
+			return errTooSlow
 		}
 	}
 	if len(message) > 200 {

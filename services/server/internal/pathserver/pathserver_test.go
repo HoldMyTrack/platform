@@ -62,15 +62,15 @@ func TestProfileOffPaths(t *testing.T) {
 		jumpmaster rc_drone train tram subway ferry
 		motor_boating motorboat kiteboarding cable_car railway light_rail metro sledding boat_ride train_ride flight
 		AlpineSki NordicSki BackcountrySki WaterSki StandUpPaddling freediving IceSkate SnowSports TrainRide trainride FerryRide
-		RowingMachine rowboat SkyDive skydive yachting parachuting snowkiting packrafting river_cruise resort swim_to_bike_transition`
+		RowingMachine rowboat SkyDive skydive yachting parachuting snowkiting packrafting river_cruise resort backcountry swim_to_bike_transition`
 	on := map[string]string{
 		"hiking-mountain": `running treadmill running_treadmill street trail trail_running track walking walk casual_walking
-			speed_walking hiking mountaineering backcountry snowshoeing horseback_riding equestrian rock_climbing hunting fishing
+			speed_walking hiking mountaineering snowshoeing horseback_riding equestrian rock_climbing hunting fishing
 			golf training strength_training cardio_training flexibility_training core_training
 			cross_training step_training unknown generic other_workout triathlon track_and_field transition navigate
 			rail_trail iceland_hike skipping waterfall_walk service_walk snow_walk ferry_walk rail_trail_ride business_trip Evening
 			TrailRun SnowShoeing snow_shoeing snow-shoeing FlyFishing fly_fishing cross_train CrossTrain
-			mountain_climb road_trip all fitness_equipment basketball soccer tennis american_football multisport tactical boxing
+			mountain_climb horse_ride road_trip all fitness_equipment basketball soccer tennis american_football multisport tactical boxing
 			floor_climbing spin elliptical stair_climbing warm_up match exercise challenge indoor_walking indoor_running yoga
 			pilates track_me map virtual_activity obstacle badminton baseball boot_camp calisthenics cricket dancing
 			exercise_class fencing football_american football_australian frisbee_disc guided_breathing gymnastics handball
@@ -78,7 +78,9 @@ func TestProfileOffPaths(t *testing.T) {
 			table_tennis volleyball weightlifting`,
 		"trekking": `cycling road_cycling mountain_biking gravel_cycling e_biking e_bike_fitness e_bike_mountain bmx cyclocross
 			hand_cycling track_cycling inline_skating skating wheelchair roller_skiing roller_hockey skateboarding Solowheel road Road
-			mountain downhill recumbent commuting mixed_surface biking biking_stationary indoor_cycling bike_to_run_transition
+			mountain downhill recumbent commuting mixed_surface snow_biking fat_bike_snow iceland_bike_tour
+			snowdonia_cycling mixed_surface_cycling Ride ride GravelRide gravelride gravel_ride VirtualRide MountainBikeRide EBikeRide
+			biking biking_stationary indoor_cycling bike_to_run_transition
 			run_to_bike_transition`,
 		"car-vario": `driving motorcycling motocross bus BusRide moped truck taxi TaxiRide coach schoolbus school_bus atv`,
 	}
@@ -162,6 +164,21 @@ func TestLegNotFound(t *testing.T) {
 		if (logged.Len() > 0) != (tc.want == Unavailable) {
 			t.Errorf("%s: logged %q", tc.name, logged)
 		}
+	}
+}
+
+// A search that runs out of time is no path, so it isn't asked for again, and is logged, without
+// the points, in case it is the server that is slow.
+func TestLegOutOfTime(t *testing.T) {
+	s, logged := brouter(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte("pass0 timeout after 10 seconds\n"))
+	})
+	if _, result := s.Leg(context.Background(), Caller{Key: "me"}, from, to, "driving"); result != NoPath {
+		t.Errorf("got %v", result)
+	}
+	if l := logged.String(); !strings.Contains(l, "level=WARN") || strings.Contains(l, "41.5") {
+		t.Errorf("logged %q", l)
 	}
 }
 
