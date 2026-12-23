@@ -463,7 +463,7 @@ sequenceDiagram
 
 **Seeded at deploy through the real ingest** (`seed-demo-customer`), since seeding per visitor would take minutes. `demo_data/manifest.json` carries what a file can't (names, photos, Trips, captures) and is applied on every run. Its keys are stable across deployments: a capture names its place by OSM type and id, not `spots.id`. `--reset` exists because the idempotent skip is blind to edits.
 
-**The export** (`export-demo-tracks`) writes `DisplayedTrack`, never the original, because `demo_data/` is in a public repository: what zones and edits removed must be absent from the file. Captures are those between the run's first and last point, except places reaching into the owner's Private locations. Traps: the demo's own Private locations clip again when seeding, and two people's recordings of one outing both stay (§4.6), so export one.
+**The export** (`export-demo-tracks`) writes `DisplayedTrack`, never the original, because `demo_data/` is in a public repository: what zones and edits removed must be absent from the file. A drawn track is refused, since GPX can't mark its times as made up (ADR-0051). Captures are those between the run's first and last point, except places reaching into the owner's Private locations. Traps: the demo's own Private locations clip again when seeding, and two people's recordings of one outing both stay (§4.6), so export one.
 
 **Per-address limits key on `clientIP`**, which reads Caddy's `X-Forwarded-For`.
 

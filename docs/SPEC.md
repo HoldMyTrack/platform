@@ -456,7 +456,7 @@ stateDiagram-v2
 - At most one track is Focused, by clicking its row or route; any number are Checked. Bold is either, on the map and in its image (FR-4.7). The toolbar acts on the Checked ones when any are, else the Focused one. A Type or Distance filter that hides a Checked track unchecks it.
 - On the web they're independent and checking never moves the camera; in the apps focusing unchecks the rest, and the first check takes the Focused one in (`apps/docs/SPEC.md` FR-2.7).
 - Hiding keeps Focused and Checked; camera fits skip Hidden. A fit over several tracks (the opening view, Dates, a Trip's, the toolbar's over Checked ones) skips Pending and Private ones too, so only a Private row framed alone frames its location's circle (FR-5.11). Opening or closing a Trip clears Hidden, Focused and Checked; a list reloaded for a new area or Dates keeps them on tracks still listed (FR-5.11). Fog sets Focused and Checked aside until Normal.
-- Info, on the toolbar, shows one track's type, start and end, distance, moving and elapsed time, pace on foot or speed otherwise, and elevation gain; for several, their count, first start, last end and totals, a Private track counting without adding to them. It says that moving time leaves out stretches slower than 1.8 km/h (1.1 mph), and while the Focused track is drawn in pace bands it shows their legend.
+- Info, on the toolbar, shows one track's type, start and end, distance, moving and elapsed time, pace on foot or speed otherwise, and elevation gain; for several, their count, first start, last end (left out when the last is a drawn track with no end given) and totals, a Private track counting without adding to them. It says that moving time leaves out stretches slower than 1.8 km/h (1.1 mph), and while the Focused track is drawn in pace bands it shows their legend.
 - Pending wins over Hidden, and reprocessing never changes visibility: a hidden track stays hidden after Pending clears.
 - Leaving Pending brings the route back at once, and Fog once redrawn.
 - A track entirely inside Private locations, or left with no line outside them, is Normal with no geometry.
@@ -717,7 +717,7 @@ Accepting puts a Trip and tracks in the recipient's account that are theirs from
 - The first accepted copy makes a new Trip with its name and description; a later one adds to it, or, if the recipient deleted it, makes a new one with only what they haven't received.
 - Each track is made from its route as the sender sees it, with the sender's Private locations and edits applied, then treated as the recipient's upload: their Private locations apply too, and it counts in their Fog, totals, regions and Trends. Type, name, description and photos come with it.
 - An account receives each original track once, ever: one it already received, recorded or holds is left out, so a deleted copy doesn't return and a copy sent back to its recorder adds nothing. With nothing to add, no Trip is made unless the Trip is empty.
-- A track with no route, or hidden entirely by the sender's Private locations, isn't copied; one being reprocessed is copied once that finishes.
+- A track with no route, hidden entirely by the sender's Private locations, or drawn and cut down to one place, isn't copied; one being reprocessed is copied once that finishes.
 - Neither side's later changes, deletions or account deletion reach the other.
 - A Trip deleted, or whose owner is being deleted, before the copy is made adds nothing.
 

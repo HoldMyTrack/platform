@@ -131,10 +131,11 @@ func group(tracks []Track, l *i18n.Localizer, imperial bool) Info {
 		}
 	}
 	if first != nil {
-		lines = append(lines,
-			Line{l.T("track_info.from"), when(l, first.StartedAt, first.Timezone)},
-			Line{l.T("track_info.to"), when(l, lastEnd, last.Timezone)},
-		)
+		lines = append(lines, Line{l.T("track_info.from"), when(l, first.StartedAt, first.Timezone)})
+		// The last to start being a drawing nobody gave an end, when it all ended isn't known.
+		if !last.Drawn || last.EndedAt != nil {
+			lines = append(lines, Line{l.T("track_info.to"), when(l, lastEnd, last.Timezone)})
+		}
 	}
 	if dist > 0 {
 		lines = append(lines, Line{l.T("track_info.distance"), web.FormatTotalDistance(l, dist, imperial)})

@@ -31,7 +31,7 @@ import (
 // hidden behind the demo account's own.
 //
 // Files are named "<YYYY-MM-DD> <slug>.gpx" from the start date in UTC and the track's name
-// (or type). A file already in outDir is never overwritten; the name gets a -2, -3, ... suffix
+// (or type). A drawn track is refused. A file already in outDir is never overwritten; the name gets a -2, -3, ... suffix
 // instead, so several exports into one directory accumulate. Any failure stops the export,
 // naming the track id.
 //
@@ -147,15 +147,20 @@ func exportDemoTrack(ctx context.Context, pool *pgxpool.Pool, store *storage.Sto
 		trackType   string
 		name        *string
 		description *string
+		drawn       bool
 	)
 	err := pool.QueryRow(ctx,
-		`SELECT user_id, track_type, name, description FROM tracks WHERE id = $1`, trackID,
-	).Scan(&owner, &trackType, &name, &description)
+		`SELECT user_id, track_type, name, description, drawn FROM tracks WHERE id = $1`, trackID,
+	).Scan(&owner, &trackType, &name, &description, &drawn)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", demoManifestEntry{}, "", demoSpan{}, errors.New("not found")
 	}
 	if err != nil {
 		return "", demoManifestEntry{}, "", demoSpan{}, err
+	}
+	if drawn {
+		// GPX can't say so, and the demo would show a pace worked out from its made-up times.
+		return "", demoManifestEntry{}, "", demoSpan{}, errors.New("drawn tracks can't be exported for the demo account")
 	}
 	shown, err := ingest.DisplayedTrack(ctx, pool, store, trackID)
 	if err != nil {

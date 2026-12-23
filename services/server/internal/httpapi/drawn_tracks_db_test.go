@@ -5,7 +5,9 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -541,6 +543,83 @@ func TestDrawnTrackLeftWithNoLineIsHidden(t *testing.T) {
 		points, err := ingest.DisplayedPoints(ctx, d.pool, d.srv.store, res.TrackID)
 		if err != nil || !noRoute || !listed || points != nil {
 			t.Errorf("%s: no route %v, under its location %v, points given out %v, %v", when, noRoute, listed, points, err)
+		}
+	}
+	check("saved")
+	d.editRoute(me, res.TrackID, nil, nil)
+	check("reprocessed")
+}
+
+// An out-and-back whose far point was deleted is one place twice: a Trip copy leaves it out and
+// still brings the tracks after it.
+func TestTripCopyPastADrawingInOnePlace(t *testing.T) {
+	s3 := newMemS3()
+	d := newDBTestWithS3(t, s3)
+	ctx := context.Background()
+	me, friend := d.newAccount(false), d.newAccount(false)
+	type m = map[string]any
+	body := drawnBody("back", "")
+	body["points"] = []m{{"lat": 50, "lon": 10}, {"lat": 50, "lon": 10.02}, {"lat": 50, "lon": 10}}
+	body["legs"] = []m{{"mode": "freehand"}, {"mode": "freehand"}}
+	d.decode(d.do(me, http.MethodPost, "/v2/tracks/drawn", body), http.StatusAccepted, nil)
+	res, err := ingest.Process(ctx, d.pool, d.srv.store, d.latestIngestJob(me))
+	if err != nil {
+		t.Fatal(err)
+	}
+	points, err := ingest.DisplayedPoints(ctx, d.pool, d.srv.store, res.TrackID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.editRoute(me, res.TrackID, &ingest.RouteEdit{Drop: []int64{points[1].Time.UnixMilli()}}, nil)
+	var routed bool
+	if err := d.pool.QueryRow(ctx, `SELECT trajectory IS NOT NULL FROM tracks WHERE id = $1`, res.TrackID).Scan(&routed); err != nil || !routed {
+		t.Fatalf("the edited track has a route: %v, %v", routed, err)
+	}
+	later := d.recorded(s3, me, "Later", time.Date(2026, 5, 1, 9, 0, 0, 0, time.UTC), 10)
+	d.sendAndAccept(me, friend, d.newTrip(me, "Trip", res.TrackID, later))
+	if rows := d.listTracks(friend); len(rows) != 1 || d.copiedTrack(rows[0].ID).origin != later {
+		t.Errorf("copied %+v, want the later track alone", rows)
+	}
+}
+
+// The demo export is GPX, which would bring a drawn track back as a recorded one.
+func TestDemoExportRefusesADrawnTrack(t *testing.T) {
+	d := newDBTestWithS3(t, newMemS3())
+	id := d.draw(d.newAccount(false), "demo", "09:00")
+	files, err := ExportDemoTracks(context.Background(), d.pool, d.srv.store, t.TempDir(), []string{id})
+	if err == nil || !strings.Contains(err.Error(), "drawn") || len(files) != 0 {
+		t.Errorf("wrote %v, error %v", files, err)
+	}
+}
+
+// A recording whose segments each hold one point has no line and clears Fog where its points
+// stand, saved and reprocessed; it isn't hidden.
+func TestRecordingWithoutALineClearsFog(t *testing.T) {
+	s3 := newMemS3()
+	d := newDBTestWithS3(t, s3)
+	ctx := context.Background()
+	me := d.newAccount(false)
+	var gpx strings.Builder
+	gpx.WriteString(`<gpx version="1.1" creator="t" xmlns="http://www.topografix.com/GPX/1/1"><trk>`)
+	for i := range 4 {
+		fmt.Fprintf(&gpx, `<trkseg><trkpt lat="50" lon="%.3f"><time>2026-05-01T09:%02d:00Z</time></trkpt></trkseg>`, 10+float64(i)*0.03, i)
+	}
+	gpx.WriteString(`</trk></gpx>`)
+	key := "raw/" + me.id + "/dots.gpx"
+	s3.Put(key, []byte(gpx.String()))
+	res, err := ingest.Process(ctx, d.pool, d.srv.store, ingest.Job{UserID: me.id, Source: "upload", SourceDetail: "dots.gpx", ExternalID: "dots", RawPayloadKey: key})
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := func(when string) {
+		t.Helper()
+		tiles, err := ingest.TrackTiles(ctx, d.pool, res.TrackID)
+		if err != nil || len(tiles) < 4 {
+			t.Errorf("%s: Fog tiles %v, %v", when, tiles, err)
+		}
+		points, err := ingest.DisplayedPoints(ctx, d.pool, d.srv.store, res.TrackID)
+		if err != nil || len(points) != 4 {
+			t.Errorf("%s: %d points given out, %v", when, len(points), err)
 		}
 	}
 	check("saved")

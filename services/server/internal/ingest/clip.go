@@ -86,6 +86,14 @@ func HiddenBy(points []parse.Point, zones []Zone) string {
 	return ""
 }
 
+// leftHidden reports whether points, what Private locations and a route edit left of whole, are
+// nothing to show: fewer than two, or no line where whole had one, such as a point either side of
+// a gap. A recording that never had a line, each fix in a segment of its own, still clears Fog
+// where it stands (computeTouchedTiles).
+func leftHidden(whole, points []parse.Point) bool {
+	return len(points) < 2 || !parse.HasLine(points) && parse.HasLine(whole)
+}
+
 // ClipEnds is §4.1 step 3: it drops the leading points that lie inside any zone and the
 // trailing points likewise, and then a further stretch past the zone's edge (clipStart), so
 // the visible ends don't trace the circle around the place it hides. A track that only passes

@@ -349,7 +349,7 @@ func DisplayedTrack(ctx context.Context, pool *pgxpool.Pool, store *storage.Stor
 		}
 		points = edit.ApplyClipped(points, zones)
 	}
-	if !parse.HasLine(points) {
+	if leftHidden(rng.Apply(act.Points, nil), points) {
 		points = nil
 	}
 	var times *drawnTimes
@@ -463,7 +463,8 @@ func prepareReprocess(ctx context.Context, pool *pgxpool.Pool, store *storage.St
 			return nil, err
 		}
 	}
-	if !parse.HasLine(points) {
+	piece := rng.Apply(act.Points, nil)
+	if leftHidden(piece, points) {
 		points = nil // hidden by Private locations, or by a stored edit on top of them
 	}
 
@@ -475,7 +476,6 @@ func prepareReprocess(ctx context.Context, pool *pgxpool.Pool, store *storage.St
 	// as ingest looks it up (§4.30): a split piece starts somewhere else, an edit doesn't.
 	// A drawing brings its own.
 	zonePoint := act.Points[0]
-	piece := rng.Apply(act.Points, nil)
 	if len(piece) > 0 {
 		zonePoint = piece[0]
 	}
