@@ -14,6 +14,8 @@
 # every night, and squares some days apart work together.
 #
 set -euo pipefail
+# BRouter runs as another user in its container and has to read all of this.
+umask 022
 
 [[ $# -ge 1 ]] || { echo "Usage: $0 <dir> [<square> …]  (the planet when no square is given)" >&2; exit 2; }
 
@@ -56,11 +58,11 @@ while read -r file _; do
   [[ $((n % 100)) -ne 0 ]] || log "$n of $total"
 done < listing
 
-# BRouter runs as another user in its container.
 chmod 755 . next
 chmod 644 next/*.rd5
 if [[ $# -gt 0 ]]; then
   mkdir -p segments4
+  chmod 755 segments4
   while read -r file _; do mv "next/$file" segments4/; done < listing
   rm -f listing
   log "done: $PWD/segments4 has $total more or newer squares, $(du -sh segments4 | cut -f 1) in all"
