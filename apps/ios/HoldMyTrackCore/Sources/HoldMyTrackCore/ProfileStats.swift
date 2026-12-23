@@ -18,6 +18,10 @@ public struct TrackDay: Equatable, Sendable {
 /// (services/server/internal/httpapi/profile_page.go), as Android's ProfileStats. The days are
 /// the histogram's buckets: ascending, never one without a track.
 public enum ProfileStats {
+    /// The first day a track can have, a drawn one's (root docs/SPEC.md FR-3.8). The server refuses
+    /// a histogram from before it.
+    public static let firstDay = "1900-01-01"
+
     public struct Totals: Equatable, Sendable {
         public let count: Int
         public let distanceMeters: Double
@@ -76,7 +80,7 @@ public enum ProfileStats {
 
 /// Which of the You tab's reads to make again, as Android's YouRefresh. Both are made on every
 /// return to the app or from another of its screens (resumed). On a switch between tabs the
-/// numbers, which read every track day since 1970, are read only when the tracks could have
+/// numbers, which read every track day, are read only when the tracks could have
 /// changed: the tile version moved, a notification came, the day turned, or they're maxAge old;
 /// the account once it is that old. A landed track is announced before the tile version moves,
 /// which waits for its coverage render.

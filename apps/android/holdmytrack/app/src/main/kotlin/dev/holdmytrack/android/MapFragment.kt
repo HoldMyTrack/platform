@@ -146,7 +146,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
         style = { style?.takeIf { overlaysAttached } },
         onSyncTab = { views?.panel?.tab == PanelTab.SYNC },
         mapHidden = { panelState.mapHidden(filtersApply) },
-        onShown = { views?.panel?.setBands(it) },
+        onShown = { colors, count -> views?.panel?.setBands(colors, count) },
         // A reprocess can move a photo along its track, or take its stretch away.
         onRefetch = { photos.refresh(force = true) },
     )

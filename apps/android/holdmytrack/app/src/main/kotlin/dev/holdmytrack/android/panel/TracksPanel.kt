@@ -131,6 +131,9 @@ class TracksPanel(
      *  shows their legend then ([setBands]). */
     private var bandColors: List<String>? = null
 
+    /** How many bands the map draws it in: none for a drawn track. */
+    private var bandCount = 0
+
     private val adapter = RowAdapter()
     var tab = PanelTab.TRACKS
         private set
@@ -465,9 +468,11 @@ class TracksPanel(
      *  it has a target. */
     val showsActions: Boolean get() = tab == PanelTab.TRACKS && state.targets.isNotEmpty()
 
-    /** The map draws the focused track's pace bands in [colors], slowest first, or stopped (null). */
-    fun setBands(colors: List<String>?) {
+    /** The map draws the focused track in [count] pace bands, in [colors], slowest first, or
+     *  stopped (null). */
+    fun setBands(colors: List<String>?, count: Int) {
         bandColors = colors
+        bandCount = count
     }
 
     /** The collapsed sheet's height: its head. */
@@ -651,7 +656,7 @@ class TracksPanel(
         val targets = state.targets
         if (targets.isEmpty()) return
         infoSheet?.dismiss()
-        infoSheet = TrackInfoSheet(context, targets.map { it.id }, bandColors.takeIf { PanelRules.infoShowsBands(state.checked, state.focused, it != null) }).also { it.show() }
+        infoSheet = TrackInfoSheet(context, targets.map { it.id }, bandColors.takeIf { PanelRules.infoShowsBands(state.checked, state.focused, bandCount) }).also { it.show() }
     }
 
     /** The Info open, if any, which goes with the fragment's views ([dismissDialogs]). */

@@ -22,8 +22,9 @@ class PaceBands(
     private val onSyncTab: () -> Boolean,
     /** What the map leaves out on the tab showing (PanelState.mapHidden). */
     private val mapHidden: () -> Set<String>,
-    /** The bands' colors, slowest first, while they're drawn, else null: the panel's legend follows. */
-    private val onShown: (List<String>?) -> Unit,
+    /** The bands' colors, slowest first, while the track's metrics are drawn, else null, and how
+     *  many bands they have: the panel's legend follows. */
+    private val onShown: (List<String>?, Int) -> Unit,
     /** A refetch after a reprocess: the photos may have moved along the new track too. */
     private val onRefetch: () -> Unit,
 ) {
@@ -63,6 +64,6 @@ class PaceBands(
         val loaded = style() ?: return
         val drawn = drawn
         if (drawn != null) MapOverlays.setRouteBands(loaded, drawn) else MapOverlays.clearRouteBands(loaded)
-        onShown(drawn?.let { MapLayers.doc(loaded)?.group("route-bands")?.let(::bandColors) })
+        onShown(drawn?.let { MapLayers.doc(loaded)?.group("route-bands")?.let(::bandColors) }, drawn?.bands?.size ?: 0)
     }
 }

@@ -31,10 +31,11 @@ export function toolbarTarget<S extends ReadonlySet<string>>(checked: S, focused
   return new Set(focused !== null ? [focused] : []);
 }
 
-/** Whether Info shows the pace bands' legend: the map draws [focused]'s bands, and the
- *  toolbar's target is that track alone, checked or only focused. */
-export function infoShowsBands(target: ReadonlySet<string>, focused: string | null, bandsDrawn: boolean): boolean {
-  return bandsDrawn && focused !== null && target.size === 1 && target.has(focused);
+/** Whether Info shows the pace bands' legend: the map draws [focused] in [bands] pace
+ *  bands, none for a drawn track, and the toolbar's target is that track alone, checked or only
+ *  focused. */
+export function infoShowsBands(target: ReadonlySet<string>, focused: string | null, bands: number): boolean {
+  return bands > 0 && focused !== null && target.size === 1 && target.has(focused);
 }
 
 /** How long a changed target waits, with no further change, before Info reads it. */

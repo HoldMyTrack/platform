@@ -522,7 +522,7 @@ export function MapView({ initialPrivateLocationsOpen = false, initialTripsOpen 
                 infoAvailable && (
                   <TrackInfoWindow
                     trackIds={infoTargetIds}
-                    bandColors={infoShowsBands(toolbarTargetIds, focusedTrackId, bands !== null) ? bandLegendColors(satelliteShown) : null}
+                    bandColors={infoShowsBands(toolbarTargetIds, focusedTrackId, bands?.bands.length ?? 0) ? bandLegendColors(satelliteShown) : null}
                     onClose={closeInfo}
                   />
                 )

@@ -18,6 +18,10 @@ data class GridStats(val count: Int, val distanceMeters: Double, val activeDays:
  */
 object ProfileStats {
 
+    /** The first day a track can have, a drawn one's (root `docs/SPEC.md` FR-3.8). The server
+     *  refuses a histogram from before it. */
+    const val FIRST_DAY = "1900-01-01"
+
     /** `statsOf`: count and distance are sums, active days the number of days, the streak the
      *  longest run of consecutive ones. */
     fun statsOf(days: List<TrackDay>): GridStats {
