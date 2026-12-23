@@ -341,10 +341,10 @@ func DisplayedTrack(ctx context.Context, pool *pgxpool.Pool, store *storage.Stor
 	if err != nil {
 		return Displayed{}, err
 	}
-	clipped := points
+	var edit *RouteEdit
 	if storedEdit != nil && points != nil {
-		var edit RouteEdit
-		if err := json.Unmarshal(storedEdit, &edit); err != nil {
+		edit = &RouteEdit{}
+		if err := json.Unmarshal(storedEdit, edit); err != nil {
 			return Displayed{RawPoints: len(act.Points)}, fmt.Errorf("stored track edit unreadable: %w", err)
 		}
 		points = edit.ApplyClipped(points, zones)
@@ -354,7 +354,7 @@ func DisplayedTrack(ctx context.Context, pool *pgxpool.Pool, store *storage.Stor
 	}
 	var times *drawnTimes
 	if act.Drawn {
-		t := drawnTimesOf(act, rng.IsWhole(), clipped, points)
+		t := drawnTimesOf(act, rng.IsWhole(), edit)
 		times = &t
 	}
 	return newDisplayed(points, times, act, timezone), nil
@@ -452,7 +452,6 @@ func prepareReprocess(ctx context.Context, pool *pgxpool.Pool, store *storage.St
 			points = nil // this piece lies entirely inside Private locations
 		}
 	}
-	clipped := points
 	// The points the editor would get (handleTrackRoutePoints), before the edit.
 	editable := EditableTimestamps(points) == nil
 	var editJSON []byte
@@ -497,7 +496,7 @@ func prepareReprocess(ctx context.Context, pool *pgxpool.Pool, store *storage.St
 	}
 	durationS := &pp.m.durationS
 	if act.Drawn {
-		times := drawnTimesOf(act, rng.IsWhole(), clipped, points)
+		times := drawnTimesOf(act, rng.IsWhole(), edit)
 		startedAt, durationS = times.start, times.durationS
 		act.EndEstimated = times.end.IsZero()
 	}

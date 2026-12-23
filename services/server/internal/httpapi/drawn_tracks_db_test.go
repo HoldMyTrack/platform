@@ -241,6 +241,43 @@ func TestDrawnTrackCutHidesItsEnd(t *testing.T) {
 	}
 }
 
+// A Private location over the place a route was cut doesn't bring the typed end back.
+func TestDrawnTrackCutUnderAPrivateLocation(t *testing.T) {
+	d := newDBTestWithS3(t, newMemS3())
+	me := d.newAccount(false)
+	type m = map[string]any
+	body := drawnBody("cut", "09:00")
+	body["points"] = []m{{"lat": 50, "lon": 10}, {"lat": 50, "lon": 10.01}, {"lat": 50, "lon": 10.02}, {"lat": 50, "lon": 10.03}, {"lat": 50, "lon": 10.031}}
+	body["legs"] = []m{{"mode": "freehand"}, {"mode": "freehand"}, {"mode": "freehand"}, {"mode": "freehand"}}
+	d.decode(d.do(me, http.MethodPost, "/v2/tracks/drawn", body), http.StatusAccepted, nil)
+	res, err := ingest.Process(context.Background(), d.pool, d.srv.store, d.latestIngestJob(me))
+	if err != nil {
+		t.Fatal(err)
+	}
+	points, err := ingest.DisplayedPoints(context.Background(), d.pool, d.srv.store, res.TrackID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cut := &ingest.RouteEdit{Drop: []int64{points[len(points)-1].Time.UnixMilli()}}
+	check := func(when string) {
+		t.Helper()
+		d.editRoute(me, res.TrackID, cut, nil)
+		if _, est, duration, _ := d.times(res.TrackID); !est || duration != nil {
+			t.Errorf("%s: estimated %v, duration %v", when, est, duration)
+		}
+		shown, err := ingest.DisplayedTrack(context.Background(), d.pool, d.srv.store, res.TrackID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if drawing, ok := shown.Drawing("", "walking"); !ok || !drawing.EndEstimated {
+			t.Errorf("%s: a copy has the typed end: %v, %+v", when, ok, drawing)
+		}
+	}
+	check("cut")
+	d.privateLocation(me, 10.031, 50, 200)
+	check("cut, then covered")
+}
+
 // Nothing that leaves the account says how much of a drawn track a Private location hides: a
 // copy and a download run from the drawing's own start to its end over the visible route alone.
 func TestDrawnTrackKeepsWhatIsHiddenSecret(t *testing.T) {

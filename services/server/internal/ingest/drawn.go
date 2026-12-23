@@ -2,6 +2,7 @@ package ingest
 
 import (
 	"context"
+	"math"
 	"sort"
 	"time"
 
@@ -33,12 +34,13 @@ type drawnTimes struct {
 	durationS *int
 }
 
-// drawnTimesOf works out act's times. whole is a track no split narrowed; clipped and shown are
-// its points before and after its route edit, both nil when it is hidden.
-func drawnTimesOf(act parse.Track, whole bool, clipped, shown []parse.Point) drawnTimes {
+// drawnTimesOf works out act's times. whole is a track no split narrowed; edit is its route edit,
+// nil for none. Whether the edit moved an end is read from the route as drawn: on the one Private
+// locations leave, a cut they cover would look like no change.
+func drawnTimesOf(act parse.Track, whole bool, edit *RouteEdit) drawnTimes {
 	first, last := act.Points[0].Time, act.Points[len(act.Points)-1].Time
 	t := drawnTimes{start: first}
-	if act.EndEstimated || !whole || !sameEnds(clipped, shown) {
+	if act.EndEstimated || !whole || (edit != nil && !sameEnds(act.Points, edit.Apply(act.Points))) {
 		return t
 	}
 	t.end = last
@@ -50,12 +52,15 @@ func drawnTimesOf(act parse.Track, whole bool, clipped, shown []parse.Point) dra
 }
 
 // sameEnds reports whether b starts and ends at a's first and last points, where they were: a
-// route edit that moves a point keeps its time. A hidden track's ends are as they were.
+// route edit that moves a point keeps its time. Whole turns of the world between two longitudes
+// are no move: an edit brings the first point left back into −180…180 (unwrapLons).
 func sameEnds(a, b []parse.Point) bool {
 	if len(a) == 0 || len(b) == 0 {
-		return true
+		return false
 	}
-	same := func(p, q parse.Point) bool { return p.Time.Equal(q.Time) && p.Lat == q.Lat && p.Lon == q.Lon }
+	same := func(p, q parse.Point) bool {
+		return p.Time.Equal(q.Time) && p.Lat == q.Lat && math.Abs(math.Remainder(p.Lon-q.Lon, 360)) < 1e-9
+	}
 	return same(a[0], b[0]) && same(a[len(a)-1], b[len(b)-1])
 }
 

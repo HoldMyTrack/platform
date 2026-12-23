@@ -139,7 +139,7 @@ func persistClipped(ctx context.Context, pool *pgxpool.Pool, store *storage.Stor
 	m := pp.m
 	durationS := &m.durationS
 	if act.Drawn {
-		times := drawnTimesOf(act, true, points, points)
+		times := drawnTimesOf(act, true, nil)
 		startedAt, durationS = times.start, times.durationS
 	}
 

@@ -42,34 +42,52 @@ func drawnLine(n, brk int) parse.Track {
 func TestDrawnTimesOf(t *testing.T) {
 	act := drawnLine(10, 0)
 	all := act.Points
-	moved := append([]parse.Point{}, all...)
-	moved[9].Lat = 51
+	at := func(i int) int64 { return all[i].Time.UnixMilli() }
 	guessed, noStart := act, act
 	guessed.EndEstimated, noStart.StartAssumed = true, true
 	for name, tc := range map[string]struct {
-		act            parse.Track
-		whole          bool
-		clipped, shown []parse.Point
-		end, duration  bool
+		act           parse.Track
+		whole         bool
+		edit          *RouteEdit
+		end, duration bool
 	}{
-		"both typed":                {act, true, all, all, true, true},
-		"clipped at a private home": {act, true, all[2:], all[2:], true, true},
-		"hidden entirely":           {act, true, nil, nil, true, true},
-		"a point deleted inside":    {act, true, all, append(append([]parse.Point{}, all[:4]...), all[5:]...), true, true},
-		"start chopped":             {act, true, all, all[3:], false, false},
-		"end chopped":               {act, true, all, all[:7], false, false},
-		"end moved":                 {act, true, all, moved, false, false},
-		"split":                     {act, false, all[:5], all[:5], false, false},
-		"no end typed":              {guessed, true, all, all, false, false},
-		"no start typed":            {noStart, true, all, all, true, false},
+		"both typed":             {act, true, nil, true, true},
+		"an empty edit":          {act, true, &RouteEdit{}, true, true},
+		"a point deleted inside": {act, true, &RouteEdit{Drop: []int64{at(4)}}, true, true},
+		"start chopped":          {act, true, &RouteEdit{Keep: &[2]int64{at(3), at(9)}}, false, false},
+		"end chopped":            {act, true, &RouteEdit{Keep: &[2]int64{at(0), at(6)}}, false, false},
+		"end moved":              {act, true, &RouteEdit{Move: map[int64][2]float64{at(9): {10.009, 51}}}, false, false},
+		"split":                  {act, false, nil, false, false},
+		"no end typed":           {guessed, true, nil, false, false},
+		"no start typed":         {noStart, true, nil, true, false},
 	} {
-		got := drawnTimesOf(tc.act, tc.whole, tc.clipped, tc.shown)
+		got := drawnTimesOf(tc.act, tc.whole, tc.edit)
 		if !got.start.Equal(all[0].Time) || got.end.IsZero() == tc.end || (got.durationS != nil) != tc.duration {
 			t.Errorf("%s: %+v", name, got)
 		}
 		if got.durationS != nil && *got.durationS != 7200 {
 			t.Errorf("%s: %d s", name, *got.durationS)
 		}
+	}
+}
+
+// A point deleted inside a route across the antimeridian moves neither end, in whichever world copy
+// the ends come out.
+func TestSameEndsAcrossTheAntimeridian(t *testing.T) {
+	points := drawnLine(10, 0).Points
+	for i := range points {
+		points[i].Lon = 180.017 + float64(i)*0.001
+	}
+	edited := RouteEdit{Drop: []int64{points[4].Time.UnixMilli()}}.Apply(points)
+	if edited[0].Lon > 0 {
+		t.Fatalf("the edit left the first point at %v", edited[0].Lon)
+	}
+	if !sameEnds(points, edited) {
+		t.Error("the ends count as moved")
+	}
+	edited[0].Lon += 0.0001
+	if sameEnds(points, edited) {
+		t.Error("a moved start counts as the same")
 	}
 }
 
@@ -86,7 +104,7 @@ func TestDisplayedHidesHowMuchIsHidden(t *testing.T) {
 			for i := range points {
 				points[i].Lon = 10 + float64(i)*0.001
 			}
-			times := drawnTimesOf(act, true, points, points)
+			times := drawnTimesOf(act, true, nil)
 			firsts = append(firsts, newDisplayed(points, &times, act, "UTC"))
 		}
 		for _, d := range firsts[1:] {
@@ -102,7 +120,7 @@ func TestDisplayedHidesHowMuchIsHidden(t *testing.T) {
 func TestDisplayedAt(t *testing.T) {
 	act := drawnLine(10, 0)
 	points := act.Points[4:]
-	times := drawnTimesOf(act, true, points, points)
+	times := drawnTimesOf(act, true, nil)
 	d := newDisplayed(points, &times, act, "UTC")
 	halfway := points[1].Time.Add(points[2].Time.Sub(points[1].Time) / 2)
 	want := d.Points[1].Time.Add(d.Points[2].Time.Sub(d.Points[1].Time) / 2)
@@ -128,7 +146,7 @@ func TestDisplayedAt(t *testing.T) {
 func TestDisplayedDrawing(t *testing.T) {
 	act := drawnLine(10, 6)
 	points := act.Points[2:]
-	times := drawnTimesOf(act, true, points, points)
+	times := drawnTimesOf(act, true, nil)
 	d := newDisplayed(points, &times, act, "UTC")
 	drawing, ok := d.Drawing("Old walk", "hiking")
 	if !ok || drawing.EndEstimated || len(drawing.Points) != 4 || len(drawing.Legs) != 3 || drawing.Legs[1].Mode != parse.LegGap {
