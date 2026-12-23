@@ -9,15 +9,17 @@
 #   scripts/dev-whole-world.sh                # every step
 #   scripts/dev-whole-world.sh <step> …       # these only, in the order given:
 #     basemap    the planet basemap, read from production's tile host; settings only
-#     paths      the path server's map data, 10 GB in BROUTER_DIR (.env, else .brouter/), and its
-#                settings
+#     paths      the path server's map data, 10 GB in BROUTER_DIR, and its settings
 #     outlines   Fog's outlines and the timezones; needs duckdb and 30 GB free
 #     places     Spots and bike paths; needs osmium-tool and 110 GB free
 #
 # Environment:
-#   WORK_DIR     where outlines and places keep their files, .planet/ if unset. All of it can be
+#   WORK_DIR     a disk or directory with the room outlines and places need; their files go into
+#                holdmytrack-planet/ there, or into .planet/ if unset. That directory can be
 #                deleted afterwards; the planet, planet-<date>/source.osm.pbf, is most of it.
 #                Docker must share it with its containers.
+#   BROUTER_DIR  where paths keeps the path server's map data, saved to .env; its value there, or
+#                .brouter/, if unset.
 #   NEW_PLANET   1 to load Spots and bike paths again when a newer planet is out, into a
 #                directory of its own beside the last one's.
 #   MAP_STYLE    the style document the basemap's address is read from, production's if unset.
@@ -26,11 +28,17 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 MAP_STYLE=${MAP_STYLE:-https://holdmytrack.com/v2/map/style/light}
-mkdir -p "${WORK_DIR:=.planet}"
-work=$(cd "$WORK_DIR" && pwd)
-
 log() { echo "$(date -u +%FT%TZ) $*"; }
 die() { echo "$*" >&2; exit 1; }
+
+# A directory of the script's own, so that all of it can be deleted afterwards.
+work=.planet
+if [[ -n "${WORK_DIR:-}" ]]; then
+  [[ -d "$WORK_DIR" ]] || die "WORK_DIR $WORK_DIR isn't a directory."
+  work=$WORK_DIR/holdmytrack-planet
+fi
+mkdir -p "$work"
+work=$(cd "$work" && pwd)
 
 need() { command -v "$1" > /dev/null || die "$1 not found: install it (brew install $2)."; }
 
@@ -87,11 +95,22 @@ step_basemap() {
   setting .env BASEMAP_ORIGIN "$origin"
 }
 
+# The directory compose mounts for the path server, as compose itself reads BROUTER_DIR.
+brouter_dir() {
+  docker compose --profile paths config brouter | awk '
+    $1 == "source:" { sub(/^[[:space:]]*source: /, ""); gsub(/^["\047]|["\047]$/, ""); from = $0 }
+    $1 == "target:" && $2 == "/data" { print from; exit }'
+}
+
 step_paths() {
-  # As compose.yaml reads it: the environment, then .env.
-  local dir=${BROUTER_DIR:-} files
-  [[ -n "$dir" ]] || dir=$(sed -n 's/^BROUTER_DIR=//p' .env 2> /dev/null | tail -1 | tr -d "\"'" || true)
-  dir=${dir:-.brouter}
+  local dir files
+  dir=$(brouter_dir)
+  [[ "$dir" == /* ]] || die "compose.yaml mounts no directory for the path server."
+  if [[ -n "${BROUTER_DIR:-}" ]]; then
+    setting .env BROUTER_DIR "$dir"
+    # Without the variable, as the stack will be started.
+    [[ "$(unset BROUTER_DIR; brouter_dir)" == "$dir" ]] || die ".env has another BROUTER_DIR: change it there."
+  fi
   mkdir -p "$dir"
   shared "$dir"
   files=$(find "$dir/segments4" -name '*.rd5' 2> /dev/null | wc -l | tr -d ' ' || true)
