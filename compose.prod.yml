@@ -268,9 +268,10 @@ services:
     read_only: true
     # BRouter prints every request, the points in it, and a container's log is kept and shipped
     # (docs/DEPLOY.md §13), so those lines are dropped here.
-    command: ["sh", "-c", "/app/server.sh | grep --line-buffered -v ' -> '"]
+    # Not the image's server.sh: started before the map data is loaded, it settles on another
+    # directory until it restarts.
+    command: ["sh", "-c", "java $$JAVA_OPTS -cp /app/brouter.jar btools.server.RouteServer /data/segments4 /profiles2 /customprofiles 17777 $$MAXTHREADS | grep --line-buffered -v ' -> '"]
     environment:
-      SEGMENTSPATH: /data/segments4
       # internal/pathserver's slots: with one more request BRouter stops the oldest.
       MAXTHREADS: "2"
       # maxRunningTime stays under internal/pathserver's requestTimeout.

@@ -199,7 +199,7 @@ Copy the GPX files into `demo_data/`, `photos/` into `demo_data/photos/`, and me
    With `--planet` it deletes every way the file lacks, so never pass it with a regional file. The same guard stops it with `the file is missing too many ways to be the whole planet`, deleting nothing.
 4. Delete `/tmp/bike-paths`.
 
-**Load or refresh the path server's map data** (`SPEC.md` FR-5.13), about once a quarter; until the first load every drawn leg finds no path. It is about 10 GB from brouter.de, and a refresh keeps the old set beside the new one, so check `df -h /srv` for 20 GB free (10 GB the first time).
+**Load or refresh the path server's map data** (`SPEC.md` FR-5.13), about once a quarter; until the first load every drawn leg is unavailable. It is about 10 GB from brouter.de, and a refresh keeps the old set beside the new one, so check `df -h /srv` for 20 GB free (10 GB the first time).
 
 1. On the server, inside `tmux`, with `.env.prod`'s `BROUTER_DIR`; a re-run after an interruption keeps the files already complete:
    ```

@@ -44,6 +44,31 @@ func TestProfile(t *testing.T) {
 	}
 }
 
+// The types on water, snow, ice, rails or in the air that the FIT parser, the catalog and the
+// phones name, none of which follows a path, and names close to theirs that do.
+func TestProfileOffPaths(t *testing.T) {
+	for _, typ := range []string{
+		"swimming", "swimming_open_water", "lap_swimming", "open_water", "rowing", "indoor_rowing", "paddling", "boating", "motor_boating",
+		"motorboat", "sailing", "kayaking", "rafting", "whitewater", "surfing", "windsurfing", "kitesurfing", "kiteboarding",
+		"wakeboarding", "water_skiing", "stand_up_paddleboarding", "single_gas_diving", "gauge_diving", "apnea_diving",
+		"apnea_hunting", "scuba_diving", "cross_country_skiing", "alpine_skiing", "skate_skiing", "indoor_skiing", "snowboarding",
+		"snowmobiling", "ice_skating", "IceSkate", "flying", "hang_gliding", "paragliding", "sky_diving", "wingsuit", "jumpmaster",
+		"rc_drone", "train", "tram", "subway", "metro", "railway", "ferry", "cable_car",
+	} {
+		if got := Profile(typ); got != "" {
+			t.Errorf("Profile(%q) = %q, want none", typ, got)
+		}
+	}
+	for _, typ := range []string{
+		"trail", "training", "flexibility_training", "waterfall_walk", "service_walk", "inline_skating", "skateboarding", "roller_skiing",
+		"downhill", "street", "track", "driving", "motocross", "mountaineering", "snowshoeing", "business_trip",
+	} {
+		if Profile(typ) == "" {
+			t.Errorf("Profile(%q) is none", typ)
+		}
+	}
+}
+
 func TestLegFound(t *testing.T) {
 	var asked url.Values
 	s, _ := brouter(t, func(w http.ResponseWriter, r *http.Request) {

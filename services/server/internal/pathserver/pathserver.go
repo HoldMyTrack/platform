@@ -81,41 +81,45 @@ func New(baseURL string, log *slog.Logger) *Service {
 	}
 }
 
-// offPathWords start a word of the types that move on rails, water, snow, ice or in the air, and
-// offPathWhole are such words entire: "train" is one and "strength_training" isn't.
+// offPathWords start a word of the types that move on rails, cables, water, snow, ice or in the
+// air, and offPathWhole are such words entire: "train" is one and "strength_training" isn't.
 var (
 	offPathWords = []string{
-		"subway", "rail", "ferry", "boat", "fly", "flight", "ski", "snowboard", "snowmobil", "ice", "paddl",
-		"wake", "surf", "windsurf", "kitesurf", "kayak", "canoe", "rowing", "sail", "swim",
+		"subway", "rail", "monorail", "cable", "gondola", "funicular",
+		"ferry", "boat", "motorboat", "speedboat", "raft", "whitewater", "paddl", "kayak", "canoe", "rowing", "rower", "sail",
+		"swim", "div", "scuba", "snorkel", "apnea", "surf", "windsurf", "kite", "wake",
+		"ski", "snowboard", "snowmobil", "ice",
+		"fly", "flight", "glid", "paraglid", "skydiv", "wingsuit", "wingfoil", "jumpmaster", "airplane", "aircraft", "helicopter", "balloon", "drone",
 	}
-	offPathWhole = []string{"train", "tram", "metro"}
+	offPathWhole = []string{"train", "tram", "metro", "water", "plane", "sup"}
 )
 
 // Profile is the BRouter profile a track type's legs follow: a car's roads, a bus's too, a
 // bike's for anything on wheels, and the paths open on foot for the rest, an untyped track
-// among them. It is empty for a type that follows no path or road (offPathWords).
+// among them. It is empty for a type that follows no path or road (offPathWords), which comes
+// before the kind, since "motor_boating" and "cable_car" carry a car's words. Roller skiing is
+// on wheels.
 func Profile(trackType string) string {
-	kind := tracktype.KindOf(trackType)
-	if kind == tracktype.Other {
-		words := strings.FieldsFunc(strings.ToLower(trackType), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
-		for _, word := range words {
-			if word == "bus" {
-				return "car-vario"
-			}
-			if slices.Contains(offPathWhole, word) ||
-				slices.ContainsFunc(offPathWords, func(w string) bool { return strings.HasPrefix(word, w) }) {
-				return ""
-			}
-		}
+	words := strings.FieldsFunc(strings.ToLower(trackType), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+	roller := slices.ContainsFunc(words, func(w string) bool { return strings.HasPrefix(w, "roller") })
+	if !roller && slices.ContainsFunc(words, offPath) {
+		return ""
 	}
-	switch kind {
+	switch tracktype.KindOf(trackType) {
 	case tracktype.Motor:
 		return "car-vario"
 	case tracktype.Wheels, tracktype.Solowheel, tracktype.EScooter:
 		return "trekking"
-	default:
-		return "hiking-mountain"
 	}
+	if slices.Contains(words, "bus") {
+		return "car-vario"
+	}
+	return "hiking-mountain"
+}
+
+func offPath(word string) bool {
+	return slices.Contains(offPathWhole, word) ||
+		slices.ContainsFunc(offPathWords, func(w string) bool { return strings.HasPrefix(word, w) })
 }
 
 // TooLong reports whether the leg is over MaxLegKm, which binds only a type with a Profile.

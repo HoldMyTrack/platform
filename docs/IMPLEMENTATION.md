@@ -720,7 +720,7 @@ flowchart LR
 - Past its `MAXTHREADS` BRouter stops the oldest route it is working on, so the API queues instead, and its slots must equal `MAXTHREADS` in both compose files. BRouter works on after its caller hangs up, so a slot is held until it answers, and its `maxRunningTime` stays under the API's timeout. The slots are per `api` process: a second one would overrun BRouter.
 - The demo gets one slot at most: its limit counts per address, so a script holding many could otherwise take them all.
 - BRouter prints each request with its points, so the container's command drops those lines before Docker keeps them and Alloy ships them (§5.8). The endpoint is a POST for the same reason.
-- Open sea has no map data file, so BRouter answers for it as it does for data that was never loaded: with an empty `segments4` directory every leg is `no_path`, not `unavailable`. `DEPLOY.md` §6's check tells them apart.
+- Before the first load there is no `segments4` directory and every leg is `unavailable`. A square missing from a loaded set is `no_path`, since open sea has no file either, so a partial set isn't noticed.
 - The data's format belongs to the BRouter release: a new set may need a new image, and the reverse.
 - The container mounts the directory above `segments4`, since a refresh swaps that by renaming and a mount of it would keep the old one.
 
