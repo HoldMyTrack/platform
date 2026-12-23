@@ -201,14 +201,14 @@ Copy the GPX files into `demo_data/`, `photos/` into `demo_data/photos/`, and me
 
 **Load or refresh the path server's map data** (`SPEC.md` FR-5.13), about once a quarter; until the first load every drawn leg is unavailable. It is about 10 GB from brouter.de, and a refresh keeps the old set beside the new one, so check `df -h /srv` for 20 GB free (10 GB the first time).
 
-1. On the server, inside `tmux`, with `.env.prod`'s `BROUTER_DIR`; a re-run after an interruption keeps the files already complete:
+1. On the server, inside `tmux`, with `.env.prod`'s `BROUTER_DIR`; a re-run after an interruption keeps the files downloaded in the last week:
    ```
    scripts/brouter-segments.sh /srv/holdmytrack-brouter
    ```
    BRouter reads the new files from the next request on, with no restart.
 2. Check that a route comes back, about 7 KB of GeoJSON through a park in Cleveland:
    ```
-   … exec brouter wget -qO- 'http://127.0.0.1:17777/brouter?lonlats=-81.6125,41.5085|-81.6075,41.5120&profile=hiking-mountain&alternativeidx=0&format=geojson'
+   … exec brouter curl -sg 'http://127.0.0.1:17777/brouter?lonlats=-81.6125,41.5085|-81.6075,41.5120&profile=hiking-mountain&alternativeidx=0&format=geojson'
    ```
    `lookup version mismatch` means the data has moved past the image: go back with `cd /srv/holdmytrack-brouter && mv segments4 rejected && mv previous segments4`, delete `rejected`, and refresh again once `compose.prod.yml` has a newer BRouter.
 3. Delete `/srv/holdmytrack-brouter/previous`; the next refresh refuses to start while it exists.

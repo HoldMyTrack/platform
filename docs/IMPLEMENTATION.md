@@ -718,7 +718,7 @@ flowchart LR
 
 - BRouter looks for the nearest way up to 60 km from a point and answers as if nothing were wrong: a point in Lake Erie comes back as a street on the shore, 20 km away. Hence the check on the ends.
 - At its `MAXTHREADS` BRouter stops the oldest route it is working on, so the API queues instead, and `MAXTHREADS` in both compose files is one over its slots: BRouter counts a leg for a moment after answering it, and with no thread to spare the next leg would stop the other one. BRouter works on after its caller hangs up, so a slot is held until it answers, and its `maxRunningTime` stays under the API's timeout. The slots are per `api` process: a second one would overrun BRouter.
-- An account has one leg worked on at a time, so none takes every slot. The demo's visitors share one account, whose limit counts per address.
+- An account has one leg worked on at a time, so none takes every slot. The demo's visitors share one account, so each address takes turns as an account does, and all of them together get one slot, since a script can hold many addresses.
 - BRouter prints each request with its points, so the container's command drops those lines before Docker keeps them and Alloy ships them (§5.8). The endpoint is a POST for the same reason.
 - Before the first load there is no `segments4` directory and every leg is `unavailable`. A square missing from a loaded set is `no_path`, since open sea has no file either, so a partial set isn't noticed.
 - The data's format belongs to the BRouter release: a new set may need a new image, and the reverse.

@@ -3,8 +3,8 @@ path-legs:
     summary: One leg of a drawing, along mapped paths
     description: >-
       The way from one point to the next that the track's type allows: roads for a car, a bike's
-      ways for anything on wheels, and the paths open on foot for the rest. A type that follows neither, such as train, ferry or kayaking, gets no_path at any length. An account's legs are
-      worked on one at a time, and one that waits over 5 s comes back unavailable, so send the next
+      ways for anything on wheels, and the paths open on foot for the rest. A type that follows neither, such as train, ferry or kayaking, gets no_path at any length. An account's legs, or a
+      demo visitor's, are worked on one at a time, and one that waits over 5 s comes back unavailable, so send the next
       once the last is answered. The points are kept in memory only and never logged.
     requestBody:
       required: true

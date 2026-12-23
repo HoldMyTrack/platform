@@ -60,7 +60,9 @@ func (s *Server) handlePathLeg(w http.ResponseWriter, r *http.Request) {
 	if limited(w, r, s.pathLegLimiter, "error.path_leg_rate_limit") {
 		return
 	}
-	path, result := s.pathServer.Leg(r.Context(), userIDFromContext(r.Context()), from, to, req.TrackType)
+	info := authInfoFromContext(r.Context())
+	caller := pathserver.Caller{Key: rateKey(info, rateLimitAddress(r)), Demo: info.isDemo}
+	path, result := s.pathServer.Leg(r.Context(), caller, from, to, req.TrackType)
 	if clientGone(w, r) {
 		return
 	}

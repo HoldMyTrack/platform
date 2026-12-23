@@ -5,6 +5,7 @@
 package pathserver
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -66,21 +67,31 @@ type Service struct {
 	client  *http.Client
 	log     *slog.Logger
 	slots   chan struct{}
-	// accounts holds each account to one leg at a time, so none takes every slot. The demo is one
-	// account for all its visitors.
-	accounts accountTurns
+	// demoSlots keeps the demo's visitors together to one slot: they are told apart by address,
+	// and a script can hold many.
+	demoSlots chan struct{}
+	// turns holds each caller to one leg at a time, so none takes every slot.
+	turns    callerTurns
 	slotWait time.Duration
+}
+
+// Caller is who a leg is for.
+type Caller struct {
+	// Key tells callers apart: an account, or a demo visitor's address.
+	Key  string
+	Demo bool
 }
 
 // New is a Service on the BRouter at baseURL, or one that answers Unavailable when it is empty.
 func New(baseURL string, log *slog.Logger) *Service {
 	return &Service{
-		baseURL:  baseURL,
-		client:   &http.Client{Timeout: requestTimeout},
-		log:      log,
-		slots:    make(chan struct{}, slots),
-		accounts: accountTurns{turns: map[string]*turn{}},
-		slotWait: slotWait,
+		baseURL:   baseURL,
+		client:    &http.Client{Timeout: requestTimeout},
+		log:       log,
+		slots:     make(chan struct{}, slots),
+		demoSlots: make(chan struct{}, 1),
+		turns:     callerTurns{turns: map[string]*turn{}},
+		slotWait:  slotWait,
 	}
 }
 
@@ -102,9 +113,15 @@ var (
 		"trainride", "ferryride", "boatride", // GPX and TCX types arrive in lower case
 	}
 	placeWords = []string{"rail", "railway", "train", "tram", "metro", "ferry", "boat", "water", "snow", "ice", "plane", "flight", "fly", "cruise"}
-	// roadWords are a car's and a bus's that KindOf doesn't know.
-	roadWords   = []string{"bus", "busride", "minibus", "carride"}
-	onPathStems = []string{"walk", "hik", "trail", "trek", "run", "jog", "cycl", "bik"}
+	// roadWords are a motor vehicle's that KindOf doesn't know.
+	roadWords = []string{
+		"bus", "busride", "minibus", "schoolbus", "coach", "carride", "taxi", "truck", "moped", "motocross",
+	}
+	// wheelWords are a bike's.
+	wheelWords  = []string{"bmx"}
+	onPathStems = []string{
+		"walk", "hik", "trail", "trek", "run", "jog", "cycl", "bik", "snow_shoe", "fly_fish", "cross_train",
+	}
 )
 
 // Profile is the BRouter profile a track type's legs follow: a car's roads, a bus's too, a
@@ -130,6 +147,9 @@ func Profile(trackType string) string {
 	case tracktype.Other:
 		if slices.ContainsFunc(words, func(w string) bool { return slices.Contains(roadWords, w) }) {
 			return "car-vario"
+		}
+		if slices.ContainsFunc(words, func(w string) bool { return slices.Contains(wheelWords, w) }) {
+			return "trekking"
 		}
 	}
 	return "hiking-mountain"
@@ -164,7 +184,9 @@ func offPath(t string, words []string) bool {
 		slices.ContainsFunc(words, func(w string) bool { return strings.HasSuffix(w, "ski") }):
 		return true
 	default:
-		return slices.ContainsFunc(placeWords, whole) && !slices.ContainsFunc(onPathStems, in)
+		joined := strings.Join(words, "_")
+		return slices.ContainsFunc(placeWords, whole) &&
+			!slices.ContainsFunc(onPathStems, func(stem string) bool { return strings.Contains(joined, stem) })
 	}
 }
 
@@ -173,9 +195,9 @@ func TooLong(from, to Point, trackType string) bool {
 	return Profile(trackType) != "" && meters(from, to) > MaxLegKm*1000
 }
 
-// Leg is the path from one point to the other for account's trackType, as [lon, lat] pairs, empty
+// Leg is the path from one point to the other for caller's trackType, as [lon, lat] pairs, empty
 // unless Found.
-func (s *Service) Leg(ctx context.Context, account string, from, to Point, trackType string) ([][2]float64, Result) {
+func (s *Service) Leg(ctx context.Context, caller Caller, from, to Point, trackType string) ([][2]float64, Result) {
 	profile := Profile(trackType)
 	if profile == "" {
 		return nil, NoPath
@@ -187,14 +209,14 @@ func (s *Service) Leg(ctx context.Context, account string, from, to Point, track
 	if math.Abs(from.Lon-to.Lon) > 180 {
 		return nil, NoPath
 	}
-	release, ok := s.acquire(ctx, account)
+	release, ok := s.acquire(ctx, caller)
 	if !ok {
 		return nil, Unavailable
 	}
 	defer release()
 	// BRouter works on after its caller hangs up, so the slot is held until it answers.
 	path, err := s.fetch(context.WithoutCancel(ctx), from, to, profile)
-	if errors.Is(err, errNoPath) {
+	if errors.Is(err, errNoPath) || pastWestEdge(err, from, to) {
 		return nil, NoPath
 	}
 	if err != nil {
@@ -207,50 +229,59 @@ func (s *Service) Leg(ctx context.Context, account string, from, to Point, track
 	return path, Found
 }
 
-// acquire takes account's turn and then a slot, waiting up to slotWait for both.
-func (s *Service) acquire(ctx context.Context, account string) (release func(), ok bool) {
+// acquire takes caller's turn, the demo's slot for a demo visitor, and then a slot, waiting up to
+// slotWait for all of them.
+func (s *Service) acquire(ctx context.Context, caller Caller) (release func(), ok bool) {
 	ctx, cancel := context.WithTimeout(ctx, s.slotWait)
 	defer cancel()
-	done, ok := s.accounts.take(ctx, account)
+	release, ok = s.turns.take(ctx, caller.Key)
 	if !ok {
 		return nil, false
 	}
-	select {
-	case s.slots <- struct{}{}:
-		return func() { <-s.slots; done() }, true
-	case <-ctx.Done():
-		done()
-		return nil, false
+	queues := []chan struct{}{s.slots}
+	if caller.Demo {
+		queues = []chan struct{}{s.demoSlots, s.slots}
 	}
+	for _, q := range queues {
+		before := release
+		select {
+		case q <- struct{}{}:
+			release = func() { <-q; before() }
+		case <-ctx.Done():
+			before()
+			return nil, false
+		}
+	}
+	return release, true
 }
 
-// accountTurns lets one caller at a time through per account, keeping only the accounts that have
-// one now.
-type accountTurns struct {
+// callerTurns lets one leg at a time through per caller, keeping only the callers that have one
+// now.
+type callerTurns struct {
 	mu    sync.Mutex
 	turns map[string]*turn
 }
 
 type turn struct {
 	taken chan struct{}
-	// callers is how many hold or wait for it.
-	callers int
+	// legs is how many hold or wait for it.
+	legs int
 }
 
-func (a *accountTurns) take(ctx context.Context, account string) (done func(), ok bool) {
+func (a *callerTurns) take(ctx context.Context, key string) (done func(), ok bool) {
 	a.mu.Lock()
-	t := a.turns[account]
+	t := a.turns[key]
 	if t == nil {
 		t = &turn{taken: make(chan struct{}, 1)}
-		a.turns[account] = t
+		a.turns[key] = t
 	}
-	t.callers++
+	t.legs++
 	a.mu.Unlock()
 	leave := func() {
 		a.mu.Lock()
 		defer a.mu.Unlock()
-		if t.callers--; t.callers == 0 {
-			delete(a.turns, account)
+		if t.legs--; t.legs == 0 {
+			delete(a.turns, key)
 		}
 	}
 	select {
@@ -269,6 +300,12 @@ var errNoPath = errors.New("no path")
 // data there (open sea has no file), no way near a point, or two that don't connect. Any other
 // error is a failure.
 var noPathMessages = []string{"datafile", "not mapped in existing datafile", "island detected", "no track found"}
+
+// pastWestEdge reports whether err is BRouter looking for ways west of -180°, where its grid ends:
+// an index error, which means a failure anywhere else.
+func pastWestEdge(err error, from, to Point) bool {
+	return err != nil && min(from.Lon, to.Lon) < -179 && strings.Contains(err.Error(), "Index -1 out of bounds")
+}
 
 // fetch asks BRouter for one leg.
 func (s *Service) fetch(ctx context.Context, from, to Point, profile string) ([][2]float64, error) {
@@ -293,6 +330,10 @@ func (s *Service) fetch(ctx context.Context, from, to Point, profile string) ([]
 	}
 	if res.StatusCode != http.StatusOK {
 		return nil, brouterError(res.StatusCode, string(body))
+	}
+	// Two points nearest the same spot get an empty line, in JSON that lacks a comma.
+	if bytes.Contains(body, []byte(`"track-length": "0"`)) {
+		return nil, errNoPath
 	}
 	return parsePath(body)
 }
