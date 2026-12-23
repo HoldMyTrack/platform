@@ -43,6 +43,14 @@ func TestKindOf(t *testing.T) {
 	}
 }
 
+func TestTypicalKmhCoversEveryKind(t *testing.T) {
+	for _, typ := range append([]string{""}, Catalog...) {
+		if TypicalKmh(typ) <= 0 {
+			t.Errorf("TypicalKmh(%q) = %v", typ, TypicalKmh(typ))
+		}
+	}
+}
+
 func TestLabel(t *testing.T) {
 	for _, tc := range []struct{ typ, lang, want string }{
 		{"gravel_cycling", "en", "Gravel Cycling"},

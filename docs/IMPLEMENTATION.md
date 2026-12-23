@@ -34,6 +34,8 @@ erDiagram
         geometry trajectory "line per stretch, M = epoch s"
         text raw_payload_key
         bool edit_pending
+        bool drawn
+        bool end_estimated
         uuid hidden_by FK
         uuid split_group
         uuid origin_id
@@ -62,7 +64,7 @@ No `tier` column (`VISION.md` §6.1). The demo account is a row recognized by it
 
 ### 3.3 `tracks`
 
-Idempotency is `idx_tracks_dedupe` on `(user_id, source, external_id)` plus the persist step's `ON CONFLICT` (§4.0). `trajectory` is simplified display geometry, one line per stretch (ADR-0050), and coverage never comes from it. Its M is epoch seconds, which photos are placed by (§3.22), and its longitudes continue past ±180 (§4.1). A NULL `trajectory` has one cause: the route lies entirely inside Private locations. `hidden_by` is then the location the track is listed under (§7), and NULL whenever `trajectory` isn't. `split_group` and `origin_id` have no foreign key: a split group outlives its first row (§4.7.8) and a copy outlives its original (§3.25). No bbox column: PostGIS has no default GiST operator class for `box2d`, and the GiST index on `trajectory` already serves `&&`. `raw_points` is the original's point count, which bounds a GPX download (§4.35).
+Idempotency is `idx_tracks_dedupe` on `(user_id, source, external_id)` plus the persist step's `ON CONFLICT` (§4.0). `trajectory` is simplified display geometry, one line per stretch (ADR-0050), and coverage never comes from it. Its M is epoch seconds, which photos are placed by (§3.22), and its longitudes continue past ±180 (§4.1). A NULL `trajectory` has one cause: the route lies entirely inside Private locations. `hidden_by` is then the location the track is listed under (§7), and NULL whenever `trajectory` isn't. `split_group` and `origin_id` have no foreign key: a split group outlives its first row (§4.7.8) and a copy outlives its original (§3.25). No bbox column: PostGIS has no default GiST operator class for `box2d`, and the GiST index on `trajectory` already serves `&&`. `raw_points` is the original's point count, which bounds a GPX download (§4.35). `drawn` and `end_estimated` mark made-up times (§4.0.5).
 
 ### 3.6 `fog_tiles`
 
@@ -187,6 +189,8 @@ flowchart LR
     P1["Path 1: provider webhook<br/>(not built)"] --> PS[["provider_sync job"]]
     P2["Path 2: Health Connect,<br/>in-app recording"] --> SY["POST /v2/sync/tracks<br/>id = record id"]
     P3["Path 3: .gpx .fit .tcx"] --> UP["POST /v2/tracks/upload<br/>id = sha256(bytes)"]
+    DR["Drawing"] --> DT["POST /v2/tracks/drawn<br/>id = the client's"]
+    DT --> CK
     SY --> CK{"(user, source, id)<br/>already stored?"}
     UP --> CK
     CK -->|yes| DUP[already processed]
@@ -211,6 +215,14 @@ Path 2's endpoint (`sync_tracks.go`); each track gets its own result. It is idem
 #### 4.0.4 In-app GPS recording
 
 A stopped recording posts to §4.0.3 with `source = "recorded"` and a UUID minted at recording start, so a retried submit is recognized. It goes there directly, not into Health Connect or HealthKit for Path 2 to read back: writing would need a route-write permission, and reading back would bring Health Connect's foreground-only route reads to points the app already holds. The cost is that other apps on the phone never see a recording. It is the one path that sets `name` and `description` at ingest. Its `track_type` is free text, which is why §4.0.3 bounds it. The app side is `apps/android/docs/IMPLEMENTATION.md` §5 and `apps/ios/docs/IMPLEMENTATION.md` §5.
+
+#### 4.0.5 `POST /v2/tracks/drawn`
+
+A drawing (FR-3.8, ADR-0051) is checked and enqueued like an upload, with `parse.Drawing` as its original under the extension `.drawing`, which no upload may have. Traps:
+- **The start's zone is looked up in the request**, since the clock times typed mean nothing without it, and the original keeps the moments they came to. A later timezone release moves the track's zone (§4.30), never those moments.
+- **Every point has a millisecond of its own** (`spreadTimes`), since a route edit names a point by it (§4.7.7). So the shortest span, a minute, bounds how many points a drawing may hold.
+- **A row or total reads a track's time through `shownSecondsSQL`.** Falling back to `duration_seconds` by hand would count a drawn track's typed span as time recorded.
+- **`moving_seconds` is NULL while `drawn`, and `duration_seconds` while `end_estimated`**, on ingest and on every reprocess. A split piece and a Trip copy take both flags from the row, since a copy's original is GPX.
 
 ### 4.1 Ingestion pipeline
 

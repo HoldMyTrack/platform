@@ -57,6 +57,7 @@ type source struct {
 	id, origin, trackType string
 	name, description     *string
 	pending               bool
+	drawn, endEstimated   bool
 }
 
 // Process copies the Trip into the recipient's account (ADR-0036):
@@ -146,7 +147,7 @@ func plan(sources []source) (ready int, retry bool) {
 // from, that the recipient has neither received, recorded nor holds a copy of, oldest first.
 func sourcesToCopy(ctx context.Context, pool *pgxpool.Pool, job Job) ([]source, error) {
 	rows, err := pool.Query(ctx, `
-		SELECT a.id, COALESCE(a.origin_id, a.id), a.track_type, a.name, a.description, a.edit_pending
+		SELECT a.id, COALESCE(a.origin_id, a.id), a.track_type, a.name, a.description, a.edit_pending, a.drawn, a.end_estimated
 		FROM trip_tracks sa
 		JOIN tracks a ON a.id = sa.track_id
 		WHERE sa.trip_id = $1 AND a.trajectory IS NOT NULL AND a.raw_payload_key IS NOT NULL
@@ -159,7 +160,7 @@ func sourcesToCopy(ctx context.Context, pool *pgxpool.Pool, job Job) ([]source, 
 	}
 	sources, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (source, error) {
 		var s source
-		err := row.Scan(&s.id, &s.origin, &s.trackType, &s.name, &s.description, &s.pending)
+		err := row.Scan(&s.id, &s.origin, &s.trackType, &s.name, &s.description, &s.pending, &s.drawn, &s.endEstimated)
 		return s, err
 	})
 	if err != nil {
@@ -237,6 +238,8 @@ func copyTrack(ctx context.Context, pool *pgxpool.Pool, store *storage.Store, re
 		RawPayloadKey: rawKey,
 		RawBytes:      int64(gpx.Len()),
 		TrackType:     src.trackType,
+		Drawn:         src.drawn,
+		EndEstimated:  src.endEstimated,
 	})
 	if err != nil {
 		return false, err

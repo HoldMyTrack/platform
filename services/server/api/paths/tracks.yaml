@@ -136,6 +136,95 @@ tracks_upload:
           application/json:
             schema: { $ref: "../components/schemas.yaml#/Error" }
       "503": { $ref: "../components/responses.yaml#/DailyCapacity" }
+tracks_drawn:
+  post:
+    summary: Save a track drawn on the map; checked here, stored as a track in a job
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [external_id, date, track_type, points, legs]
+            properties:
+              external_id:
+                type: string
+                pattern: "^[A-Za-z0-9_-]{1,64}$"
+                description: The client's own id for the drawing. Sent again with the same one, it is the same track.
+              date:
+                type: string
+                format: date
+                description: The local date where the drawing starts, from 1900 to today.
+              start_time:
+                type: string
+                pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+                description: Local where the drawing starts; 00:00 when absent.
+              end_time:
+                type: string
+                pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+                description: Local where the drawing starts, the next day's when not later than start_time. Absent, the end is estimated and never shown.
+              track_type: { type: string, minLength: 1, maxLength: 50 }
+              name: { type: string, maxLength: 200 }
+              points:
+                type: array
+                minItems: 2
+                maxItems: 10000
+                description: The points placed, in order.
+                items: { $ref: "path-legs.yaml#/point" }
+              legs:
+                type: array
+                minItems: 1
+                maxItems: 9999
+                description: One fewer than points; the leg at i joins the points at i and i + 1. At least one isn't a gap.
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [mode]
+                  properties:
+                    mode:
+                      type: string
+                      enum: [paths, freehand, gap]
+                      description: Along path, a straight line, or a gap that is no part of the route.
+                    path:
+                      type: array
+                      minItems: 2
+                      description: "[lon, lat] pairs, as POST /path-legs answered them; only with paths, and required there. The points and every path hold at most 50,000 positions together."
+                      items:
+                        type: array
+                        minItems: 2
+                        maxItems: 2
+                        items: { type: number }
+    responses:
+      "200":
+        description: This drawing is a track already
+        content:
+          application/json:
+            schema: { $ref: "#/drawn_track_result" }
+      "202":
+        description: Queued; GET /uploads/{external_id} says how it went
+        content:
+          application/json:
+            schema: { $ref: "#/drawn_track_result" }
+      "400": { $ref: "../components/responses.yaml#/Error" }
+      "401": { $ref: "../components/responses.yaml#/Unauthenticated" }
+      "403": { $ref: "../components/responses.yaml#/Forbidden" }
+      "409": { $ref: "../components/responses.yaml#/OverLimit" }
+      "422":
+        description: "The drawing can't become a track; error says why: too_large or implausible."
+        content:
+          application/json:
+            schema: { $ref: "../components/schemas.yaml#/Error" }
+      "429": { $ref: "../components/responses.yaml#/Error" }
+      "500": { $ref: "../components/responses.yaml#/Error" }
+      "503": { $ref: "../components/responses.yaml#/DailyCapacity" }
+drawn_track_result:
+  type: object
+  required: [status, external_id]
+  additionalProperties: false
+  properties:
+    status: { type: string, enum: [enqueued, already_processed] }
+    external_id: { type: string }
 tracks_area:
   get:
     summary: The newest tracks whose route crosses a map view, or with none, whose Private location's circle reaches it; the web's list and the set its map draws
@@ -506,7 +595,7 @@ tracks_id_route-metrics:
                         description: Unix seconds.
                 bands:
                   type: array
-                  description: Runs of points by pace band, slowest 0 to fastest 4, over the route's own speeds; neighbouring runs share their boundary point.
+                  description: Runs of points by pace band, slowest 0 to fastest 4, over the route's own speeds; neighbouring runs share their boundary point. Empty for a drawn track, whose speeds are all 0.
                   items:
                     type: object
                     required: [band, start, end]

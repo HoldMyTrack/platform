@@ -44,6 +44,10 @@ type Job struct {
 	// the parsed value". A copy of a Trip (tripcopy) and the demo seed set it: their GPX
 	// carries no type of its own, and they already know the track's.
 	TrackType string `json:"track_type,omitempty"`
+	// Drawn and EndEstimated mark a copy of a drawn track, whose GPX can't say so itself; a
+	// drawing's own original does (parse.Drawing).
+	Drawn        bool `json:"drawn,omitempty"`
+	EndEstimated bool `json:"end_estimated,omitempty"`
 	// Checked is a job whose file a request ran Check on before enqueuing it (EnqueueRaw), so
 	// Process doesn't run it again. A Trip copy or the demo seed leaves it false.
 	Checked bool `json:"checked,omitempty"`
@@ -110,6 +114,8 @@ func persistClipped(ctx context.Context, pool *pgxpool.Pool, store *storage.Stor
 	if job.TrackType != "" {
 		act.TrackType = job.TrackType
 	}
+	act.Drawn = act.Drawn || job.Drawn
+	act.EndEstimated = act.EndEstimated || job.EndEstimated
 	// A track entirely inside Private locations is still persisted, just with no geometry:
 	// dropping it would lose it for good, even after the location that hides it is deleted.
 	hidden := points == nil
@@ -165,16 +171,16 @@ func persistClipped(ctx context.Context, pool *pgxpool.Pool, store *storage.Stor
 				elevation_gain_m, started_at,
 				trajectory, raw_payload_key, name, description, ingest_complete,
 				timezone, recorded_started_at, recorded_ended_at, raw_bytes,
-				editable_times, hidden_by, raw_points
+				editable_times, hidden_by, raw_points, drawn, end_estimated
 			) VALUES (
 				$1, $2, $3, $4,
-				$5, $6, $7, $8,
+				$5, $6, CASE WHEN NOT $28 THEN $7::int END, CASE WHEN NOT $27 THEN $8::int END,
 				$9, $10,
 				`+trajectorySQL("$11", "$12", "$13", "$26")+`,
 				$14, NULLIF($15, ''), NULLIF($16, ''), $17,
 				`+geo.TimezoneAtSQL("$18::float8", "$19::float8", "$1")+`,
 				$20, $21, NULLIF($22::bigint, 0),
-				$23, NULLIF($24, '')::uuid, $25
+				$23, NULLIF($24, '')::uuid, $25, $27, $28
 			)
 			ON CONFLICT (user_id, source, external_id) WHERE external_id IS NOT NULL DO NOTHING
 			RETURNING id
@@ -194,6 +200,7 @@ func persistClipped(ctx context.Context, pool *pgxpool.Pool, store *storage.Stor
 		act.Points[0].Lon, act.Points[0].Lat,
 		recStart, recEnd, job.RawBytes,
 		EditableTimestamps(points) == nil, hiddenBy, len(act.Points), pp.simpParts,
+		act.Drawn, act.EndEstimated,
 	).Scan(&trackID, &inserted, &complete)
 	if err != nil {
 		return Result{}, nil, fmt.Errorf("ingest: persist track: %w", err)

@@ -36,9 +36,8 @@ var (
 	errTrackNotFound = errors.New("track not found")
 )
 
-// tripTypeStats is one track type's share of a Trip's statistics. MovingSeconds falls
-// back to duration_seconds per track, as Trends does (trackTrendsQuery), for tracks
-// ingested before moving_seconds was populated.
+// tripTypeStats is one track type's share of a Trip's statistics. MovingSeconds is
+// its tracks' shownSecondsSQL added up, and neither time counts a drawn track.
 type tripTypeStats struct {
 	TrackType string `json:"track_type"`
 	// Label is the type's name in the request's language (internal/tracktype), set as the
@@ -451,8 +450,8 @@ ORDER BY a.started_at, a.id`
 const tripStatsQuery = `
 SELECT sa.trip_id, a.track_type, COUNT(*),
        COALESCE(SUM(a.distance_meters), 0)::float8,
-       COALESCE(SUM(COALESCE(a.moving_seconds, a.duration_seconds)), 0),
-       COALESCE(SUM(a.duration_seconds), 0)
+       COALESCE(SUM(` + shownSecondsSQL + `), 0),
+       COALESCE(SUM(a.duration_seconds) FILTER (WHERE NOT a.drawn), 0)
 FROM trip_tracks sa
 JOIN trips s ON s.id = sa.trip_id
 JOIN tracks a ON a.id = sa.track_id

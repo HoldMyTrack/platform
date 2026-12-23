@@ -73,6 +73,8 @@ paths:
     $ref: "paths/tracks.yaml#/track_types"
   /tracks/upload:
     $ref: "paths/tracks.yaml#/tracks_upload"
+  /tracks/drawn:
+    $ref: "paths/tracks.yaml#/tracks_drawn"
   /tracks/area:
     $ref: "paths/tracks.yaml#/tracks_area"
   /tracks/gpx:

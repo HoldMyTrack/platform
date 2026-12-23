@@ -28,6 +28,9 @@ type Track struct {
 	ElevationGainM *float64
 	// Private is a track entirely inside Private locations: no route, distance or time.
 	Private bool
+	// Drawn is a track drawn on the map: it has no pace or speed and adds no time to a group's.
+	// Its DurationSeconds is null when its end is a guess (ADR-0051).
+	Drawn bool
 }
 
 // Line is one line of Info.
@@ -74,7 +77,7 @@ func one(a Track, l *i18n.Localizer, imperial bool) Info {
 	if a.DurationSeconds != nil {
 		lines = append(lines, Line{l.T("track_info.elapsed"), web.FormatDuration(l, int64(*a.DurationSeconds))})
 	}
-	if secs := shownSeconds(a); a.DistanceMeters != nil && secs != nil {
+	if secs := shownSeconds(a); !a.Drawn && a.DistanceMeters != nil && secs != nil {
 		if line, ok := paceOrSpeed(l, a.Type, *a.DistanceMeters, *secs, imperial); ok {
 			lines = append(lines, line)
 		}
@@ -114,11 +117,11 @@ func group(tracks []Track, l *i18n.Localizer, imperial bool) Info {
 		if a.DistanceMeters != nil {
 			dist += *a.DistanceMeters
 		}
-		if a.MovingSeconds != nil {
+		if a.MovingSeconds != nil && !a.Drawn {
 			moving += int64(*a.MovingSeconds)
 			anyMoving = true
 		}
-		if a.DurationSeconds != nil {
+		if a.DurationSeconds != nil && !a.Drawn {
 			elapsed += int64(*a.DurationSeconds)
 		}
 		if a.ElevationGainM != nil {

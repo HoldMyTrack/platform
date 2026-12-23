@@ -538,11 +538,13 @@ func (r *reprocess) applyRow(ctx context.Context, pool *pgxpool.Pool) error {
 
 	// started_at moves with a Chop — the track now starts where its first kept point does.
 	// route_edit is only rewritten by a user's edit; a reprivacy pass leaves it as stored.
+	// A drawn track keeps the times it hides hidden (ADR-0051).
 	// hidden_by is NULL when its location was deleted since the clip, which that deletion's own
 	// job reruns.
 	if _, err := tx.Exec(ctx, `
 		UPDATE tracks SET
-			distance_meters = $3, duration_seconds = $4, moving_seconds = $5,
+			distance_meters = $3, duration_seconds = CASE WHEN NOT end_estimated THEN $4::int END,
+			moving_seconds = CASE WHEN NOT drawn THEN $5::int END,
 			elevation_gain_m = $6, started_at = $7,
 			trajectory = `+trajectorySQL("$8", "$9", "$10", "$19")+`,
 			route_edit = CASE WHEN $12 THEN $11::jsonb ELSE route_edit END,

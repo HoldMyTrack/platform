@@ -26,10 +26,15 @@ WHERE user_id = $1
   AND ($5::uuid IS NULL OR tracks.id IN (SELECT track_id FROM trip_tracks WHERE trip_id = $5))
 ORDER BY started_at DESC, id DESC`
 
+// shownSecondsSQL is the time a tracks row shows and adds to every total: moving time, else elapsed
+// time. A drawn track has none, even with its end typed: its totals hold recorded time only
+// (ADR-0051).
+const shownSecondsSQL = `(CASE WHEN NOT drawn THEN COALESCE(moving_seconds, duration_seconds) END)`
+
 // trackRowColumns is a trackRow as columns of tracks, in scanTrackRow's order, for every query
 // that returns rows: the list, its pages (track_page.go) and one track by id.
 var trackRowColumns = `id, started_at, timezone, track_type, name, distance_meters, duration_seconds,
-       COALESCE(moving_seconds, duration_seconds), description,
+       ` + shownSecondsSQL + `, description,
        ` + trackBBoxColumns + `,
        edit_pending, route_edit IS NOT NULL, trajectory IS NULL, raw_payload_key IS NOT NULL, editable_times,
        split_group, split_from, split_to,
@@ -37,8 +42,7 @@ var trackRowColumns = `id, started_at, timezone, track_type, name, distance_mete
 
 // trackRow is one row of the list: what the Tracks panel renders, and Library's added_at.
 // MovingSeconds is the time a row shows, the same time Trips and Trends sum, so a Trip's total
-// is its rows added up. Like them, it falls back to the elapsed
-// DurationSeconds where moving time is unset.
+// is its rows added up (shownSecondsSQL).
 //
 // Name is a user-entered title, nullable: a row with none has never had one set, and the
 // client falls back to started_at for its primary line. No parser reads a name out of a

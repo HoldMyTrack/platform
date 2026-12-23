@@ -71,6 +71,13 @@ func KindOf(trackType string) Kind {
 	return Other
 }
 
+// typicalKmh is an unhurried speed for each kind, stops included.
+var typicalKmh = map[Kind]float64{Foot: 4.5, Wheels: 16, Motor: 60, Solowheel: 20, EScooter: 18, Other: 10}
+
+// TypicalKmh is how fast a drawn track of trackType is taken to have gone when nobody typed its
+// end. Only its points' times come from it, never a number anyone is shown.
+func TypicalKmh(trackType string) float64 { return typicalKmh[KindOf(trackType)] }
+
 // matchesWord reports whether w is in the type t, split into words, by w's rule.
 func matchesWord(t string, words []string, w string) bool {
 	switch {

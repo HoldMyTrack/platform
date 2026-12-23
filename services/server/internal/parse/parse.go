@@ -81,6 +81,10 @@ type Track struct {
 	// from TCX, FIT and health-service sync. ingest.Process stores them when non-empty.
 	Name        string
 	Description string
+	// Drawn is a drawing's (Drawing): its points' times are made up, so nothing shows a pace, a
+	// speed or a moving time from them. EndEstimated is one whose end is a guess too.
+	Drawn        bool
+	EndEstimated bool
 }
 
 // ErrNoPoints is a file that parsed cleanly but holds no point with a position: an indoor
@@ -121,6 +125,8 @@ func ByExtensionUpTo(filename string, r io.Reader, maxPoints int) (Track, error)
 		return parseFIT(r, maxPoints)
 	case ".json":
 		return ParseJSON(r)
+	case DrawingExt:
+		return parseDrawing(r)
 	default:
 		return Track{}, fmt.Errorf("parse: %w %q", ErrUnsupportedFormat, filepath.Ext(filename))
 	}

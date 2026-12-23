@@ -340,7 +340,8 @@ const routeMetricsQuery = `
 SELECT array_agg(ST_X(pt.geom) ORDER BY pt.path),
        array_agg(ST_Y(pt.geom) ORDER BY pt.path),
        array_agg(ST_M(pt.geom) ORDER BY pt.path),
-       array_agg(pt.path[1] ORDER BY pt.path)
+       array_agg(pt.path[1] ORDER BY pt.path),
+       a.drawn
 FROM tracks a
 CROSS JOIN LATERAL ST_DumpPoints(a.trajectory) AS pt
 WHERE a.id = $1 AND a.user_id = $2
@@ -419,8 +420,9 @@ func (s *Server) handleTrackRouteMetrics(w http.ResponseWriter, r *http.Request)
 
 	var lons, lats, ms []float64
 	var parts []int32
+	var drawn bool
 	err := s.pool.QueryRow(r.Context(), routeMetricsQuery, trackID, userIDFromContext(r.Context())).
-		Scan(&lons, &lats, &ms, &parts)
+		Scan(&lons, &lats, &ms, &parts, &drawn)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			writeAPIError(w, "track not found", http.StatusNotFound)
@@ -435,7 +437,12 @@ func (s *Server) handleTrackRouteMetrics(w http.ResponseWriter, r *http.Request)
 	}
 
 	starts := stretchStarts(parts)
-	speed := stretchSpeeds(lons, lats, ms, starts)
+	speed, bands := make([]float64, len(lons)), []paceBand{}
+	// A drawn track's times are made up, so it has no pace to show (ADR-0051).
+	if !drawn {
+		speed = stretchSpeeds(lons, lats, ms, starts)
+		bands = paceBandsInStretches(speed, starts)
+	}
 	points := make([]routeMetricPoint, len(lons))
 	for i := range points {
 		points[i] = routeMetricPoint{Lon: lons[i], Lat: lats[i], SpeedMps: speed[i], TimeS: int64(ms[i])}
@@ -443,7 +450,7 @@ func (s *Server) handleTrackRouteMetrics(w http.ResponseWriter, r *http.Request)
 
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusOK, routeMetricsResponse{
-		TrackID: trackID, Points: points, Bands: paceBandsInStretches(speed, starts), Stretches: starts,
+		TrackID: trackID, Points: points, Bands: bands, Stretches: starts,
 	})
 }
 

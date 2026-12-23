@@ -65,6 +65,9 @@ func TestBudgetStages(t *testing.T) {
 	if rec := d.do(me, "POST", "/v2/sync/tracks", map[string]any{"source": "healthconnect", "tracks": []any{}}); rec.Code != http.StatusServiceUnavailable {
 		t.Errorf("sync: %d, want 503", rec.Code)
 	}
+	if rec := d.do(me, "POST", "/v2/tracks/drawn", drawnBody("paused", "")); rec.Code != http.StatusServiceUnavailable {
+		t.Errorf("drawing: %d, want 503", rec.Code)
+	}
 	if rec := d.do(me, "POST", "/v2/account/export", nil); rec.Code != http.StatusServiceUnavailable {
 		t.Errorf("data download request: %d, want 503", rec.Code)
 	}

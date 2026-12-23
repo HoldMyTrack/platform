@@ -19,8 +19,8 @@ Every built feature of the server and the web app; the apps' own behavior is in 
 
 | Term | Meaning |
 | :-- | :-- |
-| **Track** | One recorded outing with a start time and usually a GPS route. Never any heart rate or other health data (ADR-0017). |
-| **Original** | The file uploaded or the record synced, kept as it arrived so the track can be rebuilt from it. |
+| **Track** | One outing, recorded or drawn (FR-3.8), with a start time and usually a GPS route. Never any heart rate or other health data (ADR-0017). |
+| **Original** | The file uploaded, the record synced or the drawing saved, kept as it arrived so the track can be rebuilt from it. |
 | **Registered user** | An account with an email and password, a linked Google or Facebook identity, or both. |
 | **Demo user** | A visitor in a session on the shared, read-only Demo Customer account (FR-2). |
 | **Fog of War** | A map mode that veils everywhere the account has never recorded a track. |
@@ -243,6 +243,19 @@ A track's times and dates are the wall clock where it was recorded, whatever the
 - Every time of the track, its points and photos is shown in that zone, on the web and in the apps; a browser or phone that doesn't know the zone shows its own.
 - A track counts on its local date everywhere days are counted: date filtering, totals, drawn routes, the track graph and Trends.
 - The offset is the one in force on the track's date.
+
+### FR-3.8 Drawn tracks
+
+A past journey no device recorded can be saved as a drawing, which becomes a track (`POST /v2/tracks/drawn`, ADR-0051).
+
+- A drawing is 2 to 10,000 points and the leg between each two: along paths (FR-5.13), a straight line, or a gap that is no part of the route, as Break leaves (FR-5.7). At least one leg isn't a gap. With the paths' own points it holds at most 50,000.
+- It has a date from 1900 to today, a type and an optional name, start and end time, all local where it starts (FR-3.7). With no start time it starts at 00:00; an end not later than the start is the next day's.
+- The points' times run evenly by distance from the start to the end or, with no end time, to one estimated from a typical speed for its type. It has no elevation.
+- Its pace, speed and moving time are never shown, and it has no pace bands (FR-4.6). Its end and elapsed time are shown only when the end was given.
+- It counts as a track, with its distance, in Trips, Trends and every other total, and adds no time to any.
+- Fog, places, photos (FR-15.2), Private locations (FR-7.1), Edit route and Split work as for any track. A Trip copy of it (FR-13.8) hides its times too. Its GPX download (FR-17.2) holds the made-up times.
+- The drawing is the track's original, kept as drawn. Sent again with the same id, it is the same track.
+- At most 100 an hour per account, refused ones included, within the account's limits (FR-1.14). A demo session can't save one.
 
 ## 6. FR-4 — Map Visualization
 
@@ -526,7 +539,7 @@ An account only sees its own data. Every endpoint takes the account from the ses
 ### FR-8.1 Trends
 
 - Weekly (Monday to Sunday) or monthly totals of count, distance, moving time and elevation gain by local date (FR-3.7), for a window defaulting to the trailing 12 months, every bucket returned, empty ones as zeroes.
-- A track with no moving time counts its elapsed time. Shown on the Profile page. Best efforts and personal bests are out of scope (§22).
+- A track with no moving time counts its elapsed time, a drawn one none (FR-3.8). Shown on the Profile page. Best efforts and personal bests are out of scope (§22).
 
 ## 11. FR-9 — Public pages: About, Help, Contacts, privacy policy, Android test suite
 
@@ -653,7 +666,7 @@ A Trip is a hand-picked, private set of the account's tracks with a name, an opt
 
 ### FR-13.1 A Trip
 
-- Totals (count, distance, moving and elapsed time, and per track type) cover all its tracks with no date bound; a track with no moving time counts its elapsed time.
+- Totals (count, distance, moving and elapsed time, and per track type) cover all its tracks with no date bound; a track with no moving time counts its elapsed time, a drawn one none (FR-3.8).
 - A Trip copied from someone else's (FR-13.8) names them while the original Trip exists.
 
 ### FR-13.2 Create, rename and delete

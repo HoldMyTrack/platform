@@ -315,14 +315,14 @@ type trackStatsBlock struct {
 // $1 (the bucket) is a bound parameter, not string-interpolated: date_trunc accepts its
 // first argument as a plain value.
 //
-// moving_seconds falls back to duration_seconds per row where it is NULL, so a period of
-// tracks without a moving time isn't undercounted.
+// Its time is each row's shownSecondsSQL, so a period of tracks without a moving time isn't
+// undercounted.
 const trackTrendsQuery = `
 WITH sums AS (
   SELECT date_trunc($1::text, ` + localStartedAt + `)::date AS period,
          COUNT(*) AS count,
          COALESCE(SUM(distance_meters), 0) AS distance,
-         COALESCE(SUM(COALESCE(moving_seconds, duration_seconds)), 0) AS moving,
+         COALESCE(SUM(` + shownSecondsSQL + `), 0) AS moving,
          COALESCE(SUM(elevation_gain_m), 0) AS gain
   FROM tracks
   WHERE user_id = $2

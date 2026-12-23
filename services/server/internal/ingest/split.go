@@ -153,13 +153,13 @@ func insertSplitPiece(ctx context.Context, tx pgx.Tx, userID, trackID string, at
 		INSERT INTO tracks (
 			user_id, source, source_detail, external_id, track_type, started_at,
 			raw_payload_key, raw_bytes, raw_points, name, description, route_edit, edit_pending,
-			split_group, split_from, split_to, timezone
+			split_group, split_from, split_to, timezone, drawn, end_estimated
 		)
 		SELECT user_id, source, source_detail,
 		       CASE WHEN external_id IS NULL THEN NULL
 		            ELSE left(split_part(external_id, '#split:', 1), 200) || '#split:' || $3::bigint::text END,
 		       track_type, to_timestamp($3::bigint / 1000.0), raw_payload_key, raw_bytes, raw_points, name, description,
-		       route_edit, true, COALESCE(split_group, id), $3::bigint, split_to, timezone
+		       route_edit, true, COALESCE(split_group, id), $3::bigint, split_to, timezone, drawn, end_estimated
 		FROM tracks WHERE id = $1 AND user_id = $2
 		RETURNING id
 	`, trackID, userID, at).Scan(&pieceID); err != nil {

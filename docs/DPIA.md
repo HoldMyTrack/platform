@@ -42,6 +42,7 @@ HoldMyTrack keeps the outdoor tracks a user chooses to bring in and draws them a
 2. Health Connect on Android and Apple Health on iOS: exercise sessions or workouts and their routes, read only while the Sync screen is open, and only the ones the user ticks sent.
 3. In-app GPS recording on Android and iOS, kept on the phone until sent, once the user saves it.
 4. A Trip copy another user sends, added only once the recipient accepts it.
+5. A past journey the user draws on the map and saves.
 
 **What happens on the server.** Private locations are applied when a track is processed, before routes, tiles or stats are stored. The original upload is kept unclipped so routes can be rebuilt after an edit or a Private location change.
 
@@ -51,8 +52,8 @@ HoldMyTrack keeps the outdoor tracks a user chooses to bring in and draws them a
 | --- | --- | --- | --- |
 | Email, password hash, Google/Facebook/Apple id and name; Apple's refresh token, kept only to revoke the link | User, sign-in provider | Database (DigitalOcean, US) | Until the account is deleted; an account never verified, from 7 days after signup once no verification email is under 24 hours old |
 | Display name, avatar without EXIF, country, timezone, language | User | Database; avatar image in R2 | Until the account is deleted |
-| Track routes: points, times, elevation, derived stats, the places they pass through (country to city) | Uploads, Health Connect, Apple Health, recording | Database, map tiles in R2 | Until the track or account is deleted |
-| Original uploads, unclipped, points inside Private locations included | Uploads, Health Connect, Apple Health, recording | Cloudflare R2 | Until the track or account is deleted; no expiry yet |
+| Track routes: points, times, elevation, derived stats, the places they pass through (country to city) | Uploads, Health Connect, Apple Health, recording, drawing | Database, map tiles in R2 | Until the track or account is deleted |
+| Original uploads and drawings, unclipped, points inside Private locations included | Uploads, Health Connect, Apple Health, recording, drawing | Cloudflare R2 | Until the track or account is deleted; no expiry yet |
 | Private locations (circles around home, work) | User | Database | Until deleted |
 | Trips, names, descriptions | User; a track's also from its GPX upload | Database | Until deleted |
 | Photos, resized and stripped of EXIF | User | Cloudflare R2 | Until deleted |
