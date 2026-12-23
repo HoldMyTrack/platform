@@ -709,8 +709,8 @@ flowchart LR
     L[leg] --> S{the account's turn and a slot within 5 s?}
     S -- no --> U[unavailable]
     S -- yes --> B[BRouter]
-    B -- "timeout, failure" --> U
-    B -- no way, no map data --> N[no_path]
+    B -- failure --> U
+    B -- "no way, no map data, out of time" --> N[no_path]
     B -- path --> E{ends within 250 m of the points?}
     E -- no --> N
     E -- yes --> F[found]
@@ -720,6 +720,7 @@ flowchart LR
 - At its `MAXTHREADS` BRouter stops the oldest route it is working on, so the API queues instead, and `MAXTHREADS` in both compose files is one over its slots: BRouter counts a leg for a moment after answering it, and with no thread to spare the next leg would stop the other one. BRouter works on after its caller hangs up, so a slot is held until it answers, and its `maxRunningTime` stays under the API's timeout. The slots are per `api` process: a second one would overrun BRouter.
 - An account has one leg worked on at a time, so none takes every slot. The demo's visitors share one account, so each address takes turns as an account does, and all of them together get one slot, since a script can hold many addresses.
 - BRouter prints each request with its points, so the container's command drops those lines before Docker keeps them and Alloy ships them (§5.8). The endpoint is a POST for the same reason.
+- Two places no road joins, such as an island with its own roads, can take BRouter its whole 10 s. Running out of time is `no_path`, since asking again would hold a slot as long, and a warning in the log, since a slow server looks the same.
 - Before the first load there is no `segments4` directory and every leg is `unavailable`. A square missing from a loaded set is `no_path`, since open sea has no file either, so a partial set isn't noticed.
 - The data's format belongs to the BRouter release: a new set may need a new image, and the reverse.
 - The container mounts the directory above `segments4`, since a refresh swaps that by renaming and a mount of it would keep the old one.
