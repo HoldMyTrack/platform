@@ -459,7 +459,7 @@ stateDiagram-v2
 - Info, on the toolbar, shows one track's type, start and end, distance, moving and elapsed time, pace on foot or speed otherwise, and elevation gain; for several, their count, first start, last end and totals, a Private track counting without adding to them. It says that moving time leaves out stretches slower than 1.8 km/h (1.1 mph), and while the Focused track is drawn in pace bands it shows their legend.
 - Pending wins over Hidden, and reprocessing never changes visibility: a hidden track stays hidden after Pending clears.
 - Leaving Pending brings the route back at once, and Fog once redrawn.
-- A track entirely inside Private locations is Normal with no geometry.
+- A track entirely inside Private locations, or left with no line outside them, is Normal with no geometry.
 
 ### FR-5.9 Split a track
 
@@ -504,7 +504,7 @@ The list holds every track whose route crosses the visible map, of all time unle
 
 ### FR-6.1 Contribution grid
 
-A private page, `/profile`: one cell per calendar day by local date, one block per year back to the first track, shaded by count (none, one, two, three or more) or by distance in quantiles of the account's own active days that year.
+A private page, `/profile`: one cell per calendar day by local date, one block for the current year and each earlier one with a track, shaded by count (none, one, two, three or more) or by distance in quantiles of the account's own active days that year.
 
 ### FR-6.2 All-time and per-year stat cards
 
@@ -777,7 +777,7 @@ The user's own photos on a track, each at a moment on its route, so a track or T
 - A photo's place is a moment on the route, never a stored position; its position is worked out on every read.
 - A moment the user chose places it there, clamped to the route.
 - Otherwise its capture time does, on the route or within 5 minutes of either end (placing it at that end).
-- A capture time without a zone is read in the track's zone (FR-3.7), else in the UTC offset nearest it, in 15-minute steps from −12:00 to +14:00, that puts it on the route.
+- A capture time without a zone is read in the track's zone (FR-3.7), else in the UTC offset nearest it, in 15-minute steps from −12:00 to +14:00, that puts it on the route. On a drawn track it is read in the track's zone only.
 - Else an EXIF position within 500 m of the route places it at the nearest point. On a drawn track, whose times are made up (FR-3.8), the position is tried before the capture time. Else the upload is refused for the user to choose.
 - A moment outside the drawn route (cut off by Edit route or a Private location) shows at the nearest end, and is kept so the photo returns if the route does. A photo on a stretch passing through a Private location shows nothing the route doesn't (FR-7.1).
 

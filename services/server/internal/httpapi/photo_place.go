@@ -168,7 +168,8 @@ func (s *Server) trackSpan(ctx context.Context, trackID string) (start, end floa
 //
 // A wall-clock time with no zone is read in the track's own zone first (§4.30: where the
 // camera's clock was, most likely), or the account's (accountLoc) if that one can't be loaded;
-// if that misses the track, in whichever UTC offset puts it on the track, the nearest to it.
+// if that misses the track, in whichever UTC offset puts it on the track, the nearest to it. On a
+// drawn track only the first is tried.
 func (s *Server) placePhoto(ctx context.Context, trackID string, clock photoClock, accountLoc *time.Location, at *[2]float64, chosen *time.Time) (takenAt, routeAt *time.Time, err error) {
 	start, end, hasTrack, err := s.trackSpan(ctx, trackID)
 	if err != nil {
@@ -177,12 +178,14 @@ func (s *Server) placePhoto(ctx context.Context, trackID string, clock photoCloc
 	if !hasTrack {
 		return nil, nil, errPhotoNoTrack
 	}
-	onTrack := func(t time.Time) bool { return nearTrack(t, start, end) }
 	var tz string
 	var drawn bool
 	if err := s.pool.QueryRow(ctx, `SELECT timezone, drawn FROM tracks WHERE id = $1`, trackID).Scan(&tz, &drawn); err != nil {
 		return nil, nil, err
 	}
+	// Landing on a drawn track's made-up times says nothing about a camera's zone, so its clock is
+	// read in the track's own.
+	onTrack := func(t time.Time) bool { return drawn || nearTrack(t, start, end) }
 
 	takenAt = clock.at
 	if clock.local != nil {

@@ -111,7 +111,11 @@ func persistClipped(ctx context.Context, pool *pgxpool.Pool, store *storage.Stor
 		act.TrackType = job.TrackType
 	}
 	// A track entirely inside Private locations is still persisted, just with no geometry:
-	// dropping it would lose it for good, even after the location that hides it is deleted.
+	// dropping it would lose it for good, even after the location that hides it is deleted. So is
+	// one they leave no line of, such as a point either side of a gap.
+	if !parse.HasLine(points) {
+		points = nil
+	}
 	hidden := points == nil
 	var hiddenBy string
 	if hidden {

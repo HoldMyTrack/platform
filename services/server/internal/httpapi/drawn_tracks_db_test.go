@@ -478,3 +478,54 @@ func TestDrawnTrackComesBackFromAPrivateLocation(t *testing.T) {
 		t.Errorf("%.0f m clipped, %.0f m after the location went; want about 2.1 km, then 7.2 km", before, after)
 	}
 }
+
+// Private locations leaving a point either side of a gap hide the track: it is listed under the
+// location, copied and downloaded as nothing, and the same after a reprocess.
+func TestDrawnTrackLeftWithNoLineIsHidden(t *testing.T) {
+	d := newDBTestWithS3(t, newMemS3())
+	me := d.newAccount(false)
+	ctx := context.Background()
+	d.privateLocation(me, 10, 50, 200)
+	type m = map[string]any
+	body := drawnBody("gap", "")
+	body["points"] = []m{{"lat": 50, "lon": 10}, {"lat": 50, "lon": 10.05}, {"lat": 50.05, "lon": 10.05}, {"lat": 50, "lon": 10}}
+	body["legs"] = []m{{"mode": "freehand"}, {"mode": "gap"}, {"mode": "freehand"}}
+	d.decode(d.do(me, http.MethodPost, "/v2/tracks/drawn", body), http.StatusAccepted, nil)
+	res, err := ingest.Process(ctx, d.pool, d.srv.store, d.latestIngestJob(me))
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := func(when string) {
+		t.Helper()
+		var noRoute, listed bool
+		if err := d.pool.QueryRow(ctx, `SELECT trajectory IS NULL, hidden_by IS NOT NULL FROM tracks WHERE id = $1`, res.TrackID).Scan(&noRoute, &listed); err != nil {
+			t.Fatal(err)
+		}
+		points, err := ingest.DisplayedPoints(ctx, d.pool, d.srv.store, res.TrackID)
+		if err != nil || !noRoute || !listed || points != nil {
+			t.Errorf("%s: no route %v, under its location %v, points given out %v, %v", when, noRoute, listed, points, err)
+		}
+	}
+	check("saved")
+	d.editRoute(me, res.TrackID, nil, nil)
+	check("reprocessed")
+}
+
+// A camera clock with no zone is read where the drawing is, not in whichever zone lands it on the
+// made-up times.
+func TestDrawnTrackReadsAPhotosClockInItsZone(t *testing.T) {
+	d := newDBTestWithS3(t, newMemS3())
+	me := d.newAccount(false)
+	id := d.draw(me, "walk", "09:00")
+	zone := mustZone(t, d.listTracks(me)[0].Timezone)
+	fields := map[string]any{"track_id": id, "taken_local": "2009-07-04T15:00:00"}
+	if rec := d.do(me, http.MethodPost, "/v2/photos/place", fields); rec.Code != http.StatusUnprocessableEntity {
+		t.Errorf("no position: %d %s, want the person asked", rec.Code, rec.Body)
+	}
+	fields["lon"], fields["lat"] = 10.035, 50
+	var got placeResponse
+	d.decode(d.do(me, http.MethodPost, "/v2/photos/place", fields), http.StatusOK, &got)
+	if want := time.Date(2009, 7, 4, 15, 0, 0, 0, zone); got.TakenAt == nil || !got.TakenAt.Equal(want) {
+		t.Errorf("taken at %v, want %v", got.TakenAt, want)
+	}
+}

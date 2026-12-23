@@ -3,6 +3,7 @@ package httpapi
 // Covers docs/SPEC.md FR-6 (the track graph).
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -34,6 +35,19 @@ func TestStatsOf(t *testing.T) {
 	}
 	if got := daysInYear(days, 2024); len(got) != 0 {
 		t.Errorf("2024: %v", got)
+	}
+}
+
+func TestYearsShown(t *testing.T) {
+	days := []histogramBucket{day("1925-07-04", 1, 1000), day("2020-01-01", 1, 1), day("2020-05-01", 1, 1), day("2024-02-01", 1, 1)}
+	if got := yearsShown(days, 2026); !slices.Equal(got, []int{2026, 2024, 2020, 1925}) {
+		t.Errorf("%v, want the current year and the ones with a track", got)
+	}
+	if got := yearsShown(append(days, day("2026-03-01", 1, 1)), 2026); !slices.Equal(got, []int{2026, 2024, 2020, 1925}) {
+		t.Errorf("with a track this year: %v", got)
+	}
+	if got := yearsShown(nil, 2026); !slices.Equal(got, []int{2026}) {
+		t.Errorf("no tracks: %v", got)
 	}
 }
 

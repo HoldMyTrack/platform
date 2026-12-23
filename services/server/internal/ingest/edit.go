@@ -349,7 +349,7 @@ func DisplayedTrack(ctx context.Context, pool *pgxpool.Pool, store *storage.Stor
 		}
 		points = edit.ApplyClipped(points, zones)
 	}
-	if len(points) < 2 {
+	if !parse.HasLine(points) {
 		points = nil
 	}
 	var times *drawnTimes
@@ -464,7 +464,7 @@ func prepareReprocess(ctx context.Context, pool *pgxpool.Pool, store *storage.St
 			return nil, err
 		}
 	}
-	if len(points) < 2 || editJSON != nil && !parse.HasLine(points) {
+	if !parse.HasLine(points) {
 		points = nil // hidden by Private locations, or by a stored edit on top of them
 	}
 

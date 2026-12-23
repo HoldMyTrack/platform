@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -16,7 +17,7 @@ import (
 )
 
 // The Profile page (ADR-0012, IMPLEMENTATION.md §4.8, docs/SPEC.md FR-6 and FR-8): the
-// all-time stat cards, one track grid per year back to the account's first track, and
+// all-time stat cards, one track grid per year with a track, and
 // the Trends chart — rendered on the server, no script. The shading toggle and the Trends
 // week/month switch are links (`?shade=`, `?bucket=`), and a cell's or a bar's detail is its
 // native tooltip (`title`).
@@ -159,7 +160,7 @@ func (s *Server) buildProfile(ctx context.Context, l *i18n.Localizer, acct *page
 		BucketURL: map[string]string{"week": profileHref(shade, "week", open), "month": profileHref(shade, "month", open)},
 		Legend:    l.T("profile.legend_" + shade),
 	}
-	for year := currentYear; year >= firstYear; year-- {
+	for _, year := range yearsShown(days, currentYear) {
 		view.Years = append(view.Years, buildYearGrid(l, year, daysInYear(days, year), shade, imperial, now.Format(dateLayout)))
 	}
 	// Every bucket of the window comes back, the empty ones as zeroes; a window with nothing in
@@ -216,6 +217,18 @@ func statsOf(days []histogramBucket) trackStatsBlock {
 		prev = day
 	}
 	return b
+}
+
+// yearsShown is the years that get a grid, newest first: the current one and every year with a
+// track. A drawing can be from 1900, and the empty years after it would be megabytes of blank days.
+func yearsShown(days []histogramBucket, current int) []int {
+	years := []int{current}
+	for i := len(days) - 1; i >= 0; i-- {
+		if y, err := strconv.Atoi(days[i].Date[:4]); err == nil && y < years[len(years)-1] {
+			years = append(years, y)
+		}
+	}
+	return years
 }
 
 // daysInYear is the slice of days (ascending, YYYY-MM-DD) that fall in year.
