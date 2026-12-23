@@ -81,28 +81,34 @@ func New(baseURL string, log *slog.Logger) *Service {
 	}
 }
 
-// offPathWords start a word of the types that move on rails, cables, water, snow, ice or in the
-// air, and offPathWhole are such words entire: "train" is one and "strength_training" isn't.
+// The types that move on rails, cables, water, snow, ice or in the air follow no path or road.
+// Types are free text and often run together ("AlpineSki"), so a word that means one of these
+// wherever it stands is a stem; one that also sits inside other words ("ice" in "service",
+// "surf" in "mixed_surface") counts only whole; and one that can name where a walk or ride goes
+// ("rail" in "rail_trail_ride") only when no word of onPathStems is there too.
 var (
-	offPathWords = []string{
-		"subway", "rail", "monorail", "cable", "gondola", "funicular",
-		"ferry", "boat", "motorboat", "speedboat", "raft", "whitewater", "paddl", "kayak", "canoe", "rowing", "rower", "sail",
-		"swim", "div", "scuba", "snorkel", "apnea", "surf", "windsurf", "kite", "wake",
-		"ski", "snowboard", "snowmobil", "ice",
-		"fly", "flight", "glid", "paraglid", "skydiv", "wingsuit", "wingfoil", "jumpmaster", "airplane", "aircraft", "helicopter", "balloon", "drone",
+	offPathStems = []string{
+		"paddl", "kayak", "canoe", "sail", "swim", "diving", "scuba", "snorkel", "surfing", "windsurf", "kitesurf",
+		"kiteboard", "wakeboard", "whitewater", "watersport", "boating", "skiing", "skitour", "snowboard", "snowmobil",
+		"snowsport", "iceskat", "glid", "flying", "wingsuit", "wingfoil", "helicopter", "aircraft", "airplane", "balloon",
+		"subway", "monorail", "funicular",
 	}
-	offPathWhole = []string{"train", "tram", "metro", "water", "plane", "sup"}
+	offPathWords = []string{
+		"surf", "sup", "dive", "raft", "rafting", "rowing", "rower", "indoorrowing", "motorboat", "speedboat", "apnea",
+		"kite", "kiting", "sled", "sledding", "sledging", "tobogganing", "luge", "jumpmaster", "drone", "cable", "gondola",
+	}
+	placeWords  = []string{"rail", "railway", "train", "tram", "metro", "ferry", "boat", "water", "snow", "ice", "plane", "flight", "fly"}
+	onPathStems = []string{"walk", "hik", "trail", "trek", "run", "jog", "cycl", "bik"}
 )
 
 // Profile is the BRouter profile a track type's legs follow: a car's roads, a bus's too, a
 // bike's for anything on wheels, and the paths open on foot for the rest, an untyped track
-// among them. It is empty for a type that follows no path or road (offPathWords), which comes
-// before the kind, since "motor_boating" and "cable_car" carry a car's words. Roller skiing is
-// on wheels.
+// among them. It is empty for a type that follows none (offPath), which comes before the kind,
+// since "motor_boating" and "cable_car" carry a car's words.
 func Profile(trackType string) string {
-	words := strings.FieldsFunc(strings.ToLower(trackType), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
-	roller := slices.ContainsFunc(words, func(w string) bool { return strings.HasPrefix(w, "roller") })
-	if !roller && slices.ContainsFunc(words, offPath) {
+	t := strings.ToLower(trackType)
+	words := strings.FieldsFunc(t, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+	if offPath(t, words) {
 		return ""
 	}
 	switch tracktype.KindOf(trackType) {
@@ -117,9 +123,19 @@ func Profile(trackType string) string {
 	return "hiking-mountain"
 }
 
-func offPath(word string) bool {
-	return slices.Contains(offPathWhole, word) ||
-		slices.ContainsFunc(offPathWords, func(w string) bool { return strings.HasPrefix(word, w) })
+// offPath reports whether the type t, in lower case and split into words, follows no path.
+func offPath(t string, words []string) bool {
+	in := func(stem string) bool { return strings.Contains(t, stem) }
+	whole := func(w string) bool { return slices.Contains(words, w) }
+	switch {
+	case in("roller"): // roller skiing is on wheels
+		return false
+	case slices.ContainsFunc(offPathStems, in), slices.ContainsFunc(offPathWords, whole),
+		slices.ContainsFunc(words, func(w string) bool { return strings.HasSuffix(w, "ski") }):
+		return true
+	default:
+		return slices.ContainsFunc(placeWords, whole) && !slices.ContainsFunc(onPathStems, in)
+	}
 }
 
 // TooLong reports whether the leg is over MaxLegKm, which binds only a type with a Profile.
