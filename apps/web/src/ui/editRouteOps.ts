@@ -7,7 +7,7 @@ import { haversineM } from '../geo.ts';
  *
  * A session is the edit the track already had when the editor opened (`base`) plus a stack of
  * ops committed since. What the map shows is always a replay of the whole stack on top of the
- * original points, never a mutated copy: Undo pops one op, Cancel drops the stack, and Apply
+ * original points, never a mutated copy: Undo pops one op, closing drops the stack, and Save
  * folds it into the one `RouteEdit` the server stores. Every op addresses points by timestamp,
  * the same way the server's spec does, so the fold is just collecting them.
  */
@@ -25,6 +25,13 @@ export type EditOp =
   | { kind: 'move'; t: number; to: [number, number] }
   /** Put a new point at `at`, at time `t` between its neighbours': Add point. */
   | { kind: 'add'; t: number; at: [number, number] }
+  /**
+   * Put new points in time order, whatever was removed around them: the web's Add point, Split
+   * between two points and Bridge along paths. An `add` inside the time an earlier Bridge removed
+   * goes with it, so this one also takes the points' own moments out of what was removed.
+   * `recorded` are the moments recorded between the first and the last of them.
+   */
+  | { kind: 'thread'; points: RoutePoint[]; recorded: number[] }
   /** Discard every earlier edit, including the one saved before this session. */
   | { kind: 'reset' }
   /** Split the track in two at one point (§4.7.8): Split. Not part of the
@@ -71,6 +78,10 @@ export function foldEdit(base: RouteEdit | null, ops: readonly EditOp[]): RouteE
       case 'add':
         add[String(op.t)] = op.at;
         break;
+      case 'thread':
+        remove = remove.flatMap((r) => carved(r, op.points.map((p) => p[2]), [...op.recorded, ...Object.keys(add).map(Number)]));
+        for (const [lon, lat, t] of op.points) add[String(t)] = [lon, lat];
+        break;
       case 'split':
         break;
     }
@@ -83,6 +94,26 @@ export function foldEdit(base: RouteEdit | null, ops: readonly EditOp[]): RouteE
     ...(Object.keys(move).length > 0 ? { move } : {}),
     ...(Object.keys(add).length > 0 ? { add } : {}),
   };
+}
+
+/** The range without the moments in `times`, ascending: what is left of it at either end, and
+ *  between two of them only where there is something in `held` to remove, since each range counts
+ *  toward the edit's size. */
+function carved([a, b]: [number, number], times: readonly number[], held: readonly number[]): [number, number][] {
+  const inside = times.filter((t) => t >= a && t <= b);
+  if (inside.length === 0) return [[a, b]];
+  const sorted = [...held].sort((x, y) => x - y);
+  const out: [number, number][] = [];
+  let from = a;
+  let next = 0;
+  inside.forEach((t, i) => {
+    while (next < sorted.length && sorted[next]! < from) next++;
+    const holds = i === 0 || (next < sorted.length && sorted[next]! < t);
+    if (from < t && holds) out.push([from, t - 1]);
+    from = t + 1;
+  });
+  if (from <= b) out.push([from, b]);
+  return out;
 }
 
 export function isEmptyEdit(edit: RouteEdit): boolean {

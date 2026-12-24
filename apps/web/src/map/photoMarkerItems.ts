@@ -14,7 +14,7 @@ const GROUP_SPREAD_M = 15;
 /** The zoom a separable group fits to at most, where GROUP_SPREAD_M is wider than a marker. */
 export const GROUP_MAX_ZOOM = 19;
 
-/** Whose photos show, in Normal mode only: the Edit window's single track (none for a group),
+/** Whose photos show, in Normal mode only: the editing panel's single track (none for a group),
  *  else the focused track, else the open Trip. */
 export function photoScopeFor(mode: MapMode, editWindowIds: readonly string[] | null, focused: string | null, tripId: string | null): PhotoScope {
   if (mode !== 'normal') return null;

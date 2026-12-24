@@ -15,9 +15,9 @@ interface PhotoLayerInputs {
   tripId: string | null;
   /** Changes when the photos may have moved under the scope: a reprocess, a Trip's members. */
   version: string;
-  /** The Edit window is open: it opens with nothing being moved on the map. */
+  /** The editing panel is open: it opens with nothing being moved on the map. */
   editOpen: boolean;
-  /** The Edit window's Route tab or Draw has the map, which hides the photos. */
+  /** The editing panel's Route tab or Draw has the map, which hides the photos. */
   markersHidden: boolean;
   mapHiddenIds: ReadonlySet<string>;
 }

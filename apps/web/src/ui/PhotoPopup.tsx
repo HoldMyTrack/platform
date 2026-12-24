@@ -23,7 +23,7 @@ interface PhotoPopupProps {
  * opens the stored copy in a browser tab. Opened from a group's marker (photos taken
  * at one spot, which no zoom separates), it steps through the group with ‹ › and "2 of 5",
  * staying anchored at the group's first photo so it doesn't jump between them. Changing a photo
- * is the Edit window's Photos tab's job, not this. A MapLibre popup with React rendered into it
+ * is the editing panel's Photos tab's job, not this. A MapLibre popup with React rendered into it
  * through a portal, as SpotPopup.tsx does.
  */
 export function PhotoPopup({ map, photos, index, onIndex, onClose }: PhotoPopupProps) {

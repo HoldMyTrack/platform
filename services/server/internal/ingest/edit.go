@@ -347,6 +347,7 @@ func DisplayedTrack(ctx context.Context, pool *pgxpool.Pool, store *storage.Stor
 		if err := json.Unmarshal(storedEdit, edit); err != nil {
 			return Displayed{RawPoints: len(act.Points)}, fmt.Errorf("stored track edit unreadable: %w", err)
 		}
+		*edit = edit.ForPiece(rng)
 		points = edit.ApplyClipped(points, zones)
 	}
 	if leftHidden(rng.Apply(act.Points, nil), points) {

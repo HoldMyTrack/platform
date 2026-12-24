@@ -1,9 +1,10 @@
 import { legLine, legMeters, lineMeters, shortWay, type Drawing, type LegMode, type LngLat } from './drawing.ts';
 
 /**
- * Draw's tools (DrawPanel.tsx): two that draw, and Edit route's (`SPEC.md` FR-5.7) for one point.
+ * Draw's tools (DrawPanel.tsx): two that draw, and three for one point, which a saved track has too
+ * (`SPEC.md` FR-5.7, editing.ts).
  * One click or drag on the map is the whole change, so it is made at once. What changes a section or
- * makes two tracks of one is Edit route's alone, on the saved track. Pure functions, no React.
+ * makes two tracks of one waits until the track is saved. Pure functions, no React.
  */
 export type DrawTool = LegMode | 'add' | 'move' | 'delete';
 

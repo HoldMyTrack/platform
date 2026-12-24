@@ -1,4 +1,5 @@
-/* Draw (DrawPanel.tsx in place of the Tracks panel, DrawMap.tsx over the map). */
+/* Draw (DrawPanel.tsx in place of the Tracks panel, DrawMap.tsx over the map), and editing saved
+   tracks in the same panel (EditPanel.tsx, EditRouteMap.tsx). */
 
 .draw-panel {
   flex: none;
@@ -47,6 +48,10 @@
   gap: var(--fm-space-16);
   padding: var(--fm-space-16);
   overflow-y: auto;
+}
+
+.draw-panel__body[hidden] {
+  display: none;
 }
 
 .draw-panel__intro {
@@ -144,7 +149,8 @@
 
 .draw-steps {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
   gap: var(--fm-space-4);
   padding: var(--fm-space-8) var(--fm-space-16) 0;
   border-top: 1px solid rgb(var(--fm-ink-rgb) / 8%);
@@ -357,4 +363,94 @@
 .draw-tools__segmented button[aria-checked='true'] {
   background: var(--fm-ink);
   color: var(--fm-on-accent);
+}
+
+/* EditPanel.tsx: the track's name under the title, and its three tabs. */
+.edit-panel__heading {
+  flex: 1;
+  min-width: 0;
+}
+
+.edit-panel__subtitle {
+  display: block;
+  overflow: hidden;
+  color: var(--fm-ink-secondary);
+  font-size: var(--fm-text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.edit-panel__tabs {
+  display: flex;
+  gap: var(--fm-space-20);
+  padding: var(--fm-space-10) var(--fm-space-16) 0;
+  border-bottom: 1px solid rgb(var(--fm-ink-rgb) / 10%);
+}
+
+.edit-panel__tab {
+  display: flex;
+  align-items: center;
+  gap: var(--fm-space-6);
+  margin-bottom: -1px;
+  padding: 0 0 var(--fm-space-8);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--fm-ink-secondary);
+  font: inherit;
+  font-size: var(--fm-text-md);
+  font-weight: var(--fm-weight-semibold);
+  cursor: pointer;
+}
+
+.edit-panel__tab[aria-selected='true'] {
+  border-bottom-color: var(--fm-accent);
+  color: var(--fm-ink);
+}
+
+.edit-panel__tab:disabled {
+  color: var(--fm-ink-faint);
+  cursor: default;
+}
+
+/* The tab holds changes not saved yet, seen from the others too. */
+.edit-panel__tab-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--fm-radius-pill);
+  background: var(--fm-accent);
+}
+
+.edit-panel__tab-count {
+  font-weight: var(--fm-weight-regular);
+}
+
+/* Phones have no Draw, but they edit: the panel is a sheet, and the map ends above it. */
+@media (max-width: 768px) {
+  /* Both classes, to outweigh the hidden Tracks panel's own rule (index.css). */
+  .app-body:has(.draw-panel.edit-panel) {
+    padding-bottom: 55dvh;
+  }
+
+  .edit-panel {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 4;
+    width: auto;
+    height: 55dvh;
+    border-top: 1px solid rgb(var(--fm-ink-rgb) / 10%);
+    border-right: 0;
+    box-shadow: 0 -2px 10px rgb(var(--fm-shadow-rgb) / 18%);
+  }
+
+  /* Clear of Layers, which wraps to a line of its own here. */
+  .draw-hint {
+    top: auto;
+    bottom: 34px;
+    width: max-content;
+    max-width: calc(100% - 20px);
+    box-sizing: border-box;
+    text-align: center;
+    white-space: normal;
+  }
 }

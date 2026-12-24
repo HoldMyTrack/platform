@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -14,8 +17,9 @@ import (
 
 // SplitRange is the stretch of the recorded points one piece of a split track covers
 // (IMPLEMENTATION.md §4.7.8): tracks.split_from and split_to, unix milliseconds, both ends
-// inclusive, so the two pieces either side of a split share the point it was made at. A nil
-// end is that end of the recording; a track never split has both nil.
+// inclusive, so the two pieces either side of a split share the point it was made at, placed on
+// the line when none was recorded there. A nil end is that end of the recording; a track never
+// split has both nil.
 type SplitRange struct {
 	From *int64
 	To   *int64
@@ -31,36 +35,70 @@ func (r SplitRange) contains(t int64) bool {
 
 // ForPiece is e as it applies to the piece r covers. Both pieces of a split start with the
 // same edit, and RouteEdit.Apply puts every Add point among whatever points it is given, so
-// an added point outside r, which belongs to the other piece, is left out.
+// an added point outside r, which belongs to the other piece, is left out. One the track was
+// split at is moved to instead: Apply has a point of the piece's own there already.
 func (e RouteEdit) ForPiece(r SplitRange) RouteEdit {
 	if r.IsWhole() || len(e.Add) == 0 {
 		return e
 	}
 	add := make(map[int64][2]float64, len(e.Add))
+	move := maps.Clone(e.Move)
 	for t, c := range e.Add {
-		if r.contains(t) {
+		switch {
+		case r.isEnd(t):
+			if move == nil {
+				move = map[int64][2]float64{}
+			}
+			move[t] = c
+		case r.contains(t):
 			add[t] = c
 		}
 	}
-	e.Add = add
+	e.Add, e.Move = add, move
 	return e
+}
+
+func (r SplitRange) isEnd(t int64) bool {
+	return r.From != nil && t == *r.From || r.To != nil && t == *r.To
 }
 
 // Apply returns the points inside the range, with its ends clipped against zones again. The
 // points come in clipped already, but a split made inside a Private location — at home,
 // between a ride there and a walk from there — leaves a new end inside it, the same way an
-// edit's Chop can (RouteEdit.ApplyClipped).
+// edit's Chop can (RouteEdit.ApplyClipped). An end between two recorded points gets a point on
+// the line there, or a split halfway along a leg would leave the leg in neither piece.
 func (r SplitRange) Apply(points []parse.Point, zones []Zone) []parse.Point {
 	if r.IsWhole() {
 		return points
 	}
-	out := make([]parse.Point, 0, len(points))
+	out := make([]parse.Point, 0, len(points)+2)
+	if r.From != nil {
+		out = appendBetween(out, points, *r.From)
+	}
 	for _, p := range points {
 		if r.contains(p.Time.UnixMilli()) {
 			out = append(out, p)
 		}
 	}
+	if r.To != nil {
+		out = appendBetween(out, points, *r.To)
+	}
 	return ClipEnds(out, zones)
+}
+
+// appendBetween appends the place on the line of points at t, unless a point is there, it is past
+// either end, or it falls in a gap.
+func appendBetween(out, points []parse.Point, t int64) []parse.Point {
+	i := slices.IndexFunc(points, func(p parse.Point) bool { return p.Time.UnixMilli() >= t })
+	if i <= 0 || points[i].Time.UnixMilli() == t || points[i].Break {
+		return out
+	}
+	a, b := points[i-1], points[i]
+	p := parse.Point{Time: time.UnixMilli(t).UTC()}
+	f := float64(p.Time.Sub(a.Time)) / float64(b.Time.Sub(a.Time))
+	p.Lon, p.Lat = a.Lon+(b.Lon-a.Lon)*f, a.Lat+(b.Lat-a.Lat)*f
+	p.Elevation = elevationAt(a, b, p.Time)
+	return append(out, p)
 }
 
 // LoadPiecePoints is loadClippedPoints narrowed to one piece's range — the points the track

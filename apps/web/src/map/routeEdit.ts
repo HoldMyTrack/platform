@@ -1,40 +1,40 @@
 import type { GeoJSONSource, Map as MapLibreMap, MapMouseEvent, MapTouchEvent } from 'maplibre-gl';
 import type { RoutePoint } from '../api.ts';
 import { stretchRuns } from '../ui/editRouteOps.ts';
+import type { TouchDrawing } from '../draw/editing.ts';
 import type { Drawing } from '../ui/routeTools.ts';
-import { CROSS_IMAGE, ensureCrossImage } from './crossImage.ts';
+import { CROSS_IMAGE, DELETED, ensureCrossImage } from './crossImage.ts';
 import { overlayInPlace } from './overlayOrder.ts';
 
 /**
- * The Edit route overlay (IMPLEMENTATION.md §4.7.7): one GeoJSON source drawing the track
- * being edited, built client-side from its full-resolution points — the shared MVT tracks
- * layer only has the simplified geometry, and is hidden entirely while editing anyway. It shows
- * what Apply would do (routeTools.ts `toolDrawing`): the line kept, what goes dimmed and dashed,
- * what Apply adds in a colour of its own, every recorded point, the knobs, a point Apply puts
- * somewhere new and one it deletes. A split's second part takes the added colour too. A point
- * being dragged is drawn from a second, three-point source over them: re-sending a five-hour
- * track at 1 Hz to the worker on every pointer move dropped the drag to a few frames a second
- * on a throttled CPU.
+ * The route being edited (EditRouteMap.tsx, IMPLEMENTATION.md §4.7.7), drawn client-side from its
+ * full-resolution points, since the tracks layer has only the simplified line: the line kept, what
+ * the tool in hand would take in red and what it would put there, a split's second part in a color
+ * of its own, every point, and the knobs. What follows the pointer is drawn from a second source
+ * with a few points over it: re-sending a five-hour track at 1 Hz to the worker on every pointer
+ * move dropped a drag to a few frames a second on a throttled CPU.
  */
 const ROUTE_EDIT_SOURCE_ID = 'route-edit';
+const CASING_LAYER_ID = 'route-edit-casing';
 const LINE_LAYER_ID = 'route-edit-line';
-const ADDED_LAYER_ID = 'route-edit-added';
 const REMOVED_LAYER_ID = 'route-edit-removed';
 const ROUTE_EDIT_POINTS_LAYER_ID = 'route-edit-points';
 const KNOBS_LAYER_ID = 'route-edit-knobs';
-const GHOST_LAYER_ID = 'route-edit-ghost';
-const CROSS_LAYER_ID = 'route-edit-cross';
-const DRAG_SOURCE_ID = 'route-edit-drag';
-const DRAG_LINE_LAYER_ID = 'route-edit-drag-line';
-const DRAG_POINT_LAYER_ID = 'route-edit-drag-point';
+const TOUCH_SOURCE_ID = 'route-edit-touch';
+const TOUCH_REMOVED_LAYER_ID = 'route-edit-touch-removed';
+const TOUCH_ADDED_LAYER_ID = 'route-edit-touch-added';
+const TOUCH_POINT_LAYER_ID = 'route-edit-touch-point';
+const TOUCH_CROSS_LAYER_ID = 'route-edit-touch-cross';
 
 const ACCENT = '#b07e2e'; // the tracks' own line, tracksGroup.ts
-const ADDED = '#2b6cb0';
+const SECOND = '#2b6cb0';
+const INK = '#202b25';
 
 // A little wider than tracks.ts's CLICK_TOLERANCE_PX — a 3px dot is a smaller target than a line.
 const CLICK_TOLERANCE_PX = 5;
+const TOUCH_TOLERANCE_PX = 18;
 
-type Role = 'kept' | 'second' | 'removed' | 'added' | 'point' | 'knob' | 'ghost' | 'cross' | 'drag';
+type Role = 'kept' | 'second' | 'removed' | 'added' | 'point' | 'knob' | 'cross';
 
 interface Feature {
   type: 'Feature';
@@ -53,36 +53,24 @@ export function ensureRouteEditLayer(map: MapLibreMap, beforeId: string | undefi
   if (!map.getSource(ROUTE_EDIT_SOURCE_ID)) {
     map.addSource(ROUTE_EDIT_SOURCE_ID, { type: 'geojson', data: EMPTY });
   }
-  if (!map.getSource(DRAG_SOURCE_ID)) {
-    map.addSource(DRAG_SOURCE_ID, { type: 'geojson', data: EMPTY });
+  if (!map.getSource(TOUCH_SOURCE_ID)) {
+    map.addSource(TOUCH_SOURCE_ID, { type: 'geojson', data: EMPTY });
   }
   ensureCrossImage(map);
   const add = (layer: Parameters<MapLibreMap['addLayer']>[0]) => {
     if (!map.getLayer(layer.id)) map.addLayer(layer, beforeId);
   };
-  add({
-    id: REMOVED_LAYER_ID,
-    type: 'line',
-    source: ROUTE_EDIT_SOURCE_ID,
-    filter: role('removed'),
-    layout: ROUND,
-    paint: { 'line-color': ACCENT, 'line-width': 3, 'line-opacity': 0.4, 'line-dasharray': [1.5, 1.5] },
-  });
+  const drawn = ['any', role('kept'), role('second'), role('added')] as never;
+  const removedPaint = { 'line-color': DELETED, 'line-width': 3, 'line-dasharray': [1.5, 2] };
+  add({ id: REMOVED_LAYER_ID, type: 'line', source: ROUTE_EDIT_SOURCE_ID, filter: role('removed'), layout: ROUND, paint: removedPaint });
+  add({ id: CASING_LAYER_ID, type: 'line', source: ROUTE_EDIT_SOURCE_ID, filter: drawn, layout: ROUND, paint: { 'line-color': '#fff', 'line-width': 7 } });
   add({
     id: LINE_LAYER_ID,
     type: 'line',
     source: ROUTE_EDIT_SOURCE_ID,
-    filter: ['any', role('kept'), role('second')] as never,
+    filter: drawn,
     layout: ROUND,
-    paint: { 'line-color': ['case', ['==', ['get', 'role'], 'second'], ADDED, ACCENT] as never, 'line-width': 4, 'line-opacity': 0.95 },
-  });
-  add({
-    id: ADDED_LAYER_ID,
-    type: 'line',
-    source: ROUTE_EDIT_SOURCE_ID,
-    filter: role('added'),
-    layout: ROUND,
-    paint: { 'line-color': ADDED, 'line-width': 4, 'line-opacity': 0.95 },
+    paint: { 'line-color': ['case', ['==', ['get', 'role'], 'second'], SECOND, ACCENT] as never, 'line-width': 4 },
   });
   add({
     id: ROUTE_EDIT_POINTS_LAYER_ID,
@@ -112,46 +100,33 @@ export function ensureRouteEditLayer(map: MapLibreMap, beforeId: string | undefi
       'circle-stroke-width': 2.5,
     },
   });
+  add({ id: TOUCH_REMOVED_LAYER_ID, type: 'line', source: TOUCH_SOURCE_ID, filter: role('removed'), layout: ROUND, paint: removedPaint });
+  add({ id: TOUCH_ADDED_LAYER_ID, type: 'line', source: TOUCH_SOURCE_ID, filter: role('added'), layout: ROUND, paint: { 'line-color': ACCENT, 'line-width': 4 } });
   add({
-    id: GHOST_LAYER_ID,
+    id: TOUCH_POINT_LAYER_ID,
     type: 'circle',
-    source: ROUTE_EDIT_SOURCE_ID,
-    filter: role('ghost'),
-    paint: { 'circle-radius': 6, 'circle-color': '#ffffff', 'circle-opacity': 0.85, 'circle-stroke-color': ADDED, 'circle-stroke-width': 2.5 },
+    source: TOUCH_SOURCE_ID,
+    filter: role('point'),
+    paint: { 'circle-radius': 9, 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-color': INK, 'circle-stroke-width': 3 },
   });
   add({
-    id: CROSS_LAYER_ID,
+    id: TOUCH_CROSS_LAYER_ID,
     type: 'symbol',
-    source: ROUTE_EDIT_SOURCE_ID,
+    source: TOUCH_SOURCE_ID,
     filter: role('cross'),
     layout: { 'icon-image': CROSS_IMAGE, 'icon-allow-overlap': true, 'icon-ignore-placement': true },
-  });
-  add({
-    id: DRAG_LINE_LAYER_ID,
-    type: 'line',
-    source: DRAG_SOURCE_ID,
-    filter: ['==', ['geometry-type'], 'LineString'],
-    layout: ROUND,
-    paint: { 'line-color': ADDED, 'line-width': 4, 'line-opacity': 0.95 },
-  });
-  add({
-    id: DRAG_POINT_LAYER_ID,
-    type: 'circle',
-    source: DRAG_SOURCE_ID,
-    filter: ['==', ['geometry-type'], 'Point'],
-    paint: { 'circle-radius': 6, 'circle-color': '#ffffff', 'circle-stroke-color': ADDED, 'circle-stroke-width': 2.5 },
   });
   // Back under the labels when a group added since has gone in above (overlayOrder.ts).
   const ids = [
     REMOVED_LAYER_ID,
+    CASING_LAYER_ID,
     LINE_LAYER_ID,
-    ADDED_LAYER_ID,
     ROUTE_EDIT_POINTS_LAYER_ID,
     KNOBS_LAYER_ID,
-    GHOST_LAYER_ID,
-    CROSS_LAYER_ID,
-    DRAG_LINE_LAYER_ID,
-    DRAG_POINT_LAYER_ID,
+    TOUCH_REMOVED_LAYER_ID,
+    TOUCH_ADDED_LAYER_ID,
+    TOUCH_POINT_LAYER_ID,
+    TOUCH_CROSS_LAYER_ID,
   ];
   if (!overlayInPlace(map.getLayersOrder(), ids, beforeId)) for (const id of ids) map.moveLayer(id, beforeId);
 }
@@ -187,10 +162,6 @@ export function editFeatures(visible: readonly RoutePoint[], starts: readonly nu
   for (const { i, active } of drawing.knobs) {
     if (visible[i]) features.push({ type: 'Feature', properties: { role: 'knob', active }, geometry: { type: 'Point', coordinates: lonLat(i) } });
   }
-  if (drawing.ghost) features.push({ type: 'Feature', properties: { role: 'ghost' }, geometry: { type: 'Point', coordinates: [...drawing.ghost] } });
-  if (drawing.cross !== null && visible[drawing.cross]) {
-    features.push({ type: 'Feature', properties: { role: 'cross' }, geometry: { type: 'Point', coordinates: lonLat(drawing.cross) } });
-  }
   return features;
 }
 
@@ -200,26 +171,29 @@ export function setRouteEditData(map: MapLibreMap, visible: readonly RoutePoint[
   source?.setData({ type: 'FeatureCollection', features: editFeatures(visible, starts, drawing) });
 }
 
-/** Draws the point being dragged and its line to its neighbours (dragPreview), or nothing when
- *  `line` is empty. The point is the line's middle, or its only end at either end of the track. */
-export function setRouteDragData(map: MapLibreMap, line: readonly number[][], dragged: readonly number[] | null): void {
-  const source = map.getSource(DRAG_SOURCE_ID) as GeoJSONSource | undefined;
+/** Draws what the point under the pointer is about to do (editing.ts `touchDrawing`), or nothing. */
+export function setRouteTouch(map: MapLibreMap, touch: TouchDrawing | null): void {
+  const source = map.getSource(TOUCH_SOURCE_ID) as GeoJSONSource | undefined;
   if (!source) return;
   const features: Feature[] = [];
-  if (line.length >= 2) features.push({ type: 'Feature', properties: { role: 'drag' }, geometry: { type: 'LineString', coordinates: line.map((c) => [...c]) } });
-  if (dragged) features.push({ type: 'Feature', properties: { role: 'drag' }, geometry: { type: 'Point', coordinates: [...dragged] } });
+  const line = (r: Role) => (coordinates: number[][]) => void features.push({ type: 'Feature', properties: { role: r }, geometry: { type: 'LineString', coordinates } });
+  const point = (r: Role, coordinates: number[]) => features.push({ type: 'Feature', properties: { role: r }, geometry: { type: 'Point', coordinates } });
+  touch?.removed.forEach(line('removed'));
+  touch?.added.forEach(line('added'));
+  if (touch?.point) point('point', touch.point);
+  if (touch?.cross) point('cross', touch.cross);
   source.setData({ type: 'FeatureCollection', features });
 }
 
-/** Clears the drag's drawing once the whole track has been redrawn from the drop: the worker
- *  takes a moment over a long track, and clearing sooner shows the point back where it was. The
+/** Clears the pointer's drawing once the whole route has been redrawn with what it did: the worker
+ *  takes a moment over a long track, and clearing sooner shows the route as it was. The
  *  source reports the new data ('content') while its old tiles are still the ones drawn, so this
  *  waits for the tiles loaded after it, or a few seconds at most. The returned function cancels it. */
-export function clearRouteDragAfterRedraw(map: MapLibreMap): () => void {
+export function clearTouchAfterRedraw(map: MapLibreMap): () => void {
   let updated = false;
   const done = () => {
     cancel();
-    setRouteDragData(map, [], null);
+    setRouteTouch(map, null);
   };
   const onData = (e: { sourceId?: string; sourceDataType?: string; isSourceLoaded?: boolean }) => {
     if (e.sourceId !== ROUTE_EDIT_SOURCE_ID) return;
@@ -237,18 +211,19 @@ export function clearRouteDragAfterRedraw(map: MapLibreMap): () => void {
 
 export function clearRouteEdit(map: MapLibreMap): void {
   (map.getSource(ROUTE_EDIT_SOURCE_ID) as GeoJSONSource | undefined)?.setData(EMPTY);
-  (map.getSource(DRAG_SOURCE_ID) as GeoJSONSource | undefined)?.setData(EMPTY);
+  (map.getSource(TOUCH_SOURCE_ID) as GeoJSONSource | undefined)?.setData(EMPTY);
 }
 
-/** The recorded point nearest `at`, within a few pixels, by its timestamp — not whichever the
+/** The route's point nearest `at`, within a few pixels, by its timestamp — not whichever the
  *  renderer happened to list first: points at 1 Hz sit a couple of pixels apart once zoomed out. */
-function pointNear(map: MapLibreMap, at: { x: number; y: number }): number | null {
+export function pointNear(map: MapLibreMap, at: { x: number; y: number }, touch = false): number | null {
   if (!map.getLayer(ROUTE_EDIT_POINTS_LAYER_ID)) return null;
   const { x, y } = at;
+  const reach = touch ? TOUCH_TOLERANCE_PX : CLICK_TOLERANCE_PX;
   const hits = map.queryRenderedFeatures(
     [
-      [x - CLICK_TOLERANCE_PX, y - CLICK_TOLERANCE_PX],
-      [x + CLICK_TOLERANCE_PX, y + CLICK_TOLERANCE_PX],
+      [x - reach, y - reach],
+      [x + reach, y + reach],
     ],
     { layers: [ROUTE_EDIT_POINTS_LAYER_ID] },
   );
@@ -261,26 +236,6 @@ function pointNear(map: MapLibreMap, at: { x: number; y: number }): number | nul
     if (!best || d < best.d) best = { t, d };
   }
   return best?.t ?? null;
-}
-
-/**
- * A click on the map while the Route tab shows: calls `onClick` with where it was, for the
- * chosen tool's knob to go to (routeTools.ts `nearestKnob`). Attached per session and detached
- * by the returned function — unlike the tracks layer's handlers, which live for the map's whole
- * life.
- */
-export function onRouteEditMapClick(map: MapLibreMap, onClick: (lon: number, lat: number) => void): () => void {
-  const click = (e: MapMouseEvent) => {
-    const { lng, lat } = e.lngLat.wrap();
-    onClick(lng, lat);
-  };
-  // A class, not the inline cursor Move point's drag sets and clears: under it, the crosshair.
-  map.on('click', click);
-  map.getCanvas().classList.add('route-edit-tap');
-  return () => {
-    map.off('click', click);
-    map.getCanvas().classList.remove('route-edit-tap');
-  };
 }
 
 interface PointDrag {
@@ -316,7 +271,7 @@ export function onRouteEditPointDrag(map: MapLibreMap, drag: PointDrag): () => v
   };
   const start = (e: MapMouseEvent | MapTouchEvent) => {
     if ('points' in e && e.points.length !== 1) return;
-    const t = pointNear(map, e.point);
+    const t = pointNear(map, e.point, 'points' in e);
     if (t === null) return;
     e.preventDefault();
     dragging = { t, to: null };

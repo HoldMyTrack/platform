@@ -137,6 +137,7 @@ body {
 
 /* A row (sidebar + map) under the page's own header. */
 .app-body {
+  position: relative;
   display: flex;
   flex: 1;
   min-height: 0;
@@ -1970,11 +1971,9 @@ button.tracks-panel__trip-badge:hover {
   background: rgb(var(--fm-ink-rgb) / 7%);
 }
 
-/* The Edit window (EditTrackWindow.tsx, IMPLEMENTATION.md §4.7.7) — floats over the map's top-left
-   while it's open, the same white card treatment as the mode toggle.
-   The top-left is free because the mode toggle is hidden while it's open; the top-right
-   belongs to MapLibre's own zoom/locate controls. Class names are the Edit route window's,
-   which it grew out of; its Route tab (RouteEditor.tsx) still uses the rest of them. */
+/* A window floating over the map's top-left, the same white card treatment as the mode toggle:
+   the Private location editor's (PrivateLocationsPanel.tsx). Its buttons and notes serve the
+   Photos tab and Info too. */
 .edit-route {
   position: absolute;
   top: 10px;
@@ -2006,60 +2005,11 @@ button.tracks-panel__trip-badge:hover {
   letter-spacing: 0.02em;
 }
 
-.edit-route__subtitle {
-  overflow: hidden;
-  font-size: var(--fm-text-sm);
-  color: rgb(var(--fm-ink-rgb) / 60%);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .edit-route__row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--fm-space-6);
-}
-
-/* routeEdit.ts: the map while a tap moves the Route tab's knob. */
-.maplibregl-canvas.route-edit-tap {
-  cursor: crosshair;
-}
-
-/* RouteEditor.tsx: the seven tools in one row, the chosen one pressed. */
-.edit-route__tools {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--fm-space-6);
-}
-
-.edit-route__tool {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--fm-space-4);
-  border: 0;
-  border-radius: var(--fm-radius-sm);
-  padding: var(--fm-space-6) var(--fm-space-8);
-  background: var(--fm-surface-tint);
-  color: var(--fm-ink);
-  font: inherit;
-  font-size: var(--fm-text-sm);
-  font-weight: var(--fm-weight-semibold);
-  cursor: pointer;
-}
-
-.edit-route__tool:hover:not(:disabled) {
-  background: var(--fm-surface-tint-strong);
-}
-
-.edit-route__tool[aria-pressed='true'] {
-  background: rgb(var(--fm-accent-rgb) / 20%);
-  color: var(--fm-accent-strong);
-}
-
-.edit-route__about {
-  margin: 0;
-  font-size: var(--fm-text-sm);
 }
 
 /* The slider between ‹ and ›, which step its knob one point. */
@@ -2101,14 +2051,6 @@ button.tracks-panel__trip-badge:hover {
   background: var(--fm-accent);
 }
 
-/* Why Apply can't run, beside it. */
-.edit-route__reason {
-  flex: 1;
-  min-width: 0;
-  font-size: var(--fm-text-sm);
-  color: rgb(var(--fm-ink-rgb) / 70%);
-}
-
 .edit-route__row--footer {
   padding-top: var(--fm-space-10);
   border-top: 1px solid rgb(var(--fm-ink-rgb) / 8%);
@@ -2139,11 +2081,6 @@ button.tracks-panel__trip-badge:hover {
   cursor: not-allowed;
 }
 
-.edit-route__btn--quiet {
-  background: transparent;
-  color: rgb(var(--fm-ink-rgb) / 65%);
-}
-
 .edit-route__btn--primary {
   background: var(--fm-accent-strong);
   color: var(--fm-on-accent);
@@ -2168,62 +2105,6 @@ button.tracks-panel__trip-badge:hover {
   margin: 0;
   font-size: var(--fm-text-sm);
   color: var(--fm-danger);
-}
-
-/* EditTrackWindow.tsx — the Edit window is the .edit-route card above with two tabs, the
-   Tracks panel's own tab look at a smaller size. Its Track form reuses the
-   .settings-page__* field classes. */
-.edit-window__tabs {
-  display: flex;
-  gap: var(--fm-space-16);
-  border-bottom: 1px solid rgb(var(--fm-ink-rgb) / 10%);
-}
-
-.edit-window__tab {
-  display: flex;
-  align-items: center;
-  gap: var(--fm-space-6);
-  margin-bottom: -1px;
-  padding: 0 0 var(--fm-space-6);
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: none;
-  color: var(--fm-ink);
-  font: inherit;
-  font-size: var(--fm-text-md);
-  font-weight: var(--fm-weight-semibold);
-  cursor: pointer;
-  opacity: 0.5;
-}
-
-.edit-window__tab[aria-selected='true'] {
-  border-bottom-color: var(--fm-accent);
-  opacity: 1;
-}
-
-.edit-window__tab:disabled {
-  cursor: default;
-  opacity: 0.3;
-}
-
-/* The Route tab holds unsaved edits — visible from the Route tab too. */
-.edit-window__tab-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: var(--fm-radius-pill);
-  background: var(--fm-accent);
-}
-
-.edit-window__panel {
-  display: flex;
-  flex-direction: column;
-  gap: var(--fm-space-10);
-}
-
-/* The Photos tab's count of photos, beside its name. */
-.edit-window__tab-count {
-  font-weight: var(--fm-weight-regular);
-  color: var(--fm-ink-secondary);
 }
 
 /* PhotosTab.tsx (FR-15): Add photos, then the photos as rows — a thumbnail, a name, Edit and
@@ -2412,11 +2293,7 @@ button.tracks-panel__trip-badge:hover {
   gap: var(--fm-space-8);
 }
 
-.edit-window__panel[hidden] {
-  display: none;
-}
-
-.edit-window__description {
+.edit-panel__description {
   resize: vertical;
   min-height: 4.5em;
   font: inherit;
@@ -2447,9 +2324,8 @@ button.tracks-panel__trip-badge:hover {
   accent-color: var(--fm-accent);
 }
 
-/* The editor window — Edit route's shell, but below the map-mode toggle rather than over it:
-   unlike Edit route, which hides that toggle, this keeps Normal visible. Scrolls rather than
-   running off a short screen. */
+/* The editor window, below the map-mode toggle, which stays in use. Scrolls rather than running off
+   a short screen. */
 .private-locations__window {
   top: 54px;
   max-height: calc(100% - 64px);
@@ -2462,15 +2338,17 @@ button.tracks-panel__trip-badge:hover {
   gap: var(--fm-space-4);
 }
 
-/* MapView wraps the Tracks panel in this for the session, `inert` while
-   a track is being edited. display: contents keeps the wrapper out of the flex layout; the
-   dimming goes on its children, since a display: contents box has no rendering of its own. */
+/* MapView wraps the Tracks panel in this, `inert` while its tracks are edited. display: contents
+   keeps the wrapper out of the flex layout. The panel stays laid out behind the editing one, since
+   display: none would lose its size, which the list's window is worked out from. */
 .edit-route-lock {
   display: contents;
 }
 
-.edit-route-lock--editing > * {
-  opacity: 0.5;
+.edit-route-lock--editing > .tracks-panel {
+  position: absolute;
+  inset-block: 0;
+  visibility: hidden;
 }
 
 @media (max-width: 768px) {
@@ -2507,7 +2385,7 @@ button.tracks-panel__trip-badge:hover {
   font-size: var(--fm-text-md);
 }
 
-/* Form fields in the Edit window's Route tab (EditTrackWindow.tsx). Named for the React
+/* Form fields in the editing panel's Track tab (EditPanel.tsx). Named for the React
    Settings page they came from, which is now a server-rendered page with its own styles
    (services/server/internal/web/static/pages.css). */
 .settings-page__section {
@@ -2537,7 +2415,7 @@ button.tracks-panel__trip-badge:hover {
   outline-offset: 1px;
 }
 
-/* EditTrackWindow.tsx's Name/Description fields when editing more than one checked
+/* EditPanel.tsx's Name/Description fields when editing more than one checked
    track at once — visibly inert, not just inert on click, so "why can't I type here"
    reads before anyone hovers long enough for the field's own title tooltip. */
 .settings-page__input:disabled {
@@ -2647,12 +2525,10 @@ button.tracks-panel__trip-badge:hover {
     height: calc(78dvh - var(--sheet-bottom));
   }
 
-  /* Edit route is started from the sheet's toolbar, so the sheet is expanded at that moment —
-     and, inert for the session, it couldn't be collapsed again, leaving it drawn over both the
-     map and the Edit route window (z-index 3). Collapsed to the peek strip for the session
-     instead; `sheetExpanded` itself is untouched, so the sheet comes back as it was. */
+  /* Under the editing sheet (draw.css), which has the map end above it. */
   .edit-route-lock--editing > .tracks-panel {
-    height: var(--phone-sheet-peek);
+    position: fixed;
+    inset-block: auto var(--sheet-bottom);
   }
 
   /* The width-drag resize handle is meaningless once the panel is full-width and
@@ -2773,7 +2649,7 @@ button.tracks-panel__trip-badge:hover {
 
 /* The floating windows take focus as a whole when they open (useWindowFocus.ts); the window
    isn't a control, so it draws no ring, and its controls draw theirs. */
-.edit-window:focus,
+.edit-panel:focus,
 .private-locations__window:focus,
 .export-viewfinder:focus,
 .track-info:focus {

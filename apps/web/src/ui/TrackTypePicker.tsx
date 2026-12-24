@@ -28,7 +28,7 @@ function typeOption(type: string, count: number): PickerOption {
 }
 
 /**
- * The Edit window's Type field (EditTrackWindow.tsx) — the same picker as Settings' Country and
+ * The editing panel's Type field (EditPanel.tsx) — the same picker as Settings' Country and
  * Timezone (search-picker.js there), over this account's existing types (formatted, with how many tracks use each),
  * but open-ended: track_type is free-form (§4.7), not a controlled vocabulary, so any
  * search text that doesn't exactly match an existing type offers itself as a last "Add …" row

@@ -17,7 +17,7 @@ interface PhotosTabProps {
   /** The saved photos, as the server has them. */
   photos: readonly Photo[];
   error: string | null;
-  /** The unsaved changes, owned by the Edit window, whose Save writes them. */
+  /** The unsaved changes, owned by the editing panel, whose Save writes them. */
   draft: PhotoDraft;
   setDraft: Dispatch<SetStateAction<PhotoDraft>>;
   /** Whether this tab is the one showing — only then does it draw its changes on the map. */
@@ -31,7 +31,7 @@ interface PhotosTabProps {
 }
 
 /**
- * The Edit window's Photos tab (FR-15): the track's photos as a list, each with Edit and
+ * The editing panel's Photos tab (FR-15): the track's photos as a list, each with Edit and
  * Delete, and Add photos. Nothing here is written until the window's Save; Cancel throws it all
  * away. The tab edits `draft` (photoDraft.ts), and the list and the map show the photos as Save
  * would leave them.

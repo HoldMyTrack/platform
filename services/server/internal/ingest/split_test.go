@@ -3,6 +3,8 @@ package ingest
 // Covers docs/SPEC.md FR-5.9 (splitting).
 
 import (
+	"math"
+	"slices"
 	"testing"
 	"time"
 )
@@ -41,7 +43,7 @@ func TestCheckSplit(t *testing.T) {
 		ok bool
 	}{
 		{at[1], true}, {at[8], true}, {at[5], true},
-		{at[0], false}, {at[9], false}, {at[0] + 500, false},
+		{at[0], false}, {at[9], false}, {at[0] + 500, true}, {at[0] + 20, false},
 	} {
 		if err := CheckSplit(points, nil, nil, c.at); (err == nil) != c.ok {
 			t.Errorf("split at +%dms: err = %v, want ok=%v", c.at-at[0], err, c.ok)
@@ -78,5 +80,70 @@ func TestCheckSplitInsidePrivateLocation(t *testing.T) {
 	// is no line, and a line drawn to it from the circle would point at what the circle hides.
 	if err := CheckSplit(points, zones, nil, at[7]); err != ErrSplitHidden {
 		t.Errorf("split inside the location, stray fix kept: %v, want ErrSplitHidden", err)
+	}
+}
+
+// A split between two recorded points: both pieces meet at a point on the line, so a drawing of
+// two points splits into two halves.
+func TestSplitBetweenPoints(t *testing.T) {
+	all, at := editFixture()
+	points := all[:2]
+	elev := func(v float32) *float32 { return &v }
+	points[0].Elevation, points[1].Elevation = elev(100), elev(110)
+	mid := at[0] + 500
+	for _, side := range []SplitRange{{To: &mid}, {From: &mid}} {
+		got := side.Apply(points, nil)
+		if len(got) != 2 {
+			t.Fatalf("piece %+v has %d points, want 2", side, len(got))
+		}
+		end := got[1]
+		if side.From != nil {
+			end = got[0]
+		}
+		if end.Time.UnixMilli() != mid || math.Abs(end.Lat-52.00005) > 1e-9 || end.Elevation == nil || *end.Elevation != 105 {
+			t.Errorf("piece %+v meets the other at %+v", side, end)
+		}
+	}
+	if err := CheckSplit(points, nil, nil, mid); err != nil {
+		t.Errorf("split halfway along a leg: %v", err)
+	}
+
+	gap := slices.Clone(points)
+	gap[1].Break = true
+	if got := (SplitRange{To: &mid}).Apply(gap, nil); len(got) != 1 {
+		t.Errorf("a split in a gap placed a point there: %d points", len(got))
+	}
+	early := at[0] - 500
+	if got := (SplitRange{From: &early}).Apply(points, nil); len(got) != 2 {
+		t.Errorf("a range starting before the track has %d points, want its 2", len(got))
+	}
+}
+
+// A split at an added point: each piece has the point once, where it was added, and a reset
+// piece ends on the line as recorded.
+func TestSplitAtAnAddedPoint(t *testing.T) {
+	points, at := editFixture()
+	mid := at[4] + 500
+	edit := RouteEdit{Add: map[int64][2]float64{mid: {13.001, 52.00045}}}
+	for _, side := range []SplitRange{{To: &mid}, {From: &mid}} {
+		own := side.Apply(points, nil)
+		piece := edit.ForPiece(side)
+		if len(piece.Add) != 0 || len(piece.Move) != 1 {
+			t.Fatalf("piece %+v edit = %+v, want the added point moved to", side, piece)
+		}
+		got := piece.Apply(own)
+		if len(got) != len(own) {
+			t.Fatalf("piece %+v has %d points, want %d", side, len(got), len(own))
+		}
+		end := got[len(got)-1]
+		if side.From != nil {
+			end = got[0]
+		}
+		if end.Lon != 13.001 || end.Time.UnixMilli() != mid {
+			t.Errorf("piece %+v ends at %+v, want the added point", side, end)
+		}
+	}
+	if len(edit.Add) != 1 || edit.Move != nil {
+		t.Error("ForPiece must not change the edit it is called on")
 	}
 }

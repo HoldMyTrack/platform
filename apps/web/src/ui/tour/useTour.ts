@@ -17,7 +17,7 @@ interface TourOptions {
   tab: PanelTab;
   /** Changes the panel's tab for the tour, its Trip's URL replaced rather than pushed. */
   setTab: (tab: PanelTab) => void;
-  /** The Edit window is open: its lock holds the panel, and the map's controls are gone. */
+  /** The editing panel is open: its lock holds the panel, and the map's controls are gone. */
   blocked: boolean;
 }
 

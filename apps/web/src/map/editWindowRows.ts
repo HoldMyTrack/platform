@@ -1,7 +1,7 @@
 import type { Track, TrackDetail } from '../api.ts';
 
 /**
- * The Edit window's tracks against the list (useEditWindow.ts). The list follows the map and
+ * The editing panel's tracks against the list (useEditWindow.ts). The list follows the map and
  * Back (FR-5.11), so a row leaving it says nothing about the track: the window keeps the newest
  * row each list showed, and the selection keeps the window's tracks while it's open.
  */

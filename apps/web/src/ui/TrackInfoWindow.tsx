@@ -15,7 +15,7 @@ interface TrackInfoWindowProps {
 /**
  * The toolbar's Info (docs/SPEC.md FR-5.8): the server's lines for the target (`POST /v2/tracks/info`),
  * the pace bands' legend while the map draws them, and the server's note under them. It floats
- * over the map, at the Edit window's edge and width, instead of a modal dialog, so the legend
+ * over the map, at the Private location editor's edge and width, instead of a modal dialog, so the legend
  * reads against the bands it explains and the map stays in use. Escape closes it while focus is
  * in it.
  */

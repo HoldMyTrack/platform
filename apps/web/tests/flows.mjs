@@ -1,8 +1,8 @@
 /**
  * End-to-end flows over the map's state rules: an upload reaching an empty account, Dates
  * narrowing the list and keeping the selection, a Trip opened and closed by Back, a route edit's
- * reprocess, a delete, the list following the map from zoom 4, the Dates menu, the Edit window
- * outliving its track's row, the header's menus closing, place search, a drawing saved, the tour's offer and header link, and the bell.
+ * reprocess, a delete, the list following the map from zoom 4, the Dates menu, the editing panel
+ * outliving its track's row, the header's menus closing, place search, a drawing saved, a route mended and split, the tour's offer and header link, and the bell.
  * Each run signs up a fresh account, uploads the sample files, and deletes the account at the end.
  *
  *   npm run verify:map
@@ -330,7 +330,7 @@ describe('map flows', () => {
     await page.getByTestId('edit-route-apply').click();
     const saved = page.locator('.toast', { hasText: 'Route edit saved' }).waitFor({ timeout: 60_000 });
     await page.getByTestId('edit-save').click();
-    await page.getByTestId('edit-track-window').waitFor({ state: 'detached', timeout: 30_000 });
+    await page.getByTestId('edit-panel').waitFor({ state: 'detached', timeout: 30_000 });
     // The row comes back from Pending on its own, with the shorter distance.
     await page.waitForFunction(
       (rowId) => {
@@ -679,13 +679,13 @@ describe('map flows', () => {
     }
   });
 
-  it('8. the Edit window outlives its row in the list, and its track edit is still followed until it lands', async () => {
+  it('8. the editing panel outlives its row in the list, and its track edit is still followed until it lands', async () => {
     const id = ids['2026-10-01'];
     await viewAll();
     const before = (await call('GET', '/tracks')).tracks.find((a) => a.id === id).distance_meters;
     await row(id).locator('.tracks-panel__text').click();
     await page.locator('.tracks-panel__edit').click();
-    const name = page.getByTestId('edit-track-window').getByLabel('Name');
+    const name = page.getByTestId('edit-panel').getByLabel('Name');
     await name.fill('Kept through a move');
     await page.getByTestId('edit-tab-route').click();
     const startKnob = page.getByLabel('Start of range');
@@ -706,7 +706,7 @@ describe('map flows', () => {
     };
     page.on('request', record);
     await page.getByTestId('edit-save').click();
-    await page.getByTestId('edit-track-window').waitFor({ state: 'detached', timeout: 30_000 });
+    await page.getByTestId('edit-panel').waitFor({ state: 'detached', timeout: 30_000 });
     const [after] = (await settledTracks(SAMPLES.length - 1)).filter((a) => a.id === id);
     assert.equal(after.name, 'Kept through a move');
     assert.ok(after.distance_meters < before, `distance ${after.distance_meters} not below ${before}`);
@@ -806,12 +806,12 @@ describe('map flows', () => {
     const before = await firstValue();
     await row(ids['2026-10-05']).locator('.tracks-panel__text').click();
     await page.waitForFunction((was) => document.querySelectorAll('[data-testid="track-info"] .track-info__line dd')[1]?.textContent !== was, before, { timeout: 30_000 });
-    // Edit takes the same corner, and Info doesn't come back when it closes.
+    // Editing takes the map's corner, and Info doesn't come back when it closes.
     await page.locator('.tracks-panel__edit').click();
-    await page.getByTestId('edit-track-window').waitFor({ timeout: 30_000 });
+    await page.getByTestId('edit-panel').waitFor({ timeout: 30_000 });
     assert.equal(await info.count(), 0);
-    await page.getByTestId('edit-track-window').getByRole('button', { name: 'Cancel', exact: true }).click();
-    await page.getByTestId('edit-track-window').waitFor({ state: 'detached' });
+    await page.getByTestId('edit-panel').getByRole('button', { name: 'Close without saving' }).click();
+    await page.getByTestId('edit-panel').waitFor({ state: 'detached' });
     assert.equal(await info.count(), 0);
     await page.locator('.tracks-panel__info').click();
     await info.waitFor();
@@ -940,7 +940,7 @@ describe('map flows', () => {
       assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-testid')), 'place-search-input');
       assert.equal(await page.getByTestId('place-search-results').count(), 0);
 
-      // Edit takes the controls' place and empties the box, and the pin goes with it.
+      // Editing takes the controls' place and empties the box, and the pin goes with it.
       await input.fill('Colosseum');
       await input.press('Enter');
       await places.nth(0).click();
@@ -948,10 +948,10 @@ describe('map flows', () => {
       await viewAll();
       await row(ids['2026-10-01']).locator('.tracks-panel__text').click();
       await page.locator('.tracks-panel__edit').click();
-      await page.getByTestId('edit-track-window').waitFor({ timeout: 30_000 });
+      await page.getByTestId('edit-panel').waitFor({ timeout: 30_000 });
       assert.deepEqual(await pin(), []);
-      await page.getByTestId('edit-track-window').getByRole('button', { name: 'Cancel', exact: true }).click();
-      await page.getByTestId('edit-track-window').waitFor({ state: 'detached' });
+      await page.getByTestId('edit-panel').getByRole('button', { name: 'Close without saving' }).click();
+      await page.getByTestId('edit-panel').waitFor({ state: 'detached' });
       assert.equal(await input.inputValue(), '');
       assert.deepEqual(await pin(), []);
     } finally {
@@ -1329,6 +1329,86 @@ describe('map flows', () => {
       await call('DELETE', `/tracks/${saved.id}`);
     } finally {
       await page.unroute('**/v2/path-legs');
+    }
+  });
+
+  it("a saved track's route is mended along paths and split between two points, with Draw's tools", async () => {
+    // Two points four kilometers apart, so there is no recorded one to split at.
+    const gpx = `<gpx><trk><trkseg>${[-81.72, -81.67].map((lon, i) => `<trkpt lat="41.45" lon="${lon}"><time>2026-09-01T10:${i}0:00Z</time></trkpt>`).join('')}</trkseg></trk></gpx>`;
+    const before = (await call('GET', '/tracks')).tracks.map((a) => a.id);
+    const added = async () => (await call('GET', '/tracks')).tracks.filter((a) => !before.includes(a.id));
+    const asked = [];
+    await page.route('**/v2/path-legs', async (route) => {
+      const { from, to, kind } = route.request().postDataJSON();
+      asked.push(kind);
+      const path = [[from.lon, from.lat], [(from.lon + to.lon) / 2, from.lat + 0.01], [to.lon, to.lat]];
+      return route.fulfill({ json: { result: 'found', path } });
+    });
+    const panel = page.getByTestId('edit-panel');
+    const points = (n) => panel.locator('.draw-panel__stats', { hasText: new RegExp(`(?<!\\d)${n} points`) }).waitFor({ timeout: 10_000 });
+    const tool = (name) => panel.getByTestId(`edit-route-tool-${name}`).click();
+    const apply = panel.getByTestId('edit-route-apply');
+    const at = async (lon, lat) => {
+      const canvas = await page.locator('.maplibregl-canvas').boundingBox();
+      const on = await page.evaluate((c) => window.__holdmytrack.project(c), [lon, lat]);
+      return [canvas.x + on.x, canvas.y + on.y];
+    };
+    try {
+      const upload = await context.request.post(`${API_BASE}/v2/tracks/upload`, { multipart: { file: { name: 'leg.gpx', mimeType: 'application/gpx+xml', buffer: Buffer.from(gpx) } } });
+      assert.ok(upload.ok(), await upload.text());
+      await settledTracks(before.length + 1);
+      const [{ id }] = await added();
+      await page.goto(`${BASE}/#map=12.00/41.45/-81.70&theme=light`);
+      await page.reload();
+      await page.waitForFunction(() => Boolean(window.__holdmytrack), undefined, { timeout: 60_000 });
+      await row(id).locator('.tracks-panel__text').click();
+      await page.locator('.tracks-panel__edit').click();
+      await panel.getByTestId('edit-tab-route').click();
+      await points(2);
+      assert.equal(await page.locator('.tracks-panel').isVisible(), false, "in the Tracks panel's place");
+      await page.waitForFunction(() => !window.__holdmytrack.isMoving(), undefined, { timeout: 10_000 });
+
+      // A point's tools act at once.
+      await tool('add');
+      await page.mouse.click(...(await at(-81.7, 41.45)));
+      await points(3);
+      await tool('move');
+      const [from, to] = [await at(-81.7, 41.45), await at(-81.7, 41.455)];
+      await page.mouse.move(...from);
+      await page.mouse.down();
+      await page.mouse.move(...to, { steps: 5 });
+      await page.mouse.up();
+      await tool('delete');
+      await page.mouse.click(...to);
+      await points(2);
+      for (let i = 0; i < 3; i++) await panel.getByRole('button', { name: 'Undo' }).click();
+      assert.equal(await panel.getByRole('button', { name: 'Undo' }).isDisabled(), true);
+
+      await tool('bridge');
+      await panel.getByRole('radio', { name: 'Along paths' }).click();
+      await page.waitForFunction(() => !document.querySelector('[data-testid="edit-route-apply"]').disabled, undefined, { timeout: 10_000 });
+      assert.deepEqual(asked, ['trails']);
+      await apply.click();
+      await points(5);
+
+      // On the line, a quarter of the way along.
+      await tool('split');
+      await page.mouse.click(...(await at(-81.7075, 41.455)));
+      assert.match(await panel.getByTestId('edit-route-readout').textContent(), /between points/);
+      await page.screenshot({ path: new URL('./screenshots/flows-edit-route.png', import.meta.url).pathname });
+      await apply.click();
+      await panel.getByTestId('edit-route-split-note').waitFor();
+      await panel.getByTestId('edit-save').click();
+      await panel.waitFor({ state: 'detached', timeout: 30_000 });
+      await settledTracks(before.length + 2);
+      const parts = await added();
+      const seconds = parts.map((a) => a.duration_seconds);
+      // The split's moment isn't on a whole second, and each part's duration is cut to one.
+      assert.ok([599, 600].includes(seconds[0] + seconds[1]), `the parts share the split point: ${seconds}`);
+      assert.ok(parts.every((a) => a.distance_meters > 500), JSON.stringify(parts.map((a) => a.distance_meters)));
+    } finally {
+      await page.unroute('**/v2/path-legs');
+      for (const { id } of await added()) await call('DELETE', `/tracks/${id}`);
     }
   });
 

@@ -31,7 +31,7 @@ import { lang, t, tn } from '../i18n/index.ts';
  * The Tracks panel's Privacy tab (FR-7.1): the account's circles listed, each with its own
  * Edit and Delete, and a Create that puts a new circle in the middle of the map. Clicking a row
  * flies to its circle and highlights it, as clicking the circle on the map does; Edit opens the
- * editor, a window floating over the map like the Edit window's (portaled into the map's
+ * editor, a window floating over the map (portaled into the map's
  * container, since this tab lives in the side panel), where its center drags, a slider sets its
  * radius, and Save or Cancel closes it. With the editor open, clicking another circle switches
  * the editor to it. The circles are drawn, and clickable, for exactly as long as this is
@@ -234,7 +234,7 @@ export function PrivateLocationsPanel({ map, readOnly, onChanged, onEditorOpen }
 
   const unit = elevationUnitLabel(system);
   const radiusDisplay = (m: number) => Math.round(system === 'imperial' ? metersToFeet(m) : m).toLocaleString(lang);
-  // The map's own container: `.map-root`, which Edit route's window is positioned in too.
+  // The map's own container: `.map-root`.
   const windowHost = map.getContainer().parentElement;
   // With no locations, nothing can be hidden and the line would only be noise.
   const showHidden = hidden !== null && (locations?.length ?? 0) > 0;
