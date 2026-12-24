@@ -1222,7 +1222,10 @@ describe('map flows', () => {
     const click = (x, y) => page.mouse.click(canvas.x + canvas.width / 2 + x, canvas.y + canvas.height / 2 + y);
     const before = (await call('GET', '/tracks')).tracks.length;
     try {
-      await page.evaluate(() => window.__holdmytrack.jumpTo({ center: [-81.7, 41.45], zoom: 12 }));
+      // The map afresh: a Trip an earlier flow left open would list its own tracks alone.
+      await page.goto(`${BASE}/#map=12.00/41.45/-81.70&theme=light`);
+      await page.reload();
+      await page.waitForFunction(() => Boolean(window.__holdmytrack), undefined, { timeout: 60_000 });
       await page.locator('[data-draw-start]').click();
       await panel.waitFor();
       assert.equal(await page.locator('.tracks-panel').count(), 0, 'in place of the Tracks panel');
