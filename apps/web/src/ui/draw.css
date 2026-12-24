@@ -123,6 +123,7 @@
   line-height: 1.4;
 }
 
+/* Something that happened; what explains a group is plain, .draw-group__about. */
 .draw-panel__note {
   display: flex;
   align-items: flex-start;
@@ -253,6 +254,13 @@
   font-weight: var(--fm-weight-semibold);
 }
 
+.draw-group__about {
+  margin: 0;
+  color: var(--fm-ink-secondary);
+  font-size: var(--fm-text-sm);
+  line-height: 1.45;
+}
+
 .draw-tools__list {
   display: grid;
   grid-auto-columns: minmax(0, 1fr);
@@ -295,24 +303,6 @@
 
 .draw-steps__step--danger:not(:disabled) {
   color: var(--fm-danger);
-}
-
-.draw-tools__card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--fm-space-12);
-  padding: var(--fm-space-4) 0;
-}
-
-.draw-tools__about,
-.draw-tools__reason {
-  margin: 0;
-  font-size: var(--fm-text-sm);
-  line-height: 1.45;
-}
-
-.draw-tools__reason {
-  color: var(--fm-ink-secondary);
 }
 
 .draw-misses {

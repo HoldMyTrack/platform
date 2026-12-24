@@ -7,13 +7,14 @@ import { pathAsks, type DrawAction, type DrawState } from '../draw/drawing.ts';
 import type { MessageKey } from '../i18n/en.ts';
 import { t } from '../i18n/index.ts';
 
-// Edit route's icons and names (RouteEditor.tsx), and two for drawing.
-const TOOL: Record<DrawTool, { icon: LucideIcon; name: MessageKey; about: MessageKey }> = {
+// Edit route's icons and names (RouteEditor.tsx), and two for drawing. The hint over the map
+// (DrawMap.tsx) says all there is to a point's tool, so it has no `about`.
+const TOOL: Record<DrawTool, { icon: LucideIcon; name: MessageKey; about?: MessageKey }> = {
   paths: { icon: Route, name: 'draw.mode_paths', about: 'draw.about.paths' },
   freehand: { icon: Spline, name: 'draw.mode_freehand', about: 'draw.about.freehand' },
-  add: { icon: MapPinPlus, name: 'edit_route.add_point', about: 'draw.about.add' },
-  move: { icon: Move, name: 'edit_route.move_point', about: 'draw.about.move' },
-  delete: { icon: MapPinX, name: 'edit_route.delete_point', about: 'draw.about.delete' },
+  add: { icon: MapPinPlus, name: 'edit_route.add_point' },
+  move: { icon: Move, name: 'edit_route.move_point' },
+  delete: { icon: MapPinX, name: 'edit_route.delete_point' },
 };
 
 // By the server's id (pathserver.Kinds); a kind this build doesn't know gets the plain one.
@@ -27,12 +28,13 @@ interface DrawToolsProps {
 
 /**
  * Draw's tools, in its panel (DrawPanel.tsx): every tool with its name, and right under the picked
- * one's row its description. They work on the map (drawTools.ts).
+ * one's row what it does. They work on the map (drawTools.ts).
  */
 export function DrawTools({ state, dispatch, tools }: DrawToolsProps) {
   const { drawing } = state;
   const { tool } = tools;
   const n = drawing.points.length;
+  const { about } = TOOL[tool];
   const finding = pathAsks(drawing).length > 0;
   const row = (list: readonly DrawTool[]) => (
     <>
@@ -48,12 +50,8 @@ export function DrawTools({ state, dispatch, tools }: DrawToolsProps) {
         })}
       </div>
       {tool === 'paths' && list.includes(tool) && <PathKinds value={state.nextKind} onChange={(kind) => dispatch({ type: 'kind', kind })} />}
-      {list.includes(tool) && (
-        <div className="draw-tools__card">
-          <p className="draw-tools__about">{t(TOOL[tool].about)}</p>
-          {finding && <p className="draw-tools__reason" role="status">{t('draw.finding_paths')}</p>}
-        </div>
-      )}
+      {list.includes(tool) && about && <p className="draw-group__about">{t(about)}</p>}
+      {list.includes(tool) && finding && <p className="draw-group__about" role="status">{t('draw.finding_paths')}</p>}
     </>
   );
 

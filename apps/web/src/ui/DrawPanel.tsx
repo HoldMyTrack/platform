@@ -115,10 +115,7 @@ export function DrawPanel({ session, today, isDemo }: DrawPanelProps) {
             <input className="draw-field__input" value={form.name} maxLength={MAX_TRACK_NAME_LEN} placeholder={t('draw.optional')} onChange={set('name')} />
           </label>
 
-          <p className="draw-panel__note">
-            <Info size={16} aria-hidden="true" />
-            <span>{t('draw.no_pace')}</span>
-          </p>
+          <p className="draw-group__about">{t('draw.no_pace')}</p>
         </fieldset>
       </div>
 
