@@ -93,31 +93,33 @@ export function DrawPanel({ session, today, isDemo }: DrawPanelProps) {
 
         <DrawTools state={state} dispatch={dispatch} tools={session.tools} />
 
-        <h3 className="draw-panel__section">{t('draw.details_title')}</h3>
-        <label className="draw-field">
-          <span className="draw-field__label">{t('draw.date')}</span>
-          <input type="date" className="draw-field__input" value={form.date} min={FIRST_DAY} max={today} onChange={set('date')} />
-        </label>
-        <div className="draw-field">
-          <span className="draw-field__label" id="draw-type-label">{t('draw.type')}</span>
-          <TrackTypePicker
-            value={drawing.trackType}
-            onChange={(trackType) => dispatch({ type: 'retype', trackType })}
-            known={knownTypes}
-            labelledBy="draw-type-label"
-            maxLength={MAX_TRACK_TYPE_LEN}
-          />
-        </div>
+        <fieldset className="draw-group">
+          <legend className="draw-group__title">{t('draw.group.track')}</legend>
+          <label className="draw-field">
+            <span className="draw-field__label">{t('draw.date')}</span>
+            <input type="date" className="draw-field__input" value={form.date} min={FIRST_DAY} max={today} onChange={set('date')} />
+          </label>
+          <div className="draw-field">
+            <span className="draw-field__label" id="draw-type-label">{t('draw.type')}</span>
+            <TrackTypePicker
+              value={drawing.trackType}
+              onChange={(trackType) => dispatch({ type: 'retype', trackType })}
+              known={knownTypes}
+              labelledBy="draw-type-label"
+              maxLength={MAX_TRACK_TYPE_LEN}
+            />
+          </div>
 
-        <label className="draw-field">
-          <span className="draw-field__label">{t('draw.name')}</span>
-          <input className="draw-field__input" value={form.name} maxLength={MAX_TRACK_NAME_LEN} placeholder={t('draw.optional')} onChange={set('name')} />
-        </label>
+          <label className="draw-field">
+            <span className="draw-field__label">{t('draw.name')}</span>
+            <input className="draw-field__input" value={form.name} maxLength={MAX_TRACK_NAME_LEN} placeholder={t('draw.optional')} onChange={set('name')} />
+          </label>
 
-        <p className="draw-panel__note">
-          <Info size={16} aria-hidden="true" />
-          <span>{t('draw.no_pace')}</span>
-        </p>
+          <p className="draw-panel__note">
+            <Info size={16} aria-hidden="true" />
+            <span>{t('draw.no_pace')}</span>
+          </p>
+        </fieldset>
       </div>
 
       <DrawSteps state={state} dispatch={dispatch} disabled={sending} />

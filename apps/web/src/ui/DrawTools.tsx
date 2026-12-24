@@ -1,6 +1,6 @@
 import type { Dispatch } from 'react';
-import { ArrowLeftRight, Crop, Link, MapPinPlus, MapPinX, Move, Redo2, Route, Spline, Trash2, Undo2, Unlink, type LucideIcon } from 'lucide-react';
-import { DRAW_TOOL_GROUPS, isDrawTool, isRangeTool, rangeStep, type DrawTool } from '../draw/drawTools.ts';
+import { ArrowLeftRight, Bike, Crop, Link, MapPinPlus, MapPinX, Move, Redo2, Road, Route, Spline, Trash2, Trees, Undo2, Unlink, type LucideIcon } from 'lucide-react';
+import { DRAW_TOOLS, isDrawTool, isRangeTool, POINT_TOOLS, RANGE_TOOLS, rangeStep, type DrawTool } from '../draw/drawTools.ts';
 import { PATH_KINDS } from '../draw/pathKinds.ts';
 import type { ToolSession } from '../draw/useDrawTool.ts';
 import { metersTo, pathAsks, type DrawAction, type Drawing, type DrawState } from '../draw/drawing.ts';
@@ -21,11 +21,8 @@ const TOOL: Record<DrawTool, { icon: LucideIcon; name: MessageKey; about: Messag
   delete: { icon: MapPinX, name: 'edit_route.delete_point', about: 'draw.about.delete' },
 };
 
-const GROUP: Record<(typeof DRAW_TOOL_GROUPS)[number]['group'], MessageKey> = {
-  draw: 'draw.group.draw',
-  section: 'draw.group.section',
-  point: 'draw.group.point',
-};
+// By the server's id (pathserver.Kinds); a kind this build doesn't know gets the plain one.
+const KIND_ICON: Record<string, LucideIcon> = { trails: Trees, bike: Bike, roads: Road };
 
 interface DrawToolsProps {
   state: DrawState;
@@ -34,8 +31,9 @@ interface DrawToolsProps {
 }
 
 /**
- * Draw's tools, in its panel (DrawPanel.tsx): every tool with its name, the picked one's
- * description, and a section's knobs and Apply. The others work on the map alone (drawTools.ts).
+ * Draw's tools, in its panel (DrawPanel.tsx): every tool with its name, and right under the picked
+ * one's row its description, a section's knobs and Apply. The others work on the map alone
+ * (drawTools.ts).
  */
 export function DrawTools({ state, dispatch, tools }: DrawToolsProps) {
   const { drawing } = state;
@@ -45,59 +43,68 @@ export function DrawTools({ state, dispatch, tools }: DrawToolsProps) {
   const finding = pathAsks(shown).length > 0;
   const kinds = <PathKinds value={state.nextKind} onChange={(kind) => dispatch({ type: 'kind', kind })} />;
 
-  return (
-    <section className="draw-tools" aria-labelledby="draw-tools-title">
-      <h3 id="draw-tools-title" className="draw-panel__section">{t('draw.tools_title')}</h3>
+  const card = (
+    <div className="draw-tools__card">
+      <p className="draw-tools__about">{t(TOOL[tool].about)}</p>
 
-      {DRAW_TOOL_GROUPS.map(({ group, tools: list }) => (
-        <div key={group} className="draw-tools__group" role="group" aria-label={t(GROUP[group])}>
-          <span className="draw-tools__group-label">{t(GROUP[group])}</span>
-          <div className="draw-tools__list">
-            {list.map((id) => {
-              const Icon = TOOL[id].icon;
-              return (
-                <button key={id} type="button" className="draw-tools__tool" aria-pressed={tool === id} disabled={n === 0 && !isDrawTool(id)} onClick={() => tools.pick(id)}>
-                  <Icon size={16} aria-hidden="true" />
-                  {t(TOOL[id].name)}
-                </button>
-              );
-            })}
+      {n >= 2 && isRangeTool(tool) && (
+        <SectionKnobs drawing={drawing} a={Math.min(knobs.a, knobs.b)} b={Math.max(knobs.a, knobs.b)} onChange={(a, b) => tools.setKnobs({ a, b })} />
+      )}
+      {tool === 'bridge' && (
+        <div className="draw-tools__join">
+          <span className="draw-tools__label">{t('draw.join')}</span>
+          <div className="draw-tools__segmented" role="radiogroup" aria-label={t('draw.join')}>
+            <Choice icon={Spline} label={t('draw.join_straight')} checked={tools.join === 'freehand'} onClick={() => tools.setJoin('freehand')} />
+            <Choice icon={Route} label={t('draw.join_paths')} checked={tools.join === 'paths'} onClick={() => tools.setJoin('paths')} />
           </div>
-          {group === 'draw' && tool === 'paths' && kinds}
+          {tools.join === 'paths' && kinds}
         </div>
-      ))}
+      )}
 
-      <div className="draw-tools__card">
-        <p className="draw-tools__about">{t(TOOL[tool].about)}</p>
-
-        {!isDrawTool(tool) && n >= 2 && isRangeTool(tool) && (
-          <SectionKnobs drawing={drawing} a={Math.min(knobs.a, knobs.b)} b={Math.max(knobs.a, knobs.b)} onChange={(a, b) => tools.setKnobs({ a, b })} />
-        )}
-        {tool === 'bridge' && (
-          <div className="draw-tools__join" role="radiogroup" aria-label={t('draw.join')}>
-            <span className="draw-tools__group-label">{t('draw.join')}</span>
-            <div className="draw-tools__segmented">
-              <button type="button" role="radio" aria-checked={tools.join === 'freehand'} onClick={() => tools.setJoin('freehand')}>{t('draw.join_straight')}</button>
-              <button type="button" role="radio" aria-checked={tools.join === 'paths'} onClick={() => tools.setJoin('paths')}>{t('draw.join_paths')}</button>
-            </div>
-            {tools.join === 'paths' && kinds}
-          </div>
-        )}
-
-        {finding && <p className="draw-tools__reason" role="status">{t('draw.finding_paths')}</p>}
-        {outcome && (
-          <div className="draw-tools__apply">
-            {'reason' in outcome && <p className="draw-tools__reason" role="status">{t(outcome.reason)}</p>}
-            <button type="button" className="draw-panel__primary draw-panel__primary--wide" disabled={!('action' in outcome)} onClick={tools.apply}>
-              {t('edit_route.apply')}
+      {finding && <p className="draw-tools__reason" role="status">{t('draw.finding_paths')}</p>}
+      {outcome && (
+        <div className="draw-tools__apply">
+          {'reason' in outcome && <p className="draw-tools__reason" role="status">{t(outcome.reason)}</p>}
+          <button type="button" className="draw-panel__primary draw-panel__primary--wide" disabled={!('action' in outcome)} onClick={tools.apply}>
+            {t('edit_route.apply')}
+          </button>
+          {tools.preview && (
+            <button type="button" className="draw-tools__cancel" onClick={tools.cancel}>{t('common.cancel')}</button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+  const row = (list: readonly DrawTool[]) => (
+    <>
+      <div className="draw-tools__list">
+        {list.map((id) => {
+          const Icon = TOOL[id].icon;
+          return (
+            <button key={id} type="button" className="draw-tools__tool" aria-pressed={tool === id} disabled={n === 0 && !isDrawTool(id)} onClick={() => tools.pick(id)}>
+              <Icon size={16} aria-hidden="true" />
+              {t(TOOL[id].name)}
             </button>
-            {tools.preview && (
-              <button type="button" className="draw-tools__cancel" onClick={tools.cancel}>{t('common.cancel')}</button>
-            )}
-          </div>
-        )}
+          );
+        })}
       </div>
-    </section>
+      {tool === 'paths' && list.includes(tool) && kinds}
+      {list.includes(tool) && card}
+    </>
+  );
+
+  return (
+    <>
+      <fieldset className="draw-group">
+        <legend className="draw-group__title">{t('draw.group.draw')}</legend>
+        {row(DRAW_TOOLS)}
+      </fieldset>
+      <fieldset className="draw-group">
+        <legend className="draw-group__title">{t('draw.group.edit')}</legend>
+        {row(POINT_TOOLS)}
+        {row(RANGE_TOOLS)}
+      </fieldset>
+    </>
   );
 }
 
@@ -123,7 +130,7 @@ function SectionKnobs({ drawing, a, b, onChange }: { drawing: Drawing; a: number
   return (
     <div className="draw-tools__knob">
       <span className="draw-tools__knob-head" aria-hidden="true">
-        <span className="draw-tools__group-label">{t('draw.section')}</span>
+        <span className="draw-tools__label">{t('draw.section')}</span>
         <span className="draw-tools__knob-value">{at(a)} – {at(b)}</span>
       </span>
       <div className="track-filters__track-wrap">
@@ -142,9 +149,18 @@ function PathKinds({ value, onChange }: { value: string; onChange: (kind: string
   return (
     <div className="draw-tools__segmented" role="radiogroup" aria-label={t('draw.kind')}>
       {PATH_KINDS.map(({ id, label }) => (
-        <button key={id} type="button" role="radio" aria-checked={id === value} onClick={() => onChange(id)}>{label}</button>
+        <Choice key={id} icon={KIND_ICON[id] ?? Route} label={label} checked={id === value} onClick={() => onChange(id)} />
       ))}
     </div>
+  );
+}
+
+function Choice({ icon: Icon, label, checked, onClick }: { icon: LucideIcon; label: string; checked: boolean; onClick: () => void }) {
+  return (
+    <button type="button" role="radio" aria-checked={checked} onClick={onClick}>
+      <Icon size={16} aria-hidden="true" />
+      {label}
+    </button>
   );
 }
 

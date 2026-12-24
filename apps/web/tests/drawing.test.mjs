@@ -93,7 +93,7 @@ test('an action that changes nothing leaves the state and the stacks alone', () 
   assert.equal(drawReducer(initialDrawState, { type: 'undo' }), initialDrawState);
 });
 
-test('Start over keeps the type; reset starts fresh, with the type given', () => {
+test('Clear keeps the type; reset starts fresh, with the type given', () => {
   const s = run([add(A), add(B), { type: 'retype', trackType: 'ride' }, { type: 'clear' }]);
   assert.deepEqual(s.drawing, { points: [], legs: [], trackType: 'ride' });
   assert.equal(s.past.length, 4);

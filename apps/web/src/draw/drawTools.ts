@@ -14,11 +14,9 @@ import { drawReducer, hasLine, legLine, legMeters, lineMeters, sameWay, shortWay
  */
 export type DrawTool = 'paths' | 'freehand' | 'chop' | 'bridge' | 'break' | 'add' | 'move' | 'delete';
 
-export const DRAW_TOOL_GROUPS: readonly { group: 'draw' | 'section' | 'point'; tools: readonly DrawTool[] }[] = [
-  { group: 'draw', tools: ['paths', 'freehand'] },
-  { group: 'section', tools: ['chop', 'bridge', 'break'] },
-  { group: 'point', tools: ['add', 'move', 'delete'] },
-];
+export const DRAW_TOOLS: readonly DrawTool[] = ['paths', 'freehand'];
+export const POINT_TOOLS: readonly DrawTool[] = ['add', 'move', 'delete'];
+export const RANGE_TOOLS: readonly DrawTool[] = ['chop', 'bridge', 'break'];
 
 export function isDrawTool(tool: DrawTool): tool is LegMode {
   return tool === 'paths' || tool === 'freehand';

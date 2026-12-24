@@ -234,30 +234,26 @@
   pointer-events: none;
 }
 
-/* The tools (DrawTools.tsx), between the drawing's length and its details. */
-.draw-tools {
+/* Draw, Edit and Track: the tools (DrawTools.tsx), then the drawing's details. */
+.draw-group {
   display: flex;
   flex-direction: column;
-  gap: var(--fm-space-12);
+  gap: var(--fm-space-8);
+  min-width: 0;
+  margin: 0;
+  padding: var(--fm-space-8) var(--fm-space-12) var(--fm-space-12);
+  border: 1px solid var(--fm-border);
+  border-radius: var(--fm-radius-md);
 }
 
-.draw-panel__section {
-  margin: var(--fm-space-4) 0 0;
-  padding-top: var(--fm-space-12);
-  border-top: 1px solid rgb(var(--fm-ink-rgb) / 8%);
+.draw-group__title {
+  padding: 0 var(--fm-space-6);
   font-family: var(--fm-font-serif);
   font-size: var(--fm-text-lg);
   font-weight: var(--fm-weight-semibold);
 }
 
-.draw-tools__group {
-  display: flex;
-  flex-direction: column;
-  gap: var(--fm-space-6);
-}
-
-.draw-tools__group-label {
-  margin: 0 var(--fm-space-4);
+.draw-tools__label {
   color: var(--fm-ink-secondary);
   font-size: var(--fm-text-xs);
   font-weight: var(--fm-weight-semibold);
@@ -267,16 +263,17 @@
 
 .draw-tools__list {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
   gap: var(--fm-space-4);
 }
 
 .draw-tools__tool {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: var(--fm-space-8);
-  min-height: 36px;
-  padding: var(--fm-space-6) var(--fm-space-10);
+  gap: var(--fm-space-4);
+  padding: var(--fm-space-8) var(--fm-space-2);
   border: 1px solid transparent;
   border-radius: var(--fm-radius-sm);
   background: var(--fm-surface-tint);
@@ -284,7 +281,7 @@
   font: inherit;
   font-size: var(--fm-text-sm);
   font-weight: var(--fm-weight-semibold);
-  text-align: left;
+  text-align: center;
   cursor: pointer;
 }
 
@@ -312,9 +309,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--fm-space-12);
-  padding: var(--fm-space-12);
-  border: 1px solid var(--fm-border);
-  border-radius: var(--fm-radius-md);
+  padding: var(--fm-space-4) 0;
 }
 
 .draw-tools__about,
@@ -365,10 +360,6 @@
   gap: var(--fm-space-8);
 }
 
-.draw-tools__knob-head .draw-tools__group-label {
-  margin: 0;
-}
-
 .draw-tools__knob-value {
   font-size: var(--fm-text-sm);
 }
@@ -383,10 +374,6 @@
   gap: var(--fm-space-6);
 }
 
-.draw-tools__join .draw-tools__group-label {
-  margin: 0;
-}
-
 .draw-tools__segmented {
   display: grid;
   grid-auto-columns: 1fr;
@@ -398,7 +385,11 @@
 }
 
 .draw-tools__segmented button {
-  height: 32px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--fm-space-2);
+  padding: var(--fm-space-6) 0;
   border: 0;
   border-radius: var(--fm-radius-sm);
   background: transparent;

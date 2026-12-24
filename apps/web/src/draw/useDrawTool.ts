@@ -51,7 +51,7 @@ export function useDrawTool(state: DrawState, dispatch: Dispatch<DrawAction>): T
   const [touched, touch] = useState<Touched | null>(null);
 
   const count = state.drawing.points.length;
-  // Closing, Start over and Undo can all leave nothing to change: a click then starts the drawing.
+  // Closing, Clear and Undo can all leave nothing to change: a click then starts the drawing.
   if (count === 0 && !isDrawTool(tool)) setTool(state.nextMode);
   // What is under the pointer belongs to the drawing it was found on. An answer about a path adds
   // no step, so it doesn't drop a drag.
@@ -62,7 +62,7 @@ export function useDrawTool(state: DrawState, dispatch: Dispatch<DrawAction>): T
     touch(null);
   }
   const knobs = clampKnobs(rawKnobs, count);
-  // A Draw tool follows the drawing's mode, which Undo, a restored draft and Start over can change.
+  // A Draw tool follows the drawing's mode, which Undo, a restored draft and Clear can change.
   const current: DrawTool = isDrawTool(tool) ? state.nextMode : tool;
   const outcome = !isRangeTool(current) ? null : applied ? { reason: 'draw.reason.applied' as const } : toolOutcome(current, state.drawing, knobs, { mode: join, kind: state.nextKind });
   const action = outcome ? ('action' in outcome ? outcome.action : null) : touchAction(current, touched);
