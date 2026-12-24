@@ -376,13 +376,12 @@ func DisplayedTrack(ctx context.Context, pool *pgxpool.Pool, store *storage.Stor
 		if err := json.Unmarshal(storedEdit, edit); err != nil {
 			return Displayed{RawPoints: len(act.Points)}, fmt.Errorf("stored track edit unreadable: %w", err)
 		}
-		*edit = edit.ForPiece(rng)
 	}
 	if points = rng.applyUnder(edit, points, zones); len(points) < 2 {
 		points, edit = nil, nil // this piece lies entirely inside Private locations
 	}
 	if edit != nil {
-		points = edit.ApplyClipped(points, zones)
+		points = edit.ForPiece(rng, points).ApplyClipped(points, zones)
 	}
 	if leftHidden(rng.Apply(act.Points, nil), points) {
 		points = nil
@@ -465,8 +464,8 @@ func prepareReprocess(ctx context.Context, pool *pgxpool.Pool, store *storage.St
 		}
 	}
 	if edit != nil {
-		piece := edit.ForPiece(rng)
-		edit = &piece
+		own := edit.within(rng)
+		edit = &own
 	}
 
 	// Clipped with the account's current Private locations — the same points the editor's own
@@ -480,8 +479,11 @@ func prepareReprocess(ctx context.Context, pool *pgxpool.Pool, store *storage.St
 		// leaving less than a line is the user's mistake, while one whose remaining points all
 		// lie inside Private locations just hides the track, as those locations would on their
 		// own — including a split piece that starts inside one (§4.7.8).
-		if userEdit && edit != nil && !edit.IsEmpty() && !parse.HasLine(edit.Apply(rng.applyUnder(edit, points, nil))) {
-			return nil, errFewPointsAfterEdit
+		if userEdit && edit != nil && !edit.IsEmpty() {
+			own := rng.applyUnder(edit, points, nil)
+			if !parse.HasLine(edit.ForPiece(rng, own).Apply(own)) {
+				return nil, errFewPointsAfterEdit
+			}
 		}
 		if points = rng.applyUnder(edit, points, zones); len(points) < 2 {
 			points = nil // this piece lies entirely inside Private locations
@@ -492,7 +494,7 @@ func prepareReprocess(ctx context.Context, pool *pgxpool.Pool, store *storage.St
 	var editJSON []byte
 	if edit != nil && !edit.IsEmpty() {
 		if points != nil {
-			points = edit.ApplyClipped(points, zones)
+			points = edit.ForPiece(rng, points).ApplyClipped(points, zones)
 		}
 		if editJSON, err = json.Marshal(edit); err != nil {
 			return nil, err

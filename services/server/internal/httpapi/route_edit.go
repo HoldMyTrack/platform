@@ -98,7 +98,7 @@ func (s *Server) handleTrackRoutePoints(w http.ResponseWriter, r *http.Request) 
 		if err := json.Unmarshal(editJSON, &e); err != nil {
 			s.log.Error("stored track edit unreadable", "track_id", trackID, "err", err)
 		} else {
-			e = e.ForPiece(rng)
+			e = e.ForPiece(rng, points)
 			resp.Edit = &e
 		}
 	}

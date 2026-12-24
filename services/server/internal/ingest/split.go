@@ -33,33 +33,47 @@ func (r SplitRange) contains(t int64) bool {
 	return (r.From == nil || t >= *r.From) && (r.To == nil || t <= *r.To)
 }
 
-// ForPiece is e as it applies to the piece r covers. Both pieces of a split start with the
-// same edit, and RouteEdit.Apply puts every Add point among whatever points it is given, so
-// an added point outside r, which belongs to the other piece, is left out. One the track was
-// split at is moved to instead: Apply has a point of the piece's own there already.
-func (e RouteEdit) ForPiece(r SplitRange) RouteEdit {
+// within is e with the added points outside r, which belong to the other piece, left out. Both
+// pieces of a split start with the same edit, and RouteEdit.Apply puts every Add point among
+// whatever points it is given.
+func (e RouteEdit) within(r SplitRange) RouteEdit {
 	if r.IsWhole() || len(e.Add) == 0 {
 		return e
 	}
 	add := make(map[int64][2]float64, len(e.Add))
-	move := maps.Clone(e.Move)
 	for t, c := range e.Add {
-		switch {
-		case r.isEnd(t):
-			if move == nil {
-				move = map[int64][2]float64{}
-			}
-			move[t] = c
-		case r.contains(t):
+		if r.contains(t) {
 			add[t] = c
 		}
 	}
-	e.Add, e.Move = add, move
+	e.Add = add
 	return e
 }
 
-func (r SplitRange) isEnd(t int64) bool {
-	return r.From != nil && t == *r.From || r.To != nil && t == *r.To
+// ForPiece is e as it applies to the piece r covers, points being the piece's own (applyUnder).
+// An added point the track was split at becomes a move of the point narrowing put there. Where a
+// Private location hid that one, judged by the recorded line and not the place added, it stays an
+// added point, or the piece would stop short of the split. So this follows the zones, and a
+// track's stored edit is within's.
+func (e RouteEdit) ForPiece(r SplitRange, points []parse.Point) RouteEdit {
+	e = e.within(r)
+	for _, end := range []*int64{r.From, r.To} {
+		if end == nil {
+			continue
+		}
+		t := *end
+		c, added := e.Add[t]
+		if !added || !slices.ContainsFunc(points, func(p parse.Point) bool { return p.Time.UnixMilli() == t }) {
+			continue
+		}
+		e.Add, e.Move = maps.Clone(e.Add), maps.Clone(e.Move)
+		delete(e.Add, t)
+		if e.Move == nil {
+			e.Move = map[int64][2]float64{}
+		}
+		e.Move[t] = c
+	}
+	return e
 }
 
 // Apply returns the points inside the range, with its ends clipped against zones again. The
@@ -145,21 +159,16 @@ var ErrSplitHidden = errors.New("one side of the split lies inside a private loc
 // a Private location (ErrSplitHidden).
 func CheckSplit(points []parse.Point, zones []Zone, edit *RouteEdit, at int64) error {
 	for _, side := range []SplitRange{{To: &at}, {From: &at}} {
-		var e *RouteEdit
-		if edit != nil {
-			piece := edit.ForPiece(side)
-			e = &piece
-		}
 		plain := side.Apply(points, nil)
-		if e != nil {
-			plain = e.Apply(plain)
+		p := side.Apply(points, zones)
+		if edit != nil {
+			plain = edit.ForPiece(side, plain).Apply(plain)
+			if len(p) >= 2 {
+				p = edit.ForPiece(side, p).ApplyClipped(p, zones)
+			}
 		}
 		if !parse.HasLine(plain) {
 			return ErrSplitTooClose
-		}
-		p := side.Apply(points, zones)
-		if e != nil && len(p) >= 2 {
-			p = e.ApplyClipped(p, zones)
 		}
 		if !parse.HasLine(p) {
 			return ErrSplitHidden

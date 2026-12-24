@@ -4,12 +4,12 @@ import assert from 'node:assert/strict';
 import { onRouteEditPointDrag } from '../src/map/routeEdit.ts';
 
 /** A map of one pixel to the degree with the picked point at 13, 52, and what the drag reported. */
-function setUp() {
+function setUp(lon = 13) {
   globalThis.document = new EventTarget();
   globalThis.window = new EventTarget();
   const handlers = {};
   const [moved, ended, prevented] = [[], [], []];
-  const place = (x, y) => ({ lng: x, lat: y, wrap: () => ({ lng: x, lat: y }) });
+  const place = (x, y) => ({ lng: x, lat: y });
   const map = {
     getCanvas: () => ({ style: {} }),
     project: ([x, y]) => ({ x, y }),
@@ -18,7 +18,7 @@ function setUp() {
     on: (type, handler) => (handlers[type] = handler),
     off() {},
   };
-  const stop = onRouteEditPointDrag(map, { picked: () => ({ t: 7, lon: 13, lat: 52 }), onMove: (...args) => moved.push(args), onEnd: (...args) => ended.push(args) });
+  const stop = onRouteEditPointDrag(map, { picked: () => ({ t: 7, lon, lat: 52 }), onMove: (...args) => moved.push(args), onEnd: (...args) => ended.push(args) });
   const event = (x, y) => ({ point: { x, y }, lngLat: place(x, y), preventDefault: () => prevented.push('pan'), originalEvent: { preventDefault: () => prevented.push('click') } });
   const fingers = (n, x, y) => ({ ...event(x, y), points: Array(n).fill({ x, y }) });
   const lift = (e) => {
@@ -41,6 +41,15 @@ test('the picked point goes as far as the pointer does, once', () => {
   handlers.mouseup();
   assert.deepEqual(moved, [[7, 33, 62]]);
   assert.deepEqual(ended, [[7, [33, 62]]]);
+});
+
+test("a point past 180° is dropped on the track's own side", () => {
+  const { handlers, ended, event } = setUp(181);
+  // Another copy of the world is under the pointer.
+  handlers.mousedown(event(-179, 52));
+  handlers.mousemove(event(-174, 60));
+  handlers.mouseup();
+  assert.deepEqual(ended, [[7, [186, 60]]]);
 });
 
 test('a slip while clicking moves nothing', () => {

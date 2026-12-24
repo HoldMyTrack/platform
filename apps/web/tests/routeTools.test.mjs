@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 // Plain .mjs, like editRouteOps.test.mjs. The rules (step, nearest, tap knob, tool outcome) run
 // from testdata/client-rules/edit-route-*.json in clientRules.test.mjs; this covers the drawing
 // and where a point tool's knob sits.
-import { knobFromTime, knobReadout, knobToTime, placeKnob, toolDrawing, toolOutcome } from '../src/ui/routeTools.ts';
+import { knobFromTime, knobReadout, knobToTime, placeKnob, stepMoment, toolDrawing, toolOutcome } from '../src/ui/routeTools.ts';
 import { editFeatures } from '../src/map/routeEdit.ts';
 
 const T = 1788249600000;
@@ -110,12 +110,21 @@ test('editFeatures marks the points Apply removes', () => {
 
 test('a point knob keeps its point through an edit that shifts indices', () => {
   const k = knobToTime(P, 2);
-  assert.deepEqual(k, { t: T + 2000, f: 0 });
+  assert.deepEqual(k, { t: T + 2000, n: 0, f: 0 });
   assert.equal(knobFromTime(P.slice(1), k), 1, 'a point before it gone');
   assert.equal(knobFromTime([P[0], P[1], P[3], P[4]], k), 2, 'its own point gone: the next one');
   assert.equal(knobFromTime(P.slice(0, 2), k), 1, 'every later point gone: the last');
   assert.equal(knobFromTime(P, knobToTime(P, 1.25)), 1.25, 'a smooth knob keeps its fraction');
   assert.equal(knobFromTime([P[0], P[1], P[3]], knobToTime(P, 2.5)), 2, 'but not on another point');
+});
+
+test('a knob tells points sharing a timestamp apart, and a section steps past them', () => {
+  const twins = [1000, 2000, 2000, 3000, 4000].map((t, i) => [13, 52 + i / 1000, t]);
+  for (const pos of [1, 1.5, 2, 2.5, 3]) assert.equal(knobFromTime(twins, knobToTime(twins, pos)), pos);
+  assert.equal(knobFromTime(twins.slice(0, 2), knobToTime(twins, 2)), 1, 'the other one gone');
+  assert.equal(stepMoment(twins, 1, 1, 0, 4), 3);
+  assert.equal(stepMoment(twins, 2, -1, 0, 4), 0);
+  assert.equal(stepMoment(twins, 3, 1, 0, 3), 3, 'at its limit');
 });
 
 test('placeKnob starts in the middle, on a point, or inside a segment for Add point', () => {

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useReducer, useRef, useState, type RefObject } from
 import { getTrackRoutePoints, type RouteEdit, type RoutePoint, type Track } from '../api.ts';
 import type { MessageKey } from '../i18n/en.ts';
 import { applyEditStretched, cumulativeDistances, foldEdit, isEmptyEdit, splitPoint } from '../ui/editRouteOps.ts';
-import { isRangeTool, knobFromTime, knobToTime, isSmooth, nearestKnob, placeKnob, stepKnob, tapKnob, type PointKnob } from '../ui/routeTools.ts';
+import { isRangeTool, knobFromTime, knobToTime, isSmooth, nearestKnob, placeKnob, stepKnob, stepMoment, tapKnob, type PointKnob } from '../ui/routeTools.ts';
 import { popUp } from '../ui/popUp.ts';
 import { t } from '../i18n/index.ts';
 import { transient, type LegMode, type PathAsk } from './drawing.ts';
@@ -223,8 +223,8 @@ export function useRouteSession(track: Track | null, loaded: Loaded | null): Rou
     stepBy: (dir) => {
       if (isPointTool(tool)) setAt(stepKnob(visible, route.starts, isSmooth(tool), at, dir));
       else if (tool === 'split') setAt(Math.min(last, Math.max(0, dir > 0 ? Math.floor(at) + 1 : Math.ceil(at) - 1)));
-      else if (activeKnob === 'lo') setKnob('lo', stepKnob(visible, route.starts, false, lo, dir, 0, hi));
-      else setKnob('hi', stepKnob(visible, route.starts, false, hi, dir, lo, last));
+      else if (activeKnob === 'lo') setKnob('lo', stepMoment(visible, lo, dir, 0, hi));
+      else setKnob('hi', stepMoment(visible, hi, dir, lo, last));
     },
     tap: (lon, lat) => {
       if (tool === 'split' || isPointTool(tool)) setAt(nearestKnob(visible, route.starts, tool === 'split' || isSmooth(tool), lon, lat));

@@ -266,20 +266,20 @@ interface PointDrag {
  * progress — onEnd(t, null).
  */
 export function onRouteEditPointDrag(map: MapLibreMap, drag: PointDrag): () => void {
-  let held: { t: number; from: Point; grip: Point; slip: number; to: [number, number] | null } | null = null;
+  let held: { t: number; lon: number; from: Point; grip: Point; slip: number; to: [number, number] | null } | null = null;
   // The last gesture dragged a point, so the click a browser makes of a short touch isn't one.
   let dragged = false;
   const canvas = map.getCanvas();
   const isTouch = (e: MapMouseEvent | MapTouchEvent): e is MapTouchEvent => 'points' in e;
 
   /** From the pointer to the picked point on screen, when it is near enough to take hold of. */
-  const gripAt = (e: MapMouseEvent | MapTouchEvent): { t: number; grip: Point } | null => {
+  const gripAt = (e: MapMouseEvent | MapTouchEvent): { t: number; lon: number; grip: Point } | null => {
     const point = drag.picked();
     if (!point) return null;
     // The copy of the world under the pointer.
     const on = map.project([e.lngLat.lng + shortWay(point.lon - e.lngLat.lng), point.lat]);
     const grip = { x: on.x - e.point.x, y: on.y - e.point.y };
-    return Math.hypot(grip.x, grip.y) <= GRAB[isTouch(e) ? 'touch' : 'mouse'].reach ? { t: point.t, grip } : null;
+    return Math.hypot(grip.x, grip.y) <= GRAB[isTouch(e) ? 'touch' : 'mouse'].reach ? { t: point.t, lon: point.lon, grip } : null;
   };
 
   // As the Private locations handle's: the map's own mouseup/touchend fire only for a release
@@ -318,12 +318,13 @@ export function onRouteEditPointDrag(map: MapLibreMap, drag: PointDrag): () => v
       return;
     }
     if (isTouch(e) && e.points.length !== 1) return;
-    const { t, from, grip, slip } = held;
+    const { t, lon, from, grip, slip } = held;
     if (!dragged && Math.hypot(e.point.x - from.x, e.point.y - from.y) < slip) return;
     dragged = true;
-    const { lng, lat } = map.unproject([e.point.x + grip.x, e.point.y + grip.y]).wrap();
-    held.to = [lng, lat];
-    drag.onMove(t, lng, lat);
+    const at = map.unproject([e.point.x + grip.x, e.point.y + grip.y]);
+    // On the track's own side of the antimeridian, where its longitudes may pass 180.
+    held.to = [lon + shortWay(at.lng - lon), at.lat];
+    drag.onMove(t, ...held.to);
   };
   const lift = (e: MapTouchEvent) => {
     if (dragged) e.originalEvent.preventDefault();

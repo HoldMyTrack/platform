@@ -296,12 +296,12 @@ func TestRouteEditAddPassesOverWhatIsTakenOut(t *testing.T) {
 	}
 	flat("whole", edit.Apply(points), len(points))
 	for name, side := range map[string]SplitRange{"first": {To: &mid}, "second": {From: &mid}} {
-		piece := edit.ForPiece(side)
+		own := side.applyUnder(&edit, points, nil)
 		want := 5 // three recorded before the section, two new
 		if side.From != nil {
 			want = len(points) - 6 + 2
 		}
-		flat(name, piece.Apply(side.applyUnder(&piece, points, nil)), want)
+		flat(name, edit.ForPiece(side, own).Apply(own), want)
 	}
 	// Chopped at a new point, it still has the recorded ones outside the Chop to go by.
 	chop := RouteEdit{Keep: &[2]int64{mid, at[7]}, Add: map[int64][2]float64{mid: {13.001, 52.00045}}}

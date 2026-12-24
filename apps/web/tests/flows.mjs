@@ -1524,6 +1524,67 @@ describe('map flows', () => {
     }
   });
 
+  it('a route across the antimeridian, two of its points at one moment, has each point picked, moved and split past', async () => {
+    const lons = [179.98, 179.99, -179.99, -179.98, -179.97];
+    const seconds = [0, 60, 60, 120, 180];
+    const trkpts = lons.map((lon, i) => `<trkpt lat="52" lon="${lon}"><time>${new Date(Date.UTC(2026, 8, 5, 10, 0, seconds[i])).toISOString()}</time></trkpt>`);
+    const before = (await call('GET', '/tracks')).tracks.map((a) => a.id);
+    const added = async () => (await call('GET', '/tracks')).tracks.filter((a) => !before.includes(a.id));
+    const panel = page.getByTestId('edit-panel');
+    const readout = panel.getByTestId('edit-route-readout');
+    const at = async (lon, lat) => {
+      const canvas = await page.locator('.maplibregl-canvas').boundingBox();
+      // On the copy of the world in view.
+      const on = await page.evaluate(([lng, lat]) => {
+        const map = window.__holdmytrack;
+        return map.project([lng - 360 * Math.round((lng - map.getCenter().lng) / 360), lat]);
+      }, [lon, lat]);
+      return [canvas.x + on.x, canvas.y + on.y];
+    };
+    try {
+      const upload = await context.request.post(`${API_BASE}/v2/tracks/upload`, { multipart: { file: { name: 'line.gpx', mimeType: 'application/gpx+xml', buffer: Buffer.from(`<gpx><trk><trkseg>${trkpts.join('')}</trkseg></trk></gpx>`) } } });
+      assert.ok(upload.ok(), await upload.text());
+      await settledTracks(before.length + 1);
+      const [{ id }] = await added();
+      await page.goto(`${BASE}/#map=12.00/52.0/179.98&theme=light`);
+      await page.reload();
+      await page.waitForFunction(() => Boolean(window.__holdmytrack), undefined, { timeout: 60_000 });
+      await row(id).locator('.tracks-panel__text').click();
+      await page.locator('.tracks-panel__edit').click();
+      await panel.getByTestId('edit-tab-route').click();
+      await panel.getByTestId('edit-route-tool-move').click();
+      await page.waitForFunction(() => !window.__holdmytrack.isMoving(), undefined, { timeout: 10_000 });
+
+      // The last point, past 180°, then the second of the two sharing a moment.
+      await page.mouse.click(...(await at(180.03, 52)));
+      await readout.getByText('point 5 of 5').waitFor({ timeout: 5_000 });
+      await page.mouse.click(...(await at(180.01, 52)));
+      await readout.getByText('point 3 of 5').waitFor({ timeout: 5_000 });
+      await panel.getByRole('button', { name: 'Next point' }).click();
+      await readout.getByText('point 4 of 5').waitFor({ timeout: 5_000 });
+      await panel.getByRole('button', { name: 'Next point' }).click();
+      await readout.getByText('point 5 of 5').waitFor({ timeout: 5_000 });
+      const distance = async () => parseFloat(await panel.locator('.draw-panel__distance').textContent());
+      const was = await distance();
+      await page.mouse.move(...(await at(180.03, 52)));
+      await page.mouse.down();
+      await page.mouse.move(...(await at(180.035, 52.002)), { steps: 5 });
+      await page.mouse.up();
+      await page.waitForFunction(() => [...document.querySelectorAll('.draw-steps__step')].some((b) => b.textContent === 'Undo' && !b.disabled));
+      assert.ok((await distance()) < was * 2, `not around the world: ${await distance()}`);
+
+      await panel.getByTestId('edit-route-tool-split').click();
+      await page.mouse.click(...(await at(180.015, 52)));
+      await readout.getByText('between points 3 and 4').waitFor({ timeout: 5_000 });
+      assert.equal(await panel.getByTestId('edit-route-apply').isDisabled(), false);
+      await panel.getByRole('button', { name: 'Close without saving' }).click();
+      await page.getByRole('button', { name: 'Discard', exact: true }).click();
+      await panel.waitFor({ state: 'detached' });
+    } finally {
+      for (const { id } of await added()) await call('DELETE', `/tracks/${id}`);
+    }
+  });
+
   it('a session that ends under an unsaved edit goes to sign-in without asking to stay', async () => {
     const tab = await page.context().newPage();
     const asked = [];

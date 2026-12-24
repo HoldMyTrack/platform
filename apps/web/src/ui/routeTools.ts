@@ -259,16 +259,32 @@ export function toolDrawing(s: ToolState, outcome: ToolOutcome, active: 'lo' | '
 
 /** A point tool's knob by the timestamp of the point at or before it and the fraction past
  *  that point, so an edit that shifts indices (Undo, Reset, a deleted point) leaves it where
- *  it was, or on the next point when its own is gone. */
+ *  it was, or on the next point when its own is gone. `n` counts the points before it with the
+ *  same timestamp: files timed to the second repeat one. */
 export interface PointKnob {
   t: number;
+  n: number;
   f: number;
 }
 
 export function knobToTime(visible: readonly RoutePoint[], pos: number): PointKnob {
   const last = visible.length - 1;
   const i = Math.min(last, Math.max(0, Math.floor(pos)));
-  return { t: visible[i]![2], f: Math.min(1, Math.max(0, pos - i)) };
+  const t = visible[i]![2];
+  let n = 0;
+  while (visible[i - n - 1]?.[2] === t) n++;
+  return { t, n, f: Math.min(1, Math.max(0, pos - i)) };
+}
+
+/** Where ‹ or › moves a section's knob at point `i`: past every point sharing its timestamp, which
+ *  an edit can't tell apart. */
+export function stepMoment(visible: readonly RoutePoint[], i: number, dir: -1 | 1, min: number, max: number): number {
+  let to = i;
+  while (to + dir >= min && to + dir <= max) {
+    to += dir;
+    if (visible[to]![2] !== visible[i]![2]) break;
+  }
+  return to;
 }
 
 /** The knob's position in `visible`: on the first point at or after its time, the fraction
@@ -276,7 +292,8 @@ export function knobToTime(visible: readonly RoutePoint[], pos: number): PointKn
 export function knobFromTime(visible: readonly RoutePoint[], k: PointKnob): number {
   const last = visible.length - 1;
   const found = visible.findIndex((p) => p[2] >= k.t);
-  const i = found < 0 ? last : found;
+  let i = found < 0 ? last : found;
+  for (let n = 0; n < k.n && visible[i + 1]?.[2] === k.t; n++) i++;
   return Math.min(last, i + (visible[i]![2] === k.t ? k.f : 0));
 }
 

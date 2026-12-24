@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import type { Map as MapLibreMap, MapMouseEvent } from 'maplibre-gl';
+import type { RoutePoint } from '../api.ts';
 import { shortWay } from '../draw/drawing.ts';
 import { hasRoute, isPointTool, touchDrawing, type PointTool, type SectionTool } from '../draw/editing.ts';
 import type { RouteSession } from '../draw/useRouteSession.ts';
@@ -149,8 +150,7 @@ export function EditRouteMap({ map, session, active, locked, showTracks, satelli
       }
       if (at === 'crowded') popUp(t('edit_route.too_crowded'));
       // Any other click brings the knob near: for Move point it picks the point to drag.
-      const { lng, lat } = e.lngLat.wrap();
-      tap(lng, lat);
+      tap(onTrackSide(latest.current.route.visible, e.lngLat.lng), e.lngLat.lat);
     };
     canvas.style.cursor = 'crosshair';
     map.doubleClickZoom.disable();
@@ -169,7 +169,11 @@ export function EditRouteMap({ map, session, active, locked, showTracks, satelli
   // Its deps stay fixed through a drag, since attaching it again gives up one in progress.
   useEffect(() => {
     if (!active || held || tool !== 'move') return;
-    const indexOf = (moment: number) => latest.current.route.visible.findIndex((p) => p[2] === moment);
+    const indexOf = (moment: number) => {
+      const { route, at } = latest.current;
+      // The one picked, of several sharing its moment.
+      return route.visible[at]?.[2] === moment ? at : route.visible.findIndex((p) => p[2] === moment);
+    };
     return onRouteEditPointDrag(map, {
       picked: () => {
         const p = latest.current.route.visible[latest.current.at];
@@ -201,11 +205,16 @@ export function EditRouteMap({ map, session, active, locked, showTracks, satelli
   return <p className="draw-hint">{t(HINT[tool])}</p>;
 }
 
+/** `lng` on the turn of the world the track runs on, which may pass 180. */
+function onTrackSide(visible: readonly RoutePoint[], lng: number): number {
+  const first = visible[0]![0];
+  return first + shortWay(lng - first);
+}
+
 /** The place on the route's line under the pointer, or null where there is none. */
 function linePlaceAt(map: MapLibreMap, { route: { visible, starts } }: RouteSession, e: MapMouseEvent): number | null {
   const { lng, lat } = e.lngLat;
-  // On the turn of the world the track runs on, which may pass 180.
-  const pos = nearestKnob(visible, starts, true, visible[0]![0] + shortWay(lng - visible[0]![0]), lat);
+  const pos = nearestKnob(visible, starts, true, onTrackSide(visible, lng), lat);
   if (Number.isInteger(pos)) return null;
   const i = Math.floor(pos);
   const [lon, onLat] = along(visible[i]!, visible[i + 1]!, pos - i);
