@@ -112,7 +112,8 @@ export function setDrawData(map: MapLibreMap, { drawing, before, ring, deleted, 
 const HIT_PX = 8;
 const TOUCH_HIT_PX = 18;
 
-/** The index of the drawn point under a screen position, or null. */
+/** The index of the drawn point nearest a screen position, within a few pixels, or null: of two that
+ *  touch, the renderer lists the one drawn on top first. */
 export function drawPointAt(map: MapLibreMap, x: number, y: number, touch = false): number | null {
   if (!map.getLayer(POINTS_LAYER_ID)) return null;
   const reach = touch ? TOUCH_HIT_PX : HIT_PX;
@@ -120,9 +121,15 @@ export function drawPointAt(map: MapLibreMap, x: number, y: number, touch = fals
     [x - reach, y - reach],
     [x + reach, y + reach],
   ];
-  const hit = map.queryRenderedFeatures(box, { layers: [POINTS_LAYER_ID] })[0];
-  const index = hit?.properties?.index;
-  return typeof index === 'number' ? index : null;
+  let best: { index: number; d: number } | null = null;
+  for (const { properties, geometry } of map.queryRenderedFeatures(box, { layers: [POINTS_LAYER_ID] })) {
+    const index: unknown = properties?.index;
+    if (typeof index !== 'number' || geometry.type !== 'Point') continue;
+    const p = map.project(geometry.coordinates as [number, number]);
+    const d = (p.x - x) ** 2 + (p.y - y) ** 2;
+    if (!best || d < best.d) best = { index, d };
+  }
+  return best?.index ?? null;
 }
 
 export function removeDrawLayer(map: MapLibreMap): void {

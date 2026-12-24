@@ -125,7 +125,8 @@ export function DrawMap({ map, state, dispatch, tools, isDemo, restored, locked,
     };
 
     const onDown = (e: MapMouseEvent | MapTouchEvent) => {
-      if ('points' in e && e.points.length !== 1) return;
+      // A second finger ends the drag: the map gives the place between the two.
+      if ('points' in e && e.points.length !== 1) return endDrag(false);
       const { tool, locked, step } = latest.current;
       if (tool !== 'move' || locked) return;
       const at = drawPointAt(map, e.point.x, e.point.y, 'points' in e);

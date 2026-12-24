@@ -1432,6 +1432,68 @@ describe('map flows', () => {
     }
   });
 
+  it('Draw looks a restored leg up by the zoom it was drawn at, and a second finger ends a drag', async () => {
+    const snaps = [];
+    let refuse = true;
+    const pages = [];
+    const open = async (zoom) => {
+      const p = await page.context().newPage();
+      pages.push(p);
+      await p.route('**/v2/path-legs', (route) => {
+        const { from, to, snap_m } = route.request().postDataJSON();
+        snaps.push(snap_m);
+        return route.fulfill(refuse ? { status: 503, json: {} } : { json: { result: 'found', path: [[from.lon, from.lat], [to.lon, to.lat]] } });
+      });
+      await p.goto(`${BASE}/?draw#map=${zoom}/41.45/-81.70&theme=light`);
+      await p.waitForFunction(() => Boolean(window.__holdmytrack), undefined, { timeout: 60_000 });
+      await p.locator('.draw-panel').waitFor();
+      return p;
+    };
+    const straight = (p) => p.locator('.draw-panel__stats', { hasText: '2 points · 1 straight leg' }).waitFor({ timeout: 10_000 });
+    try {
+      const a = await open(12);
+      const box = await a.locator('.maplibregl-canvas').boundingBox();
+      const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+      await a.mouse.click(x, y);
+      await a.waitForTimeout(400);
+      await a.mouse.click(x + 100, y + 40);
+      await straight(a);
+
+      await a.getByRole('button', { name: 'Move point' }).click();
+      const undo = a.getByRole('button', { name: 'Undo' });
+      const stats = a.locator('.draw-panel__stats');
+      const touch = await a.context().newCDPSession(a);
+      const fingers = (type, ...at) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([px, py], id) => ({ x: px, y: py, id })) });
+      const before = await stats.textContent();
+      await fingers('touchStart', [x + 100, y + 40]);
+      await fingers('touchMove', [x + 110, y + 60]);
+      await fingers('touchStart', [x + 110, y + 60], [x - 200, y - 100]);
+      await fingers('touchMove', [x + 112, y + 62], [x - 210, y - 110]);
+      await fingers('touchEnd');
+      await a.waitForTimeout(300);
+      assert.equal(await stats.textContent(), before);
+      // The same with one finger moves it.
+      await fingers('touchStart', [x + 100, y + 40]);
+      await fingers('touchMove', [x + 110, y + 100]);
+      await fingers('touchEnd');
+      await a.waitForFunction((t) => document.querySelector('.draw-panel__stats').textContent !== t, before);
+      await undo.click();
+      await straight(a);
+
+      const drawnAt = snaps[0];
+      assert.ok(drawnAt > 0);
+      await a.close();
+      refuse = false;
+      snaps.length = 0;
+      const b = await open(6);
+      await b.locator('.draw-panel__stats', { hasText: /2 points$/ }).waitFor({ timeout: 10_000 });
+      assert.deepEqual(snaps, [drawnAt]);
+    } finally {
+      for (const p of pages) if (!p.isClosed()) await p.close();
+      await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('hmt_draw_draft:')).forEach((k) => localStorage.removeItem(k)));
+    }
+  });
+
   describe('the bell over a list of its own', () => {
     let all; // newest first
     let from; // the first one the server has yet

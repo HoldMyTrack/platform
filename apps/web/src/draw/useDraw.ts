@@ -48,6 +48,7 @@ export function useDraw({ requested, blocked, isDemo }: { requested: boolean; bl
   const [open, setOpen] = useState(() => requested && !onPhone());
   const [state, dispatch] = useReducer(drawReducer, initialDrawState);
   const tools = useDrawTool(state, dispatch);
+  const { snaps } = tools;
   const [form, setForm] = useState<DrawForm>(EMPTY_FORM);
   const [restored, setRestored] = useState(false);
   const [showTracks, setShowTracksState] = useState(() => readStored(SHOW_TRACKS_KEY) !== 'off');
@@ -87,6 +88,7 @@ export function useDraw({ requested, blocked, isDemo }: { requested: boolean; bl
       release = claim.release;
       setKept(claim.key);
       if (!claim.draft) return;
+      snaps.current = claim.draft.snaps;
       dispatch({ type: 'restore', drawing: claim.draft.drawing, nextMode: claim.draft.nextMode, nextKind: claim.draft.nextKind });
       setForm(claim.draft.form);
       setRestored(true);
@@ -96,11 +98,11 @@ export function useDraw({ requested, blocked, isDemo }: { requested: boolean; bl
       release?.();
       setKept(null);
     };
-  }, [open, account]);
+  }, [open, account, snaps]);
 
   useEffect(() => {
-    if (open && kept) storeDraft(kept, { drawing: state.drawing, nextMode: state.nextMode, nextKind: state.nextKind, form, at: Date.now() });
-  }, [open, kept, state.drawing, state.nextMode, state.nextKind, form]);
+    if (open && kept) storeDraft(kept, { drawing: state.drawing, nextMode: state.nextMode, nextKind: state.nextKind, form, snaps: snaps.current, at: Date.now() });
+  }, [open, kept, state.drawing, state.nextMode, state.nextKind, form, snaps]);
 
   // The account deleted in another tab: this one's drawing goes too, before a change stores it again.
   useEffect(() => {

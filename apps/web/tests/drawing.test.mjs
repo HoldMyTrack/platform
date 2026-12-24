@@ -5,6 +5,7 @@ import { missText } from '../src/draw/missText.ts';
 import { askKey, drawingMeters, drawReducer, straightLegs, initialDrawState, legLine, legMeters, pathAsks, snapOf, triable, withAnswers, withSnaps } from '../src/draw/drawing.ts';
 import { unionBBox } from '../src/map/bbox.ts';
 import { circleAround, haversineM, pixelsToMeters } from '../src/geo.ts';
+import { drawPointAt } from '../src/map/drawLayer.ts';
 import { draftReadable } from '../src/draw/draftView.ts';
 import { drawnTrackBody, saveBlocker } from '../src/draw/saving.ts';
 import { DEMO_ACCOUNT, draftKey, draftOrder, EMPTY_FORM, parseDraft, serializeDraft } from '../src/draw/drafts.ts';
@@ -145,7 +146,7 @@ test('what Save sends: paths as found, a leg without one as freehand, only the t
   assert.notEqual(drawnTrackBody(d, form({ name: 'Old walk', date: '2010-05-04' })).external_id, external_id);
 });
 
-const draft = (points, legs) => ({ drawing: { points, legs: legs.map((l) => (typeof l === 'string' ? leg(l) : l)), trackType: 'walk' }, nextMode: 'paths', nextKind: 'roads', form: { ...EMPTY_FORM, date: '2010-05-03' }, at: 5 });
+const draft = (points, legs) => ({ drawing: { points, legs: legs.map((l) => (typeof l === 'string' ? leg(l) : l)), trackType: 'walk' }, nextMode: 'paths', nextKind: 'roads', form: { ...EMPTY_FORM, date: '2010-05-03' }, snaps: withSnaps(new Map(), points, 250), at: 5 });
 
 test('a tab gets its last draft back, then the newest of the account, then the demo one', () => {
   const at = (account, id, when) => ({ key: draftKey(account, id), at: when });
@@ -169,6 +170,7 @@ test('a draft reads back as written; anything else reads as none', () => {
   assert.equal(parseDraft(serializeDraft(draft([A, B], []))), null, 'a leg missing');
   assert.equal(parseDraft(serializeDraft(draft([{ lng: 200, lat: 0 }], []))), null, 'off the globe');
   assert.equal(parseDraft(serializeDraft({ ...d, nextMode: 'car' })), null);
+  assert.equal(parseDraft(serializeDraft({ ...d, snaps: new Map([['a', 'x']]) })), null);
   assert.equal(parseDraft(serializeDraft({ ...d, nextKind: undefined })), null);
   assert.equal(parseDraft(serializeDraft(draft([A, B], [{ mode: 'gap' }]))), null);
 });
@@ -306,4 +308,12 @@ test('a leg too long names the circle only where a click has just added it', () 
   assert.equal(missText('too_long', true), 'draw.miss.outside_circle');
   assert.equal(missText('too_long'), 'draw.miss.too_long');
   assert.equal(missText('no_path', true), 'draw.miss.no_path');
+});
+
+test('of two points under the pointer, the nearer one is meant, whichever is drawn on top', () => {
+  const hit = (index, x) => ({ properties: { index }, geometry: { type: 'Point', coordinates: [x, 0] } });
+  const map = { getLayer: () => ({}), project: ([x, y]) => ({ x, y }), queryRenderedFeatures: () => [hit(3, 14), hit(2, 0)] };
+  assert.equal(drawPointAt(map, 1, 0), 2);
+  assert.equal(drawPointAt(map, 13, 0), 3);
+  assert.equal(drawPointAt({ ...map, queryRenderedFeatures: () => [] }, 0, 0), null);
 });

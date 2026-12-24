@@ -1,6 +1,6 @@
 import { useRef, useState, type Dispatch, type RefObject } from 'react';
 import { isDrawTool, type DrawTool } from './drawTools.ts';
-import { drawReducer, type DrawAction, type DrawState, type LngLat } from './drawing.ts';
+import { drawReducer, type DrawAction, type DrawState, type LngLat, type Snaps } from './drawing.ts';
 import { useLegPaths } from './useLegPaths.ts';
 
 export interface ToolSession {
@@ -13,6 +13,8 @@ export interface ToolSession {
   touch: (at: Touched | null) => void;
   /** How far off a road a click may be, which DrawMap sets from the map's zoom. */
   snapMeters: RefObject<() => number>;
+  /** The same for each point placed, by the zoom it was placed at. */
+  snaps: RefObject<Snaps>;
   /** Asks again for the paths that couldn't be looked up. */
   retryPaths: () => void;
 }
@@ -46,7 +48,7 @@ export function useDrawTool(state: DrawState, dispatch: Dispatch<DrawAction>): T
   const current: DrawTool = isDrawTool(tool) ? state.nextMode : tool;
   const action = touchAction(current, touched);
   const snapMeters = useRef(() => 0);
-  const { preview, retry } = useLegPaths(state, dispatch, action && drawReducer(state, action).drawing, snapMeters);
+  const { preview, retry, snaps } = useLegPaths(state, dispatch, action && drawReducer(state, action).drawing, snapMeters);
 
   const pick = (next: DrawTool) => {
     setTool(next);
@@ -54,7 +56,7 @@ export function useDrawTool(state: DrawState, dispatch: Dispatch<DrawAction>): T
     touch(null);
   };
 
-  return { tool: current, touched, preview, pick, touch, snapMeters, retryPaths: retry };
+  return { tool: current, touched, preview, pick, touch, snapMeters, snaps, retryPaths: retry };
 }
 
 /** What a click or letting go would do, for the map to show first. Add point changes no line. */

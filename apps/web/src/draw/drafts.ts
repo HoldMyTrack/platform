@@ -1,4 +1,4 @@
-import type { Drawing, Leg, LegMode, LngLat, Miss } from './drawing.ts';
+import type { Drawing, Leg, LegMode, LngLat, Miss, Snaps } from './drawing.ts';
 
 /**
  * An unsaved drawing kept in the browser, so a reload, a crash or a sign-up doesn't lose it. Each
@@ -18,6 +18,8 @@ export interface Draft {
   nextMode: LegMode;
   nextKind: string;
   form: DrawForm;
+  /** Of its points, for the legs still to be looked up when it comes back at another zoom. */
+  snaps: Snaps;
   /** When it last changed, in ms. */
   at: number;
 }
@@ -56,7 +58,7 @@ export function draftOrder(account: string, stored: readonly { key: string; at: 
 }
 
 export function serializeDraft(draft: Draft): string {
-  return JSON.stringify({ v: 1, ...draft });
+  return JSON.stringify({ v: 1, ...draft, snaps: [...draft.snaps] });
 }
 
 /** The stored text read back, or null for anything that isn't a whole draft of this version. */
@@ -73,6 +75,7 @@ export function parseDraft(text: string | null): Draft | null {
   if (!Array.isArray(points) || !points.every(isLngLat)) return null;
   if (!Array.isArray(legs) || !legs.every(isLeg) || legs.length !== Math.max(points.length - 1, 0)) return null;
   if (typeof trackType !== 'string' || !isMode(raw.nextMode) || typeof raw.nextKind !== 'string' || typeof raw.at !== 'number') return null;
+  if (!Array.isArray(raw.snaps) || !raw.snaps.every(isSnap)) return null;
   const { date, name } = raw.form;
   if (![date, name].every((v) => typeof v === 'string')) return null;
   return {
@@ -80,12 +83,17 @@ export function parseDraft(text: string | null): Draft | null {
     nextMode: raw.nextMode,
     nextKind: raw.nextKind,
     form: { date, name } as DrawForm,
+    snaps: new Map(raw.snaps),
     at: raw.at,
   };
 }
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+function isSnap(v: unknown): v is [string, number] {
+  return Array.isArray(v) && v.length === 2 && typeof v[0] === 'string' && typeof v[1] === 'number';
 }
 
 function isMode(v: unknown): v is LegMode {

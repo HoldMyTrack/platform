@@ -18,9 +18,9 @@ const PREVIEW_REST_MS = 400;
  * `snapMeters` is how far off a road a click may be at the map's zoom. A leg left straight says why
  * in a pop-up.
  *
- * Returns the preview with the paths found for it, and Try again.
+ * Returns the preview with the paths found for it, Try again, and the points' own snaps, which a draft keeps.
  */
-export function useLegPaths(state: DrawState, dispatch: Dispatch<DrawAction>, preview: Drawing | null, snapMeters: RefObject<() => number>): { preview: Drawing | null; retry: () => void } {
+export function useLegPaths(state: DrawState, dispatch: Dispatch<DrawAction>, preview: Drawing | null, snapMeters: RefObject<() => number>): { preview: Drawing | null; retry: () => void; snaps: RefObject<Snaps> } {
   const [answers, setAnswers] = useState<Answers>(new Map());
   const [round, setRound] = useState(0);
   const asking = useRef(false);
@@ -81,5 +81,5 @@ export function useLegPaths(state: DrawState, dispatch: Dispatch<DrawAction>, pr
     dispatch({ type: 'retry' });
   };
 
-  return { preview: shown, retry };
+  return { preview: shown, retry, snaps };
 }
