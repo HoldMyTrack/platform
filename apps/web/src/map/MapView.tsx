@@ -3,7 +3,7 @@ import { Suspense, useCallback, useEffect, useMemo, useReducer, useRef, useState
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { listQuery, tracksQuery as tracksQueryFor } from './trackQuery.ts';
 import { areaLoad } from './areaLoad.ts';
-import { ASKED_FLIGHT, flyToBBox, unionBBox } from './bbox.ts';
+import { ASKED_FLIGHT, flyToBBox, nearAs, unionBBox } from './bbox.ts';
 import { selectionBoxes } from './cameraRules.ts';
 import { mapTapsAct } from './exportFlow.ts';
 import type { MapMode } from './mapMode.ts';
@@ -208,7 +208,7 @@ export function MapView({ initialPrivateLocationsOpen = false, initialTripsOpen 
     tripId,
     version: `${routeMetricsVersion}|${tripMembers}`,
     editOpen,
-    markersHidden: draw.open || (editOpen && edit.tab === 'route'),
+    markersHidden: draw.open || edit.toolInHand,
     mapHiddenIds,
   });
 
@@ -274,7 +274,7 @@ export function MapView({ initialPrivateLocationsOpen = false, initialTripsOpen 
   );
   const exportStats = useMemo(() => ({ checked: checkedTrackIds, tripId }), [checkedTrackIds, tripId]);
   const exporter = useExportFlow(map, container, exportScene, exportStats);
-  const tapsAct = mapTapsAct(exporter.flow) && !draw.open && !(editOpen && edit.tab === 'route');
+  const tapsAct = mapTapsAct(exporter.flow) && !draw.open && !edit.toolInHand;
   useEffect(() => setMapTapsActive(tapsAct), [tapsAct]);
   // An export being framed closes when Edit or Draw opens over it.
   const cancelExport = exporter.cancel;
@@ -341,14 +341,17 @@ export function MapView({ initialPrivateLocationsOpen = false, initialTripsOpen 
     },
     [edit.openFor],
   );
-  // The Route tab's session (§4.7.7): flies to the track, then EditRouteMap.tsx has the map until the panel closes.
+  // The first route tool picked (§4.7.7): EditRouteMap.tsx draws the track until the panel closes. The
+  // map flies to it unless it is already as near, or picking a tool would leave the place zoomed in on.
   const startEditRoute = useCallback(
     (track: Track) => {
       setHoveredTrackId(null);
       edit.startRoute(track.id);
+      const view = map?.getBounds();
+      if (track.bbox && view && nearAs([view.getWest(), view.getSouth(), view.getEast(), view.getNorth()], track.bbox)) return;
       fitToSelection([track], { [ASKED_FLIGHT]: true });
     },
-    [edit.startRoute, fitToSelection],
+    [map, edit.startRoute, fitToSelection],
   );
   const closeEditWindow = useCallback(
     ({ saved, routeApplied, photosSaved }: EditResult) => {
@@ -486,7 +489,7 @@ export function MapView({ initialPrivateLocationsOpen = false, initialTripsOpen 
               showTracks={draw.showTracks}
               setShowTracks={draw.setShowTracks}
               satellite={satelliteShown}
-              onTabChange={edit.setTab}
+              onToolInHand={edit.setToolInHand}
               onClose={closeEditWindow}
             />
           </Suspense>
@@ -530,7 +533,7 @@ export function MapView({ initialPrivateLocationsOpen = false, initialTripsOpen 
               onClose={edit.dismissClosedNotice}
             />
           )}
-          {map && !draw.open && photoLayer.popup && (
+          {map && !draw.open && !edit.toolInHand && photoLayer.popup && (
             <PhotoPopup
               map={map}
               photos={photoLayer.popup.photos}

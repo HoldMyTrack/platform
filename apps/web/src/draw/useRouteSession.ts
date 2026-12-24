@@ -17,9 +17,8 @@ import {
   stepsReducer,
   takenTimes,
   type EditedRoute,
-  type PointTool,
+  type EditTool,
   type Preview,
-  type SectionTool,
   type TouchedPoint,
 } from './editing.ts';
 import { PATH_KINDS } from './pathKinds.ts';
@@ -48,8 +47,8 @@ export interface RouteSession {
   redo: () => void;
   reset: () => void;
 
-  tool: SectionTool | PointTool;
-  pick: (tool: SectionTool | PointTool) => void;
+  /** Null with none in hand, when the map does nothing to the route. */
+  tool: EditTool | null;
 
   /** The section's ends, and the place on the line of the one knob Split and a point's tools have:
    *  for Move point, the point picked to be dragged. */
@@ -101,13 +100,15 @@ interface Loaded {
 
 const NOTHING: Loaded = { points: [], starts: [0], base: null };
 
-/** The track's points, asked for once `wanted`: opening them counts toward the account's hour. */
-export function useRoutePoints(track: Track | null, wanted: boolean): { loaded: Loaded | null; error: string | null } {
+/** The track's points, asked for at each new `attempt`, 0 being not yet: opening them counts toward
+ *  the account's hour. */
+export function useRoutePoints(track: Track | null, attempt: number): { loaded: Loaded | null; error: string | null } {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const id = wanted && track ? track.id : null;
+  const id = attempt > 0 && track ? track.id : null;
   useEffect(() => {
     if (id === null) return;
+    setError(null);
     const controller = new AbortController();
     getTrackRoutePoints(id, controller.signal)
       .then((res) => setLoaded({ points: res.points, starts: res.stretches, base: res.edit }))
@@ -115,25 +116,25 @@ export function useRoutePoints(track: Track | null, wanted: boolean): { loaded: 
         if (!controller.signal.aborted) setError(err instanceof Error ? err.message : String(err));
       });
     return () => controller.abort();
-  }, [id]);
+  }, [id, attempt]);
   return { loaded, error };
 }
 
 /**
  * Editing one saved track's route (`SPEC.md` FR-5.7, IMPLEMENTATION.md §4.7.7): the edit it had,
- * the steps since (editing.ts) and the tool in hand. What is drawn is always a replay of the steps
+ * the steps since (editing.ts) and what `tool`, the one in hand, would do. What is drawn is always a replay of the steps
  * over the recorded points. A split is a step too, reported beside the edit; until it is undone the
  * other tools wait, since the server applies the edit to both parts alike. Null until the points
  * are there.
  */
-export function useRouteSession(track: Track | null, loaded: Loaded | null): RouteSession | null {
+export function useRouteSession(track: Track | null, loaded: Loaded | null, tool: EditTool | null): RouteSession | null {
   const { points, starts, base } = loaded ?? NOTHING;
   const [steps, dispatch] = useReducer(stepsReducer, NO_STEPS);
-  const [tool, setTool] = useState<SectionTool | PointTool>('chop');
   const [knobs, setKnobs] = useState<Knobs>(ENDS);
   const [activeKnob, setActiveKnob] = useState<'lo' | 'hi'>('lo');
   const [oneKnob, setOneKnob] = useState<PointKnob | null>(null);
   const [touched, touch] = useState<TouchedPoint | null>(null);
+  useEffect(() => touch(null), [tool]);
   const [join, setJoin] = useState<LegMode>('freehand');
   const [kind, setKind] = useState(PATH_KINDS[0]?.id ?? 'trails');
   const snapMeters = useRef(() => 0);
@@ -164,7 +165,7 @@ export function useRouteSession(track: Track | null, loaded: Loaded | null): Rou
   const { path, retry } = useBridgePath(ask, () => snapMeters.current());
 
   const outcome = useMemo(
-    () => (isPointTool(tool) || !hasRoute(route) ? null : sectionOutcome(route, { tool, lo, hi, at, active: activeKnob, splitAt, join, path })),
+    () => (tool === null || isPointTool(tool) || !hasRoute(route) ? null : sectionOutcome(route, { tool, lo, hi, at, active: activeKnob, splitAt, join, path })),
     [route, tool, lo, hi, at, activeKnob, splitAt, join, path],
   );
   // What Apply does at a point tool's knob.
@@ -209,10 +210,6 @@ export function useRouteSession(track: Track | null, loaded: Loaded | null): Rou
       settle();
     },
     tool,
-    pick: (next) => {
-      setTool(next);
-      touch(null);
-    },
     lo,
     hi,
     at,

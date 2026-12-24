@@ -15,11 +15,12 @@ import { legMeters, shortWay, type LegMode, type LngLat, type Miss, type Path, t
  */
 export type SectionTool = 'chop' | 'bridge' | 'break' | 'split';
 export type PointTool = 'add' | 'move' | 'delete';
+export type EditTool = SectionTool | PointTool;
 
 export const SECTION_TOOLS: readonly SectionTool[] = ['chop', 'bridge', 'break', 'split'];
 export const EDIT_POINT_TOOLS: readonly PointTool[] = ['add', 'move', 'delete'];
 
-export function isPointTool(tool: RouteTool): tool is PointTool {
+export function isPointTool(tool: RouteTool | null): tool is PointTool {
   return tool === 'add' || tool === 'move' || tool === 'delete';
 }
 

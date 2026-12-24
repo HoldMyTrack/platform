@@ -1,9 +1,20 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 // Plain .mjs, like editTrackOps.test.mjs: Node strips the types from the imported .ts module itself.
-import { APP_FLIGHT, ASKED_FLIGHT, locateAsked, onPersonMove, onPersonMoveAfterFlight, personMove, unionBBox } from '../src/map/bbox.ts';
+import { APP_FLIGHT, ASKED_FLIGHT, locateAsked, nearAs, onPersonMove, onPersonMoveAfterFlight, personMove, unionBBox } from '../src/map/bbox.ts';
 
 const round = (b) => b && b.map((v) => Math.round(v * 1000) / 1000);
+
+test('a view is as near as a flight to the box only when it shows some of it from no farther out', () => {
+  const track = [-81.75, 41.4, -81.65, 41.5];
+  assert.equal(nearAs([-81.71, 41.44, -81.69, 41.46], track), true, 'zoomed in on part of it');
+  assert.equal(nearAs([-81.76, 41.3, -81.64, 41.6], track), true, 'as a flight would show it');
+  assert.equal(nearAs([-85, 38, -78, 45], track), false, 'a dot in a wide view');
+  assert.equal(nearAs([-80.01, 41.44, -80, 41.46], track), false, 'beside it');
+  assert.equal(nearAs([-81.71, 41.6, -81.69, 41.62], track), false, 'north of it');
+  const across = [179.9, 51, 180.1, 51.1];
+  assert.equal(nearAs([-180.02, 51, -179.98, 51.05], across), true, 'on another copy of the world');
+});
 
 test('boxes on one side of the antimeridian union as they always did', () => {
   assert.equal(unionBBox([]), null);

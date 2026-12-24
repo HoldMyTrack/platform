@@ -71,8 +71,8 @@ export function DrawTools({ state, dispatch, tools }: DrawToolsProps) {
 interface ToolListProps<T extends string> {
   tools: readonly T[];
   looks: Record<T, ToolLook>;
-  /** The tool in hand, which may be another list's. */
-  value: string;
+  /** The tool in hand, which may be another list's, or none. */
+  value: string | null;
   onPick: (tool: T) => void;
   disabled?: boolean | ((tool: T) => boolean);
   /** Each button's test id, before its tool's name. */

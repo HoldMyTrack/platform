@@ -167,6 +167,16 @@ export function onPersonMoveAfterFlight(map: MovingMap, isFlight: (event: object
   };
 }
 
+/** Whether `view`, the map's bounds, shows some of `bbox` from as near as flying to it would. */
+export function nearAs(view: BBox, bbox: BBox): boolean {
+  const [west, south, east, north] = bbox;
+  const [width, height] = [view[2] - view[0], view[3] - view[1]];
+  // On the copy of the world in view.
+  const turn = 360 * Math.round((view[0] + view[2] - west - east) / 720);
+  const apart = west + turn > view[2] || east + turn < view[0] || south > view[3] || north < view[1];
+  return !apart && (width * FLY_FILL <= east - west || height * FLY_FILL <= north - south);
+}
+
 /** `tag` rides on the flight's events, so a listener can tell its own `moveend` from another's.
  *  `{ [APP_FLIGHT]: false }` makes it the person's move (`personMove`). */
 export function flyToBBox(map: MapLibreMap, bbox: BBox, tag: Record<string, unknown> = {}): void {

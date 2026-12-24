@@ -320,10 +320,10 @@ describe('map flows', () => {
     const metaBefore = await row(id).locator('.tracks-panel__meta').textContent();
     await row(id).locator('.tracks-panel__text').click();
     await page.locator('.tracks-panel__edit').click();
-    await page.getByTestId('edit-tab-route').click();
+    await page.getByTestId('edit-route-tool-chop').click();
     const startKnob = page.getByLabel('Start of range');
     await startKnob.waitFor({ timeout: 30_000 });
-    // Chop is the tool picked first; with the whole track between the knobs it says why it waits.
+    // With the whole track between the knobs it says why it waits.
     assert.equal(await page.getByTestId('edit-route-reason').textContent(), 'Narrow the section to keep a part of it.');
     const max = Number(await startKnob.getAttribute('max'));
     await startKnob.fill(String(Math.round(max / 2)));
@@ -349,6 +349,48 @@ describe('map flows', () => {
     );
     await saved;
     assert.equal(await count.textContent(), listed, 'a saved edit is not counted');
+  });
+
+  it("a focused or checked track that goes Pending can't be edited until it is back", async () => {
+    const id = ids['2026-10-05'];
+    const edit = page.locator('.tracks-panel__edit');
+    let pending = true;
+    const list = (url) => listRequest(url);
+    const answers = async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      return route.fulfill({ response, json: { ...body, tracks: body.tracks.map((a) => (a.id === id ? { ...a, pending } : a)) } });
+    };
+    const poll = (route) => route.fulfill({ json: { pending: pending ? [id] : [] } });
+    const goesPending = async () => {
+      pending = true;
+      await scrollMap(page);
+      await page.locator(`li[data-track-id="${id}"].tracks-panel__row--pending`).waitFor({ timeout: 20_000 });
+    };
+    const comesBack = async () => {
+      pending = false;
+      await page.locator(`li[data-track-id="${id}"]:not(.tracks-panel__row--pending)`).waitFor({ timeout: 30_000 });
+      assert.equal(await edit.isDisabled(), false);
+    };
+    await viewAll();
+    await page.locator('.tracks-panel__edit:not([disabled])').waitFor();
+    await page.route(list, answers);
+    await page.route('**/v2/tracks/pending*', poll);
+    try {
+      await goesPending();
+      assert.equal(await edit.isDisabled(), true);
+      assert.equal(await edit.getAttribute('title'), 'This track is still being processed');
+      await comesBack();
+      for (const key of ['2026-10-05', '2026-10-06']) await row(ids[key]).locator('.tracks-panel__checkbox').check();
+      await goesPending();
+      assert.equal(await edit.isDisabled(), true);
+      assert.equal(await edit.getAttribute('title'), 'Some of these tracks are still being processed');
+      await comesBack();
+      for (const key of ['2026-10-05', '2026-10-06']) await row(ids[key]).locator('.tracks-panel__checkbox').uncheck();
+    } finally {
+      await page.unroute(list, answers);
+      await page.unroute('**/v2/tracks/pending*', poll);
+    }
   });
 
   it('a saved Private location says how many tracks it went over, and the row opens the Privacy tab', async () => {
@@ -687,7 +729,7 @@ describe('map flows', () => {
     await page.locator('.tracks-panel__edit').click();
     const name = page.getByTestId('edit-panel').getByLabel('Name');
     await name.fill('Kept through a move');
-    await page.getByTestId('edit-tab-route').click();
+    await page.getByTestId('edit-route-tool-chop').click();
     const startKnob = page.getByLabel('Start of range');
     await startKnob.waitFor({ timeout: 30_000 });
     await startKnob.fill(String(Math.round(Number(await startKnob.getAttribute('max')) / 2)));
@@ -696,7 +738,6 @@ describe('map flows', () => {
     await page.waitForFunction(() => !window.__holdmytrack.isMoving(), undefined, { timeout: 10_000 });
     await page.evaluate(() => window.__holdmytrack.jumpTo({ center: [0, 0], zoom: 6 }));
     await page.waitForFunction(() => document.querySelectorAll('li[data-track-id]').length === 0, undefined, { timeout: 30_000 });
-    await page.getByTestId('edit-tab-track').click();
     assert.equal(await name.inputValue(), 'Kept through a move');
     // The Pending checks, and the days read again once an edit counts as landed.
     const requests = [];
@@ -1264,6 +1305,19 @@ describe('map flows', () => {
       await panel.getByText('Your unsaved drawing is back.').waitFor();
       assert.equal(await stats.textContent(), drawn);
       assert.equal(asked.length, legsAsked, 'the draft holds its paths');
+      // Cleared, it is no longer the drawing that came back.
+      await panel.getByRole('button', { name: 'Clear' }).click();
+      await panel.getByRole('button', { name: 'Undo' }).click();
+      await page.waitForFunction((t) => document.querySelector('.draw-panel__stats').textContent === t, drawn);
+      assert.equal(await panel.getByText('Your unsaved drawing is back.').count(), 0);
+      await panel.getByRole('button', { name: 'Follow paths' }).click();
+      // The circle says what it is, once, wherever its tiles are cut.
+      for (const zoom of [8.4, 9, 10.3]) {
+        await page.evaluate((z) => window.__holdmytrack.jumpTo({ center: [-81.95, 41.64], zoom: z }), zoom);
+        await page.waitForFunction(() => window.__holdmytrack.queryRenderedFeatures({ layers: ['draw-reach-label'] }).length === 1, undefined, { timeout: 20_000 });
+        await page.screenshot({ path: new URL(`./screenshots/flows-draw-reach-${zoom}.png`, import.meta.url).pathname });
+      }
+      await page.evaluate(() => window.__holdmytrack.jumpTo({ center: [-81.7, 41.45], zoom: 12 }));
 
       // A point's tool acts at once, and Undo takes it back.
       const points = (n) => page.locator('.draw-panel__stats', { hasText: new RegExp(`(?<!\\d)${n} points?`) }).waitFor();
@@ -1363,7 +1417,7 @@ describe('map flows', () => {
       await page.waitForFunction(() => Boolean(window.__holdmytrack), undefined, { timeout: 60_000 });
       await row(id).locator('.tracks-panel__text').click();
       await page.locator('.tracks-panel__edit').click();
-      await panel.getByTestId('edit-tab-route').click();
+      await tool('chop');
       await points(2);
       assert.equal(await page.locator('.tracks-panel').isVisible(), false, "in the Tracks panel's place");
       await page.waitForFunction(() => !window.__holdmytrack.isMoving(), undefined, { timeout: 10_000 });
@@ -1437,6 +1491,106 @@ describe('map flows', () => {
     }
   });
 
+  it('the editing panel reads the route at the first tool, which shares the map with the photos, and Reset needs no tool', async () => {
+    const trkpts = [-81.72, -81.70, -81.68].map((lon, i) => `<trkpt lat="41.45" lon="${lon}"><time>${new Date(Date.UTC(2026, 8, 6, 10, i * 10)).toISOString()}</time></trkpt>`);
+    const before = (await call('GET', '/tracks')).tracks.map((a) => a.id);
+    const added = async () => (await call('GET', '/tracks')).tracks.filter((a) => !before.includes(a.id));
+    const panel = page.getByTestId('edit-panel');
+    const tool = (name) => panel.getByTestId(`edit-route-tool-${name}`);
+    const inHand = (name) => tool(name).getAttribute('aria-pressed');
+    const undo = panel.getByRole('button', { name: 'Undo', exact: true });
+    const marker = page.locator('.photo-marker');
+    const camera = () => page.evaluate(() => [...window.__holdmytrack.getCenter().toArray(), window.__holdmytrack.getZoom()]);
+    let read = 0;
+    const onRequest = (request) => {
+      if (request.url().endsWith('/route-points')) read++;
+    };
+    const open = async (id) => {
+      await page.goto(`${BASE}/#map=15.00/41.45/-81.70&theme=light`);
+      await page.reload();
+      await page.waitForFunction(() => Boolean(window.__holdmytrack), undefined, { timeout: 60_000 });
+      await row(id).locator('.tracks-panel__text').click();
+      await page.locator('.tracks-panel__edit').click();
+      await panel.waitFor();
+      await page.waitForFunction(() => !window.__holdmytrack.isMoving(), undefined, { timeout: 10_000 });
+    };
+    try {
+      const upload = await context.request.post(`${API_BASE}/v2/tracks/upload`, { multipart: { file: { name: 'photos.gpx', mimeType: 'application/gpx+xml', buffer: Buffer.from(`<gpx><trk><trkseg>${trkpts.join('')}</trkseg></trk></gpx>`) } } });
+      assert.ok(upload.ok(), await upload.text());
+      await settledTracks(before.length + 1);
+      const [{ id }] = await added();
+      page.on('request', onRequest);
+      await open(id);
+      await panel.getByLabel('Name').fill('One panel');
+      assert.equal(read, 0);
+      assert.equal(await inHand('chop'), 'false');
+      assert.equal(await panel.getByRole('button', { name: 'Reset' }).isDisabled(), true);
+
+      // Zoomed in on the route already, the map stays.
+      const was = await camera();
+      await tool('add').click();
+      await panel.getByTestId('edit-route-readout').waitFor({ timeout: 10_000 });
+      await page.waitForTimeout(500);
+      assert.deepEqual(await camera(), was);
+      assert.equal(read, 1);
+
+      // A photo puts the tool down, and a tool takes the photo off the map.
+      const png = await page.evaluate(() => {
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 40;
+        canvas.getContext('2d').fillRect(0, 0, 40, 40);
+        return canvas.toDataURL('image/png').split(',')[1];
+      });
+      await panel.getByTestId('photo-input').setInputFiles({ name: 'plain.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
+      await panel.getByTestId('photo-slider').waitFor({ timeout: 10_000 });
+      assert.equal(await inHand('add'), 'false');
+      await panel.getByTestId('photo-slider').fill('500');
+      await marker.waitFor({ timeout: 5_000 });
+      await panel.getByTestId('photo-place-here').click();
+      await tool('delete').click();
+      await marker.waitFor({ state: 'detached', timeout: 5_000 });
+      await tool('delete').click();
+      await marker.waitFor({ timeout: 5_000 });
+      assert.equal(await undo.isDisabled(), true);
+      await page.screenshot({ path: new URL('./screenshots/flows-edit-panel.png', import.meta.url).pathname });
+
+      await tool('delete').click();
+      await panel.getByRole('button', { name: 'Next point' }).click();
+      await panel.getByTestId('edit-route-apply').click();
+      assert.equal(await undo.isDisabled(), false);
+      await panel.getByTestId('edit-save').click();
+      await panel.waitFor({ state: 'detached', timeout: 30_000 });
+      await settledTracks(before.length + 1);
+      const [after] = await added();
+      assert.equal(after.name, 'One panel');
+
+      await open(id);
+      assert.equal(read, 1);
+      await panel.getByTestId('photo-row').waitFor({ timeout: 10_000 });
+      await panel.getByRole('button', { name: 'Reset' }).click();
+      await panel.locator('.draw-panel__stats', { hasText: '3 points' }).waitFor({ timeout: 10_000 });
+      assert.equal(await undo.isDisabled(), false);
+      assert.equal(read, 2);
+      await panel.getByRole('button', { name: 'Close without saving' }).click();
+      await page.getByRole('button', { name: 'Discard', exact: true }).click();
+      await panel.waitFor({ state: 'detached' });
+
+      // Several tracks take a type alone, and the panel says why the rest is off.
+      await viewAll();
+      for (const key of ['2026-10-01', '2026-10-05']) await row(ids[key]).locator('.tracks-panel__checkbox').check();
+      await page.locator('.tracks-panel__edit').click();
+      await panel.getByText('Check exactly one track to edit its route').waitFor();
+      assert.equal(await tool('chop').isDisabled(), true);
+      assert.equal(await undo.count(), 0);
+      await page.screenshot({ path: new URL('./screenshots/flows-edit-group.png', import.meta.url).pathname });
+      await panel.getByRole('button', { name: 'Close without saving' }).click();
+      await panel.waitFor({ state: 'detached' });
+    } finally {
+      page.off('request', onRequest);
+      for (const { id } of await added()) await call('DELETE', `/tracks/${id}`);
+    }
+  });
+
   it('a crowded route takes a point by the slider, Escape closes one thing at a time, and an edit that leaves nothing can be reset', async () => {
     // A walk at 1 Hz, its points 1.4 meters apart.
     const start = [-81.7, 41.45];
@@ -1450,7 +1604,7 @@ describe('map flows', () => {
     const openRoute = async (id) => {
       await row(id).locator('.tracks-panel__text').click();
       await page.locator('.tracks-panel__edit').click();
-      await panel.getByTestId('edit-tab-route').click();
+      await tool('chop');
     };
     const routePoints = '**/v2/tracks/*/route-points';
     try {
@@ -1551,7 +1705,6 @@ describe('map flows', () => {
       await page.waitForFunction(() => Boolean(window.__holdmytrack), undefined, { timeout: 60_000 });
       await row(id).locator('.tracks-panel__text').click();
       await page.locator('.tracks-panel__edit').click();
-      await panel.getByTestId('edit-tab-route').click();
       await panel.getByTestId('edit-route-tool-move').click();
       await page.waitForFunction(() => !window.__holdmytrack.isMoving(), undefined, { timeout: 10_000 });
 
@@ -1680,7 +1833,6 @@ describe('map flows', () => {
       // Held sideways, the sheet scrolls to everything in it.
       await page.setViewportSize({ width: 667, height: 375 });
       await page.locator('.tracks-panel__edit').click();
-      await panel.getByTestId('edit-tab-route').click();
       for (const id of ['edit-route-tool-bridge', 'edit-route-tool-delete']) {
         await panel.getByTestId(id).click({ timeout: 10_000 });
         assert.equal(await panel.getByTestId(id).getAttribute('aria-pressed'), 'true');

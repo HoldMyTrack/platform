@@ -5,7 +5,7 @@ import { draftReadable } from '../draw/draftView.ts';
 import type { ToolSession } from '../draw/useDrawTool.ts';
 import { pointAt, shortWay, type DrawAction, type Drawing, type DrawState, type LngLat } from '../draw/drawing.ts';
 import { removeDrawTracks, showDrawTracks } from '../map/drawTracks.ts';
-import { drawPointAt, ensureDrawLayer, removeDrawLayer, setDrawData, type DrawLayerData } from '../map/drawLayer.ts';
+import { drawPointAt, ensureDrawLayer, removeDrawLayer, setDrawData, setReachLabel, type DrawLayerData } from '../map/drawLayer.ts';
 import { APP_FLIGHT, flyToBBox, unionBBox } from '../map/bbox.ts';
 import { pixelsToMeters } from '../geo.ts';
 import { TEXT_FIELDS, undoKey } from './undoKeys.ts';
@@ -59,7 +59,7 @@ export function DrawMap({ map, state, dispatch, tools, isDemo, restored, locked,
   const ring = tool === 'add' && touched ? pointAt(drawing, touched.at) : tool === 'move' && touched?.to ? touched.to : null;
   const deleted = tool === 'delete' && touched ? (drawing.points[touched.at] ?? null) : null;
   const end = drawing.points[drawing.points.length - 1];
-  const data: DrawLayerData = { drawing: preview ?? drawing, before: preview ? drawing : null, ring, deleted, reach: tool === 'paths' && end && MAX_LEG_M > 0 ? { from: end, meters: MAX_LEG_M } : null };
+  const data: DrawLayerData = { drawing: preview ?? drawing, before: preview ? drawing : null, ring, deleted, reach: tool === 'paths' && end && MAX_LEG_M > 0 ? { from: end, meters: MAX_LEG_M, label: t('draw.reach') } : null };
 
   const step = state.past.length;
   // The handlers read the latest values here, so a drag survives the re-renders it causes.
@@ -74,9 +74,12 @@ export function DrawMap({ map, state, dispatch, tools, isDemo, restored, locked,
       setDrawData(map, latest.current.data);
     };
     draw();
+    const relabel = () => setReachLabel(map, latest.current.data.reach);
     map.on('styledata', draw);
+    map.on('zoomend', relabel);
     return () => {
       map.off('styledata', draw);
+      map.off('zoomend', relabel);
       removeDrawLayer(map);
       map.getCanvas().style.cursor = '';
     };

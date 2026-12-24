@@ -3,17 +3,17 @@ import { TrackNotFoundError, getTrack, type Track, type TrackDetail } from '../a
 import { mapLimited } from '../limited.ts';
 import { latestRows, missingRows, windowTracks } from './editWindowRows.ts';
 import { editPhotosBlocker, editRouteBlocker } from '../ui/editAvailability.ts';
-import type { EditTab } from '../ui/EditPanel.tsx';
 import type { MessageKey } from '../i18n/en.ts';
 
 interface EditWindowState {
   /** The window's tracks, by id; null while it's closed. */
   ids: string[] | null;
   open: boolean;
-  /** The Route tab's track (§4.7.7), until the window closes. The tracks' own layers step aside and EditRouteMap.tsx draws them. */
+  /** The track whose route is open (§4.7.7), until the window closes. The tracks' own layers step aside and EditRouteMap.tsx draws them. */
   editingId: string | null;
-  tab: EditTab;
-  setTab: (tab: EditTab) => void;
+  /** A route tool is in hand, so the map's clicks are its. */
+  toolInHand: boolean;
+  setToolInHand: (inHand: boolean) => void;
   /** The window's tracks in full (`GET /v2/tracks/{id}`), with the newest list row seen
    *  for each over it; null while closed or while they load. */
   tracks: TrackDetail[] | null;
@@ -37,7 +37,7 @@ const READS_AT_ONCE = 6;
  * place while it's open, as the map's own controls step aside. It reads its tracks in full on opening, since the list's rows are slim
  * (a group's type change still writes each one's own description), and shows once they land. It
  * closes when they can't be read or one was deleted, or the map would stay locked with no editor
- * to close it, and it opens on its Track tab.
+ * to close it.
  *
  * Trap: the tracks are the window's own once read. The list follows the map and Back
  * (FR-5.11), so a row leaving it says nothing about the track, and closing on that would drop
@@ -47,7 +47,7 @@ const READS_AT_ONCE = 6;
 export function useEditWindow(listed: readonly Track[]): EditWindowState {
   const [ids, setIds] = useState<string[] | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [tab, setTab] = useState<EditTab>('track');
+  const [toolInHand, setToolInHand] = useState(false);
   const [closedNotice, setClosedNotice] = useState<EditWindowState['closedNotice']>(null);
   const open = ids !== null;
 
@@ -91,7 +91,7 @@ export function useEditWindow(listed: readonly Track[]): EditWindowState {
   }, [missing]);
 
   useEffect(() => {
-    setTab('track');
+    setToolInHand(false);
   }, [open]);
 
   const openFor = useCallback((group: Track[]) => setIds(group.map((a) => a.id)), []);
@@ -106,8 +106,8 @@ export function useEditWindow(listed: readonly Track[]): EditWindowState {
     ids,
     open,
     editingId,
-    tab,
-    setTab,
+    toolInHand,
+    setToolInHand,
     tracks,
     routeBlocker: editRouteBlocker(tracks),
     photosBlocker: editPhotosBlocker(tracks),

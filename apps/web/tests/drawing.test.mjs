@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { missText } from '../src/draw/missText.ts';
 import { askKey, drawingMeters, drawReducer, straightLegs, initialDrawState, legLine, legMeters, pathAsks, snapOf, triable, withAnswers, withSnaps } from '../src/draw/drawing.ts';
 import { unionBBox } from '../src/map/bbox.ts';
-import { circleAround, haversineM, pixelsToMeters } from '../src/geo.ts';
+import { arcNorthwest, circleAround, haversineM, pixelsToMeters } from '../src/geo.ts';
 import { drawPointAt } from '../src/map/drawLayer.ts';
 import { draftReadable } from '../src/draw/draftView.ts';
 import { drawnTrackBody, saveBlocker } from '../src/draw/saving.ts';
@@ -286,6 +286,18 @@ test('the circle around a point is as far everywhere, over the antimeridian too'
     assert.deepEqual(ring[0], ring.at(-1));
     for (let i = 1; i < ring.length; i++) assert.ok(Math.abs(ring[i][0] - ring[i - 1][0]) < 1);
   }
+});
+
+test("the label's arc is on the circle, its middle in the northwest, and left out where it won't fit", () => {
+  const [lng, lat] = [12.5, 41.9];
+  const arc = arcNorthwest(lng, lat, 30_000, 10_000);
+  for (const [x, y] of arc) assert.ok(Math.abs(haversineM(lat, lng, y, x) - 30_000) < 1);
+  const long = arc.slice(1).reduce((sum, [x, y], i) => sum + haversineM(arc[i][1], arc[i][0], y, x), 0);
+  assert.ok(Math.abs(long - 10_000) < 10);
+  const [x, y] = arc[16];
+  assert.ok(Math.abs((lng - x) * Math.cos((lat * Math.PI) / 180) - (y - lat)) < 0.002);
+  assert.ok(arc[0][0] < arc.at(-1)[0], 'left to right');
+  assert.equal(arcNorthwest(lng, lat, 30_000, 48_000), null);
 });
 
 test('a pixel covers less ground zoomed in and away from the equator', () => {

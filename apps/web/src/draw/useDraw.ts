@@ -136,6 +136,10 @@ export function useDraw({ requested, blocked, isDemo }: { requested: boolean; bl
       (err: unknown) => setSaving({ stage: 'failed', message: err instanceof Error ? err.message : String(err) }),
     );
   };
+  // Cleared, a drawing brought back is gone: the next one is new.
+  useEffect(() => {
+    if (!hasPoints) setRestored(false);
+  }, [hasPoints]);
   // A message about the last Save goes once the drawing it was about has changed.
   useEffect(() => {
     if (hasPoints) setSaving((s) => (s.stage === 'saved' ? IDLE : s));

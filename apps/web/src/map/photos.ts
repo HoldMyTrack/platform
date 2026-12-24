@@ -23,7 +23,7 @@ export const PHOTO_MARKER_CLASS = 'photo-marker';
 // The sizes index.css's .photo-marker rules read, from the module the export draws with.
 for (const [name, value] of Object.entries(photoMarkerCssVars())) document.documentElement.style.setProperty(name, value);
 
-/** One marker: a saved photo, or one being placed in the Photos tab before it's uploaded. */
+/** One marker: a saved photo, or one being placed in the editing panel before it's uploaded. */
 export interface PhotoMarkerItem {
   id: string;
   lon: number;
@@ -33,7 +33,7 @@ export interface PhotoMarkerItem {
   caption: string | null;
 }
 
-/** How the Photos tab's unsaved changes alter the markers: photos moved or added (`upserts`,
+/** How the editing panel's unsaved changes alter the markers: photos moved or added (`upserts`,
  *  replacing a saved one with the same id), photos to be deleted (`hidden`), and the one in hand
  *  (`activeId`, drawn larger). */
 export interface PhotoMarkerOverlay {
@@ -45,10 +45,10 @@ export interface PhotoMarkerOverlay {
 interface PhotoMarkerOptions {
   /** A marker was clicked: its photo, or its group's photos in route order. */
   onOpen: (ids: string[]) => void;
-  /** The photo open in its popup, or in hand in the Photos tab: its marker is drawn larger. */
+  /** The photo open in its popup, or in hand in the editing panel: its marker is drawn larger. */
   activeId?: string | null;
   /** A photo that always keeps a marker of its own, never grouped — the one being moved along
-   *  the route in the Photos tab, so the slider's preview stays in sight. */
+   *  the route in the editing panel, so the slider's preview stays in sight. */
   loneId?: string | null;
 }
 

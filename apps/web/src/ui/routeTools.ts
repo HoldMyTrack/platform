@@ -12,7 +12,7 @@ import {
 } from './editRouteOps.ts';
 
 /**
- * The Route tab's tools (IMPLEMENTATION.md §4.7.7): which knobs each one takes, where its knob
+ * The route tools (IMPLEMENTATION.md §4.7.7): which knobs each one takes, where its knob
  * goes, and what Apply would do — pure functions, no React. Their cases are
  * `testdata/client-rules/edit-route-{step,nearest,tap-knob,tool}.json`, which Android and iOS run
  * too.
@@ -27,12 +27,12 @@ export type RouteTool = 'chop' | 'bridge' | 'break' | 'split' | 'add' | 'move' |
 export const ROUTE_TOOLS: readonly RouteTool[] = ['chop', 'bridge', 'break', 'split', 'add', 'move', 'delete'];
 
 /** Whether the tool takes two knobs, a section between them. */
-export function isRangeTool(tool: RouteTool): tool is 'chop' | 'bridge' | 'break' {
+export function isRangeTool(tool: RouteTool | null): tool is 'chop' | 'bridge' | 'break' {
   return tool === 'chop' || tool === 'bridge' || tool === 'break';
 }
 
 /** Whether the tool's knob moves smoothly along the line, not from point to point. */
-export function isSmooth(tool: RouteTool): boolean {
+export function isSmooth(tool: RouteTool | null): boolean {
   return tool === 'add';
 }
 

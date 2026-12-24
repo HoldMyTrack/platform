@@ -82,7 +82,8 @@ export function TracksToolbar({
   });
   // Show all of the target once any of it is hidden (selection.ts's toggledVisibility).
   const groupHasHidden = targetTracks.some((a) => hiddenIds.has(a.id));
-  // Pending rows can't be deleted until their reprocess lands, which would race the delete.
+  // Pending rows can't be edited or deleted until their reprocess lands (FR-5.8): one stays in the
+  // target when it goes Pending there.
   const groupHasPending = targetTracks.some((a) => a.pending);
 
   const noTarget = t('tracks.no_target');
@@ -93,7 +94,9 @@ export function TracksToolbar({
   const editTitle =
     targetName === null
       ? noTarget
-      : t(targetTracks.length === 1 ? 'tracks.edit_one' : 'tracks.edit_many', { target: targetName });
+      : groupHasPending
+        ? t(targetTracks.length === 1 ? 'tracks.edit_route_processing' : 'tracks.edit_some_processing')
+        : t(targetTracks.length === 1 ? 'tracks.edit_one' : 'tracks.edit_many', { target: targetName });
   const deleteTitle = targetName === null ? noTarget : t('tracks.delete_target', { target: targetName });
   const focusTitle = targetName === null ? noTarget : t('tracks.focus_target', { target: targetName });
   const infoTitle = targetName === null ? noTarget : t('tracks.info_target', { target: targetName });
@@ -155,7 +158,7 @@ export function TracksToolbar({
       <button
         type="button"
         className="tracks-panel__edit"
-        disabled={readOnly || !hasTarget}
+        disabled={readOnly || !hasTarget || groupHasPending}
         onClick={() => onEdit(targetTracks)}
         aria-label={editTitle}
         title={readOnly ? t('tracks.demo_edit_tracks') : editTitle}

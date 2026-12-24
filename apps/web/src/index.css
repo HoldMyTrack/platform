@@ -1973,7 +1973,7 @@ button.tracks-panel__trip-badge:hover {
 
 /* A window floating over the map's top-left, the same white card treatment as the mode toggle:
    the Private location editor's (PrivateLocationsPanel.tsx). Its buttons and notes serve the
-   Photos tab and Info too. */
+   Photos section and Info too. */
 .edit-route {
   position: absolute;
   top: 10px;
@@ -2107,59 +2107,56 @@ button.tracks-panel__trip-badge:hover {
   color: var(--fm-danger);
 }
 
-/* PhotosTab.tsx (FR-15): Add photos, then the photos as rows — a thumbnail, a name, Edit and
-   Delete — one of which may be open with its slider and caption. The list scrolls inside the
-   window rather than growing it past the map. */
-.photos-tab {
+/* EditPhotos.tsx (FR-15): Add photos, then the photos as rows — a thumbnail, a name, Edit and
+   Delete — one of which may be open with its slider and caption. */
+.edit-photos {
   display: flex;
   flex-direction: column;
   gap: var(--fm-space-8);
   min-height: 0;
 }
 
-.photos-tab__head {
+.edit-photos__head {
   display: flex;
   align-items: center;
   gap: var(--fm-space-10);
 }
 
-.photos-tab__head .edit-route__btn,
-.photos-tab__actions .edit-route__btn {
+.edit-photos__head .edit-route__btn,
+.edit-photos__actions .edit-route__btn {
   display: inline-flex;
   align-items: center;
   gap: var(--fm-space-6);
 }
 
-.photos-tab__status,
-.photos-tab__note,
-.photos-tab__meta {
+.edit-photos__status,
+.edit-photos__note,
+.edit-photos__meta {
   font-size: var(--fm-text-sm);
   color: var(--fm-ink-secondary);
 }
 
-.photos-tab__note {
+.edit-photos__note {
   margin: 0;
 }
 
-.photos-tab__failures {
+.edit-photos__failures {
   margin: 0;
   padding-left: var(--fm-space-16);
   font-size: var(--fm-text-sm);
   color: var(--fm-danger);
 }
 
-.photos-tab__list {
+.edit-photos__list {
   display: flex;
   flex-direction: column;
   gap: var(--fm-space-4);
-  max-height: min(360px, 45dvh);
   margin: 0;
   padding: 0;
-  overflow-y: auto;
   list-style: none;
 }
 
-.photos-tab__row {
+.edit-photos__row {
   display: flex;
   flex-direction: column;
   gap: var(--fm-space-8);
@@ -2167,21 +2164,21 @@ button.tracks-panel__trip-badge:hover {
   border-radius: var(--fm-radius-sm);
 }
 
-.photos-tab__row--editing {
+.edit-photos__row--editing {
   background: var(--fm-surface-tint);
 }
 
-.photos-tab__row--deleted .photos-tab__thumb,
-.photos-tab__row--deleted .photos-tab__title {
+.edit-photos__row--deleted .edit-photos__thumb,
+.edit-photos__row--deleted .edit-photos__title {
   opacity: 0.45;
 }
 
-.photos-tab__row--deleted .photos-tab__title {
+.edit-photos__row--deleted .edit-photos__title {
   text-decoration: line-through;
 }
 
 /* New, Changed, Will be deleted: what Save will do to the row. */
-.photos-tab__badge {
+.edit-photos__badge {
   margin-left: var(--fm-space-6);
   padding: 0 var(--fm-space-6);
   border-radius: var(--fm-radius-pill);
@@ -2193,28 +2190,28 @@ button.tracks-panel__trip-badge:hover {
   letter-spacing: 0.04em;
 }
 
-.photos-tab__badge--deleted {
+.edit-photos__badge--deleted {
   background: rgb(var(--fm-danger-rgb) / 12%);
   color: var(--fm-danger);
 }
 
-.photos-tab__icon[aria-pressed='true'] {
+.edit-photos__icon[aria-pressed='true'] {
   background: rgb(var(--fm-accent-rgb) / 20%);
   color: var(--fm-accent-strong);
 }
 
-.photos-tab__row--waiting {
+.edit-photos__row--waiting {
   border: 1px solid rgb(var(--fm-accent-rgb) / 45%);
 }
 
-.photos-tab__summary {
+.edit-photos__summary {
   display: flex;
   align-items: center;
   gap: var(--fm-space-10);
   min-width: 0;
 }
 
-.photos-tab__thumb {
+.edit-photos__thumb {
   flex-shrink: 0;
   width: 48px;
   height: 48px;
@@ -2223,7 +2220,7 @@ button.tracks-panel__trip-badge:hover {
   background: var(--fm-surface-tint-strong);
 }
 
-.photos-tab__text {
+.edit-photos__text {
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -2231,7 +2228,7 @@ button.tracks-panel__trip-badge:hover {
   min-width: 0;
 }
 
-.photos-tab__title {
+.edit-photos__title {
   overflow: hidden;
   font-size: var(--fm-text-md);
   font-weight: var(--fm-weight-semibold);
@@ -2239,7 +2236,7 @@ button.tracks-panel__trip-badge:hover {
   white-space: nowrap;
 }
 
-.photos-tab__icon {
+.edit-photos__icon {
   display: flex;
   padding: var(--fm-space-6);
   border: 0;
@@ -2249,27 +2246,27 @@ button.tracks-panel__trip-badge:hover {
   cursor: pointer;
 }
 
-.photos-tab__icon:hover:not(:disabled) {
+.edit-photos__icon:hover:not(:disabled) {
   background: var(--fm-surface-tint-strong);
   color: var(--fm-ink);
 }
 
-.photos-tab__icon--danger:hover:not(:disabled) {
+.edit-photos__icon--danger:hover:not(:disabled) {
   color: var(--fm-danger);
 }
 
-.photos-tab__icon:disabled {
+.edit-photos__icon:disabled {
   cursor: not-allowed;
   opacity: 0.4;
 }
 
-.photos-tab__slider {
+.edit-photos__slider {
   display: flex;
   flex-direction: column;
   gap: var(--fm-space-4);
 }
 
-.photos-tab__slider-label {
+.edit-photos__slider-label {
   display: flex;
   justify-content: space-between;
   font-size: var(--fm-text-sm);
@@ -2277,26 +2274,20 @@ button.tracks-panel__trip-badge:hover {
   color: var(--fm-ink-secondary);
 }
 
-.photos-tab__slider-time {
+.edit-photos__slider-time {
   font-variant-numeric: tabular-nums;
   color: var(--fm-ink);
 }
 
-.photos-tab__slider input {
+.edit-photos__slider input {
   width: 100%;
   accent-color: var(--fm-accent);
 }
 
-.photos-tab__actions {
+.edit-photos__actions {
   display: flex;
   align-items: center;
   gap: var(--fm-space-8);
-}
-
-.edit-panel__description {
-  resize: vertical;
-  min-height: 4.5em;
-  font: inherit;
 }
 
 /* The Tracks panel's Privacy tab (PrivateLocationsPanel.tsx) — built from the Tracks
@@ -2385,7 +2376,7 @@ button.tracks-panel__trip-badge:hover {
   font-size: var(--fm-text-md);
 }
 
-/* Form fields in the editing panel's Track tab (EditPanel.tsx). Named for the React
+/* Form fields. Named for the React
    Settings page they came from, which is now a server-rendered page with its own styles
    (services/server/internal/web/static/pages.css). */
 .settings-page__section {

@@ -17,7 +17,7 @@ interface PhotoLayerInputs {
   version: string;
   /** The editing panel is open: it opens with nothing being moved on the map. */
   editOpen: boolean;
-  /** The editing panel's Route tab or Draw has the map, which hides the photos. */
+  /** A route tool of the editing panel's or Draw has the map, which hides the photos. */
   markersHidden: boolean;
   mapHiddenIds: ReadonlySet<string>;
 }
@@ -28,7 +28,7 @@ interface PhotoLayer {
   popup: { photos: Photo[]; index: number } | null;
   showPopupIndex: (index: number) => void;
   closePopup: () => void;
-  /** The Photos tab's unsaved changes as they alter the markers (PhotosTab.tsx). */
+  /** The editing panel's unsaved changes as they alter the markers (EditPhotos.tsx). */
   setOverlay: (overlay: PhotoMarkerOverlay | null) => void;
   /** The markers as drawn, for the image export. */
   exportPhotos: ExportPhotos;

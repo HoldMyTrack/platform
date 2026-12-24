@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import type { Map as MapLibreMap, MapMouseEvent } from 'maplibre-gl';
 import type { RoutePoint } from '../api.ts';
 import { shortWay } from '../draw/drawing.ts';
-import { hasRoute, isPointTool, touchDrawing, type PointTool, type SectionTool } from '../draw/editing.ts';
+import { hasRoute, isPointTool, touchDrawing, type EditTool } from '../draw/editing.ts';
 import type { RouteSession } from '../draw/useRouteSession.ts';
 import { pixelsToMeters } from '../geo.ts';
 import type { MessageKey } from '../i18n/en.ts';
@@ -25,15 +25,13 @@ import { TEXT_FIELDS, undoKey } from './undoKeys.ts';
 interface EditRouteMapProps {
   map: MapLibreMap;
   session: RouteSession;
-  /** The Route tab is the one showing: only then do clicks, drags and the undo keys belong to it. */
-  active: boolean;
   /** A save is in flight, and the route holds still. */
   locked: boolean;
   showTracks: boolean;
   satellite: boolean;
 }
 
-const HINT: Record<SectionTool | PointTool, MessageKey> = {
+const HINT: Record<EditTool, MessageKey> = {
   chop: 'edit_route.tap_range',
   bridge: 'edit_route.tap_range',
   break: 'edit_route.tap_range',
@@ -50,13 +48,15 @@ const SNAP_PX = 24;
 
 /**
  * The map while a saved track's route is edited (useRouteSession.ts), as DrawMap.tsx is while one
- * is drawn: the route with what the tool in hand would do, the clicks and drags that do it, and
+ * is drawn: the route, what the tool in hand would do to it, the clicks and drags that do it, and
  * the account's other tracks faded under it. What follows the pointer is drawn from a small source
  * of its own, since the whole route is too much to send again on every move (map/routeEdit.ts).
  */
-export function EditRouteMap({ map, session, active, locked, showTracks, satellite }: EditRouteMapProps) {
+export function EditRouteMap({ map, session, locked, showTracks, satellite }: EditRouteMapProps) {
   const { tool, preview, route, touched } = session;
   const held = locked || session.splitAt !== null || !hasRoute(route);
+  // Clicks and drags are the route's only with a tool in hand.
+  const active = tool !== null;
 
   // The handlers read the latest values here, so a drag survives the re-renders it causes.
   const latest = useRef(session);
@@ -188,7 +188,7 @@ export function EditRouteMap({ map, session, active, locked, showTracks, satelli
   }, [map, active, held, tool]);
 
   useEffect(() => {
-    if (!active || locked) return;
+    if (locked) return;
     const onKey = (event: KeyboardEvent) => {
       const step = undoKey(event);
       if (!step || (event.target as HTMLElement | null)?.closest(TEXT_FIELDS)) return;
@@ -199,9 +199,9 @@ export function EditRouteMap({ map, session, active, locked, showTracks, satelli
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [active, locked]);
+  }, [locked]);
 
-  if (!active || held) return null;
+  if (tool === null || held) return null;
   return <p className="draw-hint">{t(HINT[tool])}</p>;
 }
 

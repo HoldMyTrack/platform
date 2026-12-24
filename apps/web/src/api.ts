@@ -417,7 +417,7 @@ export async function downloadTracksGpx(ids: readonly string[]): Promise<{ blob:
 
 
 /**
- * `PATCH /v2/tracks/{id}` (`docs/SPEC.md` FR-5.5) — the editing panel's Save, for its Route tab's
+ * `PATCH /v2/tracks/{id}` (`docs/SPEC.md` FR-5.5) — the editing panel's Save, for its Track section's
  * fields. Full-replace-on-save, not per-field: all three fields commit together.
  * Returns the updated row so the caller can `reload()` the list (EditPanel.tsx's caller does,
  * matching the "just refetch" convention an upload completion already uses) rather than
@@ -509,7 +509,7 @@ interface RouteMetricPoint {
   lon: number;
   lat: number;
   speedMps: number;
-  /** The point's moment, epoch seconds — what the Photos tab's slider saves (§4.27). */
+  /** The point's moment, epoch seconds — what a photo's slider saves (§4.27). */
   timeS: number;
 }
 

@@ -23,8 +23,8 @@ interface DrawPanelProps {
 }
 
 /**
- * Draw's panel, in place of the Tracks panel while Draw is open (useDraw.ts): the drawing's length,
- * the tools that shape it (DrawTools.tsx), when it was and what kind, and Save, after which a new
+ * Draw's panel, in place of the Tracks panel while Draw is open (useDraw.ts): what the track
+ * is, which is known before it is drawn, its length, the tools that shape it (DrawTools.tsx), and Save, after which a new
  * drawing starts on the same day and type.
  */
 export function DrawPanel({ session, today, isDemo }: DrawPanelProps) {
@@ -59,13 +59,36 @@ export function DrawPanel({ session, today, isDemo }: DrawPanelProps) {
       </div>
 
       <div className="draw-panel__body" inert={sending}>
-        <p className="draw-panel__intro">{t('draw.intro')}</p>
-        {restored && drawing.points.length > 0 && (
+        {restored && (
           <p className="draw-panel__note" role="status">
             <Info size={16} aria-hidden="true" />
             <span>{t('draw.restored')}</span>
           </p>
         )}
+
+        <fieldset className="draw-group">
+          <legend className="draw-group__title">{t('draw.group.track')}</legend>
+          <label className="draw-field">
+            <span className="draw-field__label">{t('draw.name')}</span>
+            <input className="draw-field__input" value={form.name} maxLength={MAX_TRACK_NAME_LEN} placeholder={t('draw.optional')} onChange={set('name')} />
+          </label>
+          <label className="draw-field">
+            <span className="draw-field__label">{t('draw.date')}</span>
+            <input type="date" className="draw-field__input" value={form.date} min={FIRST_DAY} max={today} onChange={set('date')} />
+          </label>
+          <div className="draw-field">
+            <span className="draw-field__label" id="draw-type-label">{t('draw.type')}</span>
+            <TrackTypePicker
+              value={drawing.trackType}
+              onChange={(trackType) => dispatch({ type: 'retype', trackType })}
+              known={knownTypes}
+              labelledBy="draw-type-label"
+              maxLength={MAX_TRACK_TYPE_LEN}
+            />
+          </div>
+
+          <p className="draw-group__about">{t('draw.no_pace')}</p>
+        </fieldset>
 
         <div className="draw-panel__stats">
           <span className="draw-panel__distance">{formatDistance(drawingMeters(drawing), unitSystem)}</span>
@@ -92,31 +115,6 @@ export function DrawPanel({ session, today, isDemo }: DrawPanelProps) {
         </label>
 
         <DrawTools state={state} dispatch={dispatch} tools={session.tools} />
-
-        <fieldset className="draw-group">
-          <legend className="draw-group__title">{t('draw.group.track')}</legend>
-          <label className="draw-field">
-            <span className="draw-field__label">{t('draw.date')}</span>
-            <input type="date" className="draw-field__input" value={form.date} min={FIRST_DAY} max={today} onChange={set('date')} />
-          </label>
-          <div className="draw-field">
-            <span className="draw-field__label" id="draw-type-label">{t('draw.type')}</span>
-            <TrackTypePicker
-              value={drawing.trackType}
-              onChange={(trackType) => dispatch({ type: 'retype', trackType })}
-              known={knownTypes}
-              labelledBy="draw-type-label"
-              maxLength={MAX_TRACK_TYPE_LEN}
-            />
-          </div>
-
-          <label className="draw-field">
-            <span className="draw-field__label">{t('draw.name')}</span>
-            <input className="draw-field__input" value={form.name} maxLength={MAX_TRACK_NAME_LEN} placeholder={t('draw.optional')} onChange={set('name')} />
-          </label>
-
-          <p className="draw-group__about">{t('draw.no_pace')}</p>
-        </fieldset>
       </div>
 
       <DrawSteps state={state} dispatch={dispatch} disabled={sending} />

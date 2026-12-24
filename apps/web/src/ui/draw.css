@@ -54,13 +54,6 @@
   display: none;
 }
 
-.draw-panel__intro {
-  margin: 0;
-  color: var(--fm-ink-secondary);
-  font-size: var(--fm-text-md);
-  line-height: 1.45;
-}
-
 .draw-panel__stats {
   display: flex;
   flex-wrap: wrap;
@@ -365,7 +358,7 @@
   color: var(--fm-on-accent);
 }
 
-/* EditPanel.tsx: the track's name under the title, and its three tabs. */
+/* EditPanel.tsx: the track's name under the title. */
 .edit-panel__heading {
   flex: 1;
   min-width: 0;
@@ -380,49 +373,19 @@
   white-space: nowrap;
 }
 
-.edit-panel__tabs {
-  display: flex;
-  gap: var(--fm-space-20);
-  padding: var(--fm-space-10) var(--fm-space-16) 0;
-  border-bottom: 1px solid rgb(var(--fm-ink-rgb) / 10%);
+/* Outweighs the input's height, whose class it shares. */
+.draw-field__input.edit-panel__description {
+  height: auto;
+  min-height: 4.5em;
+  padding: var(--fm-space-10);
+  resize: vertical;
 }
 
-.edit-panel__tab {
-  display: flex;
-  align-items: center;
-  gap: var(--fm-space-6);
-  margin-bottom: -1px;
-  padding: 0 0 var(--fm-space-8);
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: none;
-  color: var(--fm-ink-secondary);
-  font: inherit;
-  font-size: var(--fm-text-md);
-  font-weight: var(--fm-weight-semibold);
-  cursor: pointer;
-}
-
-.edit-panel__tab[aria-selected='true'] {
-  border-bottom-color: var(--fm-accent);
-  color: var(--fm-ink);
-}
-
-.edit-panel__tab:disabled {
+/* Name and Description with several tracks checked: they look off, not only act so. */
+.draw-field__input:disabled {
+  background: var(--fm-surface-tint);
   color: var(--fm-ink-faint);
-  cursor: default;
-}
-
-/* The tab holds changes not saved yet, seen from the others too. */
-.edit-panel__tab-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: var(--fm-radius-pill);
-  background: var(--fm-accent);
-}
-
-.edit-panel__tab-count {
-  font-weight: var(--fm-weight-regular);
+  cursor: not-allowed;
 }
 
 /* Phones have no Draw, but they edit: the panel is a sheet, and the map ends above it. */
@@ -443,7 +406,7 @@
     box-shadow: 0 -2px 10px rgb(var(--fm-shadow-rgb) / 18%);
   }
 
-  /* Held sideways, its heading, tabs and Save leave the scrolling part no height: it all scrolls. */
+  /* Held sideways, its heading and Save leave the scrolling part no height: it all scrolls. */
   @media (max-height: 480px) {
     .edit-panel {
       overflow-y: auto;

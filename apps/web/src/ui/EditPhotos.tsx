@@ -12,7 +12,7 @@ import { MAX_PHOTO_CAPTION_LEN } from '../limits.ts';
 /** The slider's steps — fine enough that a step on a long route is a few metres. */
 const SLIDER_STEPS = 1000;
 
-interface PhotosTabProps {
+interface EditPhotosProps {
   track: Track;
   /** The saved photos, as the server has them. */
   photos: readonly Photo[];
@@ -20,8 +20,10 @@ interface PhotosTabProps {
   /** The unsaved changes, owned by the editing panel, whose Save writes them. */
   draft: PhotoDraft;
   setDraft: Dispatch<SetStateAction<PhotoDraft>>;
-  /** Whether this tab is the one showing — only then does it draw its changes on the map. */
-  active: boolean;
+  /** Whether the map shows the photos, with this section's changes: not with a route tool in hand. */
+  shown: boolean;
+  /** A photo is being added or placed, which needs the map: a route tool in hand is put down. */
+  onUse: () => void;
   /** The window is saving: nothing here can change meanwhile. */
   busy: boolean;
   /** Add is preparing picked photos — the window holds its Save and Cancel until it's done. */
@@ -31,9 +33,9 @@ interface PhotosTabProps {
 }
 
 /**
- * The editing panel's Photos tab (FR-15): the track's photos as a list, each with Edit and
+ * The editing panel's Photos section (FR-15): the track's photos as a list, each with Edit and
  * Delete, and Add photos. Nothing here is written until the window's Save; Cancel throws it all
- * away. The tab edits `draft` (photoDraft.ts), and the list and the map show the photos as Save
+ * away. It edits `draft` (photoDraft.ts), and the list and the map show the photos as Save
  * would leave them.
  *
  * Every photo has a place on the track. Add prepares each picked file (photoPrep.ts) and asks
@@ -43,7 +45,7 @@ interface PhotosTabProps {
  * its caption. The slider walks the track as drawn (photoRoute.ts) and the photo moves along the
  * map with it; a place is kept as the moment at that point.
  */
-export function PhotosTab({ track, photos, error, draft, setDraft, active, busy, onPreparingChange, onOverlay }: PhotosTabProps) {
+export function EditPhotos({ track, photos, error, draft, setDraft, shown, onUse, busy, onPreparingChange, onOverlay }: EditPhotosProps) {
   const input = useRef<HTMLInputElement>(null);
   const [route, setRoute] = useState<PhotoRoute | null>(null);
   const [routeError, setRouteError] = useState<string | null>(null);
@@ -71,7 +73,10 @@ export function PhotosTab({ track, photos, error, draft, setDraft, active, busy,
     };
   }, []);
 
+  // The route is what a photo's slider walks, so a track with no photos doesn't ask for it.
+  const needsRoute = photos.length > 0 || draft.added.length > 0;
   useEffect(() => {
+    if (!needsRoute) return;
     const controller = new AbortController();
     getTrackRouteMetrics(track.id, controller.signal)
       .then((m) => {
@@ -82,7 +87,7 @@ export function PhotosTab({ track, photos, error, draft, setDraft, active, busy,
         if (!controller.signal.aborted) setRouteError(err instanceof Error ? err.message : String(err));
       });
     return () => controller.abort();
-  }, [track.id]);
+  }, [track.id, needsRoute]);
 
   const sorted = useMemo(() => draftRows(photos, draft), [photos, draft]);
   // The list keeps its order while a row is open — re-sorting under a slider being dragged would
@@ -110,7 +115,7 @@ export function PhotosTab({ track, photos, error, draft, setDraft, active, busy,
 
   // The map shows the photos as Save would leave them.
   useEffect(() => {
-    if (!active || !route) {
+    if (!shown || !route) {
       onOverlay(null);
       return;
     }
@@ -127,7 +132,7 @@ export function PhotosTab({ track, photos, error, draft, setDraft, active, busy,
       upserts.push({ id: waiting.key, lon: p.lon, lat: p.lat, thumbSrc: waiting.thumbSrc, caption: null });
     }
     onOverlay({ upserts, hidden: [...draft.deleted], activeId: waiting?.key ?? editingId });
-  }, [active, route, rows, draft, waiting, waitingAt, editingId, onOverlay]);
+  }, [shown, route, rows, draft, waiting, waitingAt, editingId, onOverlay]);
   useEffect(() => () => onOverlay(null), [onOverlay]);
 
   async function add(files: File[]) {
@@ -201,10 +206,10 @@ export function PhotosTab({ track, photos, error, draft, setDraft, active, busy,
   function slider(fraction: number, onChange: (fraction: number) => void) {
     const at = route ? pointAt(route, fraction) : null;
     return (
-      <label className="photos-tab__slider">
-        <span className="photos-tab__slider-label">
+      <label className="edit-photos__slider">
+        <span className="edit-photos__slider-label">
           {t('photos.slider')}
-          {at && <span className="photos-tab__slider-time">{formatClockTime(at.t * 1000, track.timezone)}</span>}
+          {at && <span className="edit-photos__slider-time">{formatClockTime(at.t * 1000, track.timezone)}</span>}
         </span>
         <input
           type="range"
@@ -212,7 +217,10 @@ export function PhotosTab({ track, photos, error, draft, setDraft, active, busy,
           max={SLIDER_STEPS}
           value={Math.round(fraction * SLIDER_STEPS)}
           disabled={!route || busy}
-          onChange={(event) => onChange(Number(event.target.value) / SLIDER_STEPS)}
+          onChange={(event) => {
+            onUse();
+            onChange(Number(event.target.value) / SLIDER_STEPS);
+          }}
           data-testid="photo-slider"
         />
       </label>
@@ -232,8 +240,8 @@ export function PhotosTab({ track, photos, error, draft, setDraft, active, busy,
   }, [picking, onPreparingChange]);
 
   return (
-    <div className="photos-tab" data-testid="photos-tab">
-      <div className="photos-tab__head">
+    <div className="edit-photos" data-testid="edit-photos">
+      <div className="edit-photos__head">
         <button type="button" className="edit-route__btn" disabled={picking || busy} onClick={() => input.current?.click()} data-testid="photo-add">
           <ImagePlus size={16} aria-hidden="true" />
           {t('photos.add')}
@@ -247,12 +255,13 @@ export function PhotosTab({ track, photos, error, draft, setDraft, active, busy,
           onChange={(event) => {
             const files = Array.from(event.target.files ?? []);
             event.target.value = '';
+            if (files.length > 0) onUse();
             void add(files);
           }}
           data-testid="photo-input"
         />
         {picking && (
-          <span className="photos-tab__status" role="status">
+          <span className="edit-photos__status" role="status">
             {t('photos.preparing', { n: progress.done + 1, total: progress.total })}
           </span>
         )}
@@ -260,7 +269,7 @@ export function PhotosTab({ track, photos, error, draft, setDraft, active, busy,
 
       {(error || routeError) && <p className="edit-route__error">{error ?? routeError}</p>}
       {failures.length > 0 && (
-        <ul className="photos-tab__failures" aria-live="polite">
+        <ul className="edit-photos__failures" aria-live="polite">
           {failures.map((f, i) => (
             <li key={i}>{f}</li>
           ))}
@@ -268,17 +277,17 @@ export function PhotosTab({ track, photos, error, draft, setDraft, active, busy,
       )}
 
       {waiting && (
-        <div className="photos-tab__row photos-tab__row--editing photos-tab__row--waiting" data-testid="photo-waiting">
-          <div className="photos-tab__summary">
-            <img className="photos-tab__thumb" src={waiting.thumbSrc} alt="" />
-            <span className="photos-tab__text">
-              <span className="photos-tab__title">{waiting.name}</span>
-              <span className="photos-tab__meta">{t('photos.needs_place')}</span>
+        <div className="edit-photos__row edit-photos__row--editing edit-photos__row--waiting" data-testid="photo-waiting">
+          <div className="edit-photos__summary">
+            <img className="edit-photos__thumb" src={waiting.thumbSrc} alt="" />
+            <span className="edit-photos__text">
+              <span className="edit-photos__title">{waiting.name}</span>
+              <span className="edit-photos__meta">{t('photos.needs_place')}</span>
             </span>
           </div>
           {waitingAt?.key === waiting.key && slider(waitingAt.fraction, (fraction) => setWaitingAt({ key: waiting.key, fraction }))}
-          <div className="photos-tab__actions">
-            {waitingList.length > 1 && <span className="photos-tab__meta">{t('photos.more_waiting', { n: waitingList.length - 1 })}</span>}
+          <div className="edit-photos__actions">
+            {waitingList.length > 1 && <span className="edit-photos__meta">{t('photos.more_waiting', { n: waitingList.length - 1 })}</span>}
             <span className="edit-route__spacer" aria-hidden="true" />
             <button type="button" className="edit-route__btn" disabled={busy} onClick={() => removeNew(waiting)}>
               {t('photos.remove')}
@@ -296,33 +305,33 @@ export function PhotosTab({ track, photos, error, draft, setDraft, active, busy,
         </div>
       )}
 
-      {rows.length === 0 && !waiting && !error && <p className="photos-tab__note">{t('photos.empty')}</p>}
-      <ul className="photos-tab__list">
+      {rows.length === 0 && !waiting && !error && <p className="edit-photos__note">{t('photos.empty')}</p>}
+      <ul className="edit-photos__list">
         {rows.map((row, i) => {
           const isEditing = editingId === row.id;
           const deleted = row.kind === 'saved' && row.deleted;
           const thumbSrc = row.kind === 'new' ? row.photo.thumbSrc : API_BASE_URL + row.photo.thumbUrl;
           const changed = row.kind === 'saved' && draft.changed[row.id] !== undefined;
-          const classes = ['photos-tab__row'];
-          if (isEditing) classes.push('photos-tab__row--editing');
-          if (deleted) classes.push('photos-tab__row--deleted');
+          const classes = ['edit-photos__row'];
+          if (isEditing) classes.push('edit-photos__row--editing');
+          if (deleted) classes.push('edit-photos__row--deleted');
           return (
             <li key={row.id} ref={isEditing ? editRow : undefined} className={classes.join(' ')} data-testid="photo-row">
-              <div className="photos-tab__summary">
-                <img className="photos-tab__thumb" src={thumbSrc} alt="" loading="lazy" />
-                <span className="photos-tab__text">
-                  <span className="photos-tab__title">{row.caption || t('photos.photo_n', { n: i + 1 })}</span>
-                  <span className="photos-tab__meta">
+              <div className="edit-photos__summary">
+                <img className="edit-photos__thumb" src={thumbSrc} alt="" loading="lazy" />
+                <span className="edit-photos__text">
+                  <span className="edit-photos__title">{row.caption || t('photos.photo_n', { n: i + 1 })}</span>
+                  <span className="edit-photos__meta">
                     {formatClockTime(row.routeAt * 1000, track.timezone)}
-                    {row.kind === 'new' && <span className="photos-tab__badge">{t('photos.new')}</span>}
-                    {changed && !deleted && <span className="photos-tab__badge">{t('photos.changed')}</span>}
-                    {deleted && <span className="photos-tab__badge photos-tab__badge--deleted">{t('photos.deleted')}</span>}
+                    {row.kind === 'new' && <span className="edit-photos__badge">{t('photos.new')}</span>}
+                    {changed && !deleted && <span className="edit-photos__badge">{t('photos.changed')}</span>}
+                    {deleted && <span className="edit-photos__badge edit-photos__badge--deleted">{t('photos.deleted')}</span>}
                   </span>
                 </span>
                 {deleted ? (
                   <button
                     type="button"
-                    className="photos-tab__icon"
+                    className="edit-photos__icon"
                     aria-label={t('photos.undo_delete')}
                     title={t('photos.undo_delete')}
                     disabled={busy}
@@ -335,19 +344,22 @@ export function PhotosTab({ track, photos, error, draft, setDraft, active, busy,
                   <>
                     <button
                       type="button"
-                      className="photos-tab__icon"
+                      className="edit-photos__icon"
                       aria-label={t('photos.edit')}
                       title={t('photos.edit')}
                       aria-pressed={isEditing}
                       disabled={!route || busy}
-                      onClick={() => setEditingId(isEditing ? null : row.id)}
+                      onClick={() => {
+                        onUse();
+                        setEditingId(isEditing ? null : row.id);
+                      }}
                       data-testid="photo-edit"
                     >
                       <Pencil size={16} aria-hidden="true" />
                     </button>
                     <button
                       type="button"
-                      className="photos-tab__icon photos-tab__icon--danger"
+                      className="edit-photos__icon edit-photos__icon--danger"
                       aria-label={t('common.delete')}
                       title={t('common.delete')}
                       disabled={busy}
@@ -386,7 +398,7 @@ export function PhotosTab({ track, photos, error, draft, setDraft, active, busy,
                     }}
                     data-testid="photo-caption"
                   />
-                  <div className="photos-tab__actions">
+                  <div className="edit-photos__actions">
                     <span className="edit-route__spacer" aria-hidden="true" />
                     <button type="button" className="edit-route__btn" onClick={() => setEditingId(null)} data-testid="photo-done">
                       {t('photos.done')}
