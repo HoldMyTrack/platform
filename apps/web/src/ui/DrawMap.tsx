@@ -67,11 +67,12 @@ export function DrawMap({ map, state, dispatch, tools, isDemo, restored, locked,
       // The one dragged: until then every point can be.
       if (preview) knobPoints.push(preview.points[knobs.a]!);
     }
-    else knobPoints.push(drawing.points[knobs.a]!);
+    else if (!preview) knobPoints.push(drawing.points[knobs.a]!);
     if (isRangeTool(tool)) knobPoints.push(pointAt(drawing, knobs.b));
   }
+  const deleted = tool === 'delete' && preview ? (drawing.points[knobs.a] ?? null) : null;
   const end = drawing.points[drawing.points.length - 1];
-  const data: DrawLayerData = { drawing: preview ?? drawing, before: preview ? drawing : null, knobs: knobPoints, reach: tool === 'paths' && end && MAX_LEG_M > 0 ? { from: end, meters: MAX_LEG_M } : null };
+  const data: DrawLayerData = { drawing: preview ?? drawing, before: preview ? drawing : null, knobs: knobPoints, deleted, reach: tool === 'paths' && end && MAX_LEG_M > 0 ? { from: end, meters: MAX_LEG_M } : null };
 
   // The handlers read the latest values here, so a drag survives the re-renders it causes.
   const latest = useRef({ data, tool, knobs, drawing, tools, locked });
