@@ -37,8 +37,14 @@ export function useAreaList(map: MapLibreMap | null, dispatch: Dispatch<MapSessi
 
   const listed = useRef(area);
   listed.current = area;
+  // The camera is where the app flew it, and the list hasn't been asked about that view since.
+  const flown = useRef(false);
+  useEffect(() => {
+    flown.current = false;
+  }, [area]);
 
   const loadHere = useCallback(() => {
+    flown.current = false;
     if (map) dispatch({ type: 'areaLoaded', area: viewArea(map) });
   }, [map, dispatch]);
 
@@ -46,15 +52,14 @@ export function useAreaList(map: MapLibreMap | null, dispatch: Dispatch<MapSessi
     if (!map) return;
     setZoom(map.getZoom());
     let camera = cameraAt(map);
-    let flown = false;
     const onMoveEnd = (event: object) => {
       setZoom(map.getZoom());
       const flight = (event as Record<string, unknown>)[APP_FLIGHT] === true;
       const now = cameraAt(map);
       const cameraMoved = now !== camera;
       camera = now;
-      if (flight || cameraMoved) flown = flight;
-      if (!listFollows({ cameraMoved, byApp: flown }, viewArea(map), listed.current)) return;
+      if (flight || cameraMoved) flown.current = flight;
+      if (!listFollows({ cameraMoved, byApp: flown.current }, viewArea(map), listed.current)) return;
       if (timer.current !== null) clearTimeout(timer.current);
       if (areaLoad(map.getZoom(), 0, null).load === 'auto') timer.current = setTimeout(loadHere, SETTLE_MS);
     };

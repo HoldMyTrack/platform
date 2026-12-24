@@ -249,35 +249,39 @@ interface PointDrag {
  * Move point's drag, by mouse or one finger: pressing a point takes the gesture from the
  * map's own pan (preventDefault, and dragPan off until let go — the Private locations handle's
  * drag, privateLocations.ts), moving reports each position, and letting go reports where.
- * Attached while Move point is the tool and detached by the returned function, which also
- * abandons a drag in progress — onEnd(t, null).
+ * Attached while Move point is the tool and detached by the returned function. That, a second
+ * finger, a cancelled touch and the window losing focus abandon a drag in progress — onEnd(t, null).
  */
 export function onRouteEditPointDrag(map: MapLibreMap, drag: PointDrag): () => void {
   let dragging: { t: number; to: [number, number] | null } | null = null;
   const canvas = map.getCanvas();
 
   // As the Private locations handle's: the map's own mouseup/touchend fire only for a release
-  // over the map, so the document's pointerup ends a drag too, as does the window losing focus.
+  // over the map, so the document's pointerup ends a drag too.
   const end = () => {
     if (!dragging) return;
     const { t, to } = dragging;
     dragging = null;
     document.removeEventListener('pointerup', end);
-    document.removeEventListener('pointercancel', end);
-    window.removeEventListener('blur', end);
+    document.removeEventListener('pointercancel', abandon);
+    window.removeEventListener('blur', abandon);
     map.dragPan.enable();
     canvas.style.cursor = '';
     drag.onEnd(t, to);
   };
+  const abandon = () => {
+    if (dragging) dragging.to = null;
+    end();
+  };
   const start = (e: MapMouseEvent | MapTouchEvent) => {
-    if ('points' in e && e.points.length !== 1) return;
+    if ('points' in e && e.points.length !== 1) return abandon();
     const t = pointNear(map, e.point, 'points' in e);
     if (t === null) return;
     e.preventDefault();
     dragging = { t, to: null };
     document.addEventListener('pointerup', end);
-    document.addEventListener('pointercancel', end);
-    window.addEventListener('blur', end);
+    document.addEventListener('pointercancel', abandon);
+    window.addEventListener('blur', abandon);
     map.dragPan.disable();
     canvas.style.cursor = 'grabbing';
   };
@@ -303,8 +307,7 @@ export function onRouteEditPointDrag(map: MapLibreMap, drag: PointDrag): () => v
   map.on('mouseenter', ROUTE_EDIT_POINTS_LAYER_ID, hoverOn);
   map.on('mouseleave', ROUTE_EDIT_POINTS_LAYER_ID, hoverOff);
   return () => {
-    if (dragging) dragging.to = null; // abandoned, not dropped
-    end();
+    abandon();
     map.off('mousedown', start);
     map.off('touchstart', start);
     map.off('mousemove', move);

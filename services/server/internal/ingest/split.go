@@ -68,12 +68,23 @@ func (r SplitRange) isEnd(t int64) bool {
 // edit's Chop can (RouteEdit.ApplyClipped). An end between two recorded points gets a point on
 // the line there, or a split halfway along a leg would leave the leg in neither piece.
 func (r SplitRange) Apply(points []parse.Point, zones []Zone) []parse.Point {
+	return r.applyUnder(nil, points, zones)
+}
+
+// applyUnder is Apply for a piece that e, if any, is then applied to: a point put at an end takes
+// its elevation as one e adds would, from the points e leaves on either side, which may be in the
+// other piece.
+func (r SplitRange) applyUnder(e *RouteEdit, points []parse.Point, zones []Zone) []parse.Point {
 	if r.IsWhole() {
 		return points
 	}
+	left := points
+	if e != nil {
+		left = e.notTakenOut(points)
+	}
 	out := make([]parse.Point, 0, len(points)+2)
 	if r.From != nil {
-		out = appendBetween(out, points, *r.From)
+		out = appendBetween(out, points, left, *r.From)
 	}
 	for _, p := range points {
 		if r.contains(p.Time.UnixMilli()) {
@@ -81,14 +92,14 @@ func (r SplitRange) Apply(points []parse.Point, zones []Zone) []parse.Point {
 		}
 	}
 	if r.To != nil {
-		out = appendBetween(out, points, *r.To)
+		out = appendBetween(out, points, left, *r.To)
 	}
 	return ClipEnds(out, zones)
 }
 
 // appendBetween appends the place on the line of points at t, unless a point is there, it is past
-// either end, or it falls in a gap.
-func appendBetween(out, points []parse.Point, t int64) []parse.Point {
+// either end, or it falls in a gap. Its elevation is from left.
+func appendBetween(out, points, left []parse.Point, t int64) []parse.Point {
 	i := slices.IndexFunc(points, func(p parse.Point) bool { return p.Time.UnixMilli() >= t })
 	if i <= 0 || points[i].Time.UnixMilli() == t || points[i].Break {
 		return out
@@ -97,7 +108,7 @@ func appendBetween(out, points []parse.Point, t int64) []parse.Point {
 	p := parse.Point{Time: time.UnixMilli(t).UTC()}
 	f := float64(p.Time.Sub(a.Time)) / float64(b.Time.Sub(a.Time))
 	p.Lon, p.Lat = a.Lon+(b.Lon-a.Lon)*f, a.Lat+(b.Lat-a.Lat)*f
-	p.Elevation = elevationAt(a, b, p.Time)
+	p.Elevation = elevationAmong(left, p.Time)
 	return append(out, p)
 }
 
@@ -105,20 +116,14 @@ func appendBetween(out, points []parse.Point, t int64) []parse.Point {
 // editor shows and the split check counts — plus the zones they were clipped with. Nil points
 // when the piece lies entirely inside Private locations.
 func LoadPiecePoints(ctx context.Context, pool *pgxpool.Pool, store *storage.Store, userID, sourceDetail, rawKey string, rng SplitRange) ([]parse.Point, []Zone, error) {
-	_, points, zones, err := loadPiecePoints(ctx, pool, store, userID, sourceDetail, rawKey, rng)
-	return points, zones, err
-}
-
-// loadPiecePoints is LoadPiecePoints, also returning the whole original.
-func loadPiecePoints(ctx context.Context, pool *pgxpool.Pool, store *storage.Store, userID, sourceDetail, rawKey string, rng SplitRange) (parse.Track, []parse.Point, []Zone, error) {
-	act, points, zones, err := loadClippedPoints(ctx, pool, store, userID, sourceDetail, rawKey)
+	_, points, zones, err := loadClippedPoints(ctx, pool, store, userID, sourceDetail, rawKey)
 	if err != nil || points == nil {
-		return act, nil, zones, err
+		return nil, zones, err
 	}
 	if points = rng.Apply(points, zones); len(points) < 2 {
-		return act, nil, zones, nil
+		return nil, zones, nil
 	}
-	return act, points, zones, nil
+	return points, zones, nil
 }
 
 // ErrSplitTooClose is a split leaving one side with less than a line.

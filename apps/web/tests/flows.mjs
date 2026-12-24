@@ -1499,7 +1499,7 @@ describe('map flows', () => {
     }
   });
 
-  it("on a phone the editing sheet keeps the list and what is hidden, and a zoom under it doesn't", async () => {
+  it("on a phone the editing sheet keeps the list and what is hidden, and a zoom under it doesn't; held sideways it scrolls", async () => {
     // One track above the middle of the map, one in the half the sheet takes.
     const walk = (lat, day) => `<gpx><trk><trkseg>${[-81.705, -81.695].map((lon, i) => `<trkpt lat="${lat}" lon="${lon}"><time>2026-09-0${day}T10:${i}0:00Z</time></trkpt>`).join('')}</trkseg></trk></gpx>`;
     const before = (await call('GET', '/tracks')).tracks.map((a) => a.id);
@@ -1557,6 +1557,34 @@ describe('map flows', () => {
       await panel.waitFor({ state: 'detached' });
       await settle();
       assert.equal(listed.length, 2);
+
+      // Held sideways, the sheet scrolls to everything in it.
+      await page.setViewportSize({ width: 667, height: 375 });
+      await page.locator('.tracks-panel__edit').click();
+      await panel.getByTestId('edit-tab-route').click();
+      for (const id of ['edit-route-tool-bridge', 'edit-route-tool-delete']) {
+        await panel.getByTestId(id).click({ timeout: 10_000 });
+        assert.equal(await panel.getByTestId(id).getAttribute('aria-pressed'), 'true');
+      }
+      const save = panel.getByTestId('edit-save');
+      await save.scrollIntoViewIfNeeded();
+      const { y, height: tall } = await save.boundingBox();
+      // Scrolling stops on a whole pixel.
+      assert.ok(y + tall < 376, `Save ends at ${y + tall}`);
+      await page.screenshot({ path: new URL('./screenshots/flows-edit-sideways.png', import.meta.url).pathname });
+      await close.click();
+      await panel.waitFor({ state: 'detached' });
+
+      // A window made larger after the opening view, which the app itself moves to, lists what it uncovers.
+      await page.setViewportSize({ width: 900, height: 600 });
+      await page.goto(`${BASE}/?theme=light`);
+      await page.waitForFunction(() => Boolean(window.__holdmytrack), undefined, { timeout: 60_000 });
+      await rows().first().waitFor({ state: 'attached', timeout: 30_000 });
+      await settle();
+      listed.length = 0;
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await settle();
+      assert.equal(listed.length, 1);
     } finally {
       page.off('request', onRequest);
       await page.setViewportSize(desktop);

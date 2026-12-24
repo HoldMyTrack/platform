@@ -443,6 +443,18 @@
     box-shadow: 0 -2px 10px rgb(var(--fm-shadow-rgb) / 18%);
   }
 
+  /* Held sideways, its heading, tabs and Save leave the scrolling part no height: it all scrolls. */
+  @media (max-height: 480px) {
+    .edit-panel {
+      overflow-y: auto;
+    }
+
+    .edit-panel .draw-panel__body {
+      flex: none;
+      overflow-y: visible;
+    }
+  }
+
   /* Clear of Layers, which wraps to a line of its own here. */
   .draw-hint {
     top: auto;
