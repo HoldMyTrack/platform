@@ -180,15 +180,21 @@ extension MapViewController {
 
     /// Setting Dates moves the camera once onto what they match, wherever it is, asked for without
     /// an area, since the area holds only what's in view; the list then follows the new view.
-    /// Nothing matched leaves the camera.
+    /// Nothing matched leaves the camera, and so does one moved before the answer
+    /// (MapSession.fliesToDates).
     private func datesFlight() {
         let dates = session.dates
+        // Find my location still waiting for a position was asked for first: it gives way, or its
+        // late flight would count as the user's move.
+        locating = false
+        let movesAsked = cameraMoves
         Task {
             let read = try? await flow.api.areaList(box: nil, dates: dates)
             guard dates == session.dates else { return }
             // A recording followed since the tracks were read has the camera.
             guard MapChrome.flies(asked: true, following: followsRecording) else { return loadList() }
-            guard let box = MapFraming.union(FitBoxes.of(read?.tracks ?? [])) else { return loadList() }
+            guard session.fliesToDates(moved: cameraMoves != movesAsked),
+                  let box = MapFraming.union(FitBoxes.of(read?.tracks ?? [])) else { return loadList() }
             fit(box, animated: true) { [weak self] in
                 guard let self else { return }
                 self.followArea()

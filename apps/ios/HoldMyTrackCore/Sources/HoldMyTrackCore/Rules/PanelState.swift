@@ -158,6 +158,9 @@ public struct MapSession: Equatable, Sendable {
     public private(set) var tripID: String?
     /// The camera moves onto what's shown next: a Trip's list, or what Dates match.
     public private(set) var flyRequest = false
+    /// Dates set by hand give way to a camera moved before their answer; a View on map's day
+    /// doesn't, since the user asked for that track.
+    private var flyYields = false
 
     public init() {}
 
@@ -166,6 +169,7 @@ public struct MapSession: Equatable, Sendable {
     public mutating func setDates(_ next: DateFilter, fly: Bool) {
         dates = next
         flyRequest = fly && tripID == nil
+        flyYields = true
     }
 
     /// The list is asked about this view; false for one it was already asked about.
@@ -179,6 +183,7 @@ public struct MapSession: Equatable, Sendable {
     /// View on map for a track not listed: Dates on its own day, and the camera onto it.
     public mutating func viewDay(_ day: String) {
         setDates(DateFilter(after: day, before: day), fly: true)
+        flyYields = false
     }
 
     public mutating func enterTrip(_ id: String) {
@@ -199,4 +204,7 @@ public struct MapSession: Equatable, Sendable {
         defer { flyRequest = false }
         return flyRequest
     }
+
+    /// Whether Dates' answer still moves the camera, moved since it was asked for.
+    public func fliesToDates(moved: Bool) -> Bool { !moved || !flyYields }
 }
