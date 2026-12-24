@@ -264,9 +264,14 @@ function rememberTypes(types: Schema<'TrackTypes'>): void {
 /** [notFound] is what a `404` throws, for a caller that tells it from other failures. */
 let toSignIn = false;
 
-/** Whether a 401 is sending the page to sign-in. */
+/** Whether the page is on its way to sign-in. */
 export function sessionEnded(): boolean {
   return toSignIn;
+}
+
+export function leaveForSignIn(): void {
+  toSignIn = true;
+  window.location.replace('/signin');
 }
 
 /**
@@ -277,8 +282,7 @@ export function sessionEnded(): boolean {
 async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
   const res = await fetch(`${API_BASE_URL}${API_V2}${path}`, { ...init, credentials: 'include' });
   if (res.status !== 401) return res;
-  toSignIn = true;
-  window.location.replace('/signin');
+  leaveForSignIn();
   return new Promise<Response>(() => {});
 }
 

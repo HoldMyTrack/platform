@@ -27,6 +27,9 @@ export const EMPTY_FORM: DrawForm = { date: '', name: '' };
 const PREFIX = 'hmt_draw_draft:';
 export const DEMO_ACCOUNT = 'demo';
 
+/** static/header.js sets this to a deleted account and removes it at once, which tells the other tabs. */
+export const DELETED_ACCOUNT_KEY = 'hmt_deleted_account';
+
 /** `account` is the header's `data-draw-account`, or the demo. static/header.js removes every
  *  draft of an account when it is deleted. */
 export function draftKey(account: string, id: string): string {
@@ -91,7 +94,7 @@ function isMode(v: unknown): v is LegMode {
 
 function isLeg(v: unknown): v is Leg {
   if (!isRecord(v)) return false;
-  if (v.mode !== 'paths') return v.mode === 'freehand' || v.mode === 'gap';
+  if (v.mode !== 'paths') return v.mode === 'freehand';
   return typeof v.kind === 'string' && (v.miss === null || MISSES.includes(v.miss as Miss)) && (v.path === null || (Array.isArray(v.path) && v.path.length >= 2 && v.path.every(isPosition)));
 }
 

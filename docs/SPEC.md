@@ -251,7 +251,7 @@ A past journey no device recorded can be saved as a drawing, which becomes a tra
 - A drawing is 2 to 10,000 points and the leg between each two: along paths (FR-5.13), a straight line, or a gap that is no part of the route, as Break leaves (FR-5.7). At least one leg isn't a gap, and a drawing with no stretch of at least 1 meter is refused. With the paths' own points it holds at most 50,000.
 - It has a date from 1970 (in UTC, FR-3.1) to today, a type and an optional name, start and end time, all local where it starts (FR-3.7). With no start time it starts at 00:00; an end not later than the start is the next day's.
 - The points' times run evenly by distance from the start to the end or, with no end time, to one estimated from a typical speed for its type. It has no elevation. A start or an end later than now is refused.
-- Its pace, speed and moving time are never shown, and it has no pace bands (FR-4.6). It shows only its date, unless both its start and end times were given; then it shows both and its elapsed time.
+- Its pace, speed and moving time are never shown, and it has no pace bands (FR-4.6). It shows only its date, unless both its start and end times were given; then it shows both and its elapsed time. The apps show its made-up start time too (#1126).
 - Its start is always the drawing's. A split, or a route edit that moves either end of the route, hides its times, so only the date shows; a Private location leaves them as given.
 - It counts as a track, with its distance, in Trips, Trends and every other total, and adds no time to any.
 - Fog, places, Private locations (FR-7.1), Edit route and Split work as for any track; photos go by position before time (FR-15.2). A Trip copy of it (FR-13.8) is a drawn track too. The copy, and a GPX download (FR-17.2) with its made-up times, run evenly from the start over the visible route alone, so they don't say how much a Private location hides.
@@ -263,7 +263,7 @@ A past journey no device recorded can be saved as a drawing, which becomes a tra
 Draw makes a drawn track (FR-3.8) on the web map, on a screen wider than 768 px.
 
 - Each click adds a point at the end, joined along paths (FR-5.13) or by a straight line. A leg along paths puts the points placed for it onto the path. One with no path is straight, and a pop-up says why. A circle around the last point shows how far a leg can follow paths (FR-5.13).
-- Edit route's tools (FR-5.7) work on the points placed, and a section can also start or end between two: Add point, Move point and Delete point act at once, Delete point showing what would go while the pointer is on a point; a section's tools show what they would do and change nothing until applied, and the drawing can't be saved in between. Bridge joins its ends straight or along paths. Split (FR-5.9) isn't one of them.
+- Add point, Move point and Delete point (FR-5.7) work on the points placed and act at once, Delete point showing what would go while the pointer is on a point. What changes a section or splits the track waits for Edit route, once it is saved.
 - It asks for a date, a type and an optional name, and no times.
 - The kind of path a leg follows (FR-5.13) is picked apart from the track's type and holds for the legs drawn from then on. Every change can be undone. A change of type leaves the route as it is.
 - A saved drawing is processed like an upload (FR-3.2), and a notification says when it's ready (FR-9.7). The next one starts on the same day and type.

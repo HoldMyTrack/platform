@@ -36,8 +36,8 @@ export function DrawPanel({ session, today, isDemo }: DrawPanelProps) {
 
   const { drawing } = state;
   const straight = straightLegs(drawing);
-  const missed = triable((session.tools.pending && session.tools.preview) || drawing);
-  const blocker = saveBlocker(drawing, form, today, session.tools.pending);
+  const missed = triable(drawing);
+  const blocker = saveBlocker(drawing, form, today);
   const set = (field: keyof DrawForm) => (e: ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [field]: e.target.value }));
 
   const close = () => (drawing.points.length > 0 ? setConfirmClose(true) : discard());

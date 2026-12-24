@@ -26,16 +26,14 @@ export type Path = readonly (readonly [number, number])[];
  *  are too far apart, or the path server is off, busy or out of this hour's asks. */
 export type Miss = 'no_path' | 'too_long' | 'unavailable' | 'limited';
 
-/** A Follow paths leg with neither `path` nor `miss` is waiting. A gap is what Break leaves: no
- *  part of the route (ADR-0050). */
-export type Leg = PathsLeg | { mode: 'freehand' } | { mode: 'gap' };
+/** A Follow paths leg with neither `path` nor `miss` is waiting. */
+export type Leg = PathsLeg | { mode: 'freehand' };
 
 /** `kind` is the server's name for what it follows (pathKinds.ts). */
 export type PathsLeg = { mode: 'paths'; kind: string; path: Path | null; miss: Miss | null };
 
 const waiting = (kind: string): Leg => ({ mode: 'paths', kind, path: null, miss: null });
 const FREEHAND: Leg = { mode: 'freehand' };
-const GAP: Leg = { mode: 'gap' };
 const newLeg = (mode: LegMode, kind: string): Leg => (mode === 'paths' ? waiting(kind) : FREEHAND);
 /** The leg to be looked up again, or as it is when it follows no paths. */
 const again = (leg: Leg): Leg => (leg.mode === 'paths' ? waiting(leg.kind) : leg);
@@ -65,16 +63,8 @@ export type DrawAction =
   | { type: 'move'; index: number; point: LngLat }
   | { type: 'remove'; index: number }
   | { type: 'reverse' }
-  /** Keep the points from `from` to `to`, as Chop does. */
-  | { type: 'chop'; from: number; to: number }
-  /** Remove the points between `from` and `to` and join them with one leg, straight or along paths, as Bridge does. */
-  | { type: 'bridge'; from: number; to: number; join: LegMode }
-  /** Remove the points between `from` and `to` and leave a gap, as Break does. */
-  | { type: 'break'; from: number; to: number }
   | { type: 'clear' }
   | { type: 'retype'; trackType: string }
-  /** A tool's preview applied as it was shown (useDrawTool.ts). */
-  | { type: 'apply'; drawing: Drawing }
   /** What the server said about the waiting legs. Not a step: Undo skips it. */
   | { type: 'answers'; answers: Answers }
   /** Ask again for the legs the server couldn't look up. Not a step either. */
@@ -173,17 +163,6 @@ function changed(d: Drawing, action: Change, { nextMode, nextKind }: Pick<DrawSt
         points: [...d.points].reverse(),
         legs: [...d.legs].reverse().map((leg) => (leg.mode === 'paths' && leg.path ? { ...leg, path: [...leg.path].reverse() } : leg)),
       };
-    case 'apply':
-      return action.drawing;
-    case 'chop': {
-      const { from, to } = action;
-      if (!(from >= 0 && to < d.points.length && to > from) || (from === 0 && to === d.points.length - 1)) return d;
-      return { ...d, points: d.points.slice(from, to + 1), legs: d.legs.slice(from, to) };
-    }
-    case 'bridge':
-      return joined(d, action.from, action.to, newLeg(action.join, nextKind));
-    case 'break':
-      return joined(d, action.from, action.to, GAP);
     case 'clear':
       return d.points.length === 0 ? d : { ...d, points: [], legs: [] };
     case 'retype': {
@@ -193,33 +172,15 @@ function changed(d: Drawing, action: Change, { nextMode, nextKind }: Pick<DrawSt
   }
 }
 
-/** Whether two legs join their points the same way. */
-export function sameWay(a: Leg, b: { mode: Leg['mode']; kind?: string }): boolean {
-  return a.mode === b.mode && (a.mode !== 'paths' || a.kind === b.kind);
-}
-
-/** The points between `from` and `to` removed, one leg of `leg` joining them. */
-function joined(d: Drawing, from: number, to: number, leg: Leg): Drawing {
-  if (!(from >= 0 && to < d.points.length && to > from)) return d;
-  if (to === from + 1 && sameWay(d.legs[from]!, leg)) return d;
-  return {
-    ...d,
-    points: [...d.points.slice(0, from + 1), ...d.points.slice(to)],
-    legs: [...d.legs.slice(0, from), leg, ...d.legs.slice(to)],
-  };
-}
-
 /** The ends lose their one leg; a point between two legs joins them into one that keeps the
- *  mode of the leg arriving at it, or a gap if either is one. */
+ *  mode of the leg arriving at it. */
 function removed(d: Drawing, index: number): Drawing {
   if (!d.points[index]) return d;
   const points = d.points.filter((_, i) => i !== index);
   if (points.length < 2) return { ...d, points, legs: [] };
   const last = index === d.points.length - 1;
   if (index === 0 || last) return { ...d, points, legs: last ? d.legs.slice(0, -1) : d.legs.slice(1) };
-  const arriving = d.legs[index - 1]!;
-  const gap = arriving.mode === 'gap' || d.legs[index]!.mode === 'gap';
-  const legs = [...d.legs.slice(0, index - 1), gap ? GAP : again(arriving), ...d.legs.slice(index + 1)];
+  const legs = [...d.legs.slice(0, index - 1), again(d.legs[index - 1]!), ...d.legs.slice(index + 1)];
   return { ...d, points, legs };
 }
 
@@ -282,7 +243,7 @@ export function pointAt(d: Drawing, pos: number): LngLat {
 function inserted(d: Drawing, pos: number): Drawing {
   const i = Math.floor(pos);
   const leg = d.legs[i];
-  if (!leg || leg.mode === 'gap' || pos === i) return d;
+  if (!leg || pos === i) return d;
   const line = legLine(d, i);
   const { at: place, before } = placeAlong(line, pos - i);
   const at = wrapped(place);
@@ -340,8 +301,8 @@ export function withAnswers(d: Drawing, answers: Answers): Drawing {
       return;
     }
     legs[i] = { ...leg, path: answer.path };
-    if (i === 0 || legs[i - 1]!.mode === 'gap') points[i] = lngLat(answer.path[0]!);
-    if (i === legs.length - 1 || legs[i + 1]!.mode === 'gap' || waits(legs[i + 1])) points[i + 1] = lngLat(answer.path[answer.path.length - 1]!);
+    if (i === 0) points[i] = lngLat(answer.path[0]!);
+    if (i === legs.length - 1 || waits(legs[i + 1])) points[i + 1] = lngLat(answer.path[answer.path.length - 1]!);
   });
   return legs.some((leg, i) => leg !== d.legs[i]) ? { ...d, points, legs } : d;
 }
@@ -356,22 +317,9 @@ function retried(d: Drawing): Drawing {
   return legs === d.legs ? d : { ...d, legs };
 }
 
-/** The drawing's length in metres; a gap adds nothing. */
+/** The drawing's length in metres. */
 export function drawingMeters(d: Drawing): number {
-  let total = 0;
-  d.legs.forEach((leg, i) => {
-    if (leg.mode !== 'gap') total += lineMeters(legLine(d, i));
-  });
-  return total;
-}
-
-/** How far along the drawing `pos` is, in metres, as `pointAt` reads it. */
-export function metersTo(d: Drawing, pos: number): number {
-  let total = 0;
-  d.legs.forEach((leg, i) => {
-    if (leg.mode !== 'gap' && pos > i) total += lineMeters(legLine(d, i)) * Math.min(pos - i, 1);
-  });
-  return total;
+  return d.legs.reduce((total, _, i) => total + lineMeters(legLine(d, i)), 0);
 }
 
 /** How many of its legs are straight lines: drawn so, or for want of a path. */
@@ -398,9 +346,4 @@ export function withSnaps(known: Snaps, points: readonly LngLat[], meters: numbe
 /** The snap to ask for a leg with: its looser end's. */
 export function snapOf(ask: PathAsk, snaps: Snaps): number {
   return Math.max(snaps.get(placeKey(ask.from)) ?? 0, snaps.get(placeKey(ask.to)) ?? 0);
-}
-
-/** Whether some leg is a line, not a gap: a track needs one part with two points. */
-export function hasLine(d: Drawing): boolean {
-  return d.legs.some((leg) => leg.mode !== 'gap');
 }

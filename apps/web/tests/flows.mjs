@@ -1265,12 +1265,6 @@ describe('map flows', () => {
       assert.equal(await stats.textContent(), drawn);
       assert.equal(asked.length, legsAsked, 'the draft holds its paths');
 
-      // A change shown but not applied would be left out, so Save waits for Apply or Cancel.
-      await panel.getByRole('button', { name: 'Break', exact: true }).click();
-      await panel.getByText('To save, apply or cancel the change').waitFor();
-      assert.equal(await save.isDisabled(), true);
-      await panel.getByRole('button', { name: 'Cancel', exact: true }).click();
-
       // A point's tool acts at once, and Undo takes it back.
       const points = (n) => page.locator('.draw-panel__stats', { hasText: new RegExp(`(?<!\\d)${n} points?`) }).waitFor();
       const undo = panel.getByRole('button', { name: 'Undo' });
@@ -1294,6 +1288,18 @@ describe('map flows', () => {
       await page.mouse.up();
       await page.waitForFunction((t) => document.querySelector('.draw-panel__stats').textContent !== t, unmoved);
       await undo.click();
+      // An undo during a drag ends it: the point it held may have another number then.
+      await panel.getByRole('button', { name: 'Reverse', exact: true }).click();
+      await page.mouse.move(canvas.x + last.x, canvas.y + last.y);
+      await page.mouse.down();
+      await page.mouse.move(canvas.x + last.x + 30, canvas.y + last.y + 50, { steps: 4 });
+      await page.keyboard.press('Control+z');
+      await page.waitForTimeout(100);
+      await page.mouse.move(canvas.x + last.x + 60, canvas.y + last.y + 50, { steps: 4 });
+      await page.mouse.up();
+      await page.waitForTimeout(200);
+      assert.equal(await stats.textContent(), unmoved);
+      assert.equal(await undo.isDisabled(), true);
       // The shortcut works with the focus left on a checkbox.
       await panel.getByRole('button', { name: 'Reverse', exact: true }).click();
       const showTracks = panel.getByLabel('Show my tracks');
@@ -1360,11 +1366,6 @@ describe('map flows', () => {
     try {
       const a = await tab();
       await draw(a, 2);
-      // Two points are enough to break: a section can start and end between them.
-      await a.getByRole('button', { name: 'Break', exact: true }).click();
-      assert.equal(await a.locator('.draw-tools__card input[type=range]').count(), 2);
-      assert.equal(await a.getByRole('button', { name: 'Apply', exact: true }).isEnabled(), true);
-      await a.getByRole('button', { name: 'Cancel', exact: true }).click();
       const b = await tab();
       await has(b, 0);
       await draw(b, 3);
@@ -1412,6 +1413,19 @@ describe('map flows', () => {
       await b.waitForURL((url) => !url.search.includes('draw') || url.pathname !== '/', { timeout: 30_000 });
       assert.equal(asked, 0);
       assert.equal(await drafts(page), 1);
+
+      // The account deleted in another tab takes a drawing still open with it.
+      const c = await tab();
+      c.on('dialog', (dialog) => { asked++; void dialog.accept(); });
+      await back(c).waitFor();
+      await page.evaluate(() => {
+        const account = document.querySelector('[data-draw-account]').getAttribute('data-draw-account');
+        localStorage.setItem('hmt_deleted_account', account);
+        localStorage.removeItem('hmt_deleted_account');
+      });
+      await c.locator('.draw-panel').waitFor({ state: 'detached' });
+      assert.equal(asked, 0);
+      assert.equal(await drafts(page), 0);
     } finally {
       for (const p of pages) if (!p.isClosed()) await p.close();
       await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('hmt_draw_draft:')).forEach((k) => localStorage.removeItem(k)));

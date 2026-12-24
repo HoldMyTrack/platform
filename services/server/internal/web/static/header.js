@@ -59,6 +59,9 @@
         Object.keys(localStorage).forEach(function (key) {
           if (key.indexOf('hmt_draw_draft:' + deleted + ':') === 0) localStorage.removeItem(key);
         });
+        // Tells a tab still drawing for the account, which would store its drawing again (draw/useDraw.ts).
+        localStorage.setItem('hmt_deleted_account', deleted);
+        localStorage.removeItem('hmt_deleted_account');
       }
       sessionStorage.removeItem(NOTE);
     }

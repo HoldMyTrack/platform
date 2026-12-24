@@ -1,6 +1,6 @@
 import { useEffect, useRef, type Dispatch, type ReactNode } from 'react';
 import type { Map as MapLibreMap, MapMouseEvent, MapTouchEvent } from 'maplibre-gl';
-import { isDrawTool, isRangeTool, nearestOnLine, placeKnobs, type DrawTool } from '../draw/drawTools.ts';
+import { isDrawTool, nearestOnLine, type DrawTool } from '../draw/drawTools.ts';
 import { draftReadable } from '../draw/draftView.ts';
 import type { ToolSession } from '../draw/useDrawTool.ts';
 import { pointAt, shortWay, type DrawAction, type Drawing, type DrawState, type LngLat } from '../draw/drawing.ts';
@@ -32,9 +32,6 @@ interface DrawMapProps {
 const HINT: Record<DrawTool, MessageKey> = {
   paths: 'draw.hint.draw',
   freehand: 'draw.hint.draw',
-  chop: 'draw.hint.section',
-  bridge: 'draw.hint.section',
-  break: 'draw.hint.section',
   add: 'draw.hint.add',
   move: 'draw.hint.move',
   delete: 'draw.hint.delete',
@@ -51,27 +48,24 @@ const rounded = (degrees: number) => Math.round(degrees * 1e6) / 1e6;
 
 /**
  * Draw's side of the map (useDraw.ts). A click adds a leg at the end, adds a point on the line or
- * deletes one, by the tool, and Move point's point is dragged; a section's tool takes clicks for its
- * knobs and changes nothing until Apply. The map shows what a change would leave over the drawing
- * as it is, for Delete point while the pointer is on one. Cmd/Ctrl+Z and Shift+Cmd/Ctrl+Z undo and redo outside the text
+ * deletes one, by the tool, and Move point's point is dragged. The map shows what a drag, or a click
+ * on the point to delete, would leave over the drawing as it is. Cmd/Ctrl+Z and Shift+Cmd/Ctrl+Z undo and redo outside the text
  * fields. The place search, Layers and Satellite are where the map has them; the account's tracks lie faded under the drawing (drawTracks.ts).
  */
 export function DrawMap({ map, state, dispatch, tools, isDemo, restored, locked, layers, showTracks, satellite }: DrawMapProps) {
   const { drawing } = state;
-  const { tool, knobs, touched, preview } = tools;
+  const { tool, touched, preview } = tools;
 
-  const knobPoints: LngLat[] = [];
-  if (isRangeTool(tool) && drawing.points.length >= 2) knobPoints.push(pointAt(drawing, knobs.a), pointAt(drawing, knobs.b));
-  if (tool === 'add' && touched) knobPoints.push(pointAt(drawing, touched.at));
-  if (tool === 'move' && touched?.to) knobPoints.push(touched.to);
+  const ring = tool === 'add' && touched ? pointAt(drawing, touched.at) : tool === 'move' && touched?.to ? touched.to : null;
   const deleted = tool === 'delete' && touched ? (drawing.points[touched.at] ?? null) : null;
   const end = drawing.points[drawing.points.length - 1];
-  const data: DrawLayerData = { drawing: preview ?? drawing, before: preview ? drawing : null, knobs: knobPoints, deleted, reach: tool === 'paths' && end && MAX_LEG_M > 0 ? { from: end, meters: MAX_LEG_M } : null };
+  const data: DrawLayerData = { drawing: preview ?? drawing, before: preview ? drawing : null, ring, deleted, reach: tool === 'paths' && end && MAX_LEG_M > 0 ? { from: end, meters: MAX_LEG_M } : null };
 
+  const step = state.past.length;
   // The handlers read the latest values here, so a drag survives the re-renders it causes.
-  const latest = useRef({ data, tool, knobs, drawing, tools, locked });
+  const latest = useRef({ data, tool, drawing, tools, locked, step });
   useEffect(() => {
-    latest.current = { data, tool, knobs, drawing, tools, locked };
+    latest.current = { data, tool, drawing, tools, locked, step };
   });
 
   useEffect(() => {
@@ -117,7 +111,8 @@ export function DrawMap({ map, state, dispatch, tools, isDemo, restored, locked,
   }, [map, restored]);
 
   useEffect(() => {
-    let drag: { at: number; to?: LngLat } | null = null;
+    // `step` is the drawing's when the drag began: after an undo its point can be another one's index.
+    let drag: { at: number; step: number; to?: LngLat } | null = null;
     const lngLat = (e: MapMouseEvent | MapTouchEvent): LngLat => {
       const { lng, lat } = e.lngLat.wrap();
       return { lng: rounded(lng), lat: rounded(lat) };
@@ -131,19 +126,20 @@ export function DrawMap({ map, state, dispatch, tools, isDemo, restored, locked,
 
     const onDown = (e: MapMouseEvent | MapTouchEvent) => {
       if ('points' in e && e.points.length !== 1) return;
-      const { tool, locked } = latest.current;
+      const { tool, locked, step } = latest.current;
       if (tool !== 'move' || locked) return;
       const at = drawPointAt(map, e.point.x, e.point.y, 'points' in e);
       if (at === null) return;
       e.preventDefault();
       map.dragPan.disable();
-      drag = { at };
+      drag = { at, step };
     };
     const onMove = (e: MapMouseEvent | MapTouchEvent) => {
-      const { tool, drawing, tools, locked } = latest.current;
+      const { tool, drawing, tools, locked, step } = latest.current;
+      if (drag && drag.step !== step) endDrag(false);
       if (drag) {
         drag.to = lngLat(e);
-        tools.touch({ ...drag });
+        tools.touch({ at: drag.at, to: drag.to });
       } else if (tool === 'move') {
         map.getCanvas().style.cursor = drawPointAt(map, e.point.x, e.point.y) === null ? '' : 'grab';
       } else if (!('points' in e) && !locked) {
@@ -156,20 +152,19 @@ export function DrawMap({ map, state, dispatch, tools, isDemo, restored, locked,
     };
     const endDrag = (done: boolean) => {
       if (!drag) return;
-      const { at, to } = drag;
+      const { at, to, step } = drag;
       drag = null;
       map.dragPan.enable();
-      if (done && to) dispatch({ type: 'move', index: at, point: to });
+      if (done && to && step === latest.current.step) dispatch({ type: 'move', index: at, point: to });
       else latest.current.tools.touch(null);
     };
     const onUp = () => endDrag(true);
     const onLost = () => endDrag(false);
     const onClick = (e: MapMouseEvent) => {
-      const { tool, knobs, drawing, tools, locked } = latest.current;
+      const { tool, drawing, locked } = latest.current;
       // A double click's second one would add a point on the first.
       if (locked || e.originalEvent.detail > 1) return;
       if (isDrawTool(tool)) dispatch({ type: 'add', point: lngLat(e) });
-      else if (isRangeTool(tool)) tools.setKnobs(placeKnobs(knobs, drawing, lngLat(e)));
       else {
         const at = under(tool, drawing, e);
         if (at !== null) dispatch(tool === 'delete' ? { type: 'remove', index: at } : { type: 'insert', pos: at });

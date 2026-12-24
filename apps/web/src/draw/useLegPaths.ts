@@ -5,8 +5,7 @@ import { t } from '../i18n/index.ts';
 import { missText } from './missText.ts';
 import { askKey, pathAsks, snapOf, transient, withAnswers, withSnaps, type Answers, type DrawAction, type Drawing, type DrawState, type PathAnswer, type Snaps } from './drawing.ts';
 
-/** How long a preview's knobs rest before its path is asked for: a knob or a point being dragged
- *  passes many places, and each ask counts toward the account's hour. */
+/** How long a preview rests before its path is asked for: a point being dragged passes many places, and each ask counts toward the account's hour. */
 const PREVIEW_REST_MS = 400;
 
 /**

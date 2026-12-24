@@ -253,14 +253,6 @@
   font-weight: var(--fm-weight-semibold);
 }
 
-.draw-tools__label {
-  color: var(--fm-ink-secondary);
-  font-size: var(--fm-text-xs);
-  font-weight: var(--fm-weight-semibold);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
 .draw-tools__list {
   display: grid;
   grid-auto-columns: minmax(0, 1fr);
@@ -334,7 +326,6 @@
   margin: 0;
 }
 
-.draw-tools__cancel,
 .draw-tools__retry {
   padding: 0;
   border: 0;
@@ -345,33 +336,6 @@
   font-weight: var(--fm-weight-semibold);
   text-decoration: underline;
   cursor: pointer;
-}
-
-.draw-tools__knob {
-  display: flex;
-  flex-direction: column;
-  gap: var(--fm-space-4);
-}
-
-.draw-tools__knob-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: var(--fm-space-8);
-}
-
-.draw-tools__knob-value {
-  font-size: var(--fm-text-sm);
-}
-
-.draw-tools__knob-top {
-  z-index: 1;
-}
-
-.draw-tools__join {
-  display: flex;
-  flex-direction: column;
-  gap: var(--fm-space-6);
 }
 
 .draw-tools__segmented {
@@ -403,16 +367,4 @@
 .draw-tools__segmented button[aria-checked='true'] {
   background: var(--fm-ink);
   color: var(--fm-on-accent);
-}
-
-.draw-tools__apply {
-  display: flex;
-  flex-direction: column;
-  gap: var(--fm-space-8);
-}
-
-/* A column: the wide button's `flex: 1` would take its height. */
-.draw-tools__apply .draw-panel__primary {
-  flex: none;
-  width: 100%;
 }

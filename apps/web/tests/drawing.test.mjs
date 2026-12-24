@@ -121,19 +121,17 @@ const form = (fields) => ({ ...EMPTY_FORM, date: '2010-05-03', ...fields });
 
 test('Save needs a line, every path found and a day from 1970 to today', () => {
   const two = run([freehand, add(A), add(B)]).drawing;
-  assert.equal(saveBlocker(two, form(), TODAY, false), null);
-  assert.equal(saveBlocker(run([add(A)]).drawing, form(), TODAY, false), 'draw.save_needs_line');
-  assert.equal(saveBlocker(two, form(), TODAY, true), 'draw.save_needs_apply');
-  assert.equal(saveBlocker({ ...two, legs: [leg('gap')] }, form(), TODAY, false), 'draw.save_needs_line');
-  assert.equal(saveBlocker(run([add(A), add(B)]).drawing, form(), TODAY, false), 'draw.finding_paths');
-  assert.equal(saveBlocker(two, form({ date: '' }), TODAY, false), 'draw.save_needs_date');
-  assert.equal(saveBlocker(two, form({ date: '1969-12-31' }), TODAY, false), 'draw.save_date_range');
-  assert.equal(saveBlocker(two, form({ date: '2026-12-24' }), TODAY, false), 'draw.save_date_range');
+  assert.equal(saveBlocker(two, form(), TODAY), null);
+  assert.equal(saveBlocker(run([add(A)]).drawing, form(), TODAY), 'draw.save_needs_line');
+  assert.equal(saveBlocker(run([add(A), add(B)]).drawing, form(), TODAY), 'draw.finding_paths');
+  assert.equal(saveBlocker(two, form({ date: '' }), TODAY), 'draw.save_needs_date');
+  assert.equal(saveBlocker(two, form({ date: '1969-12-31' }), TODAY), 'draw.save_date_range');
+  assert.equal(saveBlocker(two, form({ date: '2026-12-24' }), TODAY), 'draw.save_date_range');
 });
 
 test('what Save sends: paths as found, a leg without one as freehand, only the times typed', () => {
   const path = [[12.49, 41.9], [12.491, 41.9]];
-  const d = { points: [A, B, C, D], legs: [leg('paths', path), leg('paths', null, 'no_path'), leg('gap')], trackType: 'hike' };
+  const d = { points: [A, B, C, D], legs: [leg('paths', path), leg('paths', null, 'no_path'), leg('freehand')], trackType: 'hike' };
   const { external_id, ...body } = drawnTrackBody(d, form({ name: ' Old walk ' }));
   assert.match(external_id, /^[A-Za-z0-9_-]{1,64}$/);
   assert.deepEqual(body, {
@@ -141,7 +139,7 @@ test('what Save sends: paths as found, a leg without one as freehand, only the t
     track_type: 'hike',
     name: 'Old walk',
     points: [A, B, C, D].map((p) => ({ lat: p.lat, lon: p.lng })),
-    legs: [{ mode: 'paths', path }, { mode: 'freehand' }, { mode: 'gap' }],
+    legs: [{ mode: 'paths', path }, { mode: 'freehand' }, { mode: 'freehand' }],
   });
   assert.equal(drawnTrackBody(d, form({ name: 'Old walk' })).external_id, external_id, 'the same drawing sent again');
   assert.notEqual(drawnTrackBody(d, form({ name: 'Old walk', date: '2010-05-04' })).external_id, external_id);
@@ -172,28 +170,7 @@ test('a draft reads back as written; anything else reads as none', () => {
   assert.equal(parseDraft(serializeDraft(draft([{ lng: 200, lat: 0 }], []))), null, 'off the globe');
   assert.equal(parseDraft(serializeDraft({ ...d, nextMode: 'car' })), null);
   assert.equal(parseDraft(serializeDraft({ ...d, nextKind: undefined })), null);
-});
-
-test('Chop keeps the section; the whole drawing or a point is no section', () => {
-  const s = run([add(A), add(B), freehand, add(C), add(D), { type: 'chop', from: 1, to: 3 }]);
-  assert.deepEqual(s.drawing.points, [B, C, D]);
-  assert.deepEqual(modes(s), ['freehand', 'freehand']);
-  assert.equal(run([{ type: 'chop', from: 0, to: 2 }], s), s);
-  assert.equal(run([{ type: 'chop', from: 1, to: 1 }], s), s);
-});
-
-test('Bridge joins the ends with one leg, straight or along paths; Break leaves a gap', () => {
-  const s = run([add(A), add(B), add(C), add(D)]);
-  const bridged = run([{ type: 'bridge', from: 0, to: 2, join: 'freehand' }], s);
-  assert.deepEqual(bridged.drawing.points, [A, C, D]);
-  assert.deepEqual(modes(bridged), ['freehand', 'paths']);
-  assert.deepEqual(modes(run([{ type: 'bridge', from: 0, to: 1, join: 'freehand' }], s)), ['freehand', 'paths', 'paths']);
-  assert.equal(run([{ type: 'bridge', from: 0, to: 1, join: 'paths' }], s), s, 'already joined that way');
-  const broken = run([{ type: 'break', from: 1, to: 3 }], s);
-  assert.deepEqual(broken.drawing.points, [A, B, D]);
-  assert.deepEqual(modes(broken), ['paths', 'gap']);
-  assert.equal(drawingMeters(broken.drawing), legMeters(A, B));
-  assert.equal(run([{ type: 'insert', pos: 1.5 }], broken), broken, 'no point on a gap');
+  assert.equal(parseDraft(serializeDraft(draft([A, B], [{ mode: 'gap' }]))), null);
 });
 
 // A path from a little north of each point to a little north of the next.
@@ -231,7 +208,6 @@ test('a leg keeps the kind of path picked when it was drawn', () => {
   const kinds = (d) => pathAsks(d).map((a) => a.kind);
   assert.deepEqual(kinds(s.drawing), ['trails', 'roads']);
   assert.deepEqual(kinds(run([kind('bike'), { type: 'move', index: 1, point: off(B) }], s).drawing), ['trails', 'roads']);
-  assert.deepEqual(kinds(run([kind('bike'), { type: 'bridge', from: 0, to: 1, join: 'paths' }], s).drawing), ['bike', 'roads'], 'Bridge takes the one picked');
   assert.equal(run([{ type: 'reset', trackType: 'ride' }], s).nextKind, 'trails');
 });
 
@@ -251,13 +227,12 @@ test('a leg with no path is drawn straight and says why; Try again asks only for
   assert.equal(run([{ type: 'retry' }], s), s);
 });
 
-test('moving, removing and joining ask for the legs they change, and only those', () => {
+test('moving and removing ask for the legs they change, and only those', () => {
   const s = run([add(A), add(B), add(C), add(D), { type: 'answers', answers: answers([A, B, found(A, B)], [B, C, found(B, C)], [C, D, found(C, D)]) }]);
   assert.deepEqual(pathAsks(s.drawing), []);
   const moved = run([{ type: 'move', index: 1, point: off(B) }], s);
   assert.deepEqual(pathAsks(moved.drawing).map((a) => [a.from, a.to]), [[A, off(B)], [off(B), C]]);
   assert.deepEqual(pathAsks(run([{ type: 'remove', index: 1 }], s).drawing).map((a) => [a.from, a.to]), [[A, C]]);
-  assert.deepEqual(pathAsks(run([{ type: 'bridge', from: 1, to: 3, join: 'paths' }], s).drawing).map((a) => [a.from, a.to]), [[B, D]]);
 });
 
 test('Reverse turns the paths around, and a point added on one splits it there', () => {
@@ -275,19 +250,6 @@ test('a point added on a leg with no path asks for both halves', () => {
   const s = run([add(A), add(C), { type: 'answers', answers: answers([A, C, { miss: 'too_long' }]) }, { type: 'insert', pos: 0.5 }]);
   assert.equal(pathAsks(s.drawing).length, 2);
   assert.deepEqual(triable(s.drawing), []);
-});
-
-test('deleting a point beside a gap keeps the gap', () => {
-  const s = run([freehand, add(A), add(B), add(C), add(D), { type: 'break', from: 1, to: 2 }]);
-  assert.deepEqual(modes(s), ['freehand', 'gap', 'freehand']);
-  assert.deepEqual(modes(run([{ type: 'remove', index: 1 }], s)), ['gap', 'freehand']);
-  assert.deepEqual(modes(run([{ type: 'remove', index: 2 }], s)), ['freehand', 'gap']);
-});
-
-test('a point beside a gap moves onto its path, as an end does', () => {
-  const s = run([add(A), add(B), add(C), add(D), { type: 'break', from: 1, to: 2 }]);
-  const d = withAnswers(s.drawing, answers([A, B, found(off(A), off(B))], [C, D, found(off(C), off(D))]));
-  assert.deepEqual(d.points, [off(A), off(B), off(C), off(D)]);
 });
 
 test('a leg over the antimeridian goes the short way, and a point added there keeps its longitude in range', () => {
@@ -312,7 +274,6 @@ test('a drawing brought back is flown to unless it can be seen where the map is'
   const loop = [at(12.4, 41.8), at(12.6, 41.8), at(12.6, 42), at(12.4, 42), at(12.4, 41.8)];
   assert.equal(readable(loop, [12.49, 41.89, 12.51, 41.91], 15), false, 'inside a loop');
   assert.equal(readable(loop, [12.49, 41.79, 12.51, 41.81], 15), true, 'on a leg between its points');
-  assert.equal(readable(loop.slice(0, 2), [12.49, 41.79, 12.51, 41.81], 15, ['gap']), false, 'in a gap');
   assert.equal(readable([at(12.5, 41.9)], [12.49, 41.89, 12.51, 41.91], 15), true, 'one point');
 });
 

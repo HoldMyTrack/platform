@@ -11,7 +11,7 @@ const READABLE_SHARE = 0.1;
 export function draftReadable(drawing: Drawing, box: BBox, view: BBox, zoom: number): boolean {
   if (zoom < READABLE_ZOOM && Math.max((box[2] - box[0]) / (view[2] - view[0]), (box[3] - box[1]) / (view[3] - view[1])) < READABLE_SHARE) return false;
   // Its line, not its box: inside a loop the box fills the view and nothing drawn is in it.
-  const lines = [...drawing.points.map((p) => [p, p]), ...drawing.legs.flatMap((leg, i) => (leg.mode === 'gap' ? [] : [legLine(drawing, i)]))];
+  const lines = [...drawing.points.map((p) => [p, p]), ...drawing.legs.map((_, i) => legLine(drawing, i))];
   return lines.some((line) => line.slice(1).some((to, i) => [-360, 0, 360].some((turn) => crosses(line[i]!, to, turn, view))));
 }
 

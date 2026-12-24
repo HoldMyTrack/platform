@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useReducer, useState, type Dispatch, type SetStateAction } from 'react';
 import { isPlainClick } from '../ui/tour/tourRules.ts';
-import { saveDrawnTrack, sessionEnded } from '../api.ts';
+import { leaveForSignIn, saveDrawnTrack, sessionEnded } from '../api.ts';
 import { claimDraft, dropDraft, storeDraft } from './draftStore.ts';
-import { DEMO_ACCOUNT, EMPTY_FORM, type DrawForm } from './drafts.ts';
+import { DELETED_ACCOUNT_KEY, DEMO_ACCOUNT, EMPTY_FORM, type DrawForm } from './drafts.ts';
 import { drawReducer, initialDrawState, type DrawAction, type DrawState } from './drawing.ts';
 import { drawnTrackBody } from './saving.ts';
 import { useDrawTool, type ToolSession } from './useDrawTool.ts';
@@ -101,6 +101,18 @@ export function useDraw({ requested, blocked, isDemo }: { requested: boolean; bl
   useEffect(() => {
     if (open && kept) storeDraft(kept, { drawing: state.drawing, nextMode: state.nextMode, nextKind: state.nextKind, form, at: Date.now() });
   }, [open, kept, state.drawing, state.nextMode, state.nextKind, form]);
+
+  // The account deleted in another tab: this one's drawing goes too, before a change stores it again.
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== DELETED_ACCOUNT_KEY || event.newValue !== account) return;
+      if (kept) dropDraft(kept);
+      setKept(null);
+      leaveForSignIn();
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [account, kept]);
 
   // Not in the demo: its draft waits for the account signed up next, which Sign up to save leaves for.
   const hasPoints = state.drawing.points.length > 0;

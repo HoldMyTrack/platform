@@ -2,18 +2,16 @@ import type { DrawnTrackBody } from '../api.ts';
 import type { MessageKey } from '../i18n/en.ts';
 import { contentId } from './contentId.ts';
 import type { DrawForm } from './drafts.ts';
-import { hasLine, pathAsks, type Drawing } from './drawing.ts';
+import { pathAsks, type Drawing } from './drawing.ts';
 
 type SentPath = NonNullable<DrawnTrackBody['legs'][number]['path']>;
 
 /** The first day a track can be on (`SPEC.md` FR-3.1). */
 export const FIRST_DAY = '1970-01-01';
 
-/** Why Save can't send the drawing yet, or null. `today` is the account's; `previewing`, that
- *  the map shows a change not applied, which Save would leave out. */
-export function saveBlocker(d: Drawing, form: DrawForm, today: string, previewing: boolean): MessageKey | null {
-  if (!hasLine(d)) return 'draw.save_needs_line';
-  if (previewing) return 'draw.save_needs_apply';
+/** Why Save can't send the drawing yet, or null. `today` is the account's. */
+export function saveBlocker(d: Drawing, form: DrawForm, today: string): MessageKey | null {
+  if (d.points.length < 2) return 'draw.save_needs_line';
   if (pathAsks(d).length > 0) return 'draw.finding_paths';
   if (form.date === '') return 'draw.save_needs_date';
   // A typed date gets past the field's own min and max.
@@ -34,8 +32,7 @@ export function drawnTrackBody(d: Drawing, form: DrawForm): DrawnTrackBody {
     ...(name && { name }),
     points: d.points.map((p) => ({ lat: p.lat, lon: p.lng })),
     legs: d.legs.map((leg): DrawnTrackBody['legs'][number] => {
-      if (leg.mode !== 'paths') return { mode: leg.mode };
-      if (!leg.path) return { mode: 'freehand' };
+      if (leg.mode !== 'paths' || !leg.path) return { mode: 'freehand' };
       return { mode: 'paths', path: leg.path.map(([lon, lat]) => [lon, lat]) as unknown as SentPath };
     }),
   };

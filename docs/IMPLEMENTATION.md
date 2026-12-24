@@ -756,7 +756,7 @@ stateDiagram-v2
 - **An answer is no step of its own.** It fills every drawing waiting for it, those Undo and Redo hold included.
 - **A found path moves the points placed for it onto itself**, or each click a little off a path would leave a spur out to the point and back. A point where another line is already drawn stays. The next leg is asked for from the moved point, so legs are asked for in order, one at a time as §4.38 needs.
 - **The kinds of path are the server's** (`pathserver.Kinds`), sent to the page with their names, so adding one changes no client. Deriving it from the track's type kept a walk off roads and a drawing to one kind.
-- **Apply commits the preview**, paths found included. A preview's path is asked for once its knobs have rested, since a drag passes hundreds of places.
+- **A preview's path is asked for once the pointer has rested**, since a drag passes hundreds of places, and is kept for the change it previews.
 - **The line is the server's** (`parse.Drawing`): point, path, point. A path's ends can lie off the points, so a client drawing the path alone would show another length than the saved track's.
 - **`external_id` is a hash of the drawing sent**, so sending it again after a lost answer is the same track, while a drawing changed in between is a new one. A random id kept for the retry would make the server drop the change.
 - **The account's tracks step aside whole**, for one faded layer over the same source (`drawTracks.ts`). Restyling their own layers never settles: the layers document puts its look back on every `styledata`, and each change fires another.

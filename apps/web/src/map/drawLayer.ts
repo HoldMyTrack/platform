@@ -6,9 +6,9 @@ import { legLine, type Drawing, type Leg, type LngLat } from '../draw/drawing.ts
 
 /**
  * The track being drawn (DrawMap.tsx), on one GeoJSON source over everything else: each leg, a
- * Follow paths leg solid, one drawn straight dashed and one waiting for its path faint (a gap has
- * none), its points with the first filled, and the tool's knobs. While a tool's Apply is pending, the drawing as it is lies in red
- * under the drawing Apply would leave, so what shows of it is what goes. Idempotent like routeEdit.ts's layers, since a theme swap's
+ * Follow paths leg solid, one drawn straight dashed and one waiting for its path faint, its
+ * points with the first filled, and a ring where a point is added or dragged. While a point is dragged or
+ * about to be deleted, the drawing as it is lies in red under the one it would leave, so what shows of it is what goes. Idempotent like routeEdit.ts's layers, since a theme swap's
  * setStyle discards custom layers.
  */
 const SOURCE_ID = 'draw';
@@ -20,14 +20,14 @@ const POINTS_LAYER_ID = 'draw-points';
 const BEFORE_CASING_LAYER_ID = 'draw-before-casing';
 const BEFORE_LAYER_ID = 'draw-before';
 const CROSS_LAYER_ID = 'draw-cross';
-const KNOBS_LAYER_ID = 'draw-knobs';
+const RING_LAYER_ID = 'draw-ring';
 const REACH_LAYER_ID = 'draw-reach';
 
 const ACCENT = '#b07e2e'; // the tracks' own line, tracksGroup.ts
 const ACCENT_STRONG = '#8f661e';
 const INK = '#202b25';
 
-type Role = 'paths' | 'freehand' | 'waiting' | 'point' | 'before' | 'knob' | 'cross' | 'reach';
+type Role = 'paths' | 'freehand' | 'waiting' | 'point' | 'before' | 'ring' | 'cross' | 'reach';
 
 interface Feature {
   type: 'Feature';
@@ -66,10 +66,10 @@ export function ensureDrawLayer(map: MapLibreMap): void {
     },
   });
   add({
-    id: KNOBS_LAYER_ID,
+    id: RING_LAYER_ID,
     type: 'circle',
     source: SOURCE_ID,
-    filter: role('knob'),
+    filter: role('ring'),
     paint: { 'circle-radius': 9, 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-color': INK, 'circle-stroke-width': 3 },
   });
   add({ id: CROSS_LAYER_ID, type: 'symbol', source: SOURCE_ID, filter: role('cross'), layout: { 'icon-image': CROSS_IMAGE, 'icon-allow-overlap': true, 'icon-ignore-placement': true } });
@@ -77,9 +77,10 @@ export function ensureDrawLayer(map: MapLibreMap): void {
 
 export interface DrawLayerData {
   drawing: Drawing;
-  /** The drawing as it is, while `drawing` shows what a tool's Apply would leave. */
+  /** The drawing as it is, while `drawing` shows what a drag or a click would leave. */
   before: Drawing | null;
-  knobs: readonly LngLat[];
+  /** Where a point is about to be added, or is dragged. */
+  ring: LngLat | null;
   /** The point a click would delete. */
   deleted: LngLat | null;
   /** How far the next leg can follow paths: a dotted circle around where it starts. */
@@ -87,23 +88,21 @@ export interface DrawLayerData {
 }
 
 const legFeatures = (drawing: Drawing, before: boolean): Feature[] =>
-  drawing.legs.flatMap((leg, i) =>
-    leg.mode === 'gap' ? [] : [{ type: 'Feature', properties: { role: before ? 'before' : legRole(leg) }, geometry: { type: 'LineString', coordinates: legLine(drawing, i).map(at) } }],
-  );
+  drawing.legs.map((leg, i) => ({ type: 'Feature', properties: { role: before ? 'before' : legRole(leg) }, geometry: { type: 'LineString', coordinates: legLine(drawing, i).map(at) } }));
 
 function legRole(leg: Leg): Role {
   if (leg.mode !== 'paths' || leg.miss) return 'freehand';
   return leg.path ? 'paths' : 'waiting';
 }
 
-export function setDrawData(map: MapLibreMap, { drawing, before, knobs, deleted, reach }: DrawLayerData): void {
+export function setDrawData(map: MapLibreMap, { drawing, before, ring, deleted, reach }: DrawLayerData): void {
   if (!styleReady(map)) return;
   const source = map.getSource(SOURCE_ID) as GeoJSONSource | undefined;
   if (!source) return;
   const features: Feature[] = [...(before ? legFeatures(before, true) : []), ...legFeatures(drawing, false)];
   if (reach) features.push({ type: 'Feature', properties: { role: 'reach' }, geometry: { type: 'LineString', coordinates: circleAround(reach.from.lng, reach.from.lat, reach.meters) } });
   if (deleted) features.push({ type: 'Feature', properties: { role: 'cross' }, geometry: { type: 'Point', coordinates: at(deleted) } });
-  knobs.forEach((p) => features.push({ type: 'Feature', properties: { role: 'knob' }, geometry: { type: 'Point', coordinates: at(p) } }));
+  if (ring) features.push({ type: 'Feature', properties: { role: 'ring' }, geometry: { type: 'Point', coordinates: at(ring) } });
   // With one to be deleted the points stay as they are, so the pointer still finds it by its index.
   const { points } = deleted && before ? before : drawing;
   points.forEach((p, index) => features.push({ type: 'Feature', properties: { role: 'point', index, first: index === 0 }, geometry: { type: 'Point', coordinates: at(p) } }));
@@ -128,7 +127,7 @@ export function drawPointAt(map: MapLibreMap, x: number, y: number, touch = fals
 
 export function removeDrawLayer(map: MapLibreMap): void {
   if (!styleReady(map)) return;
-  for (const id of [CROSS_LAYER_ID, KNOBS_LAYER_ID, POINTS_LAYER_ID, WAITING_LAYER_ID, FREEHAND_LAYER_ID, PATHS_LAYER_ID, CASING_LAYER_ID, BEFORE_LAYER_ID, BEFORE_CASING_LAYER_ID, REACH_LAYER_ID]) {
+  for (const id of [CROSS_LAYER_ID, RING_LAYER_ID, POINTS_LAYER_ID, WAITING_LAYER_ID, FREEHAND_LAYER_ID, PATHS_LAYER_ID, CASING_LAYER_ID, BEFORE_LAYER_ID, BEFORE_CASING_LAYER_ID, REACH_LAYER_ID]) {
     if (map.getLayer(id)) map.removeLayer(id);
   }
   if (map.getSource(SOURCE_ID)) map.removeSource(SOURCE_ID);
