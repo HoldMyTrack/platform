@@ -400,8 +400,9 @@ flowchart TD
 
 **The web edits in Draw's panel** (`EditPanel.tsx`, in the Tracks panel's place), with one Save for its three tabs. Its session (`draw/useRouteSession.ts`, `draw/editing.ts`) shares Draw's look and point tools, not its value (§4.39): a recorded route has tens of thousands of points, each named by its moment, so its steps are ops folded into the spec and replayed.
 
-- **A point the web adds takes its moment out of what an earlier Bridge removed** (the `thread` op). The server puts added points in before it removes ranges, so one timed inside a removed range would vanish. Add point, Split between two points and Bridge along paths all go through it, and it writes only the spec's own fields, so the apps open such an edit like any other.
-- **A removed range is written between two of a path's points only where a recorded point lies there**, since each range counts toward the edit's size.
+- **A point the web adds replaces what the spec said between its two neighbours** (the `thread` op). The server puts added points in before it removes ranges, so one timed inside a range an earlier Bridge removed would vanish. The op drops the edits under the line and removes the recorded moments there anew, in ranges around the new points, so bridging a section again leaves nothing of the path before in the spec. Add point, Split between two points and Bridge along paths all go through it, and it writes only the spec's own fields, so the apps open such an edit like any other.
+- **Each point of a path and each range between two of them counts toward the 10,000 entries an edit may have**, so a path is thinned before it goes in, and the web refuses at Apply what the server would refuse at Save.
+- **Add point and Delete point have a slider beside the map**, since recorded points can be too close together to click between.
 - **What follows the pointer has a map source of its own** (`map/routeEdit.ts`): sending a long route to the map's worker on every move drops the drag to a few frames a second.
 
 #### 4.7.8 Split a track (FR-5.9)

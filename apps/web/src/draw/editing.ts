@@ -1,6 +1,6 @@
 import type { RouteEdit, RoutePoint } from '../api.ts';
 import type { MessageKey } from '../i18n/en.ts';
-import { applyEditStretched, moveOp, type EditOp } from '../ui/editRouteOps.ts';
+import { applyEditStretched, editEntries, foldEdit, MAX_EDIT_ENTRIES, moveOp, type EditOp } from '../ui/editRouteOps.ts';
 import { along, toolDrawing, toolOutcome, type Drawing as ToolDrawing, type RouteTool, type ToolState } from '../ui/routeTools.ts';
 import { legMeters, shortWay, type LegMode, type LngLat, type Miss, type Path, type PathAnswer } from './drawing.ts';
 
@@ -9,7 +9,9 @@ import { legMeters, shortWay, type LegMode, type LngLat, type Miss, type Path, t
  * Redo, and what each tool would do. Pure values in, values out; useRouteSession.ts holds them.
  *
  * A step is one or more of editRouteOps.ts's ops, taken back together. The tools for a section and
- * Split take knobs and wait for Apply; a point's act at once, as in Draw.
+ * Split take knobs and wait for Apply; a point's act at once, as in Draw. Add point and Delete
+ * point have a knob and Apply as well: recorded points can be too close together to click between
+ * or tell apart on the map.
  */
 export type SectionTool = 'chop' | 'bridge' | 'break' | 'split';
 export type PointTool = 'add' | 'move' | 'delete';
@@ -19,6 +21,11 @@ export const EDIT_POINT_TOOLS: readonly PointTool[] = ['add', 'move', 'delete'];
 
 export function isPointTool(tool: RouteTool): tool is PointTool {
   return tool === 'add' || tool === 'move' || tool === 'delete';
+}
+
+/** The point tools with a knob; a point is moved by dragging it on the map. */
+export function hasPointKnob(tool: RouteTool): tool is 'add' | 'delete' {
+  return tool === 'add' || tool === 'delete';
 }
 
 export type Step = readonly EditOp[];
@@ -92,9 +99,42 @@ export function threadBetween(a: RoutePoint, b: RoutePoint, line: Path, taken: R
   return places.map((p, i) => [p.lng, p.lat, times[i]!]);
 }
 
-function threadOp(points: RoutePoint[], recorded: readonly RoutePoint[]): EditOp {
-  const [from, to] = [points[0]![2], points[points.length - 1]![2]];
-  return { kind: 'thread', points, recorded: recorded.flatMap((p) => (p[2] > from && p[2] < to ? [p[2]] : [])) };
+function threadOp(a: RoutePoint, points: RoutePoint[], b: RoutePoint, recorded: readonly RoutePoint[]): EditOp {
+  const [from, to] = [a[2], b[2]];
+  return { kind: 'thread', between: [from, to], points, recorded: recorded.flatMap((p) => (p[2] > from && p[2] < to ? [p[2]] : [])) };
+}
+
+/** How far a path's point may be from the line without it and be left out, in meters: every point
+ *  kept counts toward the edit's size, and this is finer than GPS. */
+const PATH_DETAIL_M = 2;
+
+/** `line` without the points that don't bend it by more than `tolerance` meters (Douglas–Peucker);
+ *  its ends stay. */
+export function thinned(line: Path, tolerance: number): Path {
+  const first = line[0];
+  if (!first || line.length < 3) return line;
+  const perDegree = (Math.PI / 180) * 6_371_000;
+  const k = Math.cos((first[1] * Math.PI) / 180);
+  const flat = line.map(([lon, lat]) => [shortWay(lon - first[0]) * k * perDegree, (lat - first[1]) * perDegree] as const);
+  const keep = new Set([0, line.length - 1]);
+  const spans: [number, number][] = [[0, line.length - 1]];
+  for (let span = spans.pop(); span; span = spans.pop()) {
+    const [a, b] = span;
+    const [ax, ay] = flat[a]!;
+    const [dx, dy] = [flat[b]![0] - ax, flat[b]![1] - ay];
+    const len = dx * dx + dy * dy;
+    let far = { i: -1, d: tolerance };
+    for (let i = a + 1; i < b; i++) {
+      const [x, y] = [flat[i]![0] - ax, flat[i]![1] - ay];
+      const f = len > 0 ? Math.min(1, Math.max(0, (x * dx + y * dy) / len)) : 0;
+      const d = Math.hypot(x - f * dx, y - f * dy);
+      if (d > far.d) far = { i, d };
+    }
+    if (far.i < 0) continue;
+    keep.add(far.i);
+    spans.push([a, far.i], [far.i, b]);
+  }
+  return line.filter((_, i) => keep.has(i));
 }
 
 /** What the tools work on: the track as recorded, and as the steps so far leave it. */
@@ -103,6 +143,20 @@ export interface EditedRoute {
   visible: RoutePoint[];
   starts: number[];
   taken: ReadonlySet<number>;
+  /** The edit that leaves it so. */
+  edit: RouteEdit;
+}
+
+/** Whether there is a line left to edit: a section kept earlier may since have come inside a
+ *  Private location, which leaves the edit nothing to show. */
+export function hasRoute({ visible }: EditedRoute): boolean {
+  return visible.length > 1;
+}
+
+/** Whether `ops` would grow the edit past what the server takes. */
+function tooLarge({ edit }: EditedRoute, ops: Step): boolean {
+  const entries = editEntries(foldEdit(edit, ops));
+  return entries > MAX_EDIT_ENTRIES && entries > editEntries(edit);
 }
 
 /** The new point at `pos` on the line, `i + f` being a fraction `f` of the way from point `i`. */
@@ -111,7 +165,7 @@ function onLine({ recorded, visible, starts, taken }: EditedRoute, pos: number):
   const [a, b] = [visible[i], visible[i + 1]];
   if (!a || !b || starts.includes(i + 1)) return { reason: 'edit_route.reason.gap' };
   const added = threadBetween(a, b, [along(a, b, pos - i)], taken);
-  return added ? { op: threadOp(added, recorded), t: added[0]![2] } : { reason: 'edit_route.reason.no_room' };
+  return added ? { op: threadOp(a, added, b, recorded), t: added[0]![2] } : { reason: 'edit_route.reason.no_room' };
 }
 
 /** A split this near a point is made at it, or a part could begin with next to nothing. */
@@ -158,6 +212,11 @@ export interface SectionState {
 export type SectionOutcome = { preview: Preview } & ({ ops: Step } | { reason: MessageKey });
 
 export function sectionOutcome(route: EditedRoute, s: SectionState): SectionOutcome {
+  const outcome = sectionWork(route, s);
+  return 'ops' in outcome && tooLarge(route, outcome.ops) ? { preview: outcome.preview, reason: 'edit_route.reason.too_large' } : outcome;
+}
+
+function sectionWork(route: EditedRoute, s: SectionState): SectionOutcome {
   const { visible, starts } = route;
   const base: ToolState = { tool: s.tool, visible, starts, lo: s.lo, hi: s.hi, at: s.at, place: null, moveTo: null, splitAt: s.splitAt };
   if (s.splitAt === null && s.tool === 'split') return splitOutcome(route, base, nearPoint(visible, s.at));
@@ -197,12 +256,10 @@ function pathOutcome({ recorded, visible, starts, taken }: EditedRoute, { lo, hi
   const waiting = { ...preview, drawing };
   if (!path) return { preview: waiting, reason: 'draw.finding_paths' };
   if ('miss' in path) return { preview: waiting, reason: MISS[path.miss] };
-  const added = threadBetween(a, b, path.path, taken);
+  const added = threadBetween(a, b, thinned(path.path, PATH_DETAIL_M), taken);
   if (!added) return { preview: waiting, reason: 'edit_route.path.no_room' };
   const line = [a, ...added, b].map(([lon, lat]) => [lon, lat]);
-  const ops: EditOp[] = [threadOp(added, recorded)];
-  if (hi - lo >= 2) ops.unshift({ kind: 'bridge', remove: [visible[lo + 1]![2], visible[hi - 1]![2]] });
-  return { preview: { ...preview, drawing: { ...drawing, added: [line] } }, ops };
+  return { preview: { ...preview, drawing: { ...drawing, added: [line] } }, ops: [threadOp(a, added, b, recorded)] };
 }
 
 /** The route with a point's tool in hand, which shows no knobs; a split made is drawn all the same. */
@@ -222,8 +279,13 @@ export interface TouchedPoint {
   to?: [number, number];
 }
 
-/** What a click, or letting go, does at once. */
+/** What a click, letting go, or Apply at the knob does. */
 export function pointOutcome(tool: PointTool, route: EditedRoute, touched: TouchedPoint): { ops: Step } | { reason: MessageKey } | null {
+  const outcome = pointWork(tool, route, touched);
+  return outcome && 'ops' in outcome && tooLarge(route, outcome.ops) ? { reason: 'edit_route.reason.too_large' } : outcome;
+}
+
+function pointWork(tool: PointTool, route: EditedRoute, touched: TouchedPoint): { ops: Step } | { reason: MessageKey } | null {
   const { visible, starts } = route;
   if (tool === 'add') {
     const made = onLine(route, touched.at);

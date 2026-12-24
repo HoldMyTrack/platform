@@ -2,7 +2,7 @@
  * End-to-end flows over the map's state rules: an upload reaching an empty account, Dates
  * narrowing the list and keeping the selection, a Trip opened and closed by Back, a route edit's
  * reprocess, a delete, the list following the map from zoom 4, the Dates menu, the editing panel
- * outliving its track's row, the header's menus closing, place search, a drawing saved, a route mended and split, the tour's offer and header link, and the bell.
+ * outliving its track's row, the header's menus closing, place search, a drawing saved, a route mended and split, a crowded one edited by its slider, the tour's offer and header link, and the bell.
  * Each run signs up a fresh account, uploads the sample files, and deletes the account at the end.
  *
  *   npm run verify:map
@@ -1408,6 +1408,89 @@ describe('map flows', () => {
       assert.ok(parts.every((a) => a.distance_meters > 500), JSON.stringify(parts.map((a) => a.distance_meters)));
     } finally {
       await page.unroute('**/v2/path-legs');
+      for (const { id } of await added()) await call('DELETE', `/tracks/${id}`);
+    }
+  });
+
+  it('a crowded route takes a point by the slider, Escape closes one thing at a time, and an edit that leaves nothing can be reset', async () => {
+    // A walk at 1 Hz, its points 1.4 meters apart.
+    const start = [-81.7, 41.45];
+    const trkpts = Array.from({ length: 300 }, (_, i) => `<trkpt lat="${(start[1] + i * 0.0000126).toFixed(7)}" lon="${start[0]}"><time>${new Date(Date.UTC(2026, 8, 2, 10, 0, i)).toISOString()}</time></trkpt>`);
+    const before = (await call('GET', '/tracks')).tracks.map((a) => a.id);
+    const added = async () => (await call('GET', '/tracks')).tracks.filter((a) => !before.includes(a.id));
+    const panel = page.getByTestId('edit-panel');
+    const points = (n) => panel.locator('.draw-panel__stats', { hasText: new RegExp(`(?<!\\d)${n} points`) }).waitFor({ timeout: 10_000 });
+    const tool = (name) => panel.getByTestId(`edit-route-tool-${name}`).click();
+    const apply = panel.getByTestId('edit-route-apply');
+    const openRoute = async (id) => {
+      await row(id).locator('.tracks-panel__text').click();
+      await page.locator('.tracks-panel__edit').click();
+      await panel.getByTestId('edit-tab-route').click();
+    };
+    const routePoints = '**/v2/tracks/*/route-points';
+    try {
+      const upload = await context.request.post(`${API_BASE}/v2/tracks/upload`, { multipart: { file: { name: 'walk.gpx', mimeType: 'application/gpx+xml', buffer: Buffer.from(`<gpx><trk><trkseg>${trkpts.join('')}</trkseg></trk></gpx>`) } } });
+      assert.ok(upload.ok(), await upload.text());
+      await settledTracks(before.length + 1);
+      const [{ id }] = await added();
+      await page.goto(`${BASE}/#map=12.00/41.45/-81.70&theme=light`);
+      await page.reload();
+      await page.waitForFunction(() => Boolean(window.__holdmytrack), undefined, { timeout: 60_000 });
+      await openRoute(id);
+      await points(300);
+      await page.waitForFunction(() => !window.__holdmytrack.isMoving(), undefined, { timeout: 10_000 });
+
+      await tool('add');
+      await page.evaluate((center) => window.__holdmytrack.jumpTo({ center, zoom: 17 }), [start[0], start[1] + 200 * 0.0000126]);
+      await page.waitForFunction(() => window.__holdmytrack.areTilesLoaded(), undefined, { timeout: 30_000 });
+      const canvas = await page.locator('.maplibregl-canvas').boundingBox();
+      const middle = await page.evaluate(() => window.__holdmytrack.project(window.__holdmytrack.getCenter()));
+      const onLine = [canvas.x + middle.x, canvas.y + middle.y];
+      await page.mouse.click(...onLine);
+      await page.getByText('Too crowded here. Use the slider or zoom in.').waitFor({ timeout: 5_000 });
+      await points(300);
+      // The knob came to where the click was.
+      const near = Number((await panel.getByTestId('edit-route-readout').textContent()).match(/between points (\d+)/)[1]);
+      assert.ok(Math.abs(near - 201) <= 2, `the knob is after point ${near}`);
+      await apply.click();
+      await points(301);
+      await tool('delete');
+      await apply.click();
+      await points(300);
+
+      // With a change unsaved, Escape closes the menu alone, then asks about the panel.
+      const menu = page.locator('.map-toggles button[aria-expanded]').first();
+      await menu.click();
+      assert.equal(await menu.getAttribute('aria-expanded'), 'true');
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(() => document.querySelector('.map-toggles button[aria-expanded]').getAttribute('aria-expanded') === 'false', undefined, { timeout: 5_000 });
+      assert.equal(await page.getByRole('dialog').count(), 0);
+      const search = page.getByTestId('place-search-input');
+      await search.fill('Clev');
+      await search.press('Escape');
+      assert.equal(await search.inputValue(), '');
+      assert.equal(await page.getByRole('dialog').count(), 0);
+      assert.ok(await panel.isVisible());
+      await search.press('Escape');
+      await page.getByRole('button', { name: 'Discard', exact: true }).click();
+      await panel.waitFor({ state: 'detached' });
+
+      // As when a Private location has since covered the section an earlier Chop kept.
+      await page.route(routePoints, async (route) => {
+        const response = await route.fetch();
+        const body = await response.json();
+        return route.fulfill({ response, json: { ...body, edit: { keep: [1000, 2000] } } });
+      });
+      await openRoute(id);
+      await panel.getByTestId('edit-route-empty').waitFor({ timeout: 10_000 });
+      await panel.getByRole('button', { name: 'Reset' }).click();
+      await points(300);
+      await panel.getByRole('button', { name: 'Undo' }).click();
+      await panel.getByTestId('edit-route-empty').waitFor();
+      await panel.getByRole('button', { name: 'Close without saving' }).click();
+      await panel.waitFor({ state: 'detached' });
+    } finally {
+      await page.unroute(routePoints);
       for (const { id } of await added()) await call('DELETE', `/tracks/${id}`);
     }
   });

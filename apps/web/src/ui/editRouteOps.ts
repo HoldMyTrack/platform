@@ -26,12 +26,12 @@ export type EditOp =
   /** Put a new point at `at`, at time `t` between its neighbours': Add point. */
   | { kind: 'add'; t: number; at: [number, number] }
   /**
-   * Put new points in time order, whatever was removed around them: the web's Add point, Split
-   * between two points and Bridge along paths. An `add` inside the time an earlier Bridge removed
-   * goes with it, so this one also takes the points' own moments out of what was removed.
-   * `recorded` are the moments recorded between the first and the last of them.
+   * Put new points, in time order, in place of everything between two neighbours or knobs, whose
+   * moments are `between`: the web's Add point, Split between two points and Bridge along paths.
+   * An `add` inside the time an earlier Bridge removed goes with it, so this one writes anew what
+   * is removed there, around the points. `recorded` are the moments recorded between the two.
    */
-  | { kind: 'thread'; points: RoutePoint[]; recorded: number[] }
+  | { kind: 'thread'; between: [number, number]; points: RoutePoint[]; recorded: number[] }
   /** Discard every earlier edit, including the one saved before this session. */
   | { kind: 'reset' }
   /** Split the track in two at one point (§4.7.8): Split. Not part of the
@@ -78,10 +78,17 @@ export function foldEdit(base: RouteEdit | null, ops: readonly EditOp[]): RouteE
       case 'add':
         add[String(op.t)] = op.at;
         break;
-      case 'thread':
-        remove = remove.flatMap((r) => carved(r, op.points.map((p) => p[2]), [...op.recorded, ...Object.keys(add).map(Number)]));
+      case 'thread': {
+        const [from, to] = op.between;
+        const inside = (t: number) => t > from && t < to;
+        // Nothing seen lies between the two but what this puts there, so the edits that say so go.
+        remove = remove.filter(([a, b]) => !(inside(a) && inside(b)));
+        drop = drop.filter((t) => !inside(t));
+        for (const edits of [move, add]) for (const t of Object.keys(edits)) if (inside(Number(t))) delete edits[t];
+        remove.push(...rangesAround(op.points.map((p) => p[2]), op.recorded));
         for (const [lon, lat, t] of op.points) add[String(t)] = [lon, lat];
         break;
+      }
       case 'split':
         break;
     }
@@ -96,24 +103,29 @@ export function foldEdit(base: RouteEdit | null, ops: readonly EditOp[]): RouteE
   };
 }
 
-/** The range without the moments in `times`, ascending: what is left of it at either end, and
- *  between two of them only where there is something in `held` to remove, since each range counts
- *  toward the edit's size. */
-function carved([a, b]: [number, number], times: readonly number[], held: readonly number[]): [number, number][] {
-  const inside = times.filter((t) => t >= a && t <= b);
-  if (inside.length === 0) return [[a, b]];
-  const sorted = [...held].sort((x, y) => x - y);
+/** Ranges holding every moment in `recorded` and none in `times`, both ascending: one for each run
+ *  of recorded moments no time comes between, since each range counts toward the edit's size. */
+function rangesAround(times: readonly number[], recorded: readonly number[]): [number, number][] {
   const out: [number, number][] = [];
-  let from = a;
   let next = 0;
-  inside.forEach((t, i) => {
-    while (next < sorted.length && sorted[next]! < from) next++;
-    const holds = i === 0 || (next < sorted.length && sorted[next]! < t);
-    if (from < t && holds) out.push([from, t - 1]);
-    from = t + 1;
-  });
-  if (from <= b) out.push([from, b]);
+  let run: [number, number] | null = null;
+  for (const t of recorded) {
+    while (next < times.length && times[next]! < t) {
+      next++;
+      run = null;
+    }
+    if (run) run[1] = t;
+    else out.push((run = [t, t]));
+  }
   return out;
+}
+
+/** The most entries the server takes in an edit (`maxRouteEditEntries` in route_edit.go). */
+export const MAX_EDIT_ENTRIES = 10_000;
+
+/** How many entries the server counts in `edit`. */
+export function editEntries(edit: RouteEdit): number {
+  return (edit.remove?.length ?? 0) + (edit.break?.length ?? 0) + (edit.drop?.length ?? 0) + Object.keys(edit.move ?? {}).length + Object.keys(edit.add ?? {}).length;
 }
 
 export function isEmptyEdit(edit: RouteEdit): boolean {
@@ -161,7 +173,7 @@ export function applyEditStretched(points: readonly RoutePoint[], starts: readon
     marked = [...withAdded, ...marked.slice(i)];
   }
   const drop = new Set(edit.drop ?? []);
-  const remove = edit.remove ?? [];
+  const removed = within(edit.remove ?? []);
   const breaks = edit.break ?? [];
   const broken = breaks.map(() => false);
   const move = edit.move ?? {};
@@ -173,7 +185,7 @@ export function applyEditStretched(points: readonly RoutePoint[], starts: readon
     const gone =
       (edit.keep && (t < edit.keep[0] || t > edit.keep[1])) ||
       drop.has(t) ||
-      remove.some(([a, b]) => t >= a && t <= b) ||
+      removed(t) ||
       breaks.some(([a, b]) => t > a && t < b);
     if (gone) {
       carry ||= starting;
@@ -192,6 +204,26 @@ export function applyEditStretched(points: readonly RoutePoint[], starts: readon
     out.push(to ? [to[0], to[1], t] : p);
   }
   return { points: out, starts: outStarts };
+}
+
+/** Whether a moment is in any of `ranges`, found by halving: a path bridged along can leave
+ *  thousands of them, and every point is asked about on every step. */
+function within(ranges: readonly (readonly number[])[]): (t: number) => boolean {
+  const merged: [number, number][] = [];
+  for (const [a, b] of [...ranges].sort((x, y) => x[0]! - y[0]!)) {
+    const last = merged[merged.length - 1];
+    if (last && a! <= last[1]) last[1] = Math.max(last[1], b!);
+    else merged.push([a!, b!]);
+  }
+  return (t) => {
+    let [lo, hi] = [0, merged.length];
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (merged[mid]![1] < t) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo < merged.length && merged[lo]![0] <= t;
+  };
 }
 
 /** Each stretch's [first, last] index within points `from` to `to`, inclusive, so a line

@@ -430,9 +430,9 @@ Lists the types present among the tracks FR-5.1 starts from; types are free text
 Between two points: Chop (keep the part between them), Bridge (remove it and join its ends) and Break (remove it and leave a gap). At a point: Split (FR-5.9), Add point, Move point and Delete point. The original is never changed, so Reset returns the route as recorded.
 
 - Needs a real account and one non-Pending track with a stored original and a route whose timestamps exist and run forward. The track list says which of these a track lacks, and whether photos can be added (FR-15.1).
-- On the web, Bridge can join its ends along paths (FR-5.13) as well as by a straight line, and the path's points are timed between the two ends by their share of the way. It can't close a gap that way.
+- On the web, Bridge can join its ends along paths (FR-5.13) as well as by a straight line, and the path's points are timed between the two ends by their share of the way. The path keeps its shape to within 2 meters. It can't close a gap that way.
 - The editor gets the points already clipped against Private locations, so hidden ends never reach the client.
-- A moved point keeps its time and elevation. An added point goes between two neighbours, with a time between theirs and its elevation from theirs, or none when either lacks one. An edit leaving no stretch of at least 1 meter is refused.
+- A moved point keeps its time and elevation. An added point goes between two neighbours, with a time between theirs and its elevation from theirs, or none when either lacks one. An edit leaving no stretch of at least 1 meter, or of more than 10,000 changes, is refused; each point of a path counts as one.
 - A Bridge counts its join like any other part of the route, the same as deleting each point inside it. A Break leaves one track of two stretches: across the gap only elapsed time counts, not distance, moving time, elevation gain, pace, coverage or the places it clears, and nothing is drawn there.
 - Saving reprocesses the track from its original: distance, duration, moving time, elevation gain, start time, route, coverage, the places it clears (FR-4.2).
 - The result is clipped against Private locations again, so an edit can't uncover an end inside one; the editor's preview doesn't show that clip.

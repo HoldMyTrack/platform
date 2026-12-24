@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import type { Map as MapLibreMap, MapMouseEvent } from 'maplibre-gl';
 import { shortWay } from '../draw/drawing.ts';
-import { isPointTool, touchDrawing, type PointTool, type SectionTool } from '../draw/editing.ts';
+import { hasPointKnob, hasRoute, isPointTool, touchDrawing, type PointTool, type SectionTool } from '../draw/editing.ts';
 import type { RouteSession } from '../draw/useRouteSession.ts';
 import { pixelsToMeters } from '../geo.ts';
 import type { MessageKey } from '../i18n/en.ts';
@@ -10,14 +10,15 @@ import { beneathBasemapLabels } from '../map/applyLayers.ts';
 import { removeDrawTracks, showDrawTracks } from '../map/drawTracks.ts';
 import {
   clearRouteEdit,
-  clearTouchAfterRedraw,
   ensureRouteEditLayer,
   onRouteEditPointDrag,
   pointNear,
   setRouteEditData,
   setRouteTouch,
+  setTouchAfterRedraw,
 } from '../map/routeEdit.ts';
 import { along, nearestKnob } from './routeTools.ts';
+import { popUp } from './popUp.ts';
 import { TEXT_FIELDS, undoKey } from './undoKeys.ts';
 
 interface EditRouteMapProps {
@@ -54,7 +55,7 @@ const SNAP_PX = 24;
  */
 export function EditRouteMap({ map, session, active, locked, showTracks, satellite }: EditRouteMapProps) {
   const { tool, preview, route, touched } = session;
-  const held = locked || session.splitAt !== null;
+  const held = locked || session.splitAt !== null || !hasRoute(route);
 
   // The handlers read the latest values here, so a drag survives the re-renders it causes.
   const latest = useRef(session);
@@ -70,29 +71,31 @@ export function EditRouteMap({ map, session, active, locked, showTracks, satelli
     return () => void map.off('styledata', draw);
   }, [map, preview]);
 
-  const touch = useMemo(() => (touched && isPointTool(tool) ? touchDrawing(tool, route, touched) : null), [tool, route, touched]);
-  const pendingClear = useRef<(() => void) | null>(null);
-  // Whether the pointer's drawing goes because the route takes it over.
-  const acted = useRef(false);
+  // With nothing under the pointer, a tool with a knob shows what Apply would do there.
+  const { at } = session;
+  const touch = useMemo(() => {
+    if (!isPointTool(tool)) return null;
+    const place = touched ?? (active && !held && hasPointKnob(tool) ? { at } : null);
+    return place && touchDrawing(tool, route, place);
+  }, [tool, route, touched, active, held, at]);
+  const pendingTouch = useRef<(() => void) | null>(null);
+  // The route the last of these drawings was over: one over a new route waits until that is drawn.
+  const touchedRoute = useRef(route);
   useEffect(() => {
-    pendingClear.current?.();
-    pendingClear.current = null;
-    if (!touch) {
-      if (acted.current) pendingClear.current = clearTouchAfterRedraw(map);
-      else setRouteTouch(map, null);
-      acted.current = false;
-      return;
-    }
+    pendingTouch.current?.();
+    pendingTouch.current = null;
     const draw = () => setRouteTouch(map, touch);
-    draw();
+    if (touchedRoute.current === route) draw();
+    else pendingTouch.current = setTouchAfterRedraw(map, touch);
+    touchedRoute.current = route;
     // A theme swap mid-drag adds the source again, empty.
     map.on('styledata', draw);
     return () => void map.off('styledata', draw);
-  }, [map, touch]);
+  }, [map, route, touch]);
 
   useEffect(
     () => () => {
-      pendingClear.current?.();
+      pendingTouch.current?.();
       clearRouteEdit(map);
     },
     [map],
@@ -114,18 +117,20 @@ export function EditRouteMap({ map, session, active, locked, showTracks, satelli
   useEffect(() => {
     if (!active || held) return;
     const canvas = map.getCanvas();
-    /** What a point's tool would take where the pointer is. */
-    const under = (e: MapMouseEvent): number | null => {
+    /** What a point's tool would take where the pointer is: nothing for Add point beside a
+     *  point, where one could be meant for either side of it. */
+    const under = (e: MapMouseEvent): number | null | 'crowded' => {
       const { tool, route } = latest.current;
       const near = pointNear(map, e.point, e.originalEvent instanceof PointerEvent && e.originalEvent.pointerType === 'touch');
       const index = near === null ? -1 : route.visible.findIndex((p) => p[2] === near);
       if (tool === 'delete') return index < 0 ? null : index;
-      return tool === 'add' && index < 0 ? linePlaceAt(map, latest.current, e) : null;
+      return index < 0 ? linePlaceAt(map, latest.current, e) : 'crowded';
     };
     const onMove = (e: MapMouseEvent) => {
       const { tool, touched, touch } = latest.current;
       if (tool === 'move' || !isPointTool(tool)) return;
-      const at = under(e);
+      const found = under(e);
+      const at = found === 'crowded' ? null : found;
       canvas.style.cursor = tool === 'delete' && at !== null ? 'pointer' : 'crosshair';
       if (at !== (touched?.at ?? null)) touch(at === null ? null : { at });
     };
@@ -134,15 +139,18 @@ export function EditRouteMap({ map, session, active, locked, showTracks, satelli
       if (tool !== 'move' && touched) touch(null);
     };
     const onClick = (e: MapMouseEvent) => {
-      const { tool, tap, act, touched } = latest.current;
+      const { tool, tap, act } = latest.current;
       // A double click's second one would act on what the first left.
       if (tool === 'move' || e.originalEvent.detail > 1) return;
-      if (!isPointTool(tool)) {
-        const { lng, lat } = e.lngLat.wrap();
-        return tap(lng, lat);
+      const at = isPointTool(tool) ? under(e) : null;
+      if (typeof at === 'number') {
+        act({ at });
+        return;
       }
-      const at = under(e);
-      if (at !== null) acted.current = act({ at }) && touched !== null;
+      if (at === 'crowded') popUp(t('edit_route.too_crowded'));
+      // A click that picks no point or place brings the knob near, to step from there.
+      const { lng, lat } = e.lngLat.wrap();
+      tap(lng, lat);
     };
     canvas.style.cursor = tool === 'move' ? '' : 'crosshair';
     map.doubleClickZoom.disable();
@@ -166,8 +174,7 @@ export function EditRouteMap({ map, session, active, locked, showTracks, satelli
       onMove: (moment, lon, lat) => latest.current.touch({ at: indexOf(moment), to: [lon, lat] }),
       onEnd: (moment, to) => {
         const at = indexOf(moment);
-        if (to && at >= 0) acted.current = latest.current.act({ at, to });
-        if (!acted.current) latest.current.touch(null);
+        if (!to || at < 0 || !latest.current.act({ at, to })) latest.current.touch(null);
       },
     });
   }, [map, active, held, tool]);

@@ -2,11 +2,13 @@ import { useEffect, useMemo, useReducer, useRef, useState, type RefObject } from
 import { getTrackRoutePoints, type RouteEdit, type RoutePoint, type Track } from '../api.ts';
 import type { MessageKey } from '../i18n/en.ts';
 import { applyEditStretched, cumulativeDistances, foldEdit, isEmptyEdit, splitPoint } from '../ui/editRouteOps.ts';
-import { isRangeTool, knobFromTime, knobToTime, nearestKnob, stepKnob, tapKnob, type PointKnob } from '../ui/routeTools.ts';
+import { isRangeTool, knobFromTime, knobToTime, isSmooth, nearestKnob, placeKnob, stepKnob, tapKnob, type PointKnob } from '../ui/routeTools.ts';
 import { popUp } from '../ui/popUp.ts';
 import { t } from '../i18n/index.ts';
 import { transient, type LegMode, type PathAsk } from './drawing.ts';
 import {
+  hasPointKnob,
+  hasRoute,
   isPointTool,
   NO_STEPS,
   plainPreview,
@@ -49,7 +51,8 @@ export interface RouteSession {
   tool: SectionTool | PointTool;
   pick: (tool: SectionTool | PointTool) => void;
 
-  /** The section's ends, and Split's place on the line. */
+  /** The section's ends, and the place on the line of the one knob Split, Add point and Delete
+   *  point have. */
   lo: number;
   hi: number;
   at: number;
@@ -71,7 +74,7 @@ export interface RouteSession {
   snapMeters: RefObject<() => number>;
 
   preview: Preview;
-  /** Why Apply can't run; null when it can, and for a point's tools, which have none. */
+  /** Why Apply can't run; null when it can, and for Move point, which has none. */
   reason: MessageKey | null;
   apply: () => void;
 
@@ -129,7 +132,7 @@ export function useRouteSession(track: Track | null, loaded: Loaded | null): Rou
   const [tool, setTool] = useState<SectionTool | PointTool>('chop');
   const [knobs, setKnobs] = useState<Knobs>(ENDS);
   const [activeKnob, setActiveKnob] = useState<'lo' | 'hi'>('lo');
-  const [splitKnob, setSplitKnob] = useState<PointKnob | null>(null);
+  const [oneKnob, setOneKnob] = useState<PointKnob | null>(null);
   const [touched, touch] = useState<TouchedPoint | null>(null);
   const [join, setJoin] = useState<LegMode>('freehand');
   const [kind, setKind] = useState(PATH_KINDS[0]?.id ?? 'trails');
@@ -139,7 +142,7 @@ export function useRouteSession(track: Track | null, loaded: Loaded | null): Rou
   const edit = useMemo(() => foldEdit(base, ops), [base, ops]);
   const route = useMemo<EditedRoute>(() => {
     const after = applyEditStretched(points, starts, edit);
-    return { recorded: points, visible: after.points, starts: after.starts, taken: takenTimes(points, edit) };
+    return { recorded: points, visible: after.points, starts: after.starts, taken: takenTimes(points, edit), edit };
   }, [points, starts, edit]);
   const { visible } = route;
   const distances = useMemo(() => cumulativeDistances(visible, route.starts), [visible, route.starts]);
@@ -150,7 +153,8 @@ export function useRouteSession(track: Track | null, loaded: Loaded | null): Rou
   const lo = knobs.lo === null ? 0 : Math.max(0, visible.findIndex((p) => p[2] >= knobs.lo!));
   const pastHi = knobs.hi === null ? -1 : visible.findIndex((p) => p[2] > knobs.hi!);
   const hi = Math.max(lo, pastHi < 0 ? last : pastHi - 1);
-  const at = splitKnob ? knobFromTime(visible, splitKnob) : last / 2;
+  const pos = oneKnob && last >= 0 ? knobFromTime(visible, oneKnob) : null;
+  const at = hasPointKnob(tool) ? placeKnob(visible, route.starts, isSmooth(tool), pos) : (pos ?? last / 2);
 
   const [from, to] = [visible[lo], visible[hi]];
   const ask: PathAsk | null =
@@ -160,9 +164,12 @@ export function useRouteSession(track: Track | null, loaded: Loaded | null): Rou
   const { path, retry } = useBridgePath(ask, () => snapMeters.current());
 
   const outcome = useMemo(
-    () => (isPointTool(tool) || last < 1 ? null : sectionOutcome(route, { tool, lo, hi, at, active: activeKnob, splitAt, join, path })),
-    [route, tool, last, lo, hi, at, activeKnob, splitAt, join, path],
+    () => (isPointTool(tool) || !hasRoute(route) ? null : sectionOutcome(route, { tool, lo, hi, at, active: activeKnob, splitAt, join, path })),
+    [route, tool, lo, hi, at, activeKnob, splitAt, join, path],
   );
+  // What Apply does at a point tool's knob.
+  const atKnob = useMemo(() => (hasPointKnob(tool) && splitAt === null && hasRoute(route) ? pointOutcome(tool, route, { at }) : null), [route, tool, at, splitAt]);
+  const toApply = outcome ?? atKnob;
   const preview = useMemo(() => outcome?.preview ?? plainPreview(route, splitAt), [outcome, route, splitAt]);
 
   const settle = () => {
@@ -177,7 +184,7 @@ export function useRouteSession(track: Track | null, loaded: Loaded | null): Rou
     setKnobs((k) => ({ ...k, [which]: moment }));
     setActiveKnob(which);
   };
-  const setAt = (pos: number) => setSplitKnob(knobToTime(visible, pos));
+  const setAt = (pos: number) => setOneKnob(knobToTime(visible, pos));
 
   if (!track || !loaded) return null;
   return {
@@ -214,12 +221,13 @@ export function useRouteSession(track: Track | null, loaded: Loaded | null): Rou
     setActiveKnob,
     setAt,
     stepBy: (dir) => {
-      if (tool === 'split') setAt(Math.min(last, Math.max(0, dir > 0 ? Math.floor(at) + 1 : Math.ceil(at) - 1)));
+      if (hasPointKnob(tool)) setAt(stepKnob(visible, route.starts, isSmooth(tool), at, dir));
+      else if (tool === 'split') setAt(Math.min(last, Math.max(0, dir > 0 ? Math.floor(at) + 1 : Math.ceil(at) - 1)));
       else if (activeKnob === 'lo') setKnob('lo', stepKnob(visible, route.starts, false, lo, dir, 0, hi));
       else setKnob('hi', stepKnob(visible, route.starts, false, hi, dir, lo, last));
     },
     tap: (lon, lat) => {
-      if (tool === 'split') setAt(nearestKnob(visible, route.starts, true, lon, lat));
+      if (tool === 'split' || hasPointKnob(tool)) setAt(nearestKnob(visible, route.starts, tool !== 'delete', lon, lat));
       else if (isRangeTool(tool)) {
         const i = nearestKnob(visible, route.starts, false, lon, lat);
         setKnob(tapKnob(lo, hi, i), i);
@@ -232,10 +240,10 @@ export function useRouteSession(track: Track | null, loaded: Loaded | null): Rou
     retryPath: path && 'miss' in path && transient(path.miss) ? retry : null,
     snapMeters,
     preview,
-    reason: outcome && 'reason' in outcome ? outcome.reason : null,
+    reason: toApply && 'reason' in toApply ? toApply.reason : null,
     apply: () => {
-      if (!outcome || !('ops' in outcome)) return;
-      dispatch({ type: 'step', ops: outcome.ops });
+      if (!toApply || !('ops' in toApply)) return;
+      dispatch({ type: 'step', ops: toApply.ops });
       settle();
     },
     touched,

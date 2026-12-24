@@ -185,15 +185,15 @@ export function setRouteTouch(map: MapLibreMap, touch: TouchDrawing | null): voi
   source.setData({ type: 'FeatureCollection', features });
 }
 
-/** Clears the pointer's drawing once the whole route has been redrawn with what it did: the worker
- *  takes a moment over a long track, and clearing sooner shows the route as it was. The
+/** Puts `touch` in the pointer's drawing's place once the whole route has been redrawn with what it did: the worker
+ *  takes a moment over a long track, and doing it sooner shows the route as it was. The
  *  source reports the new data ('content') while its old tiles are still the ones drawn, so this
  *  waits for the tiles loaded after it, or a few seconds at most. The returned function cancels it. */
-export function clearTouchAfterRedraw(map: MapLibreMap): () => void {
+export function setTouchAfterRedraw(map: MapLibreMap, touch: TouchDrawing | null): () => void {
   let updated = false;
   const done = () => {
     cancel();
-    setRouteTouch(map, null);
+    setRouteTouch(map, touch);
   };
   const onData = (e: { sourceId?: string; sourceDataType?: string; isSourceLoaded?: boolean }) => {
     if (e.sourceId !== ROUTE_EDIT_SOURCE_ID) return;

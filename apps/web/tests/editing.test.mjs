@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 // Plain .mjs, like the other unit tests: Node strips the types from the imported .ts module.
-import { NO_STEPS, pointOutcome, sectionOutcome, stepsReducer, takenTimes, threadBetween, touchDrawing } from '../src/draw/editing.ts';
-import { applyEditStretched, foldEdit } from '../src/ui/editRouteOps.ts';
+import { hasRoute, NO_STEPS, pointOutcome, sectionOutcome, stepsReducer, takenTimes, thinned, threadBetween, touchDrawing } from '../src/draw/editing.ts';
+import { applyEditStretched, editEntries, foldEdit } from '../src/ui/editRouteOps.ts';
 
 const T = 1788249600000;
 const P = [0, 1, 2, 3, 4, 5].map((i) => [13, 52 + i / 1000, T + i * 1000]);
@@ -10,7 +10,7 @@ const P = [0, 1, 2, 3, 4, 5].map((i) => [13, 52 + i / 1000, T + i * 1000]);
 const routeAfter = (recorded, ops, starts = [0]) => {
   const edit = foldEdit(null, ops);
   const { points, starts: s } = applyEditStretched(recorded, starts, edit);
-  return { recorded, visible: points, starts: s, taken: takenTimes(recorded, edit) };
+  return { recorded, visible: points, starts: s, taken: takenTimes(recorded, edit), edit };
 };
 const section = (over) => ({ tool: 'bridge', lo: 0, hi: 0, at: 0, active: 'lo', splitAt: null, join: 'freehand', path: null, ...over });
 const path = (...places) => ({ path: places });
@@ -41,9 +41,9 @@ test('a path across the antimeridian stays on the side the track runs on', () =>
   assert.deepEqual(threadBetween(a, b, [[-179.9995, 10]], new Set())[0].slice(0, 2), [180.0005, 10]);
 });
 
-test('Bridge along paths replaces the section, and every point of the path survives', () => {
+test('Bridge along paths replaces the section, and every bend of the path survives', () => {
   const route = routeAfter(P, []);
-  const line = [[13.001, 52.001], [13.001, 52.002], [13.001, 52.003]];
+  const line = [[13.001, 52.001], [13.002, 52.002], [13.001, 52.003]];
   const out = sectionOutcome(route, section({ lo: 0, hi: 4, join: 'paths', path: path(...line) }));
   const after = routeAfter(P, out.ops);
   assert.deepEqual(after.visible.map((p) => [p[0], p[1]]), [[13, 52], ...line, [13, 52.004], [13, 52.005]]);
@@ -60,21 +60,64 @@ test('a section bridged twice, straight and then along a path, keeps the path', 
   const straight = [{ kind: 'bridge', remove: [P[1][2], P[4][2]] }];
   const route = routeAfter(P, straight);
   assert.equal(route.visible.length, 2);
-  const { ops } = sectionOutcome(route, section({ lo: 0, hi: 1, join: 'paths', path: path([13.001, 52.001], [13.001, 52.0015], [13.001, 52.004]) }));
+  const { ops } = sectionOutcome(route, section({ lo: 0, hi: 1, join: 'paths', path: path([13.001, 52.001], [13.002, 52.0015], [13.001, 52.004]) }));
   const edit = foldEdit(null, [...straight, ...ops]);
   assert.equal(applyEditStretched(P, [0], edit).points.length, 5);
+  assert.equal(edit.remove.flat().every((t) => P.some((p) => p[2] === t)), true);
   // Only where a recorded point lies between two of the path's is a range needed.
   assert.ok(edit.remove.length <= 4, `${edit.remove.length} ranges`);
 });
 
 test('what an earlier Bridge removed stays removed around a new point, added points included', () => {
-  const add = { kind: 'thread', points: [[13.002, 52.0015, T + 1500]], recorded: [] };
+  const add = { kind: 'thread', between: [P[1][2], P[2][2]], points: [[13.002, 52.0015, T + 1500]], recorded: [] };
   const bridged = [add, { kind: 'bridge', remove: [P[1][2], P[4][2]] }];
   const route = routeAfter(P, bridged);
   assert.equal(route.visible.length, 2);
   const line = [[13.001, 52.0002], [13.001, 52.0048]];
   const { ops } = sectionOutcome(route, section({ lo: 0, hi: 1, join: 'paths', path: path(...line) }));
   assert.deepEqual(routeAfter(P, [...bridged, ...ops]).visible.map((p) => p[0]), [13, 13.001, 13.001, 13]);
+});
+
+test('a section bridged along paths again leaves nothing of the path before', () => {
+  const along = (lon) => (route) => sectionOutcome(route, section({ lo: 0, hi: route.visible.length - 1, join: 'paths', path: path([lon, 52.001], [lon + 0.001, 52.002], [lon, 52.004]) })).ops;
+  const once = along(13.001)(routeAfter(P, []));
+  const twice = [...once, ...along(13.005)(routeAfter(P, once))];
+  const fresh = foldEdit(null, along(13.005)(routeAfter(P, [])));
+  const again = foldEdit(null, twice);
+  assert.equal(Object.keys(again.add).length, 3);
+  assert.equal(editEntries(again), editEntries(fresh));
+  assert.deepEqual(routeAfter(P, twice).visible.map((p) => p[0]), [13, 13.005, 13.006, 13.005, 13]);
+});
+
+test('a new point on a bridged line drops the edits that were under it', () => {
+  const before = [{ kind: 'move', t: P[2][2], to: [14, 53] }, { kind: 'drop', t: P[3][2] }, { kind: 'bridge', remove: [P[1][2], P[4][2]] }];
+  const edit = foldEdit(null, [...before, ...pointOutcome('add', routeAfter(P, before), { at: 0.5 }).ops]);
+  assert.deepEqual([edit.move, edit.drop, edit.remove], [undefined, undefined, [[P[1][2], P[2][2]], [P[3][2], P[4][2]]]]);
+});
+
+test("a path loses the points that don't bend it", () => {
+  const line = Array.from({ length: 200 }, (_, i) => [13 + i / 10_000, 52 + (i === 100 ? 0.001 : 0)]);
+  assert.deepEqual(thinned(line, 2), [line[0], line[99], line[100], line[101], line[199]]);
+  assert.deepEqual(thinned([[13, 52], [13.00001, 52], [13, 52]], 2), [[13, 52], [13, 52]], 'a loop smaller than that');
+  assert.deepEqual(thinned([[179.999, 0], [180, 0], [-179.999, 0]], 2), [[179.999, 0], [-179.999, 0]], 'across the antimeridian');
+  assert.deepEqual(thinned([[13, 52]], 2), [[13, 52]]);
+  assert.deepEqual(thinned([], 2), []);
+});
+
+test("an edit the server would refuse as too large can't be applied, and one that shrinks it can", () => {
+  const recorded = Array.from({ length: 12_000 }, (_, i) => [13, 52 + i / 100_000, T + i * 1000]);
+  const drops = Array.from({ length: 10_000 }, (_, i) => ({ kind: 'drop', t: recorded[i + 1][2] }));
+  const full = routeAfter(recorded, drops);
+  assert.equal(pointOutcome('delete', full, { at: 5 }).reason, 'edit_route.reason.too_large');
+  assert.equal(sectionOutcome(full, section({ lo: 3, hi: 9 })).reason, 'edit_route.reason.too_large');
+  assert.ok(pointOutcome('delete', routeAfter(recorded, drops.slice(1)), { at: 5 }).ops);
+  assert.ok(sectionOutcome(full, section({ tool: 'chop', lo: 3, hi: 9 })).ops);
+  assert.ok(pointOutcome('add', full, { at: 0.5 }).ops, 'its range stands for the points deleted there');
+});
+
+test('an edit that leaves nothing to show has no route to work on', () => {
+  assert.equal(hasRoute(routeAfter(P, [{ kind: 'chop', keep: [T - 9000, T - 5000] }])), false);
+  assert.equal(hasRoute(routeAfter(P, [])), true);
 });
 
 test('Bridge along paths waits for the path, and says why there is none', () => {

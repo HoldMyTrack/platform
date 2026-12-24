@@ -1,10 +1,10 @@
 import { ChevronLeft, ChevronRight, Crop, Link, Redo2, RotateCcw, Split, Undo2, Unlink } from 'lucide-react';
-import { EDIT_POINT_TOOLS, isPointTool, SECTION_TOOLS } from '../draw/editing.ts';
+import { EDIT_POINT_TOOLS, hasPointKnob, hasRoute, isPointTool, SECTION_TOOLS } from '../draw/editing.ts';
 import type { RouteSession } from '../draw/useRouteSession.ts';
 import { t, tn } from '../i18n/index.ts';
 import { PathKinds, POINT_TOOL, Step, ToolList, type ToolLook } from './DrawTools.tsx';
 import { distanceValue, formatClockTime, formatDistance, unitLabel } from './format.ts';
-import { isRangeTool, knobReadout } from './routeTools.ts';
+import { isRangeTool, isSmooth, knobReadout } from './routeTools.ts';
 import { useUnitSystem } from './units.ts';
 
 const SECTION_TOOL: Record<(typeof SECTION_TOOLS)[number], ToolLook> = {
@@ -23,13 +23,21 @@ const ABOUT = {
 
 /**
  * The panel's side of editing a saved route (useRouteSession.ts), as DrawTools.tsx is of drawing
- * one: the tools for a section with their knobs and Apply, and a point's, which work on the map.
+ * one: the tools for a section with their knobs and Apply, and a point's, which work on the map,
+ * Add point and Delete point by a knob as well.
  */
 export function EditRouteTools({ session, busy }: { session: RouteSession; busy: boolean }) {
   const system = useUnitSystem();
-  const { tool, pick, route, distances, splitAt, reason, track } = session;
+  const { tool, pick, route, distances, splitAt, track } = session;
   const last = route.visible.length - 1;
 
+  if (!hasRoute(route)) {
+    return (
+      <p className="draw-group__about" role="status" data-testid="edit-route-empty">
+        {t('edit_route.nothing_left')}
+      </p>
+    );
+  }
   return (
     <>
       <div className="draw-panel__stats">
@@ -44,23 +52,7 @@ export function EditRouteTools({ session, busy }: { session: RouteSession; busy:
           <>
             <p className="draw-group__about">{t(ABOUT[tool])}</p>
             {tool === 'bridge' && <BridgeJoin session={session} disabled={busy || splitAt !== null} />}
-            <Knobs session={session} disabled={busy || splitAt !== null} />
-            <button type="button" className="draw-panel__primary" disabled={busy || reason !== null} aria-describedby={reason ? 'edit-route-reason' : undefined} onClick={session.apply} data-testid="edit-route-apply">
-              {t('edit_route.apply')}
-            </button>
-            {reason && (
-              <p id="edit-route-reason" className="draw-group__about" role="status" data-testid="edit-route-reason">
-                {t(reason)}
-                {session.retryPath && (
-                  <>
-                    {' '}
-                    <button type="button" className="draw-tools__retry" onClick={session.retryPath}>
-                      {t('draw.retry_paths')}
-                    </button>
-                  </>
-                )}
-              </p>
-            )}
+            <KnobsAndApply session={session} busy={busy} />
           </>
         )}
       </fieldset>
@@ -68,12 +60,39 @@ export function EditRouteTools({ session, busy }: { session: RouteSession; busy:
       <fieldset className="draw-group" role="group">
         <legend className="draw-group__title">{t('edit_route.group.point')}</legend>
         <ToolList tools={EDIT_POINT_TOOLS} looks={POINT_TOOL} value={tool} onPick={pick} disabled={busy || splitAt !== null} testId="edit-route-tool" />
+        {hasPointKnob(tool) && splitAt === null && <KnobsAndApply session={session} busy={busy} />}
       </fieldset>
 
       {splitAt !== null && (
         <p className="draw-panel__note" role="status" data-testid="edit-route-split-note">
           <Split size={16} aria-hidden="true" />
           <span>{t('edit_route.split_note', { time: formatClockTime(splitAt, track.timezone) })}</span>
+        </p>
+      )}
+    </>
+  );
+}
+
+/** The tool's knobs, Apply, and why it can't run. */
+function KnobsAndApply({ session, busy }: { session: RouteSession; busy: boolean }) {
+  const { splitAt, reason } = session;
+  return (
+    <>
+      <Knobs session={session} disabled={busy || splitAt !== null} />
+      <button type="button" className="draw-panel__primary" disabled={busy || reason !== null} aria-describedby={reason ? 'edit-route-reason' : undefined} onClick={session.apply} data-testid="edit-route-apply">
+        {t('edit_route.apply')}
+      </button>
+      {reason && (
+        <p id="edit-route-reason" className="draw-group__about" role="status" data-testid="edit-route-reason">
+          {t(reason)}
+          {session.retryPath && (
+            <>
+              {' '}
+              <button type="button" className="draw-tools__retry" onClick={session.retryPath}>
+                {t('draw.retry_paths')}
+              </button>
+            </>
+          )}
         </p>
       )}
     </>
@@ -98,8 +117,8 @@ function BridgeJoin({ session: { join, setJoin, kind, setKind }, disabled }: { s
   );
 }
 
-/** The section's two knobs, or Split's one, on a slider that counts points: over distance, a stop
- *  of many points would be squashed into a pixel. */
+/** The section's two knobs, or the one knob on the line, on a slider that counts points: over
+ *  distance, a stop of many points would be squashed into a pixel. */
 function Knobs({ session, disabled }: { session: RouteSession; disabled: boolean }) {
   const system = useUnitSystem();
   const { tool, route: { visible }, distances, lo, hi, at, activeKnob, setKnob, setActiveKnob, setAt, stepBy, track } = session;
@@ -156,7 +175,7 @@ function Knobs({ session, disabled }: { session: RouteSession; disabled: boolean
               aria-label={t('edit_route.knob')}
               min={0}
               max={last}
-              step="any"
+              step={tool === 'split' || isSmooth(tool) ? 'any' : 1}
               value={at}
               disabled={disabled}
               onChange={(e) => setAt(Number(e.target.value))}
