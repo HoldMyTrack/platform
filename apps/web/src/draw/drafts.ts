@@ -10,8 +10,6 @@ import type { Drawing, Leg, LegMode, LngLat, Miss } from './drawing.ts';
 
 export interface DrawForm {
   date: string;
-  time: string;
-  endTime: string;
   name: string;
 }
 
@@ -23,7 +21,7 @@ export interface Draft {
   at: number;
 }
 
-export const EMPTY_FORM: DrawForm = { date: '', time: '', endTime: '', name: '' };
+export const EMPTY_FORM: DrawForm = { date: '', name: '' };
 
 const PREFIX = 'hmt_draw_draft:';
 export const DEMO_ACCOUNT = 'demo';
@@ -71,12 +69,12 @@ export function parseDraft(text: string | null): Draft | null {
   if (!Array.isArray(points) || !points.every(isLngLat)) return null;
   if (!Array.isArray(legs) || !legs.every(isLeg) || legs.length !== Math.max(points.length - 1, 0)) return null;
   if (typeof trackType !== 'string' || !isMode(raw.nextMode) || typeof raw.at !== 'number') return null;
-  const { date, time, endTime, name } = raw.form;
-  if (![date, time, endTime, name].every((v) => typeof v === 'string')) return null;
+  const { date, name } = raw.form;
+  if (![date, name].every((v) => typeof v === 'string')) return null;
   return {
     drawing: { points, legs, trackType },
     nextMode: raw.nextMode,
-    form: { date, time, endTime, name } as DrawForm,
+    form: { date, name } as DrawForm,
     at: raw.at,
   };
 }

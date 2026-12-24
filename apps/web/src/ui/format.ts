@@ -51,14 +51,14 @@ export function metersToFeet(meters: number): number {
  * (IMPLEMENTATION.md §4.30): a row's fallback primary line for a track with no name set
  * (TracksPanel.tsx prefers `track.name` when present — §4.7), and a
  * photo's capture time. The full datetime, not a bare date, since it's carrying the whole
- * "when" on its own.
+ * "when" on its own; `dateOnly` where the server says no time was given (a drawn track).
  */
-export function formatStartedAt(iso: string, timeZone: string): string {
+export function formatStartedAt(iso: string, timeZone: string, dateOnly = false): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
   const zone = trackTimeZone(timeZone);
-  return cached(`started|${zone ?? ''}`, () =>
-    new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', ...(zone !== undefined && { timeZone: zone }) }),
+  return cached(`started|${dateOnly}|${zone ?? ''}`, () =>
+    new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short', year: 'numeric', ...(!dateOnly && { hour: '2-digit', minute: '2-digit' }), ...(zone !== undefined && { timeZone: zone }) }),
   ).format(d);
 }
 

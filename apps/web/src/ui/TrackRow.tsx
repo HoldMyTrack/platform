@@ -10,7 +10,7 @@ import { useDismiss } from './useDismiss.ts';
 /** A row's primary line: its user-entered name (§4.7) when it has one, else
  *  its start date/time — also how the toolbar names a single selected track. */
 export function rowLabel(track: Track): string {
-  return track.name?.trim() || formatStartedAt(track.startedAt, track.timezone);
+  return track.name?.trim() || formatStartedAt(track.startedAt, track.timezone, track.dateOnly);
 }
 
 interface TrackRowProps {
@@ -98,7 +98,7 @@ export function TrackRow({
           {/* The date moves down here, ahead of distance/duration, once a name has taken its
               place as the title above — otherwise it's already the title and repeating it here
               would be redundant. Type trails the line. */}
-          {displayName && `${formatStartedAt(track.startedAt, track.timezone)} · `}
+          {displayName && `${formatStartedAt(track.startedAt, track.timezone, track.dateOnly)} · `}
           {/* A private track has no track, so no distance or duration — "0.0 mi · 0m" would
               read as broken data rather than as hidden on purpose. Its badge says why. */}
           {!track.private && (

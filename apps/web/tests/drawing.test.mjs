@@ -5,7 +5,7 @@ import { askKey, drawingMeters, drawReducer, straightLegs, initialDrawState, leg
 import { unionBBox } from '../src/map/bbox.ts';
 import { circleAround, haversineM, pixelsToMeters } from '../src/geo.ts';
 import { draftReadable } from '../src/draw/draftView.ts';
-import { drawnTrackBody, endsNextDay, saveBlocker } from '../src/draw/saving.ts';
+import { drawnTrackBody, saveBlocker } from '../src/draw/saving.ts';
 import { DEMO_ACCOUNT, draftKey, draftOrder, EMPTY_FORM, parseDraft, serializeDraft } from '../src/draw/drafts.ts';
 
 const A = { lng: 12.49, lat: 41.9 };
@@ -143,17 +143,7 @@ test('what Save sends: paths as found, a leg without one as freehand, only the t
     legs: [{ mode: 'paths', path }, { mode: 'freehand' }, { mode: 'gap' }],
   });
   assert.equal(drawnTrackBody(d, form({ name: 'Old walk' })).external_id, external_id, 'the same drawing sent again');
-  assert.notEqual(drawnTrackBody(d, form({ name: 'Old walk', time: '09:00' })).external_id, external_id);
-  assert.equal(drawnTrackBody(d, form({ time: '09:00' })).start_time, '09:00');
-});
-
-test('an end time no later than the start is on the next day', () => {
-  assert.equal(endsNextDay('09:00', '13:30'), false);
-  assert.equal(endsNextDay('22:00', '01:15'), true);
-  assert.equal(endsNextDay('09:00', '09:00'), true);
-  assert.equal(endsNextDay('09:00', ''), false);
-  assert.equal(endsNextDay('', '00:00'), true);
-  assert.equal(endsNextDay('', '13:30'), false);
+  assert.notEqual(drawnTrackBody(d, form({ name: 'Old walk', date: '2010-05-04' })).external_id, external_id);
 });
 
 const draft = (points, legs) => ({ drawing: { points, legs: legs.map((l) => (typeof l === 'string' ? leg(l) : l)), trackType: 'walk' }, nextMode: 'paths', form: { ...EMPTY_FORM, date: '2010-05-03' }, at: 5 });

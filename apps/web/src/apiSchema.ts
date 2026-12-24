@@ -1412,7 +1412,7 @@ export interface paths {
                         date: string;
                         /** @description Local where the drawing starts; 00:00 when absent. */
                         start_time?: string;
-                        /** @description Local where the drawing starts, the next day's when not later than start_time. Absent, the end is estimated and never shown. An end later than now is refused. */
+                        /** @description Local where the drawing starts, the next day's when not later than start_time. Absent, the end is estimated. Clients show the date alone (date_only) unless both times are given. An end later than now is refused. */
                         end_time?: string;
                         track_type: string;
                         name?: string;
@@ -4292,6 +4292,8 @@ export interface components {
             id: string;
             /** Format: date-time */
             started_at: string;
+            /** @description Nobody gave started_at a time of day, so a client shows its date alone. A drawn track's, unless both its times were given. */
+            date_only: boolean;
             /**
              * Format: date-time
              * @description When the track was added to the account.
@@ -4379,6 +4381,8 @@ export interface components {
             id: string;
             /** Format: date-time */
             started_at: string;
+            /** @description As TrackRow's. */
+            date_only: boolean;
             timezone: string;
             track_type: string;
             name: string | null;

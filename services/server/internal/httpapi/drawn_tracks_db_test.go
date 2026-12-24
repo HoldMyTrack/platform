@@ -82,7 +82,7 @@ func TestDrawnTrackHidesItsTimes(t *testing.T) {
 	if drawn, est, duration, moving := d.times(typed); !drawn || est || duration == nil || *duration != 7200 || moving != nil {
 		t.Errorf("end typed: drawn %v, estimated %v, duration %v, moving %v", drawn, est, duration, moving)
 	}
-	if m := d.infoLabels(me, guessed); m["Start"] == "" || m["Distance"] == "" || m["End"] != "" || m["Elapsed time"] != "" || m["Pace"] != "" {
+	if m := d.infoLabels(me, guessed); m["Date"] != "Jul 4, 2009" || m["Start"] != "" || m["Distance"] == "" || m["End"] != "" || m["Elapsed time"] != "" || m["Pace"] != "" {
 		t.Errorf("Info with no end typed: %v", m)
 	}
 	if m := d.infoLabels(me, typed); m["End"] == "" || m["Elapsed time"] == "" || m["Pace"] != "" || m["Moving time"] != "" {
@@ -94,6 +94,9 @@ func TestDrawnTrackHidesItsTimes(t *testing.T) {
 		local := row.StartedAt.In(mustZone(t, row.Timezone)).Format("2006-01-02 15:04")
 		if row.MovingSeconds != nil || row.Name == nil || *row.Name != "Old walk" || local != "2009-07-04 07:00" || row.RouteEdit != "" {
 			t.Errorf("row %+v, local start %s", row, local)
+		}
+		if row.DateOnly != (row.ID == guessed) {
+			t.Errorf("row %s: date only %v", row.ID, row.DateOnly)
 		}
 		if row.DistanceMeters == nil || *row.DistanceMeters < 2100 || *row.DistanceMeters > 2250 {
 			t.Errorf("distance %v, want about 2.15 km", row.DistanceMeters)
@@ -220,7 +223,7 @@ func (d *dbTest) secondStretch(id string) int64 {
 	return 0
 }
 
-// A split leaves neither part's end known, so both hide it and start when the drawing does. A
+// A split leaves neither part's end known, so both show the date alone and start when the drawing does. A
 // reset brings the typed end back.
 func TestDrawnTrackCutHidesItsEnd(t *testing.T) {
 	d := newDBTestWithS3(t, newMemS3())
@@ -235,7 +238,7 @@ func TestDrawnTrackCutHidesItsEnd(t *testing.T) {
 	if _, est, duration, _ := d.times(chopped); !est || duration != nil {
 		t.Errorf("first point deleted: estimated %v, duration %v", est, duration)
 	}
-	if m := d.infoLabels(me, chopped); m["Start"] != "Jul 4, 2009, 7:00 AM" || m["End"] != "" || m["Elapsed time"] != "" {
+	if m := d.infoLabels(me, chopped); m["Date"] != "Jul 4, 2009" || m["Start"] != "" || m["End"] != "" || m["Elapsed time"] != "" {
 		t.Errorf("Info after the cut: %v", m)
 	}
 	d.editRoute(me, chopped, nil, nil)
@@ -361,7 +364,7 @@ func TestDrawnTrackKeepsWhatIsHiddenSecret(t *testing.T) {
 	}
 }
 
-// An end typed with no start shows no elapsed time: nobody said when it began.
+// An end typed with no start shows the date alone: nobody said when it began.
 func TestDrawnTrackWithOnlyAnEnd(t *testing.T) {
 	d := newDBTestWithS3(t, newMemS3())
 	me := d.newAccount(false)
@@ -372,7 +375,7 @@ func TestDrawnTrackWithOnlyAnEnd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m := d.infoLabels(me, res.TrackID); m["End"] != "Jul 4, 2009, 10:00 AM" || m["Elapsed time"] != "" {
+	if m := d.infoLabels(me, res.TrackID); m["Date"] != "Jul 4, 2009" || m["End"] != "" || m["Elapsed time"] != "" {
 		t.Errorf("Info: %v", m)
 	}
 }

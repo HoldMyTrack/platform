@@ -157,6 +157,8 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
 export interface Track {
   id: string;
   startedAt: string;
+  /** `startedAt` has a day and no time anyone gave: a drawn track's. */
+  dateOnly: boolean;
   /** The IANA zone it was recorded in (IMPLEMENTATION.md §4.30): every time of this track
    *  is shown in it, not the browser's or the account's. */
   timezone: string;
@@ -230,6 +232,7 @@ function toTrack(a: Schema<'TrackRow'> | Schema<'AreaTrackRow'>): Track {
   return {
     id: a.id,
     startedAt: a.started_at,
+    dateOnly: a.date_only,
     timezone: a.timezone,
     trackType: a.track_type,
     name: a.name,

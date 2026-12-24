@@ -62,6 +62,9 @@ func one(a Track, l *i18n.Localizer, imperial bool) Info {
 		{l.T("track_info.type"), tracktype.Label(a.Type, l.Lang())},
 		{l.T("track_info.start"), when(l, a.StartedAt, a.Timezone)},
 	}
+	if a.dateOnly() {
+		lines[1] = Line{l.T("track_info.date"), a.start(l)}
+	}
 	if a.Private {
 		return Info{Lines: lines, Note: l.T("track_info.private")}
 	}
@@ -131,9 +134,9 @@ func group(tracks []Track, l *i18n.Localizer, imperial bool) Info {
 		}
 	}
 	if first != nil {
-		lines = append(lines, Line{l.T("track_info.from"), when(l, first.StartedAt, first.Timezone)})
-		// The last to start being a drawing nobody gave an end, when it all ended isn't known.
-		if !last.Drawn || last.EndedAt != nil {
+		lines = append(lines, Line{l.T("track_info.from"), first.start(l)})
+		// The last to start being a drawing nobody gave its times, when it all ended isn't known.
+		if !last.dateOnly() {
 			lines = append(lines, Line{l.T("track_info.to"), when(l, lastEnd, last.Timezone)})
 		}
 	}
@@ -154,8 +157,22 @@ func group(tracks []Track, l *i18n.Localizer, imperial bool) Info {
 	return Info{Lines: lines, Note: note}
 }
 
+// dateOnly is a drawn track whose start and end weren't both typed: its day is all that is known.
+func (a Track) dateOnly() bool { return a.Drawn && a.DurationSeconds == nil }
+
+// start is when the track started, the date alone where no more is known.
+func (a Track) start(l *i18n.Localizer) string {
+	if a.dateOnly() {
+		return day(l, a.StartedAt, a.Timezone)
+	}
+	return when(l, a.StartedAt, a.Timezone)
+}
+
 // end is when the track ended, nil when that isn't known.
 func (a Track) end() *time.Time {
+	if a.dateOnly() {
+		return nil
+	}
 	if a.Drawn || a.DurationSeconds == nil {
 		return a.EndedAt
 	}
@@ -206,15 +223,23 @@ func movingNote(l *i18n.Localizer, imperial bool) string {
 	return l.T("track_info.moving_note", "speed", l.T(key, "v", l.Float(v, 1)))
 }
 
-// when is a date and time in zone: "Sep 27, 2026, 7:12 AM" / "27 сент. 2026 г., 07:12". A zone
-// Go can't load reads as UTC.
+// when is a date and time in zone: "Sep 27, 2026, 7:12 AM" / "27 сент. 2026 г., 07:12".
 func when(l *i18n.Localizer, at time.Time, zone string) string {
+	return day(l, at, zone) + ", " + local(at, zone).Format(l.T("track_info.time_layout"))
+}
+
+// day is when's date alone.
+func day(l *i18n.Localizer, at time.Time, zone string) string {
+	return web.ShortDateYear(l, local(at, zone).Format("2006-01-02"))
+}
+
+// local is at in zone. A zone Go can't load reads as UTC.
+func local(at time.Time, zone string) time.Time {
 	loc, err := zoneinfo.Load(zone)
 	if err != nil || zone == "" {
 		loc = time.UTC
 	}
-	t := at.In(loc)
-	return web.ShortDateYear(l, t.Format("2006-01-02")) + ", " + t.Format(l.T("track_info.time_layout"))
+	return at.In(loc)
 }
 
 func pad2(n int64) string {

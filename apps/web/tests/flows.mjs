@@ -1288,6 +1288,11 @@ describe('map flows', () => {
       await panel.getByRole('button', { name: 'Close without saving' }).click();
       await panel.waitFor({ state: 'detached' });
       await row(saved.id).waitFor({ timeout: 30_000 });
+      // A day is all anyone gave it.
+      assert.equal(saved.date_only, true);
+      const line = await row(saved.id).textContent();
+      assert.match(line, /May 3, 2009/);
+      assert.doesNotMatch(line, /\d:\d\d/);
       await call('DELETE', `/tracks/${saved.id}`);
     } finally {
       await page.unroute('**/v2/path-legs');

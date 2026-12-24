@@ -290,6 +290,7 @@
   "track_info.type": "Type",
   "track_info.start": "Start",
   "track_info.end": "End",
+  "track_info.date": "Date",
   "track_info.distance": "Distance",
   "track_info.moving": "Moving time",
   "track_info.elapsed": "Elapsed time",

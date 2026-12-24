@@ -304,7 +304,7 @@ export function EditTrackWindow({
       <header className="edit-route__head">
         <span className="edit-route__title">{single ? t('edit.title_one') : tn('edit.title_many', tracks.length)}</span>
         <span className="edit-route__subtitle">
-          {single ? single.name?.trim() || formatStartedAt(single.startedAt, single.timezone) : t('edit.multi_subtitle')}
+          {single ? single.name?.trim() || formatStartedAt(single.startedAt, single.timezone, single.dateOnly) : t('edit.multi_subtitle')}
         </span>
       </header>
 

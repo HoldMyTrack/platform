@@ -297,6 +297,7 @@
   "track_info.type": "Тип",
   "track_info.start": "Начало",
   "track_info.end": "Конец",
+  "track_info.date": "Дата",
   "track_info.distance": "Расстояние",
   "track_info.moving": "Время в движении",
   "track_info.elapsed": "Общее время",

@@ -55,16 +55,16 @@ func TestOneTrack(t *testing.T) {
 	}
 }
 
-// A drawn track shows the end only when it was typed, and never a pace or speed.
+// A drawn track shows its date alone unless both its times were typed, and never a pace or speed.
 func TestDrawnTrack(t *testing.T) {
 	l := i18n.Get("en")
 	walk := Track{Type: "walking", StartedAt: start, Timezone: "UTC", DistanceMeters: ptr(5000.0), ElevationGainM: ptr(0.0), Drawn: true}
-	want := []Line{{"Type", "Walking"}, {"Start", "Sep 27, 2026, 5:12 AM"}, {"Distance", "5.0 km"}}
+	want := []Line{{"Type", "Walking"}, {"Date", "Sep 27, 2026"}, {"Distance", "5.0 km"}}
 	if got := Of([]Track{walk}, l, false); !reflect.DeepEqual(got.Lines, want) || got.Note != "" {
 		t.Errorf("no end typed: %v, note %q", got.Lines, got.Note)
 	}
 	walk.EndedAt = ptr(start.Add(time.Hour))
-	if m := labels(Of([]Track{walk}, l, false)); m["End"] != "Sep 27, 2026, 6:12 AM" || m["Elapsed time"] != "" {
+	if m := labels(Of([]Track{walk}, l, false)); m["Date"] != "Sep 27, 2026" || m["End"] != "" || m["Elapsed time"] != "" {
 		t.Errorf("only the end typed: %v", m)
 	}
 	walk.DurationSeconds = ptr[int32](3600)
@@ -90,12 +90,12 @@ func TestGroupEndingWithADrawnTrack(t *testing.T) {
 	if end, ok := m["Last end"]; ok || m["First start"] != "Sep 27, 2026, 5:12 AM" {
 		t.Errorf("drawing last, no end typed: last end %q in %v", end, m)
 	}
-	drawn.EndedAt = ptr(drawn.StartedAt.Add(time.Hour))
+	drawn.EndedAt, drawn.DurationSeconds = ptr(drawn.StartedAt.Add(time.Hour)), ptr[int32](3600)
 	if m = labels(Of([]Track{drawn, recorded}, l, false)); m["Last end"] != "Sep 28, 2026, 6:12 AM" {
 		t.Errorf("drawing last, end typed: %v", m)
 	}
-	drawn.EndedAt, drawn.StartedAt = nil, start.Add(-24*time.Hour)
-	if m = labels(Of([]Track{recorded, drawn}, l, false)); m["Last end"] != "Sep 27, 2026, 5:42 AM" {
+	drawn.EndedAt, drawn.DurationSeconds, drawn.StartedAt = nil, nil, start.Add(-24*time.Hour)
+	if m = labels(Of([]Track{recorded, drawn}, l, false)); m["First start"] != "Sep 26, 2026" || m["Last end"] != "Sep 27, 2026, 5:42 AM" {
 		t.Errorf("drawing first: %v", m)
 	}
 }

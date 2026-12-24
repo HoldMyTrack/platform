@@ -21,12 +21,6 @@ export function saveBlocker(d: Drawing, form: DrawForm, today: string, previewin
   return null;
 }
 
-/** Whether an end time ("HH:MM") falls on the day after the start: it isn't later than it. With no
- *  start the track starts at 00:00 (`SPEC.md` FR-3.8). */
-export function endsNextDay(start: string, end: string): boolean {
-  return end !== '' && end <= (start || '00:00');
-}
-
 /**
  * What Save sends. A Follow paths leg with no path goes as freehand, as it's drawn. The id is made
  * from the rest, so sending the same drawing again after a lost answer is the same track, and one
@@ -36,8 +30,6 @@ export function drawnTrackBody(d: Drawing, form: DrawForm): DrawnTrackBody {
   const name = form.name.trim();
   const body = {
     date: form.date,
-    ...(form.time && { start_time: form.time }),
-    ...(form.endTime && { end_time: form.endTime }),
     track_type: d.trackType,
     ...(name && { name }),
     points: d.points.map((p) => ({ lat: p.lat, lon: p.lng })),

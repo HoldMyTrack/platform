@@ -92,12 +92,6 @@
   accent-color: var(--fm-accent-strong);
 }
 
-.draw-panel__row {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--fm-space-12);
-}
-
 .draw-field {
   display: flex;
   flex-direction: column;

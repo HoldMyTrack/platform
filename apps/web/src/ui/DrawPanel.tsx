@@ -3,7 +3,7 @@ import { Info, X } from 'lucide-react';
 import type { DrawSession } from '../draw/useDraw.ts';
 import type { DrawForm } from '../draw/drafts.ts';
 import { drawingMeters, misses, straightLegs } from '../draw/drawing.ts';
-import { endsNextDay, FIRST_DAY, saveBlocker } from '../draw/saving.ts';
+import { FIRST_DAY, saveBlocker } from '../draw/saving.ts';
 import { MAX_TRACK_NAME_LEN, MAX_TRACK_TYPE_LEN } from '../limits.ts';
 import { ConfirmDialog } from './ConfirmDialog.tsx';
 import { DrawSteps, DrawTools } from './DrawTools.tsx';
@@ -96,23 +96,6 @@ export function DrawPanel({ session, facets, today, isDemo }: DrawPanelProps) {
           <span className="draw-field__label">{t('draw.date')}</span>
           <input type="date" className="draw-field__input" value={form.date} min={FIRST_DAY} max={today} onChange={set('date')} />
         </label>
-        <div className="draw-field">
-          <div className="draw-panel__row">
-            <label className="draw-field">
-              <span className="draw-field__label">{t('draw.time')}</span>
-              <input type="time" className="draw-field__input" value={form.time} onChange={set('time')} />
-            </label>
-            <label className="draw-field">
-              <span className="draw-field__label">{t('draw.end_time')}</span>
-              <input type="time" className="draw-field__input" value={form.endTime} onChange={set('endTime')} />
-            </label>
-          </div>
-          <span className="draw-field__hint">
-            {t('draw.time_hint')}
-            {endsNextDay(form.time, form.endTime) && ` ${t('draw.next_day')}`}
-          </span>
-        </div>
-
         <div className="draw-field">
           <span className="draw-field__label" id="draw-type-label">{t('draw.type')}</span>
           <TrackTypePicker
