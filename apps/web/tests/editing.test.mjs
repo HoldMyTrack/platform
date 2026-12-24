@@ -182,5 +182,6 @@ test("a point's tools show what goes and what comes", () => {
   assert.deepEqual(touchDrawing('delete', route, { at: 1 }), { removed: [[at(0), at(1), at(2)]], added: [[at(0), at(2)]], point: null, cross: at(1) });
   assert.deepEqual(touchDrawing('delete', route, { at: 2 }).added, [], 'no join across a gap');
   assert.deepEqual(touchDrawing('move', route, { at: 3, to: [14, 53] }), { removed: [[at(3), at(4)]], added: [[[14, 53], at(4)]], point: [14, 53], cross: null });
+  assert.deepEqual(touchDrawing('move', route, { at: 3 }), { removed: [], added: [], point: at(3), cross: null }, 'picked, not dragged yet');
   assert.deepEqual(touchDrawing('add', route, { at: 0.5 }).point, [13, 52.0005]);
 });

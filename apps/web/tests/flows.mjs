@@ -1373,7 +1373,32 @@ describe('map flows', () => {
       await page.mouse.click(...(await at(-81.7, 41.45)));
       await points(3);
       await tool('move');
+      const readout = panel.getByTestId('edit-route-readout');
+      const undo = panel.getByRole('button', { name: 'Undo' });
       const [from, to] = [await at(-81.7, 41.45), await at(-81.7, 41.455)];
+      const camera = await page.evaluate(() => ({ center: window.__holdmytrack.getCenter().toArray(), zoom: window.__holdmytrack.getZoom() }));
+      // A press that slips on a point not picked moves the map if anything, never the point.
+      await page.mouse.click(...(await at(-81.72, 41.45)));
+      await readout.getByText('point 1 of 3').waitFor();
+      await page.mouse.move(...from);
+      await page.mouse.down();
+      await page.mouse.move(from[0] + 30, from[1] + 20, { steps: 5 });
+      await page.mouse.up();
+      await page.waitForFunction(() => !window.__holdmytrack.isMoving());
+      assert.notDeepEqual(await mapCenter(page), camera.center);
+      await page.evaluate((c) => window.__holdmytrack.jumpTo(c), camera);
+      // A click picks it, and a slip of a pixel leaves it there, picked or not.
+      for (let i = 0; i < 2; i++) {
+        await page.mouse.move(...from);
+        await page.mouse.down();
+        await page.mouse.move(from[0] + 1, from[1] + 1);
+        await page.mouse.up();
+        await readout.getByText('point 2 of 3').waitFor();
+      }
+      await undo.click();
+      await points(2);
+      await panel.getByRole('button', { name: 'Redo' }).click();
+      await points(3);
       await page.mouse.move(...from);
       await page.mouse.down();
       await page.mouse.move(...to, { steps: 5 });
@@ -1496,6 +1521,39 @@ describe('map flows', () => {
     } finally {
       await page.unroute(routePoints);
       for (const { id } of await added()) await call('DELETE', `/tracks/${id}`);
+    }
+  });
+
+  it('a session that ends under an unsaved edit goes to sign-in without asking to stay', async () => {
+    const tab = await page.context().newPage();
+    const asked = [];
+    tab.on('dialog', (dialog) => {
+      asked.push(dialog.type());
+      return dialog.accept();
+    });
+    try {
+      await tab.goto(`${BASE}/?theme=light`);
+      await tab.waitForFunction(() => Boolean(window.__holdmytrack), undefined, { timeout: 60_000 });
+      await tab.locator('li[data-track-id]').first().locator('.tracks-panel__text').click();
+      const edit = async (name) => {
+        await tab.locator('.tracks-panel__edit').click();
+        await tab.getByTestId('edit-panel').getByLabel('Name').fill(name);
+      };
+      await edit('Never saved');
+      // Left any other way, the page asks.
+      await tab.reload();
+      assert.deepEqual(asked, ['beforeunload']);
+
+      await tab.waitForFunction(() => Boolean(window.__holdmytrack), undefined, { timeout: 60_000 });
+      await tab.locator('li[data-track-id]').first().locator('.tracks-panel__text').click();
+      await edit('Never saved');
+      // The site's page, which this dev server doesn't have.
+      await tab.route('**/signin', (route) => route.fulfill({ contentType: 'text/html', body: 'Sign in' }));
+      await tab.route('**/v2/tracks/area*', (route) => route.fulfill({ status: 401, json: {} }));
+      await Promise.all([tab.waitForURL('**/signin', { timeout: 20_000 }), scrollMap(tab).catch(() => {})]);
+      assert.deepEqual(asked, ['beforeunload']);
+    } finally {
+      await tab.close();
     }
   });
 

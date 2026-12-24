@@ -7,7 +7,6 @@ import { popUp } from '../ui/popUp.ts';
 import { t } from '../i18n/index.ts';
 import { transient, type LegMode, type PathAsk } from './drawing.ts';
 import {
-  hasPointKnob,
   hasRoute,
   isPointTool,
   NO_STEPS,
@@ -52,8 +51,8 @@ export interface RouteSession {
   tool: SectionTool | PointTool;
   pick: (tool: SectionTool | PointTool) => void;
 
-  /** The section's ends, and the place on the line of the one knob Split, Add point and Delete
-   *  point have. */
+  /** The section's ends, and the place on the line of the one knob Split and a point's tools have:
+   *  for Move point, the point picked to be dragged. */
   lo: number;
   hi: number;
   at: number;
@@ -155,7 +154,7 @@ export function useRouteSession(track: Track | null, loaded: Loaded | null): Rou
   const pastHi = knobs.hi === null ? -1 : visible.findIndex((p) => p[2] > knobs.hi!);
   const hi = Math.max(lo, pastHi < 0 ? last : pastHi - 1);
   const pos = oneKnob && last >= 0 ? knobFromTime(visible, oneKnob) : null;
-  const at = hasPointKnob(tool) ? placeKnob(visible, route.starts, isSmooth(tool), pos) : (pos ?? last / 2);
+  const at = isPointTool(tool) ? placeKnob(visible, route.starts, isSmooth(tool), pos) : (pos ?? last / 2);
 
   const [from, to] = pathEnds(visible, lo, hi).map((i) => visible[i]);
   const ask: PathAsk | null =
@@ -169,7 +168,7 @@ export function useRouteSession(track: Track | null, loaded: Loaded | null): Rou
     [route, tool, lo, hi, at, activeKnob, splitAt, join, path],
   );
   // What Apply does at a point tool's knob.
-  const atKnob = useMemo(() => (hasPointKnob(tool) && splitAt === null && hasRoute(route) ? pointOutcome(tool, route, { at }) : null), [route, tool, at, splitAt]);
+  const atKnob = useMemo(() => (isPointTool(tool) && splitAt === null && hasRoute(route) ? pointOutcome(tool, route, { at }) : null), [route, tool, at, splitAt]);
   const toApply = outcome ?? atKnob;
   const preview = useMemo(() => outcome?.preview ?? plainPreview(route, splitAt), [outcome, route, splitAt]);
 
@@ -222,13 +221,13 @@ export function useRouteSession(track: Track | null, loaded: Loaded | null): Rou
     setActiveKnob,
     setAt,
     stepBy: (dir) => {
-      if (hasPointKnob(tool)) setAt(stepKnob(visible, route.starts, isSmooth(tool), at, dir));
+      if (isPointTool(tool)) setAt(stepKnob(visible, route.starts, isSmooth(tool), at, dir));
       else if (tool === 'split') setAt(Math.min(last, Math.max(0, dir > 0 ? Math.floor(at) + 1 : Math.ceil(at) - 1)));
       else if (activeKnob === 'lo') setKnob('lo', stepKnob(visible, route.starts, false, lo, dir, 0, hi));
       else setKnob('hi', stepKnob(visible, route.starts, false, hi, dir, lo, last));
     },
     tap: (lon, lat) => {
-      if (tool === 'split' || hasPointKnob(tool)) setAt(nearestKnob(visible, route.starts, tool !== 'delete', lon, lat));
+      if (tool === 'split' || isPointTool(tool)) setAt(nearestKnob(visible, route.starts, tool === 'split' || isSmooth(tool), lon, lat));
       else if (isRangeTool(tool)) {
         const i = nearestKnob(visible, route.starts, false, lon, lat);
         setKnob(tapKnob(lo, hi, i), i);

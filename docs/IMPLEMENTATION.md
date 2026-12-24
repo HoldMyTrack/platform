@@ -402,7 +402,8 @@ flowchart TD
 
 - **A point the web adds replaces what the spec said between its two neighbours** (the `thread` op). The server puts added points in before it removes ranges, so one timed inside a range an earlier Bridge removed would vanish. The op drops the edits under the line and removes the recorded moments there anew, in ranges around the new points, so bridging a section again leaves nothing of the path before in the spec. Add point, Split between two points and Bridge along paths all go through it, and it writes only the spec's own fields, so the apps open such an edit like any other.
 - **Each point of a path and each range between two of them counts toward the 10,000 entries an edit may have**, so a path is thinned before it goes in, and the web refuses at Apply what the server would refuse at Save.
-- **Add point and Delete point have a slider beside the map**, since recorded points can be too close together to click between.
+- **Each point's tool has a slider beside the map**, since recorded points can be too close together to click between or tell apart.
+- **Move point drags only the point picked**, by a click or the slider: a drag that took whatever point was pressed would move one when a click slips, and any other drag has to pan the map. Letting go commits the move without Apply, since a point already drawn in its new place would be lost by a Save before Apply.
 - **What follows the pointer has a map source of its own** (`map/routeEdit.ts`): sending a long route to the map's worker on every move drops the drag to a few frames a second.
 
 #### 4.7.8 Split a track (FR-5.9)

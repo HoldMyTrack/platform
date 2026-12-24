@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight, Crop, Link, Redo2, RotateCcw, Split, Undo2, Unlink } from 'lucide-react';
-import { EDIT_POINT_TOOLS, hasPointKnob, hasRoute, isPointTool, SECTION_TOOLS } from '../draw/editing.ts';
+import { EDIT_POINT_TOOLS, hasRoute, isPointTool, SECTION_TOOLS } from '../draw/editing.ts';
 import type { RouteSession } from '../draw/useRouteSession.ts';
 import { t, tn } from '../i18n/index.ts';
 import { PathKinds, POINT_TOOL, Step, ToolList, type ToolLook } from './DrawTools.tsx';
@@ -23,8 +23,8 @@ const ABOUT = {
 
 /**
  * The panel's side of editing a saved route (useRouteSession.ts), as DrawTools.tsx is of drawing
- * one: the tools for a section with their knobs and Apply, and a point's, which work on the map,
- * Add point and Delete point by a knob as well.
+ * one: the tools for a section with their knobs and Apply, and a point's, which work on the map and
+ * by a knob: Move point's has no Apply, since it picks the point to drag there.
  */
 export function EditRouteTools({ session, busy }: { session: RouteSession; busy: boolean }) {
   const system = useUnitSystem();
@@ -60,7 +60,8 @@ export function EditRouteTools({ session, busy }: { session: RouteSession; busy:
       <fieldset className="draw-group" role="group">
         <legend className="draw-group__title">{t('edit_route.group.point')}</legend>
         <ToolList tools={EDIT_POINT_TOOLS} looks={POINT_TOOL} value={tool} onPick={pick} disabled={busy || splitAt !== null} testId="edit-route-tool" />
-        {hasPointKnob(tool) && splitAt === null && <KnobsAndApply session={session} busy={busy} />}
+        {tool === 'move' && splitAt === null && <Knobs session={session} disabled={busy} />}
+        {(tool === 'add' || tool === 'delete') && splitAt === null && <KnobsAndApply session={session} busy={busy} />}
       </fieldset>
 
       {splitAt !== null && (

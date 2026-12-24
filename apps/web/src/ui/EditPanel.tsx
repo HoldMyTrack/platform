@@ -6,6 +6,7 @@ import { useRoutePoints, useRouteSession } from '../draw/useRouteSession.ts';
 import { EditRouteMap } from './EditRouteMap.tsx';
 import { EditRouteSteps, EditRouteTools } from './EditRouteTools.tsx';
 import { PlaceSearch } from './PlaceSearch.tsx';
+import { useLeaveWarning } from './useLeaveWarning.ts';
 import { useWindowFocus } from './useWindowFocus.ts';
 import { onTabListKeyDown } from './tabKeys.ts';
 import { deletePhoto, saveTrackRouteEdit, SplitHidesPartError, updateTrack, updatePhoto, uploadPhoto, type Track, type TrackDetail, type Photo } from '../api.ts';
@@ -172,16 +173,7 @@ export function EditPanel({
   }, [saving, preparing, cancel]);
 
   // Leaving the page would lose what isn't saved, or cut a save short, so the browser asks first.
-  const atRisk = saving || unsaved;
-  useEffect(() => {
-    if (!atRisk) return;
-    const onBeforeUnload = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = '';
-    };
-    window.addEventListener('beforeunload', onBeforeUnload);
-    return () => window.removeEventListener('beforeunload', onBeforeUnload);
-  }, [atRisk]);
+  useLeaveWarning(saving || unsaved);
 
   function openTab(next: EditTab) {
     setTab(next);

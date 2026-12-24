@@ -3,26 +3,29 @@ import assert from 'node:assert/strict';
 // Plain .mjs, like the other unit tests: Node strips the types from the imported .ts module.
 import { onRouteEditPointDrag } from '../src/map/routeEdit.ts';
 
-/** A map with one point under every pointer, and what the drag reported. */
-function dragged() {
+/** A map of one pixel to the degree with the picked point at 13, 52, and what the drag reported. */
+function setUp() {
   globalThis.document = new EventTarget();
   globalThis.window = new EventTarget();
   const handlers = {};
-  const ended = [];
+  const [moved, ended, prevented] = [[], [], []];
+  const place = (x, y) => ({ lng: x, lat: y, wrap: () => ({ lng: x, lat: y }) });
   const map = {
     getCanvas: () => ({ style: {} }),
-    getLayer: () => ({}),
-    project: () => ({ x: 0, y: 0 }),
-    queryRenderedFeatures: () => [{ properties: { t: 7 }, geometry: { type: 'Point', coordinates: [13, 52] } }],
+    project: ([x, y]) => ({ x, y }),
+    unproject: ([x, y]) => place(x, y),
     dragPan: { enable() {}, disable() {} },
-    on: (type, ...rest) => (handlers[type] = rest.at(-1)),
+    on: (type, handler) => (handlers[type] = handler),
     off() {},
   };
-  const stop = onRouteEditPointDrag(map, { onMove() {}, onEnd: (...args) => ended.push(args) });
-  const event = (fingers) => ({ point: { x: 0, y: 0 }, points: Array(fingers).fill({ x: 0, y: 0 }), lngLat: { wrap: () => ({ lng: 14, lat: 53 }) }, preventDefault() {} });
-  handlers.touchstart(event(1));
-  handlers.touchmove(event(1));
-  return { handlers, ended, stop, event };
+  const stop = onRouteEditPointDrag(map, { picked: () => ({ t: 7, lon: 13, lat: 52 }), onMove: (...args) => moved.push(args), onEnd: (...args) => ended.push(args) });
+  const event = (x, y) => ({ point: { x, y }, lngLat: place(x, y), preventDefault: () => prevented.push('pan'), originalEvent: { preventDefault: () => prevented.push('click') } });
+  const fingers = (n, x, y) => ({ ...event(x, y), points: Array(n).fill({ x, y }) });
+  const lift = (e) => {
+    document.dispatchEvent(new Event('pointerup'));
+    handlers.touchend(e);
+  };
+  return { handlers, moved, ended, prevented, stop, event, fingers, lift };
 }
 
 afterEach(() => {
@@ -30,22 +33,56 @@ afterEach(() => {
   delete globalThis.window;
 });
 
-test('a point let go is moved there, once', () => {
-  const { handlers, ended } = dragged();
+test('the picked point goes as far as the pointer does, once', () => {
+  const { handlers, moved, ended, event } = setUp();
+  handlers.mousedown(event(15, 50));
+  handlers.mousemove(event(35, 60));
   document.dispatchEvent(new Event('pointerup'));
-  handlers.touchend();
-  assert.deepEqual(ended, [[7, [14, 53]]]);
+  handlers.mouseup();
+  assert.deepEqual(moved, [[7, 33, 62]]);
+  assert.deepEqual(ended, [[7, [33, 62]]]);
+});
+
+test('a slip while clicking moves nothing', () => {
+  const { handlers, moved, ended, prevented, event, fingers, lift } = setUp();
+  handlers.mousedown(event(13, 52));
+  handlers.mousemove(event(15, 53));
+  handlers.mouseup();
+  handlers.touchstart(fingers(1, 13, 52));
+  handlers.touchmove(fingers(1, 18, 57));
+  lift(fingers(0, 18, 57));
+  assert.deepEqual([moved, ended], [[], []]);
+  assert.ok(!prevented.includes('click'), 'and is a click still');
+});
+
+test('a press away from the picked point is left to the map', () => {
+  const { handlers, moved, ended, prevented, event } = setUp();
+  handlers.mousedown(event(30, 52));
+  handlers.mousemove(event(60, 60));
+  handlers.mouseup();
+  assert.deepEqual([moved, ended, prevented], [[], [], []]);
+});
+
+test('a finger takes hold from further off, and its drag is no click', () => {
+  const { handlers, ended, prevented, fingers, lift } = setUp();
+  handlers.touchstart(fingers(1, 30, 52));
+  handlers.touchmove(fingers(1, 30, 72));
+  lift(fingers(0, 30, 72));
+  assert.deepEqual(ended, [[7, [13, 72]]]);
+  assert.deepEqual(prevented, ['pan', 'click']);
 });
 
 test('an interrupted drag moves nothing', () => {
   const interruptions = {
     'the window loses focus': () => window.dispatchEvent(new Event('blur')),
     'the touch is cancelled': () => document.dispatchEvent(new Event('pointercancel')),
-    'a second finger comes down': ({ handlers, event }) => handlers.touchstart(event(2)),
+    'a second finger comes down': ({ handlers, fingers }) => handlers.touchstart(fingers(2, 13, 52)),
     'the tool is put away': ({ stop }) => stop(),
   };
   for (const [name, interrupt] of Object.entries(interruptions)) {
-    const drag = dragged();
+    const drag = setUp();
+    drag.handlers.touchstart(drag.fingers(1, 13, 52));
+    drag.handlers.touchmove(drag.fingers(1, 40, 70));
     interrupt(drag);
     document.dispatchEvent(new Event('pointerup'));
     assert.deepEqual(drag.ended, [[7, null]], name);

@@ -603,6 +603,7 @@ export const ru: Record<MessageKey, string> & Record<string, string> = {
   'edit_route.split_hidden_confirm': 'Всё равно разделить',
   'edit_route.split_hidden_title': 'Разделить внутри приватного места?',
   'edit_route.split_note': 'При сохранении трек разделится на два в {time}. Новая часть получит тот же тип, название и описание.',
+  'edit_route.hint.move': 'Нажмите на точку, чтобы выбрать её, и перетащите туда, где ей место',
   'edit_route.tap_range': 'Нажмите рядом с точкой, чтобы передвинуть туда ближнюю ручку',
   'edit_route.too_crowded': 'Здесь слишком тесно. Используйте ползунок или приблизьте карту.',
   'edit_route.tap_split': 'Нажмите на линию там, где разделить трек',

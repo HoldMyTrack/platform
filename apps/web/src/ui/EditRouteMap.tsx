@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import type { Map as MapLibreMap, MapMouseEvent } from 'maplibre-gl';
 import { shortWay } from '../draw/drawing.ts';
-import { hasPointKnob, hasRoute, isPointTool, touchDrawing, type PointTool, type SectionTool } from '../draw/editing.ts';
+import { hasRoute, isPointTool, touchDrawing, type PointTool, type SectionTool } from '../draw/editing.ts';
 import type { RouteSession } from '../draw/useRouteSession.ts';
 import { pixelsToMeters } from '../geo.ts';
 import type { MessageKey } from '../i18n/en.ts';
@@ -38,7 +38,7 @@ const HINT: Record<SectionTool | PointTool, MessageKey> = {
   break: 'edit_route.tap_range',
   split: 'edit_route.tap_split',
   add: 'draw.hint.add',
-  move: 'draw.hint.move',
+  move: 'edit_route.hint.move',
   delete: 'draw.hint.delete',
 };
 
@@ -71,11 +71,11 @@ export function EditRouteMap({ map, session, active, locked, showTracks, satelli
     return () => void map.off('styledata', draw);
   }, [map, preview]);
 
-  // With nothing under the pointer, a tool with a knob shows what Apply would do there.
+  // With nothing under the pointer, a tool shows what Apply would do at its knob, or the point Move point has picked.
   const { at } = session;
   const touch = useMemo(() => {
     if (!isPointTool(tool)) return null;
-    const place = touched ?? (active && !held && hasPointKnob(tool) ? { at } : null);
+    const place = touched ?? (active && !held ? { at } : null);
     return place && touchDrawing(tool, route, place);
   }, [tool, route, touched, active, held, at]);
   const pendingTouch = useRef<(() => void) | null>(null);
@@ -140,19 +140,19 @@ export function EditRouteMap({ map, session, active, locked, showTracks, satelli
     };
     const onClick = (e: MapMouseEvent) => {
       const { tool, tap, act } = latest.current;
-      // A double click's second one would act on what the first left.
-      if (tool === 'move' || e.originalEvent.detail > 1) return;
-      const at = isPointTool(tool) ? under(e) : null;
+      // A double click's second one would act on what the first left; Move point's only picks.
+      if (tool !== 'move' && e.originalEvent.detail > 1) return;
+      const at = isPointTool(tool) && tool !== 'move' ? under(e) : null;
       if (typeof at === 'number') {
         act({ at });
         return;
       }
       if (at === 'crowded') popUp(t('edit_route.too_crowded'));
-      // A click that picks no point or place brings the knob near, to step from there.
+      // Any other click brings the knob near: for Move point it picks the point to drag.
       const { lng, lat } = e.lngLat.wrap();
       tap(lng, lat);
     };
-    canvas.style.cursor = tool === 'move' ? '' : 'crosshair';
+    canvas.style.cursor = 'crosshair';
     map.doubleClickZoom.disable();
     map.on('mousemove', onMove);
     map.on('mouseout', onOut);
@@ -171,6 +171,10 @@ export function EditRouteMap({ map, session, active, locked, showTracks, satelli
     if (!active || held || tool !== 'move') return;
     const indexOf = (moment: number) => latest.current.route.visible.findIndex((p) => p[2] === moment);
     return onRouteEditPointDrag(map, {
+      picked: () => {
+        const p = latest.current.route.visible[latest.current.at];
+        return p ? { t: p[2], lon: p[0], lat: p[1] } : null;
+      },
       onMove: (moment, lon, lat) => latest.current.touch({ at: indexOf(moment), to: [lon, lat] }),
       onEnd: (moment, to) => {
         const at = indexOf(moment);

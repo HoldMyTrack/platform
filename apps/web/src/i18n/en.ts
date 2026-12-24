@@ -485,6 +485,7 @@ export const en = {
   'edit_route.split_hidden_confirm': 'Split anyway',
   'edit_route.split_hidden_title': 'Split into a private location?',
   'edit_route.split_note': 'Saving splits this track in two at {time}. The new part gets the same type, name and description.',
+  'edit_route.hint.move': 'Click a point to pick it, then drag it where it belongs',
   'edit_route.tap_range': 'Click near a point to move the nearer knob there',
   'edit_route.too_crowded': 'Too crowded here. Use the slider or zoom in.',
   'edit_route.tap_split': 'Click the line where the track splits',

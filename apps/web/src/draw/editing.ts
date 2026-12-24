@@ -9,9 +9,9 @@ import { legMeters, shortWay, type LegMode, type LngLat, type Miss, type Path, t
  * Redo, and what each tool would do. Pure values in, values out; useRouteSession.ts holds them.
  *
  * A step is one or more of editRouteOps.ts's ops, taken back together. The tools for a section and
- * Split take knobs and wait for Apply; a point's act at once, as in Draw. Add point and Delete
- * point have a knob and Apply as well: recorded points can be too close together to click between
- * or tell apart on the map.
+ * Split take knobs and wait for Apply; a point's act at once, as in Draw. They have a knob as
+ * well, since recorded points can be too close together to click between or tell apart on the map:
+ * Apply adds or deletes there, and Move point drags the point it picks.
  */
 export type SectionTool = 'chop' | 'bridge' | 'break' | 'split';
 export type PointTool = 'add' | 'move' | 'delete';
@@ -21,11 +21,6 @@ export const EDIT_POINT_TOOLS: readonly PointTool[] = ['add', 'move', 'delete'];
 
 export function isPointTool(tool: RouteTool): tool is PointTool {
   return tool === 'add' || tool === 'move' || tool === 'delete';
-}
-
-/** The point tools with a knob; a point is moved by dragging it on the map. */
-export function hasPointKnob(tool: RouteTool): tool is 'add' | 'delete' {
-  return tool === 'add' || tool === 'delete';
 }
 
 export type Step = readonly EditOp[];
@@ -329,5 +324,6 @@ export function touchDrawing(tool: PointTool, { visible, starts }: EditedRoute, 
   const line = (c: number[][]) => (c.length > 1 ? [c] : []);
   const removed = line([...before, lonLat(at), ...after]);
   if (tool === 'delete') return { removed, added: line([...before, ...after]), point: null, cross: lonLat(at) };
-  return to ? { removed, added: line([...before, to, ...after]), point: to, cross: null } : null;
+  if (!to) return { removed: [], added: [], point: lonLat(at), cross: null };
+  return { removed, added: line([...before, to, ...after]), point: to, cross: null };
 }

@@ -1,5 +1,6 @@
 import type { GeoJSONSource, Map as MapLibreMap, MapMouseEvent, MapTouchEvent } from 'maplibre-gl';
 import type { RoutePoint } from '../api.ts';
+import { shortWay } from '../draw/drawing.ts';
 import { stretchRuns } from '../ui/editRouteOps.ts';
 import type { TouchDrawing } from '../draw/editing.ts';
 import type { Drawing } from '../ui/routeTools.ts';
@@ -33,6 +34,11 @@ const INK = '#202b25';
 // A little wider than tracks.ts's CLICK_TOLERANCE_PX — a 3px dot is a smaller target than a line.
 const CLICK_TOLERANCE_PX = 5;
 const TOUCH_TOLERANCE_PX = 18;
+
+interface Point {
+  x: number;
+  y: number;
+}
 
 type Role = 'kept' | 'second' | 'removed' | 'added' | 'point' | 'knob' | 'cross';
 
@@ -238,47 +244,68 @@ export function pointNear(map: MapLibreMap, at: { x: number; y: number }, touch 
   return best?.t ?? null;
 }
 
+/** How near the picked point a press has to be to drag it, and how far it then has to go: less is
+ *  a slip while clicking. MapLibre takes less than 3 px for a click too. */
+const GRAB = { mouse: { reach: 12, slip: 3 }, touch: { reach: 28, slip: 8 } };
+
 interface PointDrag {
-  /** The point at `t` is under the pointer at `lon`/`lat` — a preview, nothing committed. */
+  /** The point a drag would move, by its moment; null when there is none. */
+  picked: () => { t: number; lon: number; lat: number } | null;
+  /** The point at `t` has been dragged to `lon`/`lat` — a preview, nothing committed. */
   onMove: (t: number, lon: number, lat: number) => void;
-  /** Let go: `to` is where it was dropped, null when it was pressed and let go unmoved. */
+  /** Let go: `to` is where it was dropped, null when the drag was given up. */
   onEnd: (t: number, to: [number, number] | null) => void;
 }
 
 /**
- * Move point's drag, by mouse or one finger: pressing a point takes the gesture from the
- * map's own pan (preventDefault, and dragPan off until let go — the Private locations handle's
- * drag, privateLocations.ts), moving reports each position, and letting go reports where.
- * Attached while Move point is the tool and detached by the returned function. That, a second
- * finger, a cancelled touch and the window losing focus abandon a drag in progress — onEnd(t, null).
+ * Move point's drag, by mouse or one finger. A press near the picked point takes the gesture from
+ * the map's own pan (preventDefault, and dragPan off until let go — the Private locations handle's
+ * drag, privateLocations.ts); any other press is the map's. The point goes as far as the pointer
+ * does, from where it is. Attached while Move point is the tool and detached by the returned
+ * function. That, a second finger, a cancelled touch and the window losing focus abandon a drag in
+ * progress — onEnd(t, null).
  */
 export function onRouteEditPointDrag(map: MapLibreMap, drag: PointDrag): () => void {
-  let dragging: { t: number; to: [number, number] | null } | null = null;
+  let held: { t: number; from: Point; grip: Point; slip: number; to: [number, number] | null } | null = null;
+  // The last gesture dragged a point, so the click a browser makes of a short touch isn't one.
+  let dragged = false;
   const canvas = map.getCanvas();
+  const isTouch = (e: MapMouseEvent | MapTouchEvent): e is MapTouchEvent => 'points' in e;
+
+  /** From the pointer to the picked point on screen, when it is near enough to take hold of. */
+  const gripAt = (e: MapMouseEvent | MapTouchEvent): { t: number; grip: Point } | null => {
+    const point = drag.picked();
+    if (!point) return null;
+    // The copy of the world under the pointer.
+    const on = map.project([e.lngLat.lng + shortWay(point.lon - e.lngLat.lng), point.lat]);
+    const grip = { x: on.x - e.point.x, y: on.y - e.point.y };
+    return Math.hypot(grip.x, grip.y) <= GRAB[isTouch(e) ? 'touch' : 'mouse'].reach ? { t: point.t, grip } : null;
+  };
 
   // As the Private locations handle's: the map's own mouseup/touchend fire only for a release
   // over the map, so the document's pointerup ends a drag too.
   const end = () => {
-    if (!dragging) return;
-    const { t, to } = dragging;
-    dragging = null;
+    if (!held) return;
+    const { t, to } = held;
+    held = null;
     document.removeEventListener('pointerup', end);
     document.removeEventListener('pointercancel', abandon);
     window.removeEventListener('blur', abandon);
     map.dragPan.enable();
-    canvas.style.cursor = '';
-    drag.onEnd(t, to);
+    canvas.style.cursor = 'crosshair';
+    if (dragged) drag.onEnd(t, to);
   };
   const abandon = () => {
-    if (dragging) dragging.to = null;
+    if (held) held.to = null;
     end();
   };
   const start = (e: MapMouseEvent | MapTouchEvent) => {
-    if ('points' in e && e.points.length !== 1) return abandon();
-    const t = pointNear(map, e.point, 'points' in e);
-    if (t === null) return;
+    if (isTouch(e) && e.points.length !== 1) return abandon();
+    dragged = false;
+    const taken = gripAt(e);
+    if (!taken) return;
     e.preventDefault();
-    dragging = { t, to: null };
+    held = { ...taken, from: { x: e.point.x, y: e.point.y }, slip: GRAB[isTouch(e) ? 'touch' : 'mouse'].slip, to: null };
     document.addEventListener('pointerup', end);
     document.addEventListener('pointercancel', abandon);
     window.addEventListener('blur', abandon);
@@ -286,16 +313,21 @@ export function onRouteEditPointDrag(map: MapLibreMap, drag: PointDrag): () => v
     canvas.style.cursor = 'grabbing';
   };
   const move = (e: MapMouseEvent | MapTouchEvent) => {
-    if (!dragging || ('points' in e && e.points.length !== 1)) return;
-    const { lng, lat } = e.lngLat.wrap();
-    dragging.to = [lng, lat];
-    drag.onMove(dragging.t, lng, lat);
+    if (!held) {
+      if (!isTouch(e)) canvas.style.cursor = gripAt(e) ? 'grab' : 'crosshair';
+      return;
+    }
+    if (isTouch(e) && e.points.length !== 1) return;
+    const { t, from, grip, slip } = held;
+    if (!dragged && Math.hypot(e.point.x - from.x, e.point.y - from.y) < slip) return;
+    dragged = true;
+    const { lng, lat } = map.unproject([e.point.x + grip.x, e.point.y + grip.y]).wrap();
+    held.to = [lng, lat];
+    drag.onMove(t, lng, lat);
   };
-  const hoverOn = () => {
-    if (!dragging) canvas.style.cursor = 'grab';
-  };
-  const hoverOff = () => {
-    if (!dragging) canvas.style.cursor = '';
+  const lift = (e: MapTouchEvent) => {
+    if (dragged) e.originalEvent.preventDefault();
+    end();
   };
 
   map.on('mousedown', start);
@@ -303,9 +335,7 @@ export function onRouteEditPointDrag(map: MapLibreMap, drag: PointDrag): () => v
   map.on('mousemove', move);
   map.on('touchmove', move);
   map.on('mouseup', end);
-  map.on('touchend', end);
-  map.on('mouseenter', ROUTE_EDIT_POINTS_LAYER_ID, hoverOn);
-  map.on('mouseleave', ROUTE_EDIT_POINTS_LAYER_ID, hoverOff);
+  map.on('touchend', lift);
   return () => {
     abandon();
     map.off('mousedown', start);
@@ -313,9 +343,7 @@ export function onRouteEditPointDrag(map: MapLibreMap, drag: PointDrag): () => v
     map.off('mousemove', move);
     map.off('touchmove', move);
     map.off('mouseup', end);
-    map.off('touchend', end);
-    map.off('mouseenter', ROUTE_EDIT_POINTS_LAYER_ID, hoverOn);
-    map.off('mouseleave', ROUTE_EDIT_POINTS_LAYER_ID, hoverOff);
+    map.off('touchend', lift);
     canvas.style.cursor = '';
   };
 }
