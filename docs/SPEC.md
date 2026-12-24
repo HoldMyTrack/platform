@@ -240,7 +240,7 @@ The apps record tracks on the phone and send each one the user saves; a discarde
 A track's times and dates are the wall clock where it was recorded, whatever the account's or viewer's zone.
 
 - The zone is the one the first recorded point lies in, before Private locations clip it; at sea, the nautical zone. A split part takes its own first point's; a drawn track, its parts and copies keep the one its times were given in (FR-3.8). With no zone known, the account's at ingest.
-- Every time of the track, its points and photos is shown in that zone, on the web and in the apps; a browser or phone that doesn't know the zone shows the points' and photos' times in its own. Before 1970 a device's zone data can put those times, but never the track's start, on a neighboring zone's clock.
+- Every time of the track, its points and photos is shown in that zone, on the web and in the apps; a browser or phone that doesn't know the zone shows the points' and photos' times in its own. Before 1970 a device's zone data can put those times, but never the track's start, on a neighboring zone's clock (#1122).
 - A track counts on its local date everywhere days are counted: date filtering, totals, drawn routes, the track graph and Trends.
 - The offset is the one in force on the track's date.
 
