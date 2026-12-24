@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"runtime/debug"
+	"time"
 	"unicode/utf8"
 
 	"github.com/HoldMyTrack/platform/services/server/internal/parse"
@@ -28,6 +29,12 @@ var ErrTypeTooLong = fmt.Errorf("the track type is longer than %d characters", M
 // errImplausible is a recording whose distance, climb or duration no column can hold: a
 // corrupt elevation, GPS jumps back and forth, or a stray point decades away.
 var errImplausible = errors.New("the distance, climb or duration is beyond any real track")
+
+// earliestStart is when the first track there can be starts (IMPLEMENTATION.md §4.30).
+var earliestStart = time.Unix(0, 0)
+
+// errBefore1970 is a recording or drawing that starts before earliestStart.
+var errBefore1970 = errors.New("the track starts before 1970")
 
 // CheckFile parses a file as ingest will and runs Check on it. A request runs it before
 // accepting the file (SPEC.md FR-3.1); its errors classify with FailureCode. A parser that
@@ -75,6 +82,9 @@ func recordedPoints(points []parse.Point) ([]parse.Point, error) {
 func checkRecorded(trackType string, points []parse.Point) error {
 	if utf8.RuneCountInString(trackType) > MaxTrackTypeLen {
 		return ErrTypeTooLong
+	}
+	if points[0].Time.Before(earliestStart) {
+		return errBefore1970
 	}
 	points = unwrapLons(points)
 	if _, err := computeTouchedTiles(points, FogZoom); err != nil {

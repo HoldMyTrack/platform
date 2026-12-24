@@ -500,9 +500,11 @@ func TestTracksThatCantBecomeOneAreRefusedWhenSent(t *testing.T) {
 	ctx := context.Background()
 
 	planned := `<gpx><trk><trkseg><trkpt lat="50" lon="10"/><trkpt lat="50.01" lon="10.01"/></trkseg></trk></gpx>`
+	old := `<gpx><trk><trkseg><trkpt lat="50" lon="10"><time>1965-07-04T08:00:00Z</time></trkpt><trkpt lat="50.01" lon="10.01"><time>1965-07-04T09:00:00Z</time></trkpt></trkseg></trk></gpx>`
 	longType := strings.Replace(resumeGPX, "<trk>", "<trk><type>"+strings.Repeat("a", 51)+"</type>", 1)
 	for _, c := range []struct{ name, file, code, message string }{
 		{"planned.gpx", planned, "no_timestamps", "no timestamps"},
+		{"old.gpx", old, "before_1970", "before 1970"},
 		{"typed.gpx", longType, "track_type_too_long", "50 characters"},
 	} {
 		rec := d.uploadRaw(me, c.name, []byte(c.file))

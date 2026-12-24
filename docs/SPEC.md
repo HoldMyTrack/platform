@@ -190,7 +190,7 @@ A pause the source records leaves a gap, as Break does (FR-5.7): a GPX `<trkseg>
 - The clients send at most 20 files at a time and refuse a larger selection whole.
 - Each file is processed on its own; one failing doesn't affect the others.
 - At most 100 files an hour per account, refused and duplicate ones included, checked before the file is read.
-- A file is refused at once with the reason when it is empty, another type, too large or past the account's limits (FR-1.14), or when it can't become a track: it can't be read, has no timestamps (a planned route), has no positioned point, has fewer than 2 points or more than 200,000, crosses more than 20,000 map squares of about 2.4 km, names a type over 50 characters, or has a distance, climb or duration beyond any real track. Untimed points inside a timed route are dropped.
+- A file is refused at once with the reason when it is empty, another type, too large or past the account's limits (FR-1.14), or when it can't become a track: it can't be read, has no timestamps (a planned route), has no positioned point, has fewer than 2 points or more than 200,000, crosses more than 20,000 map squares of about 2.4 km, names a type over 50 characters, starts before 1970 (UTC), or has a distance, climb or duration beyond any real track. No synced or drawn track can start before 1970 either. Untimed points inside a timed route are dropped.
 - A GPX file names and describes the track: its track's own `<name>` and `<desc>`, else its `<metadata>`'s, cut to 200 and 2,000 characters. The filename never names a track, and a name or description typed later is never replaced by the file's.
 - A file taken becomes a track. A failure on the server's side is retried while the import stays processing; only a server fault no retry can mend fails it, with the reason in its notification (FR-9.7).
 - The track reaches the list, map and totals without a reload; Fog follows once redrawn (FR-4.2).
@@ -249,7 +249,7 @@ A track's times and dates are the wall clock where it was recorded, whatever the
 A past journey no device recorded can be saved as a drawing, which becomes a track (`POST /v2/tracks/drawn`, ADR-0051).
 
 - A drawing is 2 to 10,000 points and the leg between each two: along paths (FR-5.13), a straight line, or a gap that is no part of the route, as Break leaves (FR-5.7). At least one leg isn't a gap, and a drawing with no stretch of at least 1 meter is refused. With the paths' own points it holds at most 50,000.
-- It has a date, today or earlier, a type and an optional name, start and end time, all local where it starts (FR-3.7). With no start time it starts at 00:00; an end not later than the start is the next day's.
+- It has a date from 1970 (in UTC, FR-3.1) to today, a type and an optional name, start and end time, all local where it starts (FR-3.7). With no start time it starts at 00:00; an end not later than the start is the next day's.
 - The points' times run evenly by distance from the start to the end or, with no end time, to one estimated from a typical speed for its type. It has no elevation. A start or an end later than now is refused.
 - Its pace, speed and moving time are never shown, and it has no pace bands (FR-4.6). Its end is shown only when it was given, and its elapsed time only when the start was too.
 - Its start is always the drawing's. A split, or a route edit that moves either end of the route, hides the end and elapsed time; a Private location leaves both as given.
