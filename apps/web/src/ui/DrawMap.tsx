@@ -3,13 +3,12 @@ import type { Map as MapLibreMap, MapMouseEvent, MapTouchEvent } from 'maplibre-
 import { isDrawTool, isRangeTool, placeKnobs, type DrawTool } from '../draw/drawTools.ts';
 import { draftReadable } from '../draw/draftView.ts';
 import type { ToolSession } from '../draw/useDrawTool.ts';
-import { newestMisses, pointAt, type DrawAction, type DrawState, type LngLat } from '../draw/drawing.ts';
+import { pointAt, type DrawAction, type DrawState, type LngLat } from '../draw/drawing.ts';
 import { removeDrawTracks, showDrawTracks } from '../map/drawTracks.ts';
 import { drawPointAt, ensureDrawLayer, removeDrawLayer, setDrawData, type DrawLayerData } from '../map/drawLayer.ts';
 import { APP_FLIGHT, flyToBBox, unionBBox } from '../map/bbox.ts';
 import { pixelsToMeters } from '../geo.ts';
 import { TEXT_FIELDS, undoKey } from './undoKeys.ts';
-import { DrawMisses } from './DrawMisses.tsx';
 import { PlaceSearch } from './PlaceSearch.tsx';
 import type { MessageKey } from '../i18n/en.ts';
 import { t } from '../i18n/index.ts';
@@ -39,7 +38,6 @@ const HINT: Record<DrawTool, MessageKey> = {
   add: 'draw.hint.add',
   move: 'draw.hint.move',
   delete: 'draw.hint.point',
-  split: 'draw.hint.point',
 };
 
 /** The longest leg that can follow paths, which the server sets (web.AppPage's PathLegMaxKm). */
@@ -74,7 +72,6 @@ export function DrawMap({ map, state, dispatch, tools, isDemo, restored, locked,
   }
   const end = drawing.points[drawing.points.length - 1];
   const data: DrawLayerData = { drawing: preview ?? drawing, before: preview ? drawing : null, knobs: knobPoints, reach: tool === 'paths' && end && MAX_LEG_M > 0 ? { from: end, meters: MAX_LEG_M } : null };
-  const missed = newestMisses(data.drawing);
 
   // The handlers read the latest values here, so a drag survives the re-renders it causes.
   const latest = useRef({ data, tool, knobs, drawing, tools, locked });
@@ -210,13 +207,7 @@ export function DrawMap({ map, state, dispatch, tools, isDemo, restored, locked,
         </div>
       </div>
 
-      {missed.length > 0 ? (
-        <div className="draw-hint draw-hint--missed" role="status">
-          <DrawMisses missed={missed} tools={tools} />
-        </div>
-      ) : (
-        <p className="draw-hint">{drawing.points.length === 0 ? t('draw.hint_first') : t(HINT[tool])}</p>
-      )}
+      <p className="draw-hint">{drawing.points.length === 0 ? t('draw.hint_first') : t(HINT[tool])}</p>
     </>
   );
 }

@@ -22,8 +22,6 @@ export interface ToolSession {
   apply: () => void;
   /** Drops the change shown, back to drawing. */
   cancel: () => void;
-  /** The server's words on a leg too long to follow paths, its limit included. */
-  tooLong: string | null;
   /** How far off a road a click may be, which DrawMap sets from the map's zoom. */
   snapMeters: RefObject<() => number>;
   /** Asks again for the paths that couldn't be looked up. */
@@ -59,7 +57,7 @@ export function useDrawTool(state: DrawState, dispatch: Dispatch<DrawAction>): T
   const current: DrawTool = isDrawTool(tool) ? state.nextMode : tool;
   const outcome = isDrawTool(current) ? null : applied ? { reason: 'draw.reason.applied' as const } : toolOutcome(current, state.drawing, knobs, join, moveTo);
   const snapMeters = useRef(() => 0);
-  const { preview, tooLong, retry } = useLegPaths(state, dispatch, outcome && 'action' in outcome ? drawReducer(state, outcome.action).drawing : null, snapMeters);
+  const { preview, retry } = useLegPaths(state, dispatch, outcome && 'action' in outcome ? drawReducer(state, outcome.action).drawing : null, snapMeters);
 
   const pick = (next: DrawTool) => {
     setTool(next);
@@ -85,5 +83,5 @@ export function useDrawTool(state: DrawState, dispatch: Dispatch<DrawAction>): T
       set(value);
     };
 
-  return { tool: current, knobs, join, moveTo, outcome, preview, pick, setKnobs: asking(setKnobs), setJoin: asking(setJoin), setMoveTo: asking(setMoveTo), apply, cancel: () => pick(state.nextMode), tooLong, snapMeters, retryPaths: retry };
+  return { tool: current, knobs, join, moveTo, outcome, preview, pick, setKnobs: asking(setKnobs), setJoin: asking(setJoin), setMoveTo: asking(setMoveTo), apply, cancel: () => pick(state.nextMode), snapMeters, retryPaths: retry };
 }

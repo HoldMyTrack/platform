@@ -289,8 +289,7 @@ export interface PathAsk {
   trackType: string;
 }
 
-/** `message` is the server's own words, which name its limit. */
-export type PathAnswer = { path: Path } | { miss: Miss; message?: string };
+export type PathAnswer = { path: Path } | { miss: Miss };
 
 /** The server's answers, by `askKey`. */
 export type Answers = ReadonlyMap<string, PathAnswer>;
@@ -363,16 +362,25 @@ export function straightLegs(d: Drawing): number {
   return d.legs.filter((leg) => leg.mode === 'freehand' || (leg.mode === 'paths' && leg.miss)).length;
 }
 
-/** Why legs of it have no path, each reason once. */
-export function misses(d: Drawing): Miss[] {
-  return [...new Set(d.legs.flatMap((leg) => (leg.mode === 'paths' && leg.miss ? [leg.miss] : [])))];
+/** Why legs of it have no path where asking again may find one, each reason once. */
+export function triable(d: Drawing): Miss[] {
+  return [...new Set(d.legs.flatMap((leg) => (leg.mode === 'paths' && leg.miss && transient(leg.miss) ? [leg.miss] : [])))];
 }
 
-/** The reasons to say on the map, where the person is looking: the last leg's, since that is the one
- *  just added, and any Try again can help. The panel lists them all. */
-export function newestMisses(d: Drawing): Miss[] {
-  const last = d.legs[d.legs.length - 1];
-  return misses(d).filter((miss) => transient(miss) || (last?.mode === 'paths' && last.miss === miss));
+/** How far off a road each point may be, in metres, by its place. */
+export type Snaps = ReadonlyMap<string, number>;
+
+const placeKey = (p: LngLat) => `${p.lng},${p.lat}`;
+
+/** `known` for the points still there, and `meters`, the map's as it is, for the new ones: what a
+ *  click meant goes by the zoom it was made at, and its leg may be asked for after another. */
+export function withSnaps(known: Snaps, points: readonly LngLat[], meters: number): Snaps {
+  return new Map(points.map((p) => [placeKey(p), known.get(placeKey(p)) || meters]));
+}
+
+/** The snap to ask for a leg with: its looser end's. */
+export function snapOf(ask: PathAsk, snaps: Snaps): number {
+  return Math.max(snaps.get(placeKey(ask.from)) ?? 0, snaps.get(placeKey(ask.to)) ?? 0);
 }
 
 /** Whether some leg is a line, not a gap: a track needs one part with two points. */

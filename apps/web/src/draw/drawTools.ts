@@ -3,7 +3,7 @@ import { drawReducer, hasLine, legLine, legMeters, lineMeters, shortWay, type Dr
 
 /**
  * Draw's tools (DrawPanel.tsx): Edit route's (`SPEC.md` FR-5.7, ui/routeTools.ts) on the points
- * the user placed, plus two that draw. A Draw tool adds a leg at the end with each click on the
+ * the user placed, less Split, which makes two tracks of one, plus two that draw. A Draw tool adds a leg at the end with each click on the
  * map, at once; every other tool takes knobs, shows on the map what it would do and waits for
  * Apply. Pure functions, no React.
  *
@@ -11,12 +11,12 @@ import { drawReducer, hasLine, legLine, legMeters, lineMeters, shortWay, type Dr
  * being a fraction `f` of the way along leg `i`, as in routeTools.ts. A section's end between two
  * points gets a point of its own, so a drawing of two points can still be broken in the middle.
  */
-export type DrawTool = 'paths' | 'freehand' | 'chop' | 'bridge' | 'break' | 'add' | 'move' | 'delete' | 'split';
+export type DrawTool = 'paths' | 'freehand' | 'chop' | 'bridge' | 'break' | 'add' | 'move' | 'delete';
 
 export const DRAW_TOOL_GROUPS: readonly { group: 'draw' | 'section' | 'point'; tools: readonly DrawTool[] }[] = [
   { group: 'draw', tools: ['paths', 'freehand'] },
   { group: 'section', tools: ['chop', 'bridge', 'break'] },
-  { group: 'point', tools: ['add', 'move', 'delete', 'split'] },
+  { group: 'point', tools: ['add', 'move', 'delete'] },
 ];
 
 export function isDrawTool(tool: DrawTool): tool is LegMode {
@@ -195,7 +195,5 @@ function rawOutcome(tool: Exclude<DrawTool, LegMode>, d: Drawing, knobs: Knobs, 
     case 'delete':
       if (n <= 2) return { reason: 'edit_route.reason.no_line' };
       return { action: { type: 'remove', index: knobs.a } };
-    case 'split':
-      return { reason: 'draw.reason.split_saved' };
   }
 }

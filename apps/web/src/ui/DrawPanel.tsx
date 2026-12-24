@@ -2,22 +2,20 @@ import { useState, type ChangeEvent } from 'react';
 import { Info, X } from 'lucide-react';
 import type { DrawSession } from '../draw/useDraw.ts';
 import type { DrawForm } from '../draw/drafts.ts';
-import { drawingMeters, misses, straightLegs } from '../draw/drawing.ts';
+import { drawingMeters, straightLegs, triable } from '../draw/drawing.ts';
+import { missText } from '../draw/missText.ts';
 import { FIRST_DAY, saveBlocker } from '../draw/saving.ts';
 import { MAX_TRACK_NAME_LEN, MAX_TRACK_TYPE_LEN } from '../limits.ts';
 import { ConfirmDialog } from './ConfirmDialog.tsx';
 import { DrawSteps, DrawTools } from './DrawTools.tsx';
-import { DrawMisses } from './DrawMisses.tsx';
 import { TrackTypePicker } from './TrackTypePicker.tsx';
-import type { TypeFacet } from './trackFacets.ts';
+import { useAccountTypes } from './useAccountTypes.ts';
 import { formatDistance } from './format.ts';
 import { useUnitSystem } from './units.ts';
 import { t, tn } from '../i18n/index.ts';
 
 interface DrawPanelProps {
   session: DrawSession;
-  /** The account's types, for the Type picker, as the Edit window lists them. */
-  facets: TypeFacet[];
   /** The account's today: the latest day a journey can be on. */
   today: string;
   /** The demo draws but can't save: Sign up to save takes Save's place, and the draft waits for the new account. */
@@ -29,15 +27,16 @@ interface DrawPanelProps {
  * the tools that shape it (DrawTools.tsx), when it was and what kind, and Save, after which a new
  * drawing starts on the same day and type.
  */
-export function DrawPanel({ session, facets, today, isDemo }: DrawPanelProps) {
+export function DrawPanel({ session, today, isDemo }: DrawPanelProps) {
   const unitSystem = useUnitSystem();
+  const knownTypes = useAccountTypes();
   const { state, dispatch, form, setForm, restored, saving, close: discard } = session;
   const sending = saving.stage === 'sending';
   const [confirmClose, setConfirmClose] = useState(false);
 
   const { drawing } = state;
   const straight = straightLegs(drawing);
-  const missed = misses(session.tools.preview ?? drawing);
+  const missed = triable(session.tools.preview ?? drawing);
   const blocker = saveBlocker(drawing, form, today, session.tools.preview !== null);
   const set = (field: keyof DrawForm) => (e: ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [field]: e.target.value }));
 
@@ -76,11 +75,14 @@ export function DrawPanel({ session, facets, today, isDemo }: DrawPanelProps) {
           </span>
         </div>
 
-        {/* Beside the count of straight legs, not down by the tools: it is why they are straight. */}
+        {/* The other reasons only pop up (useLegPaths.ts): nothing here would help with them. */}
         {missed.length > 0 && (
           <div className="draw-panel__note">
             <Info size={16} aria-hidden="true" />
-            <DrawMisses missed={missed} tools={session.tools} />
+            <div className="draw-misses">
+              {missed.map((miss) => <p key={miss}>{t(missText(miss))}</p>)}
+              <button type="button" className="draw-tools__retry" onClick={session.tools.retryPaths}>{t('draw.retry_paths')}</button>
+            </div>
           </div>
         )}
 
@@ -101,7 +103,7 @@ export function DrawPanel({ session, facets, today, isDemo }: DrawPanelProps) {
           <TrackTypePicker
             value={drawing.trackType}
             onChange={(trackType) => dispatch({ type: 'retype', trackType })}
-            known={facets}
+            known={knownTypes}
             labelledBy="draw-type-label"
             maxLength={MAX_TRACK_TYPE_LEN}
           />

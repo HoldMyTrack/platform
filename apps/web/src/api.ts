@@ -1003,8 +1003,8 @@ export async function findPathLeg({ from, to, trackType }: PathAsk, snapMeters: 
     });
     if (res.status === 429) return { miss: 'limited' };
     if (!res.ok) {
-      const { code, message } = parseErrorBody(await res.text(), '');
-      return code === 'path_leg_too_long' ? { miss: 'too_long', message } : { miss: 'unavailable' };
+      const { code } = parseErrorBody(await res.text(), '');
+      return code === 'path_leg_too_long' ? { miss: 'too_long' } : { miss: 'unavailable' };
     }
     const { result, path } = (await res.json()) as ResponseJson<'/path-legs', 'post'>;
     if (result !== 'found') return { miss: result };

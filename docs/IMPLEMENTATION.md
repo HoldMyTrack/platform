@@ -760,6 +760,7 @@ stateDiagram-v2
 - **`external_id` is a hash of the drawing sent**, so sending it again after a lost answer is the same track, while a drawing changed in between is a new one. A random id kept for the retry would make the server drop the change.
 - **The account's tracks step aside whole**, for one faded layer over the same source (`drawTracks.ts`). Restyling their own layers never settles: the layers document puts its look back on every `styledata`, and each change fires another.
 - **The Upload menu follows a saved drawing** through the `hmt:import-sent` event, since the drawing isn't one of its own transfers.
+- **Draw's pop-ups go through `hmt:pop-up`** to `static/notifications.js`, which shows them in the demo too, where there is no bell.
 
 ## 5. Engineering Risks & Mitigations
 

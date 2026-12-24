@@ -414,7 +414,7 @@ export function MapView({ initialPrivateLocationsOpen = false, initialTripsOpen 
     <div className="app-shell">
       <DemoBar isDemo={isDemo} />
       <div className="app-body">
-        {draw.open && <DrawPanel session={draw} facets={facets} today={today} isDemo={isDemo} />}
+        {draw.open && <DrawPanel session={draw} today={today} isDemo={isDemo} />}
         {!draw.open && mapMode === 'normal' && (
           // Inert while the Edit window is open: it is over the toolbar's target, which the panel
           // would change or delete under it. display: contents keeps the wrapper out of the layout.

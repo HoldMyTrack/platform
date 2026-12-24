@@ -234,18 +234,6 @@
   pointer-events: none;
 }
 
-/* Why the leg just drawn is straight, in the hint's place. */
-.draw-hint--missed {
-  width: max-content;
-  max-width: min(420px, calc(100% - var(--fm-space-32)));
-  padding: var(--fm-space-10) var(--fm-space-16);
-  border: 1px solid var(--fm-accent);
-  border-radius: var(--fm-radius-md);
-  line-height: 1.4;
-  white-space: normal;
-  pointer-events: auto;
-}
-
 /* The tools (DrawTools.tsx), between the drawing's length and its details. */
 .draw-tools {
   display: flex;

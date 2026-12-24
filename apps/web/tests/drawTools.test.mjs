@@ -48,7 +48,6 @@ test('each tool applies, or says why not, as Edit route does', () => {
   assert.deepEqual(toolOutcome('move', drawing(), knobs(2), 'paths', null), { reason: 'edit_route.reason.move_drag' });
   assert.deepEqual(toolOutcome('move', drawing(), knobs(2), 'paths', A), { action: { type: 'move', index: 2, point: A } });
   assert.deepEqual(toolOutcome('delete', { points: [A, B], legs: [leg('paths')], trackType: 'walk' }, knobs(1), 'paths', null), { reason: 'edit_route.reason.no_line' });
-  assert.deepEqual(toolOutcome('split', drawing(), knobs(1), 'paths', null), { reason: 'draw.reason.split_saved' });
   assert.deepEqual(toolOutcome('chop', { points: [A], legs: [], trackType: 'walk' }, knobs(0), 'paths', null), { reason: 'draw.reason.draw_first' });
 });
 

@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 // Plain .mjs, like the other unit tests: Node strips the types from the imported .ts module.
-import { askKey, drawingMeters, drawReducer, straightLegs, initialDrawState, legLine, legMeters, misses, newestMisses, pathAsks, withAnswers } from '../src/draw/drawing.ts';
+import { missText } from '../src/draw/missText.ts';
+import { askKey, drawingMeters, drawReducer, straightLegs, initialDrawState, legLine, legMeters, pathAsks, snapOf, triable, withAnswers, withSnaps } from '../src/draw/drawing.ts';
 import { unionBBox } from '../src/map/bbox.ts';
 import { circleAround, haversineM, pixelsToMeters } from '../src/geo.ts';
 import { draftReadable } from '../src/draw/draftView.ts';
@@ -231,7 +232,7 @@ test('an answer reaches the drawings Undo and Redo go back to', () => {
 
 test('a leg with no path is drawn straight and says why; Try again asks only for what may be found', () => {
   let s = run([add(A), add(B), add(C), { type: 'answers', answers: answers([A, B, { miss: 'no_path' }], [B, C, { miss: 'unavailable' }]) }]);
-  assert.deepEqual(misses(s.drawing), ['no_path', 'unavailable']);
+  assert.deepEqual(triable(s.drawing), ['unavailable']);
   assert.equal(straightLegs(s.drawing), 2);
   assert.ok(Math.abs(drawingMeters(s.drawing) - legMeters(A, C)) < 0.01);
   s = run([{ type: 'retry' }], s);
@@ -262,7 +263,7 @@ test('Reverse turns the paths around, and a point added on one splits it there',
 test('a point added on a leg with no path asks for both halves', () => {
   const s = run([add(A), add(C), { type: 'answers', answers: answers([A, C, { miss: 'too_long' }]) }, { type: 'insert', pos: 0.5 }]);
   assert.equal(pathAsks(s.drawing).length, 2);
-  assert.deepEqual(misses(s.drawing), []);
+  assert.deepEqual(triable(s.drawing), []);
 });
 
 test('deleting a point beside a gap keeps the gap', () => {
@@ -319,10 +320,18 @@ test('a pixel covers less ground zoomed in and away from the equator', () => {
   assert.equal(pixelsToMeters(1, 60, 5).toFixed(3), (pixelsToMeters(1, 0, 5) / 2).toFixed(3));
 });
 
-test('the map says why the last leg is straight, and whatever can be tried again', () => {
-  const missed = (...reasons) => ({ points: [A, B, C], legs: reasons.map((m) => (m === 'freehand' ? leg(m) : leg('paths', null, m))), trackType: 'walk' });
-  assert.deepEqual(newestMisses(missed('no_path', 'too_long')), ['too_long']);
-  assert.deepEqual(newestMisses(missed('no_path', 'freehand')), []);
-  assert.deepEqual(newestMisses(missed('unavailable', 'freehand')), ['unavailable']);
-  assert.deepEqual(newestMisses({ points: [A], legs: [], trackType: 'walk' }), []);
+test('a leg is asked for by the zoom its points were clicked at', () => {
+  const ask = (from, to) => ({ from, to, trackType: 'walk' });
+  const zoomedOut = withSnaps(new Map(), [A, B], 900);
+  const zoomedIn = withSnaps(zoomedOut, [A, B, C, D], 20);
+  assert.equal(snapOf(ask(A, B), zoomedIn), 900);
+  assert.equal(snapOf(ask(B, C), zoomedIn), 900);
+  assert.equal(snapOf(ask(C, D), zoomedIn), 20);
+  assert.equal(withSnaps(zoomedIn, [A], 5).size, 1);
+});
+
+test('a leg too long names the circle only where a click has just added it', () => {
+  assert.equal(missText('too_long', true), 'draw.miss.outside_circle');
+  assert.equal(missText('too_long'), 'draw.miss.too_long');
+  assert.equal(missText('no_path', true), 'draw.miss.no_path');
 });

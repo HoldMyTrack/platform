@@ -1,5 +1,5 @@
 import type { Dispatch } from 'react';
-import { ArrowLeftRight, Crop, Link, MapPinPlus, MapPinX, Move, Redo2, Route, Spline, Split, Trash2, Undo2, Unlink, type LucideIcon } from 'lucide-react';
+import { ArrowLeftRight, Crop, Link, MapPinPlus, MapPinX, Move, Redo2, Route, Spline, Trash2, Undo2, Unlink, type LucideIcon } from 'lucide-react';
 import { DRAW_TOOL_GROUPS, isDrawTool, isRangeTool, rangeStep, type DrawTool } from '../draw/drawTools.ts';
 import type { ToolSession } from '../draw/useDrawTool.ts';
 import { metersTo, pathAsks, type DrawAction, type Drawing, type DrawState } from '../draw/drawing.ts';
@@ -18,7 +18,6 @@ const TOOL: Record<DrawTool, { icon: LucideIcon; name: MessageKey; about: Messag
   add: { icon: MapPinPlus, name: 'edit_route.add_point', about: 'edit_route.about.add' },
   move: { icon: Move, name: 'edit_route.move_point', about: 'draw.about.move' },
   delete: { icon: MapPinX, name: 'edit_route.delete_point', about: 'edit_route.about.delete' },
-  split: { icon: Split, name: 'edit_route.split', about: 'edit_route.about.split' },
 };
 
 const GROUP: Record<(typeof DRAW_TOOL_GROUPS)[number]['group'], MessageKey> = {
@@ -83,7 +82,7 @@ export function DrawTools({ state, tools }: DrawToolsProps) {
             onChange={(a) => tools.setKnobs({ ...knobs, a })}
           />
         )}
-        {(tool === 'delete' || tool === 'split') && n >= 2 && (
+        {tool === 'delete' && n >= 2 && (
           <Knob label={t('edit_route.knob')} value={knobs.a} max={last} step={1} text={pointOf(knobs.a)} onChange={(a) => tools.setKnobs({ ...knobs, a })} />
         )}
 

@@ -1242,8 +1242,9 @@ describe('map flows', () => {
       await click(260, 60);
       await panel.getByText("Paths can't be looked up right now").waitFor();
       assert.match(await stats.textContent(), /4 points · 1 straight leg/);
-      // On the map too, where the click was: the panel's own may be scrolled away.
-      await page.locator('.draw-hint--missed', { hasText: "Paths can't be looked up right now" }).waitFor();
+      const popUp = page.locator('.toast', { hasText: "Paths can't be looked up right now" });
+      await popUp.waitFor();
+      await popUp.waitFor({ state: 'detached', timeout: 15_000 });
       refuse = false;
       await panel.getByRole('button', { name: 'Try again' }).click();
       await page.waitForFunction(() => {
