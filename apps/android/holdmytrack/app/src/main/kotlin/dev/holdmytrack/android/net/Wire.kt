@@ -122,6 +122,7 @@ internal data class TripRefJson(val id: String, val name: String)
 internal data class TrackRowJson(
     val id: String,
     @SerialName("started_at") val startedAt: String,
+    @SerialName("date_only") val dateOnly: Boolean = false,
     val timezone: String,
     @SerialName("track_type") val trackType: String,
     val name: String?,
@@ -171,6 +172,7 @@ internal data class TracksJson(
 internal data class AreaTrackRowJson(
     val id: String,
     @SerialName("started_at") val startedAt: String,
+    @SerialName("date_only") val dateOnly: Boolean = false,
     val timezone: String,
     @SerialName("track_type") val trackType: String,
     val name: String?,

@@ -43,4 +43,14 @@ struct PanelFormatTests {
         // iOS writes a narrow no-break space before PM.
         #expect(moment == "Sep 21, 2026, 2:13\u{202F}PM", "Android’s form, without iOS’s “at”")
     }
+
+    @Test func aStartNobodyGaveATimeIsItsDateAlone() {
+        func track(dateOnly: Bool, name: String? = nil) -> Track {
+            Track(id: "a", startedAt: "2009-07-04T04:00:00Z", dateOnly: dateOnly, timezone: "America/New_York", trackType: "walking", name: name)
+        }
+        #expect(format.startedAt(track(dateOnly: true)) == "Jul 4, 2009")
+        #expect(format.label(track(dateOnly: true)) == "Jul 4, 2009")
+        #expect(format.label(track(dateOnly: true, name: "Lake loop")) == "Lake loop")
+        #expect(format.startedAt(track(dateOnly: false)) == "Jul 4, 2009, 12:00\u{202F}AM")
+    }
 }

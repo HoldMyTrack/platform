@@ -125,6 +125,7 @@ struct TripRefJSON: Codable, Sendable, Equatable {
 struct TrackRowJSON: Codable, Sendable, Equatable {
     let id: String
     let startedAt: String
+    let dateOnly: Bool?
     let timezone: String
     let trackType: String
     let name: String?
@@ -142,6 +143,7 @@ struct TrackRowJSON: Codable, Sendable, Equatable {
     enum CodingKeys: String, CodingKey {
         case id, timezone, name, description, bbox, pending, edited, `private`, photos, trips
         case startedAt = "started_at"
+        case dateOnly = "date_only"
         case trackType = "track_type"
         case distanceMeters = "distance_meters"
         case movingSeconds = "moving_seconds"
@@ -189,6 +191,7 @@ struct TrackPageBoundsJSON: Codable, Sendable, Equatable {
 struct AreaTrackRowJSON: Codable, Sendable, Equatable {
     let id: String
     let startedAt: String
+    let dateOnly: Bool?
     let timezone: String
     let trackType: String
     let name: String?
@@ -202,6 +205,7 @@ struct AreaTrackRowJSON: Codable, Sendable, Equatable {
     enum CodingKeys: String, CodingKey {
         case id, timezone, name, bbox, pending, `private`, trips
         case startedAt = "started_at"
+        case dateOnly = "date_only"
         case trackType = "track_type"
         case distanceMeters = "distance_meters"
         case movingSeconds = "moving_seconds"
