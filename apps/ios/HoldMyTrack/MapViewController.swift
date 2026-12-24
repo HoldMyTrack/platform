@@ -168,7 +168,7 @@ final class MapViewController: UIViewController, @preconcurrency MLNMapViewDeleg
     /// The theme last loaded.
     private var loadedFlavor: String?
     /// Find my location was tapped and waits on the prompt or the first position.
-    private var locating = false
+    var locating = false
 
     /// The first framing happens once per sign-in, not on every return to the map.
     var framed = false
