@@ -353,7 +353,7 @@ struct APIClientTests {
     }
 
     @Test func theAreaListSendsTheViewAndDatesAndReadsTheTotal() async throws {
-        let row: [String: Any] = ["id": "a1", "started_at": "2026-11-03T18:36:33Z", "timezone": "UTC", "track_type": "walking", "name": NSNull(),
+        var row: [String: Any] = ["id": "a1", "started_at": "2026-11-03T18:36:33Z", "timezone": "UTC", "track_type": "walking", "name": NSNull(),
                                   "distance_meters": 1200.5, "moving_seconds": 600, "bbox": [-81.5, 41.2, -81.4, 41.3], "pending": false, "private": false, "trips": []]
         StubProtocol.answer = { request in
             let items = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?.queryItems ?? []
@@ -367,6 +367,11 @@ struct APIClientTests {
         #expect(read.tracks.map(\.id) == ["a1"])
         #expect(read.tracks.first?.description == nil)
         #expect(read.total == 1500)
+        #expect(read.tracks.first?.dateOnly == false, "A server that doesn't send date_only")
+        row["date_only"] = true
+        let drawn = json(["tracks": [row], "types": [:], "total": 1])
+        StubProtocol.answer = { _ in .init(body: drawn) }
+        #expect(try await client().areaList(box: [-81.6, 41.1, -81.4, 41.3], dates: DateFilter()).tracks.first?.dateOnly == true)
     }
 
     @Test func aLibraryPageSendsItsQueryAndReadsTheBounds() async throws {

@@ -74,20 +74,22 @@ struct PanelFormat {
 
     func count(_ n: Int) -> String { NumberFormatter.localizedString(from: NSNumber(value: n), number: .decimal) }
 
-    /// "Oct 11, 2026, 9:39 AM", in the zone the track was recorded in.
-    func startedAt(_ track: Track) -> String { moment(track.startedAt, zone: track.timezone) }
+    /// "Oct 11, 2026, 9:39 AM", in the zone the track was recorded in; "Oct 11, 2026" where
+    /// nobody gave it a time of day (Track.dateOnly).
+    func startedAt(_ track: Track) -> String { moment(track.startedAt, zone: track.timezone, dateOnly: track.dateOnly) }
 
     /// An ISO 8601 moment as "Oct 11, 2026, 9:39 AM", in zone, else the account's (TrackZone).
-    func moment(_ iso: String, zone: String) -> String {
+    func moment(_ iso: String, zone: String, dateOnly: Bool = false) -> String {
         guard let date = Self.iso(iso) else { return iso }
-        return Self.dateTime(date, zone: TrackZone.of(own: zone, account: accountZone).flatMap(TimeZone.init(identifier:)))
+        return Self.dateTime(date, zone: TrackZone.of(own: zone, account: accountZone).flatMap(TimeZone.init(identifier:)), dateOnly: dateOnly)
     }
 
     /// A moment as Android writes it, a medium date and a short time joined by a comma:
     /// "Oct 11, 2026, 9:39 AM", "11 окт. 2026 г., 09:39". iOS's own medium style puts "at"
     /// between them in English. In zone, else the phone's.
-    static func dateTime(_ date: Date, zone: TimeZone? = nil) -> String {
+    static func dateTime(_ date: Date, zone: TimeZone? = nil, dateOnly: Bool = false) -> String {
         dayFormatter.timeZone = zone ?? .current
+        if dateOnly { return dayFormatter.string(from: date) }
         timeFormatter.timeZone = zone ?? .current
         return "\(dayFormatter.string(from: date)), \(timeFormatter.string(from: date))"
     }

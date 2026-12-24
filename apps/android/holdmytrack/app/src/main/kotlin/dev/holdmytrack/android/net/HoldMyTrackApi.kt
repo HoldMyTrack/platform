@@ -1328,6 +1328,7 @@ object HoldMyTrackApi {
     private fun AreaTrackRowJson.toTrack() = Track(
         id = id,
         startedAt = startedAt,
+        dateOnly = dateOnly,
         trackType = trackType,
         timezone = timezone,
         name = name,
@@ -1344,6 +1345,7 @@ object HoldMyTrackApi {
     private fun TrackRowJson.toTrack() = Track(
         id = id,
         startedAt = startedAt,
+        dateOnly = dateOnly,
         trackType = trackType,
         timezone = timezone,
         name = name,

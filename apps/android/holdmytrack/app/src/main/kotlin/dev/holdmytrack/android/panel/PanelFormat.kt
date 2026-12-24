@@ -75,18 +75,26 @@ object PanelFormat {
     /** A row's primary line: its name when it has one, else its start time — also how the
      *  toolbar names one selected track. */
     fun rowLabel(res: Resources, track: Track): String =
-        track.name?.trim()?.takeIf { it.isNotEmpty() } ?: startedAt(res, track.startedAt, track.timezone)
+        track.name?.trim()?.takeIf { it.isNotEmpty() } ?: startedAt(res, track)
 
     /** The zone a track's times are shown in, from its own [timezone] ([TrackZone]). */
     fun zone(timezone: String?): ZoneId = TrackZone.of(timezone, Session.timezone)
 
     /** "Sep 24, 2026, 4:00 AM", in [timezone], the zone the track was recorded in
      *  (`docs/IMPLEMENTATION.md` §4.30), as the web shows it. */
-    fun startedAt(res: Resources, iso: String, timezone: String?): String =
+    fun startedAt(res: Resources, iso: String, timezone: String?): String = moment(iso, zone(timezone), locale(res))
+
+    /** A track's start, its date alone where nobody gave it a time of day ([Track.dateOnly]). */
+    fun startedAt(res: Resources, track: Track): String =
+        moment(track.startedAt, zone(track.timezone), locale(res), track.dateOnly)
+
+    internal fun moment(iso: String, zone: ZoneId, locale: Locale, dateOnly: Boolean = false): String =
         runCatching {
-            DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
-                .withLocale(locale(res))
-                .withZone(zone(timezone))
-                .format(OffsetDateTime.parse(iso))
+            val format = if (dateOnly) {
+                DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+            } else {
+                DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
+            }
+            format.withLocale(locale).withZone(zone).format(OffsetDateTime.parse(iso))
         }.getOrDefault(iso)
 }

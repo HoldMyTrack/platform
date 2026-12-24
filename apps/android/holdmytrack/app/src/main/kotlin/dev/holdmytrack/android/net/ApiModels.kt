@@ -182,6 +182,8 @@ data class Track(
      *  can (`panel/EditAvailability`). */
     val routeEdit: String? = null,
     val photos: String? = null,
+    /** Nobody gave [startedAt] a time of day, so its date is shown alone; false from an older server. */
+    val dateOnly: Boolean = false,
     /** The Trips it's in, newest first — what its row's Trip badge names. */
     val trips: List<TripRef> = emptyList(),
 )

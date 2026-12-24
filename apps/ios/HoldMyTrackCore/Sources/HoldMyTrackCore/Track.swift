@@ -5,6 +5,8 @@ public struct Track: Equatable, Sendable {
     public let id: String
     /// ISO 8601, as the server sends it; formatted in timezone (TrackZone).
     public let startedAt: String
+    /// Nobody gave startedAt a time of day, so its date is shown alone; false from an older server.
+    public let dateOnly: Bool
     public let timezone: String
     public let trackType: String
     public let name: String?
@@ -22,12 +24,13 @@ public struct Track: Equatable, Sendable {
     public let photosBlock: String?
 
     public init(
-        id: String, startedAt: String, timezone: String = "", trackType: String, name: String? = nil,
+        id: String, startedAt: String, dateOnly: Bool = false, timezone: String = "", trackType: String, name: String? = nil,
         distanceMeters: Double? = nil, movingSeconds: Int? = nil, description: String? = nil, bbox: [Double]? = nil,
         pending: Bool = false, isPrivate: Bool = false, trips: [TripRef] = [], routeEdit: String? = nil, photosBlock: String? = nil
     ) {
         self.id = id
         self.startedAt = startedAt
+        self.dateOnly = dateOnly
         self.timezone = timezone
         self.trackType = trackType
         self.name = name
@@ -44,7 +47,7 @@ public struct Track: Equatable, Sendable {
 
     init(_ json: TrackRowJSON) {
         self.init(
-            id: json.id, startedAt: json.startedAt, timezone: json.timezone, trackType: json.trackType, name: json.name,
+            id: json.id, startedAt: json.startedAt, dateOnly: json.dateOnly ?? false, timezone: json.timezone, trackType: json.trackType, name: json.name,
             distanceMeters: json.distanceMeters, movingSeconds: json.movingSeconds, description: json.description,
             bbox: json.bbox?.count == 4 ? json.bbox : nil, pending: json.pending, isPrivate: json.private,
             trips: json.trips.map { TripRef(id: $0.id, name: $0.name) }, routeEdit: json.routeEdit, photosBlock: json.photos
@@ -54,7 +57,7 @@ public struct Track: Equatable, Sendable {
     /// An area list's row: what the Edit window needs besides, it reads in full (APIClient.track).
     init(_ json: AreaTrackRowJSON) {
         self.init(
-            id: json.id, startedAt: json.startedAt, timezone: json.timezone, trackType: json.trackType, name: json.name,
+            id: json.id, startedAt: json.startedAt, dateOnly: json.dateOnly ?? false, timezone: json.timezone, trackType: json.trackType, name: json.name,
             distanceMeters: json.distanceMeters, movingSeconds: json.movingSeconds,
             bbox: json.bbox?.count == 4 ? json.bbox : nil, pending: json.pending, isPrivate: json.private,
             trips: json.trips.map { TripRef(id: $0.id, name: $0.name) }
