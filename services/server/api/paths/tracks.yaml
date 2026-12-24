@@ -124,7 +124,7 @@ tracks_upload:
       "422":
         description: >-
           The file can't become a track; error says why: unreadable_file, no_track, no_timestamps,
-          too_few_points, too_many_points, too_large, implausible, before_1970 or
+          too_few_points, too_many_points, too_large, implausible, before_1970, no_movement or
           track_type_too_long. The only refusal also recorded in the file's notification.
         content:
           application/json:

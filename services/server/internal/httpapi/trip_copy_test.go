@@ -249,3 +249,34 @@ func TestTripCopyOfAnEmptyTrip(t *testing.T) {
 		t.Errorf("kid's trips %+v, want the empty Someday", trips)
 	}
 }
+
+// A track saved before a file that never moves was refused (FR-3.1) is copied with its Trip.
+func TestTripCopyKeepsATrackThatNeverMoves(t *testing.T) {
+	s3 := newMemS3()
+	d := newDBTestWithS3(t, s3)
+	owner, friend := d.newAccount(false), d.newAccount(false)
+	start := time.Date(2026, 5, 1, 8, 0, 0, 0, time.UTC)
+	walk := d.recorded(s3, owner, "walk", start, 10)
+
+	var gpx bytes.Buffer
+	if err := export.WriteGPX(&gpx, export.GPXTrack{Type: "walking", Points: []parse.Point{
+		{Lat: 50, Lon: 10, Time: start}, {Lat: 50, Lon: 10, Time: start.Add(time.Hour)},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	key := fmt.Sprintf("raw/%s/still.gpx", owner.id)
+	s3.Put(key, gpx.Bytes())
+	still, err := ingest.Process(context.Background(), d.pool, d.srv.store, ingest.Job{
+		UserID: owner.id, Source: "upload", SourceDetail: "still.gpx", ExternalID: "still", RawPayloadKey: key,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var made trip
+	d.decode(d.do(owner, "POST", "/v2/trips", map[string]any{"name": "Day out", "track_ids": []string{walk, still.TrackID}}), http.StatusCreated, &made)
+	d.sendAndAccept(owner, friend, made.ID)
+	if got := d.tripsOf(friend); len(got) != 1 || len(got[0].TrackIDs) != 2 {
+		t.Errorf("the friend's Trips %+v, want one of 2 tracks", got)
+	}
+}

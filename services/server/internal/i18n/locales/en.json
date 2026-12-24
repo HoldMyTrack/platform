@@ -549,6 +549,7 @@
   "ingest_error.type_too_long": "The file's type is longer than 50 characters.",
   "ingest_error.implausible": "The track's distance, climb or duration is beyond any real one. Its data may be damaged.",
   "ingest_error.before_1970": "This track starts before 1970 (UTC), and HoldMyTrack doesn't keep tracks that old.",
+  "ingest_error.no_movement": "There's no movement in the track: it covers less than 1 meter.",
   "ingest_error.edit_too_short": "The edit leaves less than 1 meter of route.",
   "ingest_error.internal": "Something went wrong on our side while processing it.",
   "track_type.alpine_skiing": "Alpine Skiing",

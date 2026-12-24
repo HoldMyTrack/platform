@@ -501,10 +501,12 @@ func TestTracksThatCantBecomeOneAreRefusedWhenSent(t *testing.T) {
 
 	planned := `<gpx><trk><trkseg><trkpt lat="50" lon="10"/><trkpt lat="50.01" lon="10.01"/></trkseg></trk></gpx>`
 	old := `<gpx><trk><trkseg><trkpt lat="50" lon="10"><time>1965-07-04T08:00:00Z</time></trkpt><trkpt lat="50.01" lon="10.01"><time>1965-07-04T09:00:00Z</time></trkpt></trkseg></trk></gpx>`
+	still := `<gpx><trk><trkseg><trkpt lat="50" lon="10"><time>2026-05-01T08:00:00Z</time></trkpt><trkpt lat="50" lon="10"><time>2026-05-01T09:00:00Z</time></trkpt></trkseg></trk></gpx>`
 	longType := strings.Replace(resumeGPX, "<trk>", "<trk><type>"+strings.Repeat("a", 51)+"</type>", 1)
 	for _, c := range []struct{ name, file, code, message string }{
 		{"planned.gpx", planned, "no_timestamps", "no timestamps"},
 		{"old.gpx", old, "before_1970", "before 1970"},
+		{"still.gpx", still, "no_movement", "no movement"},
 		{"typed.gpx", longType, "track_type_too_long", "50 characters"},
 	} {
 		rec := d.uploadRaw(me, c.name, []byte(c.file))
@@ -527,6 +529,25 @@ func TestTracksThatCantBecomeOneAreRefusedWhenSent(t *testing.T) {
 	}}), http.StatusOK, &resp)
 	if r := resp.Results[0]; r.Status != "rejected" || !strings.Contains(r.Error, "beyond any real one") {
 		t.Errorf("synced track with a corrupt elevation: %+v, want rejected as implausible", r)
+	}
+	stillPoints := []map[string]any{ele(0), {"lat": 50.0, "lon": 10.0, "time": "2026-05-01T10:01:00Z"}}
+	d.decode(d.do(me, http.MethodPost, "/v2/sync/tracks", map[string]any{"source": "recorded", "tracks": []map[string]any{
+		{"external_id": "still", "track_type": "walk", "points": stillPoints},
+	}}), http.StatusOK, &resp)
+	if r := resp.Results[0]; r.Status != "rejected" || !strings.Contains(r.Error, "no movement") {
+		t.Errorf("synced track that never moves: %+v, want rejected", r)
+	}
+	// Sent again after it was saved, before the rule: already here, not refused.
+	if _, err := d.pool.Exec(ctx, `
+		INSERT INTO tracks (user_id, source, external_id, track_type, started_at, timezone, ingest_complete)
+		VALUES ($1, 'recorded', 'still', 'walk', '2026-05-01T10:00:00Z', 'UTC', true)`, me.id); err != nil {
+		t.Fatal(err)
+	}
+	d.decode(d.do(me, http.MethodPost, "/v2/sync/tracks", map[string]any{"source": "recorded", "tracks": []map[string]any{
+		{"external_id": "still", "track_type": "walk", "points": stillPoints},
+	}}), http.StatusOK, &resp)
+	if r := resp.Results[0]; r.Status != "already_processed" {
+		t.Errorf("a saved track that never moves, sent again: %+v, want already_processed", r)
 	}
 	walk := []map[string]any{ele(0), {"lat": 50.001, "lon": 10.001, "time": "2026-05-01T10:01:00Z"}}
 	d.decode(d.do(me, http.MethodPost, "/v2/sync/tracks", map[string]any{"source": "recorded", "tracks": []map[string]any{
