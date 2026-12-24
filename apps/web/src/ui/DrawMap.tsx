@@ -1,11 +1,13 @@
 import { useEffect, useRef, type Dispatch, type ReactNode } from 'react';
 import type { Map as MapLibreMap, MapMouseEvent, MapTouchEvent } from 'maplibre-gl';
 import { isDrawTool, isRangeTool, placeKnobs, type DrawTool } from '../draw/drawTools.ts';
+import { draftReadable } from '../draw/draftView.ts';
 import type { ToolSession } from '../draw/useDrawTool.ts';
 import { pointAt, type DrawAction, type DrawState, type LngLat } from '../draw/drawing.ts';
 import { removeDrawTracks, showDrawTracks } from '../map/drawTracks.ts';
 import { drawPointAt, ensureDrawLayer, removeDrawLayer, setDrawData, type DrawLayerData } from '../map/drawLayer.ts';
 import { APP_FLIGHT, flyToBBox, unionBBox } from '../map/bbox.ts';
+import { TEXT_FIELDS, undoKey } from './undoKeys.ts';
 import { PlaceSearch } from './PlaceSearch.tsx';
 import type { MessageKey } from '../i18n/en.ts';
 import { t } from '../i18n/index.ts';
@@ -94,13 +96,14 @@ export function DrawMap({ map, state, dispatch, tools, isDemo, restored, locked,
   }, [map, showTracks, satellite]);
   useEffect(() => () => removeDrawTracks(map), [map]);
 
-  // A drawing brought back somewhere else on the map. The person's own move, so the opening view
+  // A drawing brought back somewhere else on the map, or too small to see on it. The person's own move, so the opening view
   // gives way to it (bbox.ts).
   useEffect(() => {
     const { points } = latest.current.drawing;
-    if (!restored || points.length === 0 || points.some((p) => map.getBounds().contains([p.lng, p.lat]))) return;
+    if (!restored) return;
     const box = unionBBox(points.map((p) => [p.lng, p.lat, p.lng, p.lat]));
-    if (box) flyToBBox(map, box, { [APP_FLIGHT]: false });
+    const view = map.getBounds();
+    if (box && !draftReadable(box, [view.getWest(), view.getSouth(), view.getEast(), view.getNorth()], map.getZoom())) flyToBBox(map, box, { [APP_FLIGHT]: false });
   }, [map, restored]);
 
   useEffect(() => {
@@ -166,11 +169,12 @@ export function DrawMap({ map, state, dispatch, tools, isDemo, restored, locked,
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'z') return;
+      const step = undoKey(event);
+      if (!step) return;
       const target = event.target as HTMLElement | null;
-      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+      if (target?.closest(TEXT_FIELDS)) return;
       event.preventDefault();
-      if (!latest.current.locked) dispatch({ type: event.shiftKey ? 'redo' : 'undo' });
+      if (!latest.current.locked) dispatch({ type: step });
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);

@@ -35,3 +35,30 @@
     });
   });
 })();
+
+// A deleted account's unsaved drawing goes with it (docs/SPEC.md FR-1.12). Deleting is a form
+// post that ends signed out, so the submit notes whose it is for the page a deletion lands on; a
+// mistyped email lands elsewhere and nothing is removed. The key is apps/web's draw/drafts.ts's.
+(function () {
+  var NOTE = 'hmt.deletingAccount';
+  try {
+    var account = document.querySelector('[data-draw-account]');
+    var form = document.querySelector('form[action="/settings/delete"]');
+    if (form && account) {
+      form.addEventListener('submit', function () {
+        try {
+          sessionStorage.setItem(NOTE, account.getAttribute('data-draw-account'));
+        } catch (e) {
+          // Storage refused: no drawing was kept either.
+        }
+      });
+    }
+    if (location.pathname === '/signin' && new URLSearchParams(location.search).has('deleted')) {
+      var deleted = sessionStorage.getItem(NOTE);
+      if (deleted) localStorage.removeItem('hmt_draw_draft:' + deleted);
+      sessionStorage.removeItem(NOTE);
+    }
+  } catch (e) {
+    // Storage refused: no drawing was kept either.
+  }
+})();

@@ -63,7 +63,6 @@ import { MapExport } from '../ui/MapExport.tsx';
 import { TourLayer } from '../ui/tour/Tour.tsx';
 import { lazyChunk } from '../lazyChunk.ts';
 import { useDraw } from '../draw/useDraw.ts';
-import { DEMO_ACCOUNT } from '../draw/drafts.ts';
 import { DrawPanel } from '../ui/DrawPanel.tsx';
 import { DrawMap } from '../ui/DrawMap.tsx';
 
@@ -170,7 +169,7 @@ export function MapView({ initialPrivateLocationsOpen = false, initialTripsOpen 
   const edit = useEditWindow(tracks);
   const editOpen = edit.open;
   // Draw takes the panel's place and the map's taps; Normal mode, so the panel is there to replace.
-  const draw = useDraw({ requested: initialDraw, blocked: editOpen, account: 'email' in user ? user.email : DEMO_ACCOUNT });
+  const draw = useDraw({ requested: initialDraw, blocked: editOpen, isDemo });
   // A row a fresh list no longer has (deleted elsewhere, left the Trip or the area) leaves the
   // selection, except the Edit window's while it's open; only a list read for the query shown says
   // so. Read through a ref: closing the window is not a new list.

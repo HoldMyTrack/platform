@@ -39,9 +39,11 @@ const SHOW_TRACKS_KEY = 'hmt_draw_show_tracks';
  * (`[data-draw-start]`, templates/header.html): a plain click on the map page opens it in place,
  * and every other page follows the link to `/?draw` (`requested`). While open, the link is marked
  * as the page, the drawing is kept as a draft (drafts.ts) and leaving the page with points asks
- * first, except in the demo. `account` names whose draft it is: the email, or the demo.
+ * first, except in the demo.
  */
-export function useDraw({ requested, blocked, account }: { requested: boolean; blocked: boolean; account: string }): DrawSession {
+export function useDraw({ requested, blocked, isDemo }: { requested: boolean; blocked: boolean; isDemo: boolean }): DrawSession {
+  // Whose draft it is.
+  const [account] = useState(() => (isDemo ? DEMO_ACCOUNT : (document.querySelector('[data-draw-account]')?.getAttribute('data-draw-account') ?? '')));
   const [open, setOpen] = useState(() => requested && !onPhone());
   const [state, dispatch] = useReducer(drawReducer, initialDrawState);
   const tools = useDrawTool(state, dispatch);

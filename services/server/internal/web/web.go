@@ -71,6 +71,7 @@ var Guides = []Guide{
 
 // User is the signed-in account as the header shows it; nil when nobody is signed in.
 type User struct {
+	ID          string // the account's id, which names its unsaved drawing in the browser
 	Email       string // "" for a demo session
 	DisplayName string
 	AvatarURL   string // "" when no avatar is set

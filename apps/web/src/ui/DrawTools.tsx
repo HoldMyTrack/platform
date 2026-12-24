@@ -123,6 +123,9 @@ export function DrawTools({ state, dispatch, tools }: DrawToolsProps) {
             <button type="button" className="draw-panel__primary draw-panel__primary--wide" disabled={!('action' in outcome)} onClick={tools.apply}>
               {t('edit_route.apply')}
             </button>
+            {tools.preview && (
+              <button type="button" className="draw-tools__cancel" onClick={tools.cancel}>{t('common.cancel')}</button>
+            )}
           </div>
         )}
       </div>

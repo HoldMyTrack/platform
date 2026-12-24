@@ -326,6 +326,7 @@
   margin: 0;
 }
 
+.draw-tools__cancel,
 .draw-tools__retry {
   padding: 0;
   border: 0;

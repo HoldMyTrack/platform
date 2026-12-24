@@ -9,9 +9,11 @@ type SentPath = NonNullable<DrawnTrackBody['legs'][number]['path']>;
 /** The first day a track can be on (`SPEC.md` FR-3.1). */
 export const FIRST_DAY = '1970-01-01';
 
-/** Why Save can't send the drawing yet, or null. `today` is the account's. */
-export function saveBlocker(d: Drawing, form: DrawForm, today: string): MessageKey | null {
+/** Why Save can't send the drawing yet, or null. `today` is the account's; `previewing`, that
+ *  the map shows a change not applied, which Save would leave out. */
+export function saveBlocker(d: Drawing, form: DrawForm, today: string, previewing: boolean): MessageKey | null {
   if (!hasLine(d)) return 'draw.save_needs_line';
+  if (previewing) return 'draw.save_needs_apply';
   if (pathAsks(d).length > 0) return 'draw.finding_paths';
   if (form.date === '') return 'draw.save_needs_date';
   // A typed date gets past the field's own min and max.

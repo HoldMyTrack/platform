@@ -15,7 +15,7 @@ func TestRenderApp(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	user := &User{Email: "someone@example.com"}
+	user := &User{ID: "account-1", Email: "someone@example.com"}
 
 	rec := httptest.NewRecorder()
 	r.RenderApp(rec, AppPage{PageData: PageData{Title: "Map", Path: "/", User: user}})
@@ -29,7 +29,7 @@ func TestRenderApp(t *testing.T) {
 		`<div id="root"></div>`,
 		"someone@example.com",
 		`href="/profile"`,
-		`href="/?draw" data-draw-start`,
+		`href="/?draw" data-draw-start data-draw-account="account-1"`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("built: missing %q", want)

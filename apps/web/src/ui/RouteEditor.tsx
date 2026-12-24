@@ -12,6 +12,7 @@ import {
   setRouteDragData,
   setRouteEditData,
 } from '../map/routeEdit.ts';
+import { undoKey } from './undoKeys.ts';
 import { applyEditStretched, cumulativeDistances, dragPreview, foldEdit, isEmptyEdit, splitPoint, type EditOp } from './editRouteOps.ts';
 import {
   isRangeTool,
@@ -225,7 +226,7 @@ export function RouteEditor({ map, track, active, busy, onChange }: RouteEditorP
   useEffect(() => {
     if (!active || busy) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && !event.shiftKey && event.key.toLowerCase() === 'z' && ops.length > 0) {
+      if (undoKey(event) === 'undo' && ops.length > 0) {
         event.preventDefault();
         undo();
       }

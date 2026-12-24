@@ -1,4 +1,3 @@
-import { contentId } from './contentId.ts';
 import type { Drawing, Leg, LegMode, LngLat, Miss } from './drawing.ts';
 
 /**
@@ -26,9 +25,10 @@ export const EMPTY_FORM: DrawForm = { date: '', time: '', endTime: '', name: '' 
 const PREFIX = 'hmt_draw_draft:';
 export const DEMO_ACCOUNT = 'demo';
 
-/** The account's email is hashed: a shared computer's storage shouldn't list who drew there. */
+/** `account` is the header's `data-draw-account`, or the demo. static/header.js removes the draft
+ *  under the same key when the account is deleted. */
 export function draftKey(account: string): string {
-  return PREFIX + (account === DEMO_ACCOUNT ? account : contentId(account.trim().toLowerCase()));
+  return PREFIX + account;
 }
 
 /** Whether there is anything worth keeping: a point. */

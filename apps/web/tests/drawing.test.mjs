@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 // Plain .mjs, like the other unit tests: Node strips the types from the imported .ts module.
 import { askKey, drawingMeters, drawReducer, freehandLegs, initialDrawState, legLine, legMeters, misses, pathAsks, withAnswers } from '../src/draw/drawing.ts';
+import { draftReadable } from '../src/draw/draftView.ts';
 import { drawnTrackBody, endsNextDay, saveBlocker } from '../src/draw/saving.ts';
 import { DEMO_ACCOUNT, draftKey, draftToRestore, EMPTY_FORM, parseDraft, serializeDraft } from '../src/draw/drafts.ts';
 
@@ -117,13 +118,14 @@ const form = (fields) => ({ ...EMPTY_FORM, date: '2010-05-03', ...fields });
 
 test('Save needs a line, every path found and a day from 1970 to today', () => {
   const two = run([freehand, add(A), add(B)]).drawing;
-  assert.equal(saveBlocker(two, form(), TODAY), null);
-  assert.equal(saveBlocker(run([add(A)]).drawing, form(), TODAY), 'draw.save_needs_line');
-  assert.equal(saveBlocker({ ...two, legs: [leg('gap')] }, form(), TODAY), 'draw.save_needs_line');
-  assert.equal(saveBlocker(run([add(A), add(B)]).drawing, form(), TODAY), 'draw.finding_paths');
-  assert.equal(saveBlocker(two, form({ date: '' }), TODAY), 'draw.save_needs_date');
-  assert.equal(saveBlocker(two, form({ date: '1969-12-31' }), TODAY), 'draw.save_date_range');
-  assert.equal(saveBlocker(two, form({ date: '2026-12-24' }), TODAY), 'draw.save_date_range');
+  assert.equal(saveBlocker(two, form(), TODAY, false), null);
+  assert.equal(saveBlocker(run([add(A)]).drawing, form(), TODAY, false), 'draw.save_needs_line');
+  assert.equal(saveBlocker(two, form(), TODAY, true), 'draw.save_needs_apply');
+  assert.equal(saveBlocker({ ...two, legs: [leg('gap')] }, form(), TODAY, false), 'draw.save_needs_line');
+  assert.equal(saveBlocker(run([add(A), add(B)]).drawing, form(), TODAY, false), 'draw.finding_paths');
+  assert.equal(saveBlocker(two, form({ date: '' }), TODAY, false), 'draw.save_needs_date');
+  assert.equal(saveBlocker(two, form({ date: '1969-12-31' }), TODAY, false), 'draw.save_date_range');
+  assert.equal(saveBlocker(two, form({ date: '2026-12-24' }), TODAY, false), 'draw.save_date_range');
 });
 
 test('what Save sends: paths as found, a leg without one as freehand, only the times typed', () => {
@@ -161,8 +163,6 @@ test('an account gets its own draft back, else the demo one; the demo never take
   assert.deepEqual(draftToRestore('a@b.c', null, demo), { draft: demo, fromDemo: true });
   assert.equal(draftToRestore(DEMO_ACCOUNT, null, null), null);
   assert.deepEqual(draftToRestore(DEMO_ACCOUNT, demo, demo), { draft: demo, fromDemo: false });
-  assert.equal(draftKey(' A@B.c '), draftKey('a@b.c'));
-  assert.ok(!draftKey('a@b.c').includes('a@b.c'));
 });
 
 test('a draft reads back as written; anything else reads as none', () => {
@@ -292,4 +292,13 @@ test('a leg over the antimeridian goes the short way, and a point added there ke
   assert.deepEqual(legLine(s.drawing, 0).map((p) => Math.round(p.lng * 10) / 10), [179.9, 180.2]);
   const added = run([{ type: 'insert', pos: 0.9 }], s).drawing.points[1];
   assert.ok(added.lng < -179.8 && added.lng > -180, String(added.lng));
+});
+
+test('a drawing brought back is flown to unless it can be seen where the map is', () => {
+  const walk = [12.48, 41.88, 12.51, 41.9];
+  assert.equal(draftReadable(walk, [-170, -80, 190, 80], 1.3), false, 'a speck on the world');
+  assert.equal(draftReadable(walk, [12.4, 41.8, 12.6, 42], 12), true);
+  assert.equal(draftReadable(walk, [12.45, 41.86, 12.55, 41.93], 11), true);
+  assert.equal(draftReadable(walk, [2.3, 48.8, 2.4, 48.9], 13), false, 'elsewhere');
+  assert.equal(draftReadable([179.9, -17, 180.2, -16.9], [-180.3, -17.2, -179.5, -16.7], 11), true, 'over the antimeridian');
 });

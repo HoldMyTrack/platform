@@ -36,7 +36,7 @@ export function DrawPanel({ session, facets, today, isDemo }: DrawPanelProps) {
 
   const { drawing } = state;
   const freehand = freehandLegs(drawing);
-  const blocker = saveBlocker(drawing, form, today);
+  const blocker = saveBlocker(drawing, form, today, session.tools.preview !== null);
   const set = (field: keyof DrawForm) => (e: ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [field]: e.target.value }));
 
   const close = () => (drawing.points.length > 0 ? setConfirmClose(true) : discard());

@@ -1260,6 +1260,20 @@ describe('map flows', () => {
       assert.equal(await stats.textContent(), drawn);
       assert.equal(asked.length, legsAsked, 'the draft holds its paths');
 
+      // A change shown but not applied would be left out, so Save waits for Apply or Cancel.
+      await panel.getByRole('button', { name: 'Delete point' }).click();
+      await panel.getByText('To save, apply or cancel the change').waitFor();
+      assert.equal(await save.isDisabled(), true);
+      await panel.getByRole('button', { name: 'Cancel', exact: true }).click();
+      // The shortcut works with the focus left on a checkbox.
+      await panel.getByRole('button', { name: 'Reverse the direction' }).click();
+      const showTracks = panel.getByLabel('Show my tracks');
+      await showTracks.click();
+      await showTracks.click();
+      assert.equal(await panel.getByRole('button', { name: 'Undo' }).isEnabled(), true);
+      await page.keyboard.press('Control+z');
+      await page.waitForFunction(() => [...document.querySelectorAll('.draw-tools__step')].find((b) => b.textContent === 'Undo').disabled);
+
       await save.click();
       await panel.getByText('Saved. It').waitFor({ timeout: 30_000 });
       assert.match(await stats.textContent(), /0 points/);
