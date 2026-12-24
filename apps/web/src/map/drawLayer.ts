@@ -1,0 +1,119 @@
+import type { GeoJSONSource, Map as MapLibreMap, PointLike } from 'maplibre-gl';
+import { styleReady } from './styleReady.ts';
+import { legLine, type Drawing, type Leg, type LngLat } from '../draw/drawing.ts';
+
+/**
+ * The track being drawn (DrawMap.tsx), on one GeoJSON source over everything else: each leg, a
+ * Follow paths leg solid, one drawn straight dashed and one waiting for its path faint (a gap has
+ * none), its points with the first filled, and the tool's knobs. While a tool's Apply is pending, the drawing as it is lies faded
+ * under the drawing Apply would leave. Idempotent like routeEdit.ts's layers, since a theme swap's
+ * setStyle discards custom layers.
+ */
+const SOURCE_ID = 'draw';
+const CASING_LAYER_ID = 'draw-casing';
+const PATHS_LAYER_ID = 'draw-paths';
+const FREEHAND_LAYER_ID = 'draw-freehand';
+const WAITING_LAYER_ID = 'draw-waiting';
+const POINTS_LAYER_ID = 'draw-points';
+const BEFORE_LAYER_ID = 'draw-before';
+const KNOBS_LAYER_ID = 'draw-knobs';
+
+const ACCENT = '#b07e2e'; // the tracks' own line, tracksGroup.ts
+const ACCENT_STRONG = '#8f661e';
+const INK = '#202b25';
+const INK_SECONDARY = '#647167';
+
+type Role = 'paths' | 'freehand' | 'waiting' | 'point' | 'before' | 'knob';
+
+interface Feature {
+  type: 'Feature';
+  properties: { role: Role; index?: number; first?: boolean };
+  geometry: { type: 'LineString'; coordinates: number[][] } | { type: 'Point'; coordinates: number[] };
+}
+
+const role = (r: Role) => ['==', ['get', 'role'], r] as never;
+const ROUND = { 'line-cap': 'round', 'line-join': 'round' } as const;
+const at = (p: LngLat) => [p.lng, p.lat];
+
+export function ensureDrawLayer(map: MapLibreMap): void {
+  if (!styleReady(map)) return;
+  if (!map.getSource(SOURCE_ID)) map.addSource(SOURCE_ID, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+  const add = (layer: Parameters<MapLibreMap['addLayer']>[0]) => {
+    if (!map.getLayer(layer.id)) map.addLayer(layer);
+  };
+  add({ id: BEFORE_LAYER_ID, type: 'line', source: SOURCE_ID, filter: role('before'), layout: ROUND, paint: { 'line-color': INK_SECONDARY, 'line-width': 4, 'line-opacity': 0.45 } });
+  add({ id: CASING_LAYER_ID, type: 'line', source: SOURCE_ID, filter: ['any', role('paths'), role('freehand')] as never, layout: ROUND, paint: { 'line-color': '#fff', 'line-width': 8 } });
+  add({ id: PATHS_LAYER_ID, type: 'line', source: SOURCE_ID, filter: role('paths'), layout: ROUND, paint: { 'line-color': ACCENT, 'line-width': 4.5 } });
+  add({ id: FREEHAND_LAYER_ID, type: 'line', source: SOURCE_ID, filter: role('freehand'), layout: ROUND, paint: { 'line-color': ACCENT, 'line-width': 4.5, 'line-dasharray': [2, 1.5] } });
+  add({ id: WAITING_LAYER_ID, type: 'line', source: SOURCE_ID, filter: role('waiting'), layout: ROUND, paint: { 'line-color': ACCENT, 'line-width': 3, 'line-opacity': 0.55, 'line-dasharray': [0.1, 2] } });
+  add({
+    id: POINTS_LAYER_ID,
+    type: 'circle',
+    source: SOURCE_ID,
+    filter: role('point'),
+    paint: {
+      'circle-radius': ['case', ['get', 'first'], 7, 6] as never,
+      'circle-color': ['case', ['get', 'first'], ACCENT_STRONG, '#fff'] as never,
+      'circle-stroke-color': ACCENT_STRONG,
+      'circle-stroke-width': 3,
+    },
+  });
+  add({
+    id: KNOBS_LAYER_ID,
+    type: 'circle',
+    source: SOURCE_ID,
+    filter: role('knob'),
+    paint: { 'circle-radius': 9, 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-color': INK, 'circle-stroke-width': 3 },
+  });
+}
+
+export interface DrawLayerData {
+  drawing: Drawing;
+  /** The drawing as it is, while `drawing` shows what a tool's Apply would leave. */
+  before: Drawing | null;
+  knobs: readonly LngLat[];
+}
+
+const legFeatures = (drawing: Drawing, before: boolean): Feature[] =>
+  drawing.legs.flatMap((leg, i) =>
+    leg.mode === 'gap' ? [] : [{ type: 'Feature', properties: { role: before ? 'before' : legRole(leg) }, geometry: { type: 'LineString', coordinates: legLine(drawing, i).map(at) } }],
+  );
+
+function legRole(leg: Leg): Role {
+  if (leg.mode !== 'paths' || leg.miss) return 'freehand';
+  return leg.path ? 'paths' : 'waiting';
+}
+
+export function setDrawData(map: MapLibreMap, { drawing, before, knobs }: DrawLayerData): void {
+  if (!styleReady(map)) return;
+  const source = map.getSource(SOURCE_ID) as GeoJSONSource | undefined;
+  if (!source) return;
+  const features: Feature[] = [...(before ? legFeatures(before, true) : []), ...legFeatures(drawing, false)];
+  knobs.forEach((p) => features.push({ type: 'Feature', properties: { role: 'knob' }, geometry: { type: 'Point', coordinates: at(p) } }));
+  drawing.points.forEach((p, index) => features.push({ type: 'Feature', properties: { role: 'point', index, first: index === 0 }, geometry: { type: 'Point', coordinates: at(p) } }));
+  source.setData({ type: 'FeatureCollection', features } as never);
+}
+
+const HIT_PX = 8;
+const TOUCH_HIT_PX = 18;
+
+/** The index of the drawn point under a screen position, or null. */
+export function drawPointAt(map: MapLibreMap, x: number, y: number, touch = false): number | null {
+  if (!map.getLayer(POINTS_LAYER_ID)) return null;
+  const reach = touch ? TOUCH_HIT_PX : HIT_PX;
+  const box: [PointLike, PointLike] = [
+    [x - reach, y - reach],
+    [x + reach, y + reach],
+  ];
+  const hit = map.queryRenderedFeatures(box, { layers: [POINTS_LAYER_ID] })[0];
+  const index = hit?.properties?.index;
+  return typeof index === 'number' ? index : null;
+}
+
+export function removeDrawLayer(map: MapLibreMap): void {
+  if (!styleReady(map)) return;
+  for (const id of [KNOBS_LAYER_ID, POINTS_LAYER_ID, WAITING_LAYER_ID, FREEHAND_LAYER_ID, PATHS_LAYER_ID, CASING_LAYER_ID, BEFORE_LAYER_ID]) {
+    if (map.getLayer(id)) map.removeLayer(id);
+  }
+  if (map.getSource(SOURCE_ID)) map.removeSource(SOURCE_ID);
+}

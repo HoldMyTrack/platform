@@ -462,6 +462,7 @@
   "imports.source.drawn": "Drawn track",
   "meta.library_title": "Library — HoldMyTrack",
   "header.library": "Library",
+  "header.draw": "Draw",
   "library.title": "Library",
   "library.needs_script": "Library needs JavaScript to list your tracks.",
   "upload.label": "Upload",

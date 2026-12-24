@@ -1,0 +1,191 @@
+import { useEffect, useRef, type Dispatch, type ReactNode } from 'react';
+import type { Map as MapLibreMap, MapMouseEvent, MapTouchEvent } from 'maplibre-gl';
+import { isDrawTool, isRangeTool, placeKnobs, type DrawTool } from '../draw/drawTools.ts';
+import type { ToolSession } from '../draw/useDrawTool.ts';
+import { pointAt, type DrawAction, type DrawState, type LngLat } from '../draw/drawing.ts';
+import { removeDrawTracks, showDrawTracks } from '../map/drawTracks.ts';
+import { drawPointAt, ensureDrawLayer, removeDrawLayer, setDrawData, type DrawLayerData } from '../map/drawLayer.ts';
+import { APP_FLIGHT, flyToBBox, unionBBox } from '../map/bbox.ts';
+import { PlaceSearch } from './PlaceSearch.tsx';
+import type { MessageKey } from '../i18n/en.ts';
+import { t } from '../i18n/index.ts';
+
+interface DrawMapProps {
+  map: MapLibreMap;
+  state: DrawState;
+  dispatch: Dispatch<DrawAction>;
+  tools: ToolSession;
+  isDemo: boolean;
+  /** The drawing is a draft brought back (useDraw.ts). */
+  restored: boolean;
+  /** Save is sending the drawing, which holds still. */
+  locked: boolean;
+  /** Layers and Satellite, after the search as on the map. */
+  layers: ReactNode;
+  showTracks: boolean;
+  satellite: boolean;
+}
+
+const HINT: Record<DrawTool, MessageKey> = {
+  paths: 'draw.hint.draw',
+  freehand: 'draw.hint.draw',
+  chop: 'draw.hint.section',
+  bridge: 'draw.hint.section',
+  break: 'draw.hint.section',
+  add: 'draw.hint.add',
+  move: 'draw.hint.move',
+  delete: 'draw.hint.point',
+  split: 'draw.hint.point',
+};
+
+/** To about 0.1 m, as the server's paths are. */
+const rounded = (degrees: number) => Math.round(degrees * 1e6) / 1e6;
+
+/**
+ * Draw's side of the map (useDraw.ts). With a Draw tool, a click adds a leg at the end. With any
+ * other, a click puts the tool's knob on the nearest point, or for Add point on the line, and Move
+ * point's point is dragged; the map shows what Apply would do over the drawing as it is, and
+ * nothing changes until Apply. Cmd/Ctrl+Z and Shift+Cmd/Ctrl+Z undo and redo outside the text
+ * fields. The place search, Layers and Satellite are where the map has them; the account's tracks lie faded under the drawing (drawTracks.ts).
+ */
+export function DrawMap({ map, state, dispatch, tools, isDemo, restored, locked, layers, showTracks, satellite }: DrawMapProps) {
+  const { drawing } = state;
+  const { tool, knobs, preview } = tools;
+
+  const knobPoints: LngLat[] = [];
+  if (!isDrawTool(tool) && drawing.points.length >= 2) {
+    if (tool === 'add') knobPoints.push(pointAt(drawing, knobs.a));
+    else if (tool === 'move') knobPoints.push((preview ?? drawing).points[knobs.a]!);
+    else knobPoints.push(drawing.points[knobs.a]!);
+    if (isRangeTool(tool)) knobPoints.push(drawing.points[knobs.b]!);
+  }
+  const data: DrawLayerData = { drawing: preview ?? drawing, before: preview ? drawing : null, knobs: knobPoints };
+
+  // The handlers read the latest values here, so a drag survives the re-renders it causes.
+  const latest = useRef({ data, tool, knobs, drawing, tools, locked });
+  useEffect(() => {
+    latest.current = { data, tool, knobs, drawing, tools, locked };
+  });
+
+  useEffect(() => {
+    const draw = () => {
+      ensureDrawLayer(map);
+      setDrawData(map, latest.current.data);
+    };
+    draw();
+    map.on('styledata', draw);
+    return () => {
+      map.off('styledata', draw);
+      removeDrawLayer(map);
+      map.getCanvas().style.cursor = '';
+    };
+  }, [map]);
+
+  useEffect(() => {
+    setDrawData(map, data);
+    map.getCanvas().style.cursor = tool === 'move' ? '' : 'crosshair';
+  });
+
+  useEffect(() => {
+    const show = () => showDrawTracks(map, showTracks, satellite);
+    show();
+    map.on('styledata', show);
+    return () => void map.off('styledata', show);
+  }, [map, showTracks, satellite]);
+  useEffect(() => () => removeDrawTracks(map), [map]);
+
+  // A drawing brought back somewhere else on the map. The person's own move, so the opening view
+  // gives way to it (bbox.ts).
+  useEffect(() => {
+    const { points } = latest.current.drawing;
+    if (!restored || points.length === 0 || points.some((p) => map.getBounds().contains([p.lng, p.lat]))) return;
+    const box = unionBBox(points.map((p) => [p.lng, p.lat, p.lng, p.lat]));
+    if (box) flyToBBox(map, box, { [APP_FLIGHT]: false });
+  }, [map, restored]);
+
+  useEffect(() => {
+    let dragging = false;
+    const lngLat = (e: MapMouseEvent | MapTouchEvent): LngLat => {
+      const { lng, lat } = e.lngLat.wrap();
+      return { lng: rounded(lng), lat: rounded(lat) };
+    };
+
+    const onDown = (e: MapMouseEvent | MapTouchEvent) => {
+      if ('points' in e && e.points.length !== 1) return;
+      const { tool, knobs, tools, locked } = latest.current;
+      if (tool !== 'move' || locked) return;
+      const index = drawPointAt(map, e.point.x, e.point.y, 'points' in e);
+      if (index === null) return;
+      e.preventDefault();
+      map.dragPan.disable();
+      if (index !== knobs.a) tools.setKnobs({ ...knobs, a: index });
+      tools.setMoveTo(null);
+      dragging = true;
+    };
+    const onMove = (e: MapMouseEvent | MapTouchEvent) => {
+      const { tool, tools } = latest.current;
+      if (dragging) tools.setMoveTo(lngLat(e));
+      else if (tool === 'move') map.getCanvas().style.cursor = drawPointAt(map, e.point.x, e.point.y) === null ? '' : 'grab';
+    };
+    const onUp = () => {
+      if (!dragging) return;
+      dragging = false;
+      map.dragPan.enable();
+    };
+    const onClick = (e: MapMouseEvent) => {
+      const { tool, knobs, drawing, tools, locked } = latest.current;
+      // A double click's second one would add a point on the first.
+      if (locked || e.originalEvent.detail > 1) return;
+      if (isDrawTool(tool)) dispatch({ type: 'add', point: lngLat(e) });
+      else if (tool !== 'move') tools.setKnobs(placeKnobs(tool, knobs, drawing, lngLat(e)));
+    };
+
+    map.on('mousedown', onDown);
+    map.on('mousemove', onMove);
+    map.on('touchstart', onDown);
+    map.on('touchmove', onMove);
+    // On the document: a drag can end outside the map.
+    document.addEventListener('pointerup', onUp);
+    document.addEventListener('pointercancel', onUp);
+    window.addEventListener('blur', onUp);
+    map.doubleClickZoom.disable();
+    map.on('click', onClick);
+    return () => {
+      map.off('mousedown', onDown);
+      map.off('mousemove', onMove);
+      map.off('touchstart', onDown);
+      map.off('touchmove', onMove);
+      document.removeEventListener('pointerup', onUp);
+      document.removeEventListener('pointercancel', onUp);
+      window.removeEventListener('blur', onUp);
+      map.doubleClickZoom.enable();
+      map.off('click', onClick);
+      map.dragPan.enable();
+    };
+  }, [map, dispatch]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'z') return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+      event.preventDefault();
+      if (!latest.current.locked) dispatch({ type: event.shiftKey ? 'redo' : 'undo' });
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [dispatch]);
+
+  return (
+    <>
+      <div className="map-toggles">
+        <div className="map-toggles__row">
+          <PlaceSearch map={map} isDemo={isDemo} />
+          {layers}
+        </div>
+      </div>
+
+      <p className="draw-hint">{drawing.points.length === 0 ? t('draw.hint_first') : t(HINT[tool])}</p>
+    </>
+  );
+}

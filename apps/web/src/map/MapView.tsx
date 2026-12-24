@@ -44,6 +44,8 @@ import { TracksPanel, type PanelTab } from '../ui/TracksPanel.tsx';
 import { TrackInfoWindow } from '../ui/TrackInfoWindow.tsx';
 import type { EditWindowResult } from '../ui/EditTrackWindow.tsx';
 import { MapControls } from '../ui/MapControls.tsx';
+import { OverlaysMenu } from '../ui/OverlaysMenu.tsx';
+import { BasemapToggle } from '../ui/BasemapToggle.tsx';
 import { PhotoPopup } from '../ui/PhotoPopup.tsx';
 import { SpotPopup } from '../ui/SpotPopup.tsx';
 import { todayIn } from '../ui/dateMath.ts';
@@ -60,6 +62,10 @@ import { t } from '../i18n/index.ts';
 import { MapExport } from '../ui/MapExport.tsx';
 import { TourLayer } from '../ui/tour/Tour.tsx';
 import { lazyChunk } from '../lazyChunk.ts';
+import { useDraw } from '../draw/useDraw.ts';
+import { DEMO_ACCOUNT } from '../draw/drafts.ts';
+import { DrawPanel } from '../ui/DrawPanel.tsx';
+import { DrawMap } from '../ui/DrawMap.tsx';
 
 interface MapViewProps {
   /** Mount with the Tracks panel on its Privacy tab: `/?private-locations` (App.tsx). */
@@ -70,6 +76,8 @@ interface MapViewProps {
   initialTrack?: { id: string; day: string } | null;
   /** Start the tour once the map is ready: `/?tour`, the header's Take a tour from another page. */
   initialTour?: boolean;
+  /** Open Draw once the map is up: `/?draw`, the header's Draw from another page. */
+  initialDraw?: boolean;
 }
 
 // Loaded when first opened, not with the map: the Edit window, with the route editor and photo
@@ -90,7 +98,7 @@ function EditWindowLoading() {
  * export and the popups over it. It composes the map's state (session.ts) with each feature's
  * hook; the hooks are called in the order their effects must run.
  */
-export function MapView({ initialPrivateLocationsOpen = false, initialTripsOpen = false, initialTrack = null, initialTour = false }: MapViewProps) {
+export function MapView({ initialPrivateLocationsOpen = false, initialTripsOpen = false, initialTrack = null, initialTour = false, initialDraw = false }: MapViewProps) {
   // A demo account is read-only (docs/SPEC.md FR-2.1); `'email' in user` tells a DemoUser from an AuthUser.
   const { user } = useAuth();
   const isDemo = !('email' in user);
@@ -161,6 +169,8 @@ export function MapView({ initialPrivateLocationsOpen = false, initialTripsOpen 
   const listedTrackIds = useMemo(() => tracks.map((a) => a.id), [tracks]);
   const edit = useEditWindow(tracks);
   const editOpen = edit.open;
+  // Draw takes the panel's place and the map's taps; Normal mode, so the panel is there to replace.
+  const draw = useDraw({ requested: initialDraw, blocked: editOpen, account: 'email' in user ? user.email : DEMO_ACCOUNT });
   // A row a fresh list no longer has (deleted elsewhere, left the Trip or the area) leaves the
   // selection, except the Edit window's while it's open; only a list read for the query shown says
   // so. Read through a ref: closing the window is not a new list.
@@ -199,7 +209,7 @@ export function MapView({ initialPrivateLocationsOpen = false, initialTripsOpen 
     tripId,
     version: `${routeMetricsVersion}|${tripMembers}`,
     editOpen,
-    routeTabShown: editOpen && edit.tab === 'route',
+    markersHidden: draw.open || (editOpen && edit.tab === 'route'),
     mapHiddenIds,
   });
 
@@ -220,7 +230,7 @@ export function MapView({ initialPrivateLocationsOpen = false, initialTripsOpen 
   const clearFocus = select.clearFocus;
   useViewOnMap(map, initialTrack, { mode: mapMode, tracks, dates, flyRequest: session.flyRequest, focused: focusedTrackId }, dispatch, focusTrack);
   const urlView = initial.hash.view != null;
-  useOpeningView(map, dispatch, { keepCamera: urlView || tripId !== null || initialTrack !== null, country: user.country, earliest, historyReady: daysReady });
+  useOpeningView(map, dispatch, { keepCamera: urlView || tripId !== null || initialTrack !== null || draw.restored, drawing: draw.open, country: user.country, earliest, historyReady: daysReady });
   const zoom = useAreaList(map, dispatch, tripId);
   useDatesFlight(map, dispatch, { flyRequest: session.flyRequest, flyYields: session.flyYields, tripId, dates });
   const areaState = areaLoad(zoom, tracks.length, tripId === null ? areaTotal : null);
@@ -265,13 +275,13 @@ export function MapView({ initialPrivateLocationsOpen = false, initialTripsOpen 
   );
   const exportStats = useMemo(() => ({ checked: checkedTrackIds, tripId }), [checkedTrackIds, tripId]);
   const exporter = useExportFlow(map, container, exportScene, exportStats);
-  const tapsAct = mapTapsAct(exporter.flow);
+  const tapsAct = mapTapsAct(exporter.flow) && !draw.open;
   useEffect(() => setMapTapsActive(tapsAct), [tapsAct]);
-  // An export being framed closes when Edit opens over it.
+  // An export being framed closes when Edit or Draw opens over it.
   const cancelExport = exporter.cancel;
   useEffect(() => {
-    if (editOpen) cancelExport();
-  }, [editOpen, cancelExport]);
+    if (editOpen || draw.open) cancelExport();
+  }, [editOpen, draw.open, cancelExport]);
   useSelectionLayers(map, {
     boldIds,
     // Hover isn't exported, and framing doesn't preview.
@@ -363,8 +373,11 @@ export function MapView({ initialPrivateLocationsOpen = false, initialTripsOpen 
     setMode: setMapMode,
     tab: panelTab,
     setTab: tourTab,
-    blocked: editOpen,
+    blocked: editOpen || draw.open,
   });
+  useEffect(() => {
+    if (draw.open && mapMode !== 'normal') setMapMode('normal');
+  }, [draw.open, mapMode, setMapMode]);
   // The user's own picks, which may earn a first-time card; the tour's own mode changes don't.
   const changeMapMode = useCallback(
     (mode: MapMode) => {
@@ -402,7 +415,8 @@ export function MapView({ initialPrivateLocationsOpen = false, initialTripsOpen 
     <div className="app-shell">
       <DemoBar isDemo={isDemo} />
       <div className="app-body">
-        {mapMode === 'normal' && (
+        {draw.open && <DrawPanel session={draw} facets={facets} today={today} isDemo={isDemo} />}
+        {!draw.open && mapMode === 'normal' && (
           // Inert while the Edit window is open: it is over the toolbar's target, which the panel
           // would change or delete under it. display: contents keeps the wrapper out of the layout.
           // Its look comes from the class: the tour makes it inert too, over a panel it shows.
@@ -461,9 +475,28 @@ export function MapView({ initialPrivateLocationsOpen = false, initialTripsOpen 
             </div>
           )}
           <div ref={container} className="map-canvas" data-testid="map-canvas" />
-          {/* Edit owns the map while it's open, as the other controls step aside: an export would
-              draw the tracks without the edit, and Escape would reach both. */}
-          {map && !editOpen && <MapExport map={map} container={container} exporter={exporter} />}
+          {map && draw.open && (
+            <DrawMap
+              map={map}
+              state={draw.state}
+              dispatch={draw.dispatch}
+              tools={draw.tools}
+              isDemo={isDemo}
+              restored={draw.restored}
+              locked={draw.saving.stage === 'sending'}
+              showTracks={draw.showTracks}
+              satellite={satelliteShown}
+              layers={
+                <>
+                  <OverlaysMenu overlays={overlays} onChange={changeOverlays} flavor={flavor} />
+                  {satelliteAvailable && <BasemapToggle satellite={overlays.satellite} onChange={(on) => changeOverlays({ ...overlays, satellite: on })} />}
+                </>
+              }
+            />
+          )}
+          {/* Edit and Draw own the map while open, as the other controls step aside: an export would
+              draw the tracks without the edit or the drawing, and Escape would reach both. */}
+          {map && !editOpen && !draw.open && <MapExport map={map} container={container} exporter={exporter} />}
           {map && edit.tracks && (
             <Suspense fallback={<EditWindowLoading />}>
             <EditTrackWindow
@@ -489,7 +522,7 @@ export function MapView({ initialPrivateLocationsOpen = false, initialTripsOpen 
               onClose={edit.dismissClosedNotice}
             />
           )}
-          {map && photoLayer.popup && (
+          {map && !draw.open && photoLayer.popup && (
             <PhotoPopup
               map={map}
               photos={photoLayer.popup.photos}
@@ -498,7 +531,7 @@ export function MapView({ initialPrivateLocationsOpen = false, initialTripsOpen 
               onClose={photoLayer.closePopup}
             />
           )}
-          {!editOpen && (
+          {!editOpen && !draw.open && (
             <MapControls
               map={map}
               isDemo={isDemo}
@@ -529,9 +562,9 @@ export function MapView({ initialPrivateLocationsOpen = false, initialTripsOpen 
               }
             />
           )}
-          {map && spots.openSpot && <SpotPopup map={map} spot={spots.openSpot} capturedAt={spots.capturedAt(spots.openSpot.id)} onClose={spots.closeSpot} />}
+          {map && !draw.open && spots.openSpot && <SpotPopup map={map} spot={spots.openSpot} capturedAt={spots.capturedAt(spots.openSpot.id)} onClose={spots.closeSpot} />}
         </div>
-        {!editOpen && <TourLayer tour={tour} />}
+        {!editOpen && !draw.open && <TourLayer tour={tour} />}
       </div>
     </div>
   );

@@ -29,6 +29,7 @@ func TestRenderApp(t *testing.T) {
 		`<div id="root"></div>`,
 		"someone@example.com",
 		`href="/profile"`,
+		`href="/?draw" data-draw-start`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("built: missing %q", want)

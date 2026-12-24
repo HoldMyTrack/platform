@@ -470,6 +470,7 @@
   "imports.source.drawn": "Нарисованный трек",
   "meta.library_title": "Библиотека — HoldMyTrack",
   "header.library": "Библиотека",
+  "header.draw": "Нарисовать",
   "library.title": "Библиотека",
   "library.needs_script": "Чтобы показать треки, Библиотеке нужен JavaScript.",
   "upload.label": "Загрузить",

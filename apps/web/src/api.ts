@@ -3,6 +3,7 @@ import { t } from './i18n/index.ts';
 import { rememberTypeKinds, rememberTypeLabels } from './ui/trackTypes.ts';
 import { deleteDone, parseErrorBody } from './apiError.ts';
 import type { components, paths } from './apiSchema.ts';
+import type { PathAnswer, PathAsk } from './draw/drawing.ts';
 import type { SpotCategory, SpotInArea } from './map/spots.ts';
 
 /**
@@ -976,6 +977,52 @@ export type PlaceSearchResult = ResponseJson<'/places/search', 'get'>;
 export async function searchPlaces(q: string, bbox: string, signal?: AbortSignal): Promise<PlaceSearchResult> {
   return getJson<PlaceSearchResult>(`/places/search?${new URLSearchParams({ q, bbox })}`, signal);
 }
+
+/**
+ * `POST /v2/path-legs`: the way between two points for a track type (`SPEC.md` FR-5.13), or why
+ * there is none. Never rejects: Draw draws a leg it can't look up straight.
+ */
+export async function findPathLeg({ from, to, trackType }: PathAsk): Promise<PathAnswer> {
+  try {
+    const res = await apiFetch('/path-legs', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: jsonBody<'/path-legs', 'post'>({ from: { lat: from.lat, lon: from.lng }, to: { lat: to.lat, lon: to.lng }, track_type: trackType }),
+      signal: AbortSignal.timeout(PATH_LEG_TIMEOUT_MS),
+    });
+    if (res.status === 429) return { miss: 'limited' };
+    if (!res.ok) return { miss: parseErrorBody(await res.text(), '').code === 'path_leg_too_long' ? 'too_long' : 'unavailable' };
+    const { result, path } = (await res.json()) as ResponseJson<'/path-legs', 'post'>;
+    if (result !== 'found') return { miss: result };
+    return path.length < 2 ? { miss: 'no_path' } : { path };
+  } catch {
+    return { miss: 'unavailable' };
+  }
+}
+
+/** Longer than the server waits for its path server. */
+const PATH_LEG_TIMEOUT_MS = 30_000;
+
+export type DrawnTrackBody = RequestJson<'/tracks/drawn', 'post'>;
+
+/** `POST /v2/tracks/drawn` (`SPEC.md` FR-3.8): queues the drawing to become a track. Throws with
+ *  the server's reason. */
+export async function saveDrawnTrack(track: DrawnTrackBody): Promise<void> {
+  let res: Response;
+  try {
+    res = await apiFetch('/tracks/drawn', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: jsonBody<'/tracks/drawn', 'post'>(track),
+      signal: AbortSignal.timeout(SAVE_TIMEOUT_MS),
+    });
+  } catch {
+    throw new Error(t('common.network_error'));
+  }
+  if (!res.ok) throw new Error(await errorMessageFromResponse(res, t('common.request_failed', { status: res.status })));
+}
+
+const SAVE_TIMEOUT_MS = 60_000;
 
 /** One place the account has captured with the Android app (FR-14.6). */
 export type SpotCapture = Schema<'SpotCapture'>;

@@ -176,7 +176,7 @@ Every account can keep up to 50,000 tracks and 5 GB of originals, the same for e
 
 ### FR-2.3 Create a registered account from a demo session
 
-Signing up from a demo session makes an ordinary new account (FR-1.1). Nothing carries over and the shared account is unchanged. Leaving without signing up keeps the demo session.
+Signing up from a demo session makes an ordinary new account (FR-1.1). Nothing carries over but a drawing not yet saved (FR-3.9), and the shared account is unchanged. Leaving without signing up keeps the demo session.
 
 ## 5. FR-3 — Track Upload & Ingestion
 
@@ -257,6 +257,16 @@ A past journey no device recorded can be saved as a drawing, which becomes a tra
 - Fog, places, Private locations (FR-7.1), Edit route and Split work as for any track; photos go by position before time (FR-15.2). A Trip copy of it (FR-13.8) is a drawn track too. The copy, and a GPX download (FR-17.2) with its made-up times, run evenly from the start over the visible route alone, so they don't say how much a Private location hides.
 - The drawing is the track's original, kept as drawn. Sent again with the same id, it is the same track.
 - At most 100 an hour per account, refused ones included, within the account's limits (FR-1.14). A demo session can't save one.
+
+### FR-3.9 Drawing on the web
+
+Draw makes a drawn track (FR-3.8) on the web map, on a screen wider than 768 px.
+
+- Each click adds a point at the end, joined along paths (FR-5.13) or by a straight line. A leg along paths puts the points placed for it onto the path. One with no path is straight, and Draw says why.
+- Edit route's tools (FR-5.7) work on the points placed: each shows what it would do and changes nothing until applied. Bridge joins its ends straight or along paths. Split needs a saved track.
+- Changing the type finds the legs along paths again for the new one. Every change can be undone, a type change with the route it replaced. A saved track's type change leaves its route as it is (FR-5.5).
+- A saved drawing is processed like an upload (FR-3.2), and a notification says when it's ready (FR-9.7). The next one starts on the same day and type.
+- An unsaved drawing is kept by the browser, per account, until it is saved or discarded. The demo can draw but not save: its drawing goes to the next account that opens Draw in that browser with none of its own.
 
 ## 6. FR-4 — Map Visualization
 

@@ -354,6 +354,16 @@
     enqueue(event.detail);
   });
 
+  // The map page's Draw sent a drawing (apps/web's draw/useDraw.ts). It may have become a track
+  // before the read below, which then has nothing to say about it.
+  window.addEventListener('hmt:import-sent', function () {
+    refresh().then(function () {
+      changed();
+      window.dispatchEvent(new CustomEvent('hmt:notifications-changed'));
+      schedule();
+    });
+  });
+
   // Opening the menu reads the latest at once rather than waiting for the next tick.
   menu.addEventListener('toggle', function () {
     if (menu.open) refresh();

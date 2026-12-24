@@ -2,7 +2,7 @@
  * End-to-end flows over the map's state rules: an upload reaching an empty account, Dates
  * narrowing the list and keeping the selection, a Trip opened and closed by Back, a route edit's
  * reprocess, a delete, the list following the map from zoom 4, the Dates menu, the Edit window
- * outliving its track's row, the header's menus closing, place search, the tour's offer and header link, and the bell.
+ * outliving its track's row, the header's menus closing, place search, a drawing saved, the tour's offer and header link, and the bell.
  * Each run signs up a fresh account, uploads the sample files, and deletes the account at the end.
  *
  *   npm run verify:map
@@ -1201,6 +1201,77 @@ describe('map flows', () => {
       await page.setViewportSize({ width: 1280, height: 800 });
       await asSender('DELETE', '/account', { email });
       await other.close();
+    }
+  });
+
+  it('Draw follows paths, keeps a draft over a reload and saves a track', async () => {
+    // Stubbed: the path server is optional in the dev stack. Each path ends a little north of the points.
+    const asked = [];
+    let refuse = false;
+    await page.route('**/v2/path-legs', async (route) => {
+      const { from, to, track_type } = route.request().postDataJSON();
+      asked.push(track_type);
+      if (refuse) return route.fulfill({ json: { result: 'unavailable', path: [] } });
+      const path = [[from.lon, from.lat + 0.0001], [(from.lon + to.lon) / 2, from.lat + 0.01], [to.lon, to.lat + 0.0001]];
+      return route.fulfill({ json: { result: 'found', path } });
+    });
+    const panel = page.locator('.draw-panel');
+    const stats = panel.locator('.draw-panel__stats');
+    const save = panel.locator('.draw-panel__actions button');
+    const canvas = await page.locator('.maplibregl-canvas').boundingBox();
+    const click = (x, y) => page.mouse.click(canvas.x + canvas.width / 2 + x, canvas.y + canvas.height / 2 + y);
+    const before = (await call('GET', '/tracks')).tracks.length;
+    try {
+      await page.evaluate(() => window.__holdmytrack.jumpTo({ center: [-81.7, 41.45], zoom: 12 }));
+      await page.locator('[data-draw-start]').click();
+      await panel.waitFor();
+      assert.equal(await page.locator('.tracks-panel').count(), 0, 'in place of the Tracks panel');
+
+      await click(0, 0);
+      await click(120, 40);
+      await click(220, -40);
+      await page.waitForFunction(() => /3 points$/.test(document.querySelector('.draw-panel__stats').textContent));
+      await panel.getByText('To save, pick a date.').waitFor();
+      assert.deepEqual(asked, ['walk', 'walk']);
+
+      // A leg that can't be looked up is straight until Try again.
+      refuse = true;
+      await click(260, 60);
+      await panel.getByText("Paths can't be looked up right now").waitFor();
+      assert.match(await stats.textContent(), /4 points · 1 leg freehand/);
+      refuse = false;
+      await panel.getByRole('button', { name: 'Try again' }).click();
+      await page.waitForFunction(() => {
+        const panel = document.querySelector('.draw-panel');
+        return /4 points$/.test(panel.querySelector('.draw-panel__stats').textContent) && !panel.textContent.includes('Finding paths');
+      });
+
+      await panel.getByLabel('Date').fill('2009-05-03');
+      const drawn = await stats.textContent();
+      const legsAsked = asked.length;
+      page.once('dialog', (dialog) => dialog.accept());
+      await page.reload();
+      await page.waitForFunction(() => Boolean(window.__holdmytrack), undefined, { timeout: 60_000 });
+      await page.locator('[data-draw-start]').click();
+      await panel.getByText('Your unsaved drawing is back.').waitFor();
+      assert.equal(await stats.textContent(), drawn);
+      assert.equal(asked.length, legsAsked, 'the draft holds its paths');
+
+      await save.click();
+      await panel.getByText('Saved. It').waitFor({ timeout: 30_000 });
+      assert.match(await stats.textContent(), /0 points/);
+      assert.equal(await panel.getByLabel('Date').inputValue(), '2009-05-03');
+      const tracks = await settledTracks(before + 1);
+      const saved = tracks.find((a) => a.started_at.startsWith('2009-05-03'));
+      assert.equal(saved.track_type, 'walk');
+
+      // With nothing drawn, closing asks nothing.
+      await panel.getByRole('button', { name: 'Close without saving' }).click();
+      await panel.waitFor({ state: 'detached' });
+      await row(saved.id).waitFor({ timeout: 30_000 });
+      await call('DELETE', `/tracks/${saved.id}`);
+    } finally {
+      await page.unroute('**/v2/path-legs');
     }
   });
 

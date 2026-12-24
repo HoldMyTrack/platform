@@ -724,6 +724,13 @@ body:has(.header-menu[open]) > .toasts {
   background: rgb(var(--fm-ink-rgb) / 6%);
 }
 
+/* Draw is for a wide screen (apps/web's draw/useDraw.ts opens nothing on a phone either). */
+@media (max-width: 768px) {
+  .draw-link {
+    display: none;
+  }
+}
+
 /* Take a tour: Library's look in the accent, so it reads as an invitation rather than a page. */
 .tour-link,
 .tour-link:hover {
@@ -799,16 +806,16 @@ button.page-button {
 }
 
 /* Between phone and wide desktop the full-size controls don't all fit beside the brand, in
-   Russian above all ("Синхронизация"): the tagline gives way first, then Upload, Sync and Info
+   Russian above all: the tagline gives way first, then Upload, Draw, Library and Info
    keep their icons alone, as on a phone. */
-@media (max-width: 1180px) {
+@media (max-width: 1320px) {
   .page-header__divider,
   .page-header__tagline {
     display: none;
   }
 }
 
-@media (max-width: 960px) {
+@media (max-width: 1080px) {
   /* The labels gone, the Upload menu opens nearer the bell. */
   .toasts {
     width: 14rem;

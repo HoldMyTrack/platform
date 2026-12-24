@@ -12,6 +12,9 @@ import { fitBoxes } from './cameraRules.ts';
 interface OpeningViewInputs {
   /** The URL's camera, a Trip or an arriving track decides the camera instead. */
   keepCamera: boolean;
+  /** Draw is open: an empty account's first track, saved there, must not move the map from under
+   *  the next drawing. */
+  drawing: boolean;
   country: string;
   /** The first track's day (useHistoryStart.ts) and whether it's known. */
   earliest: string | null;
@@ -26,7 +29,7 @@ interface OpeningViewInputs {
  * camera is the URL's, a Trip's or an arriving track's.
  */
 export function useOpeningView(map: MapLibreMap | null, dispatch: Dispatch<MapSessionEvent>, inputs: OpeningViewInputs): void {
-  const { keepCamera, country, earliest, historyReady } = inputs;
+  const { keepCamera, drawing, country, earliest, historyReady } = inputs;
   const openedRef = useRef(false);
   const emptyRef = useRef<boolean | null>(null);
 
@@ -76,7 +79,7 @@ export function useOpeningView(map: MapLibreMap | null, dispatch: Dispatch<MapSe
     }
     if (emptyRef.current && earliest !== null) {
       emptyRef.current = false;
-      void open(map);
+      if (!drawing) void open(map);
     }
   }, [map, historyReady, earliest, keepCamera]);
 }

@@ -704,7 +704,7 @@ flowchart LR
 ```
 
 - Nominatim's usage policy allows one request a second from the whole service, so the pace is kept in the API process. **A second API process would double it**: the pace would have to move to the database first.
-- A picked place is pinned through the layers document's `searched-place` group: a client with place search fills its GeoJSON source with the place's point and draws the pin in the colors its `holdmytrack:pin` metadata gives. The pin shows only while the search box still says the search it was picked from: any edit that changes it takes the pin away, and so does Edit, which empties the box when it takes the controls' place (`testdata/client-rules/place-search-pin.json`).
+- A picked place is pinned through the layers document's `searched-place` group: a client with place search fills its GeoJSON source with the place's point and draws the pin in the colors its `holdmytrack:pin` metadata gives. The pin shows only while the search box still says the search it was picked from: any edit that changes it takes the pin away, and so do Edit and Draw, which empty the box when they take the controls' place (`testdata/client-rules/place-search-pin.json`).
 - The policy also forbids search as you type. A client searches only when the person submits, and credits OpenStreetMap under every answer, Nominatim's or the outlines', as the policy and the data's licence require.
 - The demo searches the outlines alone. Its limit counts per address, so a script holding many addresses could otherwise keep the queue more than 3 s ahead and leave every account to the outlines.
 - The `User-Agent` names the service and `APP_BASE_URL`, as the policy requires. `NOMINATIM_URL` points at another Nominatim, or `off` leaves the outlines answering; `serve` refuses to start on one that isn't an http or https URL, which would fail every search with an error quoting its text into the logs.
@@ -737,6 +737,29 @@ flowchart LR
 - Before the first load there is no `segments4` directory and every leg is `unavailable`. A square missing from a loaded set is `no_path`, since open sea has no file either, so a partial set isn't noticed.
 - The data's format belongs to the BRouter release: a new set may need a new image, and the reverse.
 - The container mounts the directory above `segments4`, since a refresh swaps that by renaming and a mount of it would keep the old one.
+
+### 4.39 Draw (FR-3.9)
+
+The web's drawing is a value (`apps/web/src/draw/drawing.ts`) that every change replaces, and Undo keeps the ones before. A leg along paths waits until the server answers for it:
+
+```mermaid
+stateDiagram-v2
+    [*] --> waiting: added, an end moved, type changed
+    waiting --> along: found
+    waiting --> straight: no_path, too long, unavailable, limited
+    straight --> waiting: Try again, after unavailable or limited
+    along --> waiting: an end moved, type changed
+    straight --> waiting: an end moved, type changed
+```
+
+- **A leg holds its path**, so Undo and a restored draft bring back the route as it was; asked for again, it could go another way, and would count toward the account's hour.
+- **An answer is no step of its own.** It fills every drawing waiting for it, those Undo and Redo hold included.
+- **A found path moves the points placed for it onto itself**, or each click a little off a path would leave a spur out to the point and back. A point where another line is already drawn stays. The next leg is asked for from the moved point, so legs are asked for in order, one at a time as §4.38 needs.
+- **Apply commits the preview**, paths found included. A preview's path is asked for once its knobs have rested, since a drag passes hundreds of places.
+- **The line is the server's** (`parse.Drawing`): point, path, point. A path's ends can lie off the points, so a client drawing the path alone would show another length than the saved track's.
+- **`external_id` is a hash of the drawing sent**, so sending it again after a lost answer is the same track, while a drawing changed in between is a new one. A random id kept for the retry would make the server drop the change.
+- **The account's tracks step aside whole**, for one faded layer over the same source (`drawTracks.ts`). Restyling their own layers never settles: the layers document puts its look back on every `styledata`, and each change fires another.
+- **The Upload menu follows a saved drawing** through the `hmt:import-sent` event, since the drawing isn't one of its own transfers.
 
 ## 5. Engineering Risks & Mitigations
 
