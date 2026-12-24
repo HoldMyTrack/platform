@@ -72,11 +72,10 @@ struct SyncLinesTests {
     }
 
     @Test func theAccountsTrackOpensOnItsOwnDay() {
-        let late = TrackOverlap(trackID: "t", name: "", trackType: "walk", startedAt: "2026-11-21T03:30:00Z", timezone: "America/New_York")
-        #expect(late.day(accountZone: "Europe/Berlin") == "2026-11-20", "its own zone first")
-        let unzoned = TrackOverlap(trackID: "t", name: "", trackType: "walk", startedAt: "2026-11-21T03:30:00.000Z", timezone: nil)
-        #expect(unzoned.day(accountZone: "Europe/Berlin") == "2026-11-21")
-        #expect(TrackOverlap(trackID: "t", name: "", trackType: "walk", startedAt: "garbage", timezone: nil).day(accountZone: nil) == nil)
+        // Midnight in Oslo in 1965, which the phone's own zone data puts on the 3rd.
+        let track = TrackOverlap(trackID: "t", name: "", trackType: "walk", startedLocal: "1965-07-04T00:00:00")
+        #expect(track.day == "1965-07-04")
+        #expect(Track(id: "t", startedLocal: "1965-07-04T00:00:00", timezone: "Europe/Oslo", trackType: "walk").day == "1965-07-04")
     }
 
     @Test func aRowsInfoCountsTheOtherRowsAndTheAccountsTrackAndTheBarCountsTickedDoubles() {

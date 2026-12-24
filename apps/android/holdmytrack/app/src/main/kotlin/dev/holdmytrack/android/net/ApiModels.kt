@@ -156,8 +156,9 @@ data class NotificationPage(
 
 /**
  * One row of `GET /v2/tracks` (`docs/IMPLEMENTATION.md` §4.7) — what the map's Tracks
- * panel lists, the web's `Track`. [startedAt] is the server's RFC 3339 instant, shown in
- * [timezone], the zone it was recorded in (§4.30; empty from an older server). [name],
+ * panel lists, the web's `Track`. [startedLocal] is its start on the clock
+ * where it was recorded, "1965-07-04T00:00:00", shown as it is (§4.30); its points' and photos'
+ * times are shown in [timezone]. [name],
  * [description], [distanceMeters] and [movingSeconds] are null when the source never set
  * them; [movingSeconds] is moving time, as Trips sum it, else elapsed; [bbox] (`[minLon, minLat, maxLon, maxLat]`) is its route's box; a Private track's
  * is its location's circle's, or null while it is listed under none. [pending] is a reprocess still running (a route edit, a Private location change):
@@ -167,7 +168,7 @@ data class NotificationPage(
  */
 data class Track(
     val id: String,
-    val startedAt: String,
+    val startedLocal: String,
     val trackType: String,
     val timezone: String = "",
     val name: String?,
@@ -184,7 +185,13 @@ data class Track(
     val photos: String? = null,
     /** The Trips it's in, newest first — what its row's Trip badge names. */
     val trips: List<TripRef> = emptyList(),
-)
+) {
+    /** Its local day where it was recorded, `YYYY-MM-DD`: what the map's View on map takes. */
+    val day: String get() = startedLocal.take(DAY_LENGTH)
+}
+
+/** The day's part of a [Track.startedLocal]. */
+internal const val DAY_LENGTH = 10
 
 /** `GET /v2/tracks/area`: the area's newest [tracks], and with an area how many it holds,
  *  more than listed when they were cut at the limit (`docs/SPEC.md` FR-5.11). */

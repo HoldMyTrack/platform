@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/HoldMyTrack/platform/services/server/internal/ingest"
 	"github.com/HoldMyTrack/platform/services/server/internal/tracktype"
 )
 
@@ -20,7 +21,7 @@ const areaTracksLimit = 1000
 
 // areaRowColumns is a slim row: what a list row shows and what flying to it needs. The Edit
 // window reads the rest (GET /v2/tracks/{id}). Order matches scanAreaRow.
-var areaRowColumns = `id, started_at, timezone, track_type, name, distance_meters,
+var areaRowColumns = `id, started_at, ` + ingest.StartedLocalSQL + `, timezone, track_type, name, distance_meters,
        ` + shownSecondsSQL + `,
        ` + trackBBoxColumns + `,
        edit_pending, trajectory IS NULL,
@@ -90,6 +91,7 @@ func hiddenInAreaSQL(first int) string {
 type areaRow struct {
 	ID             string    `json:"id"`
 	StartedAt      time.Time `json:"started_at"`
+	StartedLocal   string    `json:"started_local"`
 	Timezone       string    `json:"timezone"`
 	TrackType      string    `json:"track_type"`
 	Name           *string   `json:"name"`
@@ -104,7 +106,7 @@ type areaRow struct {
 func scanAreaRow(row rowScanner) (areaRow, error) {
 	var a areaRow
 	var minLon, minLat, maxLon, maxLat *float64
-	if err := row.Scan(&a.ID, &a.StartedAt, &a.Timezone, &a.TrackType, &a.Name, &a.DistanceMeters, &a.MovingSeconds,
+	if err := row.Scan(&a.ID, &a.StartedAt, &a.StartedLocal, &a.Timezone, &a.TrackType, &a.Name, &a.DistanceMeters, &a.MovingSeconds,
 		&minLon, &minLat, &maxLon, &maxLat, &a.Pending, &a.Private, &a.Trips); err != nil {
 		return areaRow{}, err
 	}

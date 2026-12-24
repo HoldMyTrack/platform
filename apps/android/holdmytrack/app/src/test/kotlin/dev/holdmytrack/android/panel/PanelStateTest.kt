@@ -13,7 +13,7 @@ class PanelStateTest {
     private fun track(id: String, type: String = "walking", meters: Double? = 1000.0, pending: Boolean = false) =
         Track(
             id = id,
-            startedAt = "2026-09-24T08:00:00Z",
+            startedLocal = "2026-09-24T08:00:00",
             trackType = type,
             name = null,
             distanceMeters = meters,

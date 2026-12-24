@@ -47,16 +47,23 @@ export function metersToFeet(meters: number): number {
 }
 
 /**
- * A date and time of a track's, in `timeZone`, the zone it was recorded in
- * (IMPLEMENTATION.md §4.30): a row's fallback primary line for a track with no name set
- * (TracksPanel.tsx prefers `track.name` when present — §4.7), and a
- * photo's capture time. The full datetime, not a bare date, since it's carrying the whole
- * "when" on its own.
+ * A track's start, from its `startedLocal` (IMPLEMENTATION.md §4.30): a row's fallback primary
+ * line for a track with no name set (TracksPanel.tsx prefers `track.name` when present — §4.7).
+ * The full datetime, not a bare date, since it's carrying the whole "when" on its own. Read and
+ * written as UTC, so it shows exactly the clock time given.
  */
-export function formatStartedAt(iso: string, timeZone: string): string {
+export function formatStarted(local: string): string {
+  return dateAndTime(`${local}Z`, 'UTC');
+}
+
+/** A photo's capture time, in `timeZone`, its track's. */
+export function formatTakenAt(iso: string, timeZone: string): string {
+  return dateAndTime(iso, trackTimeZone(timeZone));
+}
+
+function dateAndTime(iso: string, zone: string | undefined): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  const zone = trackTimeZone(timeZone);
   return cached(`started|${zone ?? ''}`, () =>
     new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', ...(zone !== undefined && { timeZone: zone }) }),
   ).format(d);

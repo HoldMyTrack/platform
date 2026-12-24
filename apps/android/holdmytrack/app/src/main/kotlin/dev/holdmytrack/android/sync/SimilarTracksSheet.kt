@@ -54,7 +54,7 @@ object SimilarTracksSheet {
 
         val onMapList: LinearLayout = content.findViewById(R.id.similar_on_map)
         if (onMap != null) {
-            val started = PanelFormat.startedAt(res, onMap.startedAt, onMap.timezone)
+            val started = PanelFormat.startedAt(res, onMap.startedLocal)
             val named = onMap.name.isNotBlank()
             val meta = listOfNotNull(started.takeIf { named }, TrackTypes.label(onMap.trackType)).joinToString(" · ")
             onMapList.addView(row(context, onMapList, onMap.trackType, if (named) onMap.name.trim() else started, meta) {

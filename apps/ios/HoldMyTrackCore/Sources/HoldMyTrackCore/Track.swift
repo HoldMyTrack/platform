@@ -3,8 +3,10 @@ import Foundation
 /// A track as the Tracks panel lists it (root docs/SPEC.md FR-5.1).
 public struct Track: Equatable, Sendable {
     public let id: String
-    /// ISO 8601, as the server sends it; formatted in timezone (TrackZone).
-    public let startedAt: String
+    /// Its start on the clock where it was recorded, "1965-07-04T00:00:00", shown as it is (root
+    /// docs/IMPLEMENTATION.md §4.30).
+    public let startedLocal: String
+    /// The zone its points' and photos' times are shown in (TrackZone).
     public let timezone: String
     public let trackType: String
     public let name: String?
@@ -22,12 +24,12 @@ public struct Track: Equatable, Sendable {
     public let photosBlock: String?
 
     public init(
-        id: String, startedAt: String, timezone: String = "", trackType: String, name: String? = nil,
+        id: String, startedLocal: String, timezone: String = "", trackType: String, name: String? = nil,
         distanceMeters: Double? = nil, movingSeconds: Int? = nil, description: String? = nil, bbox: [Double]? = nil,
         pending: Bool = false, isPrivate: Bool = false, trips: [TripRef] = [], routeEdit: String? = nil, photosBlock: String? = nil
     ) {
         self.id = id
-        self.startedAt = startedAt
+        self.startedLocal = startedLocal
         self.timezone = timezone
         self.trackType = trackType
         self.name = name
@@ -44,7 +46,7 @@ public struct Track: Equatable, Sendable {
 
     init(_ json: TrackRowJSON) {
         self.init(
-            id: json.id, startedAt: json.startedAt, timezone: json.timezone, trackType: json.trackType, name: json.name,
+            id: json.id, startedLocal: json.startedLocal, timezone: json.timezone, trackType: json.trackType, name: json.name,
             distanceMeters: json.distanceMeters, movingSeconds: json.movingSeconds, description: json.description,
             bbox: json.bbox?.count == 4 ? json.bbox : nil, pending: json.pending, isPrivate: json.private,
             trips: json.trips.map { TripRef(id: $0.id, name: $0.name) }, routeEdit: json.routeEdit, photosBlock: json.photos
@@ -54,7 +56,7 @@ public struct Track: Equatable, Sendable {
     /// An area list's row: what the Edit window needs besides, it reads in full (APIClient.track).
     init(_ json: AreaTrackRowJSON) {
         self.init(
-            id: json.id, startedAt: json.startedAt, timezone: json.timezone, trackType: json.trackType, name: json.name,
+            id: json.id, startedLocal: json.startedLocal, timezone: json.timezone, trackType: json.trackType, name: json.name,
             distanceMeters: json.distanceMeters, movingSeconds: json.movingSeconds,
             bbox: json.bbox?.count == 4 ? json.bbox : nil, pending: json.pending, isPrivate: json.private,
             trips: json.trips.map { TripRef(id: $0.id, name: $0.name) }
@@ -65,6 +67,9 @@ public struct Track: Equatable, Sendable {
     public var summary: TrackSummary {
         TrackSummary(id: id, trackType: trackType, distanceMeters: distanceMeters, isPrivate: isPrivate, isPending: pending)
     }
+
+    /// Its local day where it was recorded, "2026-11-21": the day the Tracks tab opens it on.
+    public var day: String { String(startedLocal.prefix(10)) }
 
     /// The name, when it has one that isn't blank.
     public var title: String? {

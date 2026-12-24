@@ -48,7 +48,6 @@ import dev.holdmytrack.android.sync.SyncSources
 import dev.holdmytrack.android.sync.WaitingLoader
 import dev.holdmytrack.android.sync.WaitingStore
 import java.time.Instant
-import java.time.OffsetDateTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -544,10 +543,7 @@ class SyncTab(
             waiting = similar[candidate.key].orEmpty(),
             onMap = overlaps[candidate.key],
             onPick = ::pick,
-            onOpen = { o ->
-                val day = runCatching { OffsetDateTime.parse(o.startedAt).atZoneSameInstant(PanelFormat.zone(o.timezone)).toLocalDate().toString() }.getOrNull()
-                if (day != null) MainActivity.viewOnMap(activity, o.id, day)
-            },
+            onOpen = { o -> MainActivity.viewOnMap(activity, o.id, o.day) },
         )
     }
 

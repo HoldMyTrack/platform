@@ -1775,6 +1775,8 @@ export interface paths {
                                 track_type: string;
                                 /** Format: date-time */
                                 started_at: string;
+                                /** @description As TrackRow's. */
+                                started_local: string;
                                 timezone: string | null;
                             }[];
                         };
@@ -4290,12 +4292,14 @@ export interface components {
             id: string;
             /** Format: date-time */
             started_at: string;
+            /** @description started_at on the clock where it was recorded, with no offset. A client shows it and dates the track by it as it is; a device's own zone data can be wrong before 1970. */
+            started_local: string;
             /**
              * Format: date-time
              * @description When the track was added to the account.
              */
             added_at: string;
-            /** @description The IANA zone it was recorded in; a client shows its times in it. */
+            /** @description The IANA zone it was recorded in; a client shows its points' and photos' times in it. */
             timezone: string;
             track_type: string;
             name: string | null;
@@ -4377,6 +4381,8 @@ export interface components {
             id: string;
             /** Format: date-time */
             started_at: string;
+            /** @description As TrackRow's. */
+            started_local: string;
             timezone: string;
             track_type: string;
             name: string | null;

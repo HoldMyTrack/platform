@@ -343,7 +343,7 @@ object HoldMyTrackApi {
                 val text = response.use { it.body.string() }
                 if (!response.isSuccessful) throw ApiException.from(response.code, text)
                 for (row in decode<OverlapsJson>(text).overlaps) {
-                    found[row.key] = TrackOverlap(row.trackId, row.name, row.trackType, row.startedAt, row.timezone)
+                    found[row.key] = TrackOverlap(row.trackId, row.name, row.trackType, row.startedLocal)
                 }
             }
             found
@@ -1327,7 +1327,7 @@ object HoldMyTrackApi {
 
     private fun AreaTrackRowJson.toTrack() = Track(
         id = id,
-        startedAt = startedAt,
+        startedLocal = startedLocal,
         trackType = trackType,
         timezone = timezone,
         name = name,
@@ -1343,7 +1343,7 @@ object HoldMyTrackApi {
 
     private fun TrackRowJson.toTrack() = Track(
         id = id,
-        startedAt = startedAt,
+        startedLocal = startedLocal,
         trackType = trackType,
         timezone = timezone,
         name = name,
@@ -1470,6 +1470,8 @@ data class MapLayersResponse(val text: String, val etag: String?)
 data class OverlapSpan(val key: String, val start: Instant, val end: Instant)
 
 /** The live track a span overlaps: its [id], to open it on the map, its [name] (empty when it
- *  has none) and type, and its start in the zone it was recorded in, which titles it when it has
- *  no name and gives the day the map opens on. */
-data class TrackOverlap(val id: String, val name: String, val trackType: String, val startedAt: String, val timezone: String?)
+ *  has none) and type, and its start where it was recorded ([Track.startedLocal]), which titles it
+ *  when it has no name and gives the [day] the map opens on. */
+data class TrackOverlap(val id: String, val name: String, val trackType: String, val startedLocal: String) {
+    val day: String get() = startedLocal.take(DAY_LENGTH)
+}

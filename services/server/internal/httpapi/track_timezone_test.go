@@ -74,3 +74,34 @@ func TestTracksGroupByTheirOwnTimezone(t *testing.T) {
 		t.Errorf("trends %+v, want both in the week of the 9th", periods)
 	}
 }
+
+// Every row says when its track started on the clock there, from the server's zone history: in 1965
+// Oslo kept summer time and Berlin didn't, and a browser's data can give Oslo Berlin's clock.
+func TestTrackRowsCarryTheirLocalStart(t *testing.T) {
+	d := newDBTest(t)
+	me := d.newAccount(false)
+	at := time.Date(1965, 7, 3, 22, 0, 0, 0, time.UTC)
+	id := d.newTrack(me, testTrack{trackType: "walking", durationSecs: 3600, startedAt: at, timezone: "Europe/Oslo"})
+	const want = "1965-07-04T00:00:00"
+
+	if list := d.listTracks(me); len(list) != 1 || list[0].StartedLocal != want {
+		t.Errorf("list %+v, want %s", list, want)
+	}
+	var one tracksResponse
+	d.decode(d.do(me, http.MethodGet, "/v2/tracks/"+id, nil), http.StatusOK, &one)
+	if len(one.Tracks) != 1 || one.Tracks[0].StartedLocal != want {
+		t.Errorf("track %+v, want %s", one.Tracks, want)
+	}
+	var area areaResponse
+	d.decode(d.do(me, http.MethodGet, "/v2/tracks/area?limit=10", nil), http.StatusOK, &area)
+	if len(area.Tracks) != 1 || area.Tracks[0].StartedLocal != want {
+		t.Errorf("area %+v, want %s", area.Tracks, want)
+	}
+	var overlaps overlapsResponse
+	d.decode(d.do(me, http.MethodPost, "/v2/tracks/overlaps", map[string]any{"spans": []map[string]any{
+		{"key": "copy", "start": at, "end": at.Add(time.Hour)},
+	}}), http.StatusOK, &overlaps)
+	if len(overlaps.Overlaps) != 1 || overlaps.Overlaps[0].StartedLocal != want {
+		t.Errorf("overlaps %+v, want %s", overlaps.Overlaps, want)
+	}
+}

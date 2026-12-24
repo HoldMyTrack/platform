@@ -15,18 +15,22 @@ Error:
       description: For a person, in the request's language when the server has it translated.
 TrackRow:
   type: object
-  required: [id, started_at, timezone, track_type, name, distance_meters, duration_seconds, moving_seconds, description, bbox, pending, edited, private, split, trips, added_at]
+  required: [id, started_at, started_local, timezone, track_type, name, distance_meters, duration_seconds, moving_seconds, description, bbox, pending, edited, private, split, trips, added_at]
   additionalProperties: false
   properties:
     id: { type: string, format: uuid }
     started_at: { type: string, format: date-time }
+    started_local:
+      type: string
+      pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}$"
+      description: started_at on the clock where it was recorded, with no offset. A client shows it and dates the track by it as it is; a device's own zone data can be wrong before 1970.
     added_at:
       type: string
       format: date-time
       description: When the track was added to the account.
     timezone:
       type: string
-      description: The IANA zone it was recorded in; a client shows its times in it.
+      description: The IANA zone it was recorded in; a client shows its points' and photos' times in it.
     track_type: { type: string }
     name: { type: string, nullable: true }
     distance_meters: { type: number, nullable: true }
@@ -75,11 +79,15 @@ TrackRow:
 AreaTrackRow:
   type: object
   description: A track as a list row shows it; GET /tracks/{id} has the rest.
-  required: [id, started_at, timezone, track_type, name, distance_meters, moving_seconds, bbox, pending, private, trips]
+  required: [id, started_at, started_local, timezone, track_type, name, distance_meters, moving_seconds, bbox, pending, private, trips]
   additionalProperties: false
   properties:
     id: { type: string, format: uuid }
     started_at: { type: string, format: date-time }
+    started_local:
+      type: string
+      pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}$"
+      description: As TrackRow's.
     timezone: { type: string }
     track_type: { type: string }
     name: { type: string, nullable: true }

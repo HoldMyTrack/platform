@@ -453,7 +453,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
             this,
             scope = { viewLifecycleOwner.lifecycleScope },
             download = trackDownload,
-            onOpen = { track -> host?.let { MainActivity.viewOnMap(it, track.id, LibraryTab.day(track)) } },
+            onOpen = { track -> host?.let { MainActivity.viewOnMap(it, track.id, track.day) } },
             onDeleted = { views?.refresh?.afterDelete(it) },
             onSync = { host?.showTab(MainActivity.Tab.SYNC) },
             onShown = { host?.refreshSyncBadge() },

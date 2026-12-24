@@ -4,7 +4,7 @@ import { Popup, type Map as MapLibreMap } from 'maplibre-gl';
 import { ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react';
 import { API_BASE_URL, type Photo } from '../api.ts';
 import { t } from '../i18n/index.ts';
-import { formatStartedAt } from './format.ts';
+import { formatTakenAt } from './format.ts';
 import { PhotoViewer } from './PhotoViewer.tsx';
 
 interface PhotoPopupProps {
@@ -98,7 +98,7 @@ export function PhotoPopup({ map, photos, index, onIndex, onClose }: PhotoPopupP
       )}
       {photo.caption && <p className="photo-popup__caption">{photo.caption}</p>}
       <div className="photo-popup__meta">
-        {photo.takenAt && <span>{t('photos.taken', { when: formatStartedAt(photo.takenAt, photo.timezone) })}</span>}
+        {photo.takenAt && <span>{t('photos.taken', { when: formatTakenAt(photo.takenAt, photo.timezone) })}</span>}
         <a className="photo-popup__full" href={full} target="_blank" rel="noopener noreferrer">
           <ExternalLink size={13} aria-hidden="true" />
           {t('photos.full_size')}

@@ -84,9 +84,9 @@ final class MainTabBarController: UITabBarController, UITabBarControllerDelegate
             case .frame(let box):
                 map?.fit(box, animated: true)
             case .openOnMap(let track):
-                guard let map, let mapHost = self.viewControllers?.first, let day = track.day(accountZone: self.account.timezone) else { return }
+                guard let map, let mapHost = self.viewControllers?.first else { return }
                 self.selectedViewController = mapHost
-                map.viewOnMap(track: track.trackID, day: day)
+                map.viewOnMap(track: track.trackID, day: track.day)
             case .say(let text):
                 map?.say(text)
             case .hid(let text, let undo):

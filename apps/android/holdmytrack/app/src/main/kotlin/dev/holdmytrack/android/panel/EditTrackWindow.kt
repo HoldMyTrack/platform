@@ -241,7 +241,7 @@ class EditTrackWindow(
             res.getQuantityString(R.plurals.edit_title_many, group.size, group.size)
         }
         subtitle.text = if (single != null) {
-            single.name?.trim()?.takeIf { it.isNotEmpty() } ?: PanelFormat.startedAt(res, single.startedAt, single.timezone)
+            single.name?.trim()?.takeIf { it.isNotEmpty() } ?: PanelFormat.startedAt(res, single.startedLocal)
         } else {
             res.getString(R.string.edit_multi_subtitle)
         }

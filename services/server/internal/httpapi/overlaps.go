@@ -24,12 +24,13 @@ type overlapsRequest struct {
 }
 
 type overlapJSON struct {
-	Key       string    `json:"key"`
-	TrackID   string    `json:"track_id"`
-	Name      string    `json:"name"`
-	TrackType string    `json:"track_type"`
-	StartedAt time.Time `json:"started_at"`
-	Timezone  *string   `json:"timezone"`
+	Key          string    `json:"key"`
+	TrackID      string    `json:"track_id"`
+	Name         string    `json:"name"`
+	TrackType    string    `json:"track_type"`
+	StartedAt    time.Time `json:"started_at"`
+	StartedLocal string    `json:"started_local"`
+	Timezone     *string   `json:"timezone"`
 }
 
 type overlapsResponse struct {
@@ -75,7 +76,7 @@ func (s *Server) handleTrackOverlaps(w http.ResponseWriter, r *http.Request) {
 	for _, o := range found {
 		resp.Overlaps = append(resp.Overlaps, overlapJSON{
 			Key: o.Key, TrackID: o.TrackID, Name: o.Name, TrackType: o.TrackType,
-			StartedAt: o.StartedAt, Timezone: o.Timezone,
+			StartedAt: o.StartedAt, StartedLocal: o.StartedLocal, Timezone: o.Timezone,
 		})
 	}
 	w.Header().Set("Cache-Control", "no-store")

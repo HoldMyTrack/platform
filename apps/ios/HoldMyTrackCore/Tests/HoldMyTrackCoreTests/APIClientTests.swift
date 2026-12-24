@@ -353,7 +353,7 @@ struct APIClientTests {
     }
 
     @Test func theAreaListSendsTheViewAndDatesAndReadsTheTotal() async throws {
-        let row: [String: Any] = ["id": "a1", "started_at": "2026-11-03T18:36:33Z", "timezone": "UTC", "track_type": "walking", "name": NSNull(),
+        let row: [String: Any] = ["id": "a1", "started_at": "2026-11-03T18:36:33Z", "started_local": "2026-11-03T18:36:33", "timezone": "UTC", "track_type": "walking", "name": NSNull(),
                                   "distance_meters": 1200.5, "moving_seconds": 600, "bbox": [-81.5, 41.2, -81.4, 41.3], "pending": false, "private": false, "trips": []]
         StubProtocol.answer = { request in
             let items = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?.queryItems ?? []
@@ -370,7 +370,7 @@ struct APIClientTests {
     }
 
     @Test func aLibraryPageSendsItsQueryAndReadsTheBounds() async throws {
-        let row: [String: Any] = ["id": "a1", "started_at": "2026-11-03T18:36:33Z", "timezone": "UTC", "track_type": "walking", "name": NSNull(),
+        let row: [String: Any] = ["id": "a1", "started_at": "2026-11-03T18:36:33Z", "started_local": "2026-11-03T18:36:33", "timezone": "UTC", "track_type": "walking", "name": NSNull(),
                                   "distance_meters": 1200.5, "moving_seconds": 600, "description": NSNull(), "bbox": NSNull(), "pending": false,
                                   "edited": false, "private": false, "route_edit": NSNull(), "photos": NSNull(), "trips": []]
         let bounds: [String: Any] = ["min_distance_meters": 800, "max_distance_meters": 42000, "first_date": "2024-03-01", "last_date": "2026-11-03",
@@ -449,7 +449,7 @@ struct APIClientTests {
     }
 
     @Test func oneTrackIsReadInFull() async throws {
-        let row: [String: Any] = ["id": "a1", "started_at": "2026-11-03T18:36:33Z", "timezone": "UTC", "track_type": "walking", "name": "Walk",
+        let row: [String: Any] = ["id": "a1", "started_at": "2026-11-03T18:36:33Z", "started_local": "2026-11-03T18:36:33", "timezone": "UTC", "track_type": "walking", "name": "Walk",
                                   "distance_meters": 1200.5, "moving_seconds": 600, "duration_seconds": 700, "description": "Along the river",
                                   "bbox": [-81.5, 41.2, -81.4, 41.3], "pending": false, "edited": false, "private": false, "split": NSNull(),
                                   "route_edit": NSNull(), "photos": NSNull(), "trips": []]
@@ -489,7 +489,7 @@ struct APIClientTests {
     }
 
     @Test func aTripsTracksComeWithTheirTypes() async throws {
-        let row: [String: Any] = ["id": "a1", "started_at": "2026-11-03T18:36:33Z", "timezone": "UTC", "track_type": "walking", "name": NSNull(),
+        let row: [String: Any] = ["id": "a1", "started_at": "2026-11-03T18:36:33Z", "started_local": "2026-11-03T18:36:33", "timezone": "UTC", "track_type": "walking", "name": NSNull(),
                                   "distance_meters": 1200.5, "moving_seconds": 600, "duration_seconds": 700, "description": NSNull(),
                                   "bbox": NSNull(), "pending": false, "edited": false, "private": false, "split": NSNull(), "trips": []]
         StubProtocol.answer = { request in

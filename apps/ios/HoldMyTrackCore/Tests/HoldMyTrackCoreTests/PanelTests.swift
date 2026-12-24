@@ -7,7 +7,7 @@ import Testing
 /// testdata/client-rules in ClientRulesTests).
 struct PanelTests {
     private func track(_ id: String, _ type: String = "running", name: String? = nil, description: String? = nil) -> Track {
-        Track(id: id, startedAt: "2026-10-11T09:39:00Z", trackType: type, name: name, description: description)
+        Track(id: id, startedLocal: "2026-10-11T09:39:00", trackType: type, name: name, description: description)
     }
 
     // MARK: Row tile

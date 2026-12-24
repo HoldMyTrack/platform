@@ -150,14 +150,17 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
  * zero-distance track, and the UI says "—" rather than "0.0 km".
  *
  * `name` (§4.7: a user-entered title only, never parsed from a source file) is what a row leads
- * with when set; `startedAt` is the fallback for a row that has none. `null` means never set, not
+ * with when set; `startedLocal` is the fallback for a row that has none. `null` means never set, not
  * "set to empty." What only the Edit window needs is TrackDetail's, read per track.
  */
 export interface Track {
   id: string;
   startedAt: string;
-  /** The IANA zone it was recorded in (IMPLEMENTATION.md §4.30): every time of this track
-   *  is shown in it, not the browser's or the account's. */
+  /** `startedAt` on the clock where it was recorded, "1965-07-04T00:00:00" (IMPLEMENTATION.md
+   *  §4.30): what a row shows and the day the track is on. */
+  startedLocal: string;
+  /** The IANA zone it was recorded in (IMPLEMENTATION.md §4.30): the times of its
+   *  points and photos are shown in it, not the browser's or the account's. */
   timezone: string;
   trackType: string;
   name: string | null;
@@ -229,6 +232,7 @@ function toTrack(a: Schema<'TrackRow'> | Schema<'AreaTrackRow'>): Track {
   return {
     id: a.id,
     startedAt: a.started_at,
+    startedLocal: a.started_local,
     timezone: a.timezone,
     trackType: a.track_type,
     name: a.name,

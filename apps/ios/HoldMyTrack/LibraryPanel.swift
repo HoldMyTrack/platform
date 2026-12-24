@@ -596,8 +596,7 @@ final class LibraryPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
             toggle(track.id)
             return
         }
-        guard let day = TrackZone.day(startedAt: track.startedAt, own: track.timezone, account: account.timezone) else { return }
         search.resignFirstResponder()
-        onEvent?(.open(track: track.id, day: day))
+        onEvent?(.open(track: track.id, day: track.day))
     }
 }

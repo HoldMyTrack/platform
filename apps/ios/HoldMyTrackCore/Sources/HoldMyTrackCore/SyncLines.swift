@@ -150,24 +150,20 @@ public struct TrackOverlap: Equatable, Sendable {
     public let trackID: String
     public let name: String
     public let trackType: String
-    public let startedAt: String
-    public let timezone: String?
+    /// As Track's.
+    public let startedLocal: String
 
-    public init(trackID: String, name: String, trackType: String, startedAt: String, timezone: String?) {
+    public init(trackID: String, name: String, trackType: String, startedLocal: String) {
         self.trackID = trackID
         self.name = name
         self.trackType = trackType
-        self.startedAt = startedAt
-        self.timezone = timezone
+        self.startedLocal = startedLocal
     }
 
-    /// The day it started, "2026-11-21", in its own zone, else accountZone, else the phone's: the
-    /// day the Tracks tab opens it on.
-    public func day(accountZone: String?) -> String? {
-        TrackZone.day(startedAt: startedAt, own: timezone, account: accountZone)
-    }
+    /// The day the Tracks tab opens it on, as Track's.
+    public var day: String { String(startedLocal.prefix(10)) }
 
     init(_ json: OverlapJSON) {
-        self.init(trackID: json.trackID, name: json.name, trackType: json.trackType, startedAt: json.startedAt, timezone: json.timezone)
+        self.init(trackID: json.trackID, name: json.name, trackType: json.trackType, startedLocal: json.startedLocal)
     }
 }

@@ -90,7 +90,7 @@ final class TrackRowCell: UITableViewCell {
         let label = format.label(track)
         title.text = label
         var parts: [String] = []
-        if track.title != nil { parts.append(format.startedAt(track)) }
+        if track.title != nil { parts.append(PanelFormat.started(track.startedLocal)) }
         // A private track has no track: "0.0 km · 0m" would read as broken data.
         if !track.isPrivate { parts += [format.distance(track.distanceMeters), format.duration(track.movingSeconds)] }
         parts.append(types.label(track.trackType))

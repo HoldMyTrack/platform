@@ -29,7 +29,6 @@ import dev.holdmytrack.android.net.Session
 import dev.holdmytrack.android.net.Track
 import dev.holdmytrack.android.net.TrackPage
 import dev.holdmytrack.android.net.Trip
-import java.time.OffsetDateTime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -535,10 +534,5 @@ class LibraryTab(
             override fun areItemsTheSame(a: TrackRowItem, b: TrackRowItem) = a.track.id == b.track.id
             override fun areContentsTheSame(a: TrackRowItem, b: TrackRowItem) = a == b
         }
-
-        /** A track's own local day, where it was recorded: what the map's View on map takes. */
-        fun day(track: Track): String =
-            runCatching { OffsetDateTime.parse(track.startedAt).atZoneSameInstant(TrackZone.of(track.timezone, Session.timezone)).toLocalDate().toString() }
-                .getOrDefault(track.startedAt.take(10))
     }
 }

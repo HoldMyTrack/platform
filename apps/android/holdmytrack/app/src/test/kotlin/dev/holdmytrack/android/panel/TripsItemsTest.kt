@@ -17,7 +17,7 @@ class TripsItemsTest {
         Trip(id, "Trip $id", "About $id", trackIds = List(tracks) { "$id-$it" }, stats = TripTotals("", tracks, 1000.0, 60), byType = emptyList())
 
     private fun row(id: String) = TrackRowItem(
-        Track(id, "2026-11-01T10:00:00Z", "walk", name = null, distanceMeters = 1000.0, movingSeconds = 60, description = null, bbox = null, pending = false, edited = false),
+        Track(id, "2026-11-01T10:00:00", "walk", name = null, distanceMeters = 1000.0, movingSeconds = 60, description = null, bbox = null, pending = false, edited = false),
         checked = false, focused = false, hidden = false,
     )
 

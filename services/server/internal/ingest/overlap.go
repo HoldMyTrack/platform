@@ -27,6 +27,10 @@ const overlapMinShare = 0.8
 // min ≥ f·max, max ≤ D/f. Together: |Δstart| ≤ (1−f)/f · D.
 const overlapStartSlack = (1 - overlapMinShare) / overlapMinShare
 
+// StartedLocalSQL is a track's start as the clock read where it was recorded, with no offset
+// ("1965-07-04T00:00:00"), as every client gets it (IMPLEMENTATION.md §4.30).
+const StartedLocalSQL = `to_char(started_at AT TIME ZONE timezone, 'YYYY-MM-DD"T"HH24:MI:SS')`
+
 // Span is one candidate's time range, named by the caller's own key.
 type Span struct {
 	Key   string
@@ -41,7 +45,9 @@ type Overlap struct {
 	Name      string
 	TrackType string
 	StartedAt time.Time
-	Timezone  *string
+	// StartedLocal is StartedLocalSQL.
+	StartedLocal string
+	Timezone     *string
 }
 
 // Overlaps answers, for each span, the account's track it overlaps the most, if any,
@@ -66,7 +72,7 @@ func Overlaps(ctx context.Context, pool *pgxpool.Pool, userID string, spans []Sp
 			SELECT key, s, e, extract(epoch FROM e - s)::float8 AS secs
 			FROM unnest($2::text[], $3::timestamptz[], $4::timestamptz[]) AS t(key, s, e)
 		)
-		SELECT DISTINCT ON (span.key) span.key, a.id::text, COALESCE(a.name, ''), a.track_type, a.started_at, a.timezone
+		SELECT DISTINCT ON (span.key) span.key, a.id::text, COALESCE(a.name, ''), a.track_type, a.started_at, `+StartedLocalSQL+`, a.timezone
 		FROM span
 		JOIN tracks a ON a.user_id = $1
 		  AND COALESCE(a.recorded_started_at, a.started_at)
@@ -94,7 +100,7 @@ func Overlaps(ctx context.Context, pool *pgxpool.Pool, userID string, spans []Sp
 	var out []Overlap
 	for rows.Next() {
 		var o Overlap
-		if err := rows.Scan(&o.Key, &o.TrackID, &o.Name, &o.TrackType, &o.StartedAt, &o.Timezone); err != nil {
+		if err := rows.Scan(&o.Key, &o.TrackID, &o.Name, &o.TrackType, &o.StartedAt, &o.StartedLocal, &o.Timezone); err != nil {
 			return nil, fmt.Errorf("ingest: scan overlap: %w", err)
 		}
 		out = append(out, o)

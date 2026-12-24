@@ -412,7 +412,7 @@ tracks_overlaps:
                   type: array
                   items:
                     type: object
-                    required: [key, track_id, name, track_type, started_at, timezone]
+                    required: [key, track_id, name, track_type, started_at, started_local, timezone]
                     additionalProperties: false
                     properties:
                       key: { type: string }
@@ -420,6 +420,10 @@ tracks_overlaps:
                       name: { type: string }
                       track_type: { type: string }
                       started_at: { type: string, format: date-time }
+                      started_local:
+                        type: string
+                        pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}$"
+                        description: As TrackRow's.
                       timezone: { type: string, nullable: true }
       "400": { $ref: "../components/responses.yaml#/Error" }
       "401": { $ref: "../components/responses.yaml#/Unauthenticated" }

@@ -121,7 +121,7 @@ internal data class TripRefJson(val id: String, val name: String)
 @Serializable
 internal data class TrackRowJson(
     val id: String,
-    @SerialName("started_at") val startedAt: String,
+    @SerialName("started_local") val startedLocal: String,
     val timezone: String,
     @SerialName("track_type") val trackType: String,
     val name: String?,
@@ -170,7 +170,7 @@ internal data class TracksJson(
 @Serializable
 internal data class AreaTrackRowJson(
     val id: String,
-    @SerialName("started_at") val startedAt: String,
+    @SerialName("started_local") val startedLocal: String,
     val timezone: String,
     @SerialName("track_type") val trackType: String,
     val name: String?,
@@ -304,8 +304,7 @@ internal data class OverlapJson(
     @SerialName("track_id") val trackId: String,
     val name: String,
     @SerialName("track_type") val trackType: String,
-    @SerialName("started_at") val startedAt: String,
-    val timezone: String?,
+    @SerialName("started_local") val startedLocal: String,
 )
 
 @Serializable

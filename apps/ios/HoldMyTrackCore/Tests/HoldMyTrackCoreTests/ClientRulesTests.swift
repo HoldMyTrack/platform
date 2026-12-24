@@ -160,7 +160,7 @@ let rules: [String: @Sendable (RuleJSON) throws -> RuleJSON] = [
     },
     "editWrites": { input in
         let tracks = input["tracks"].list!.map {
-            Track(id: $0["id"].string!, startedAt: "2026-10-11T09:39:00Z", trackType: $0["trackType"].string!, name: $0["name"].string, description: $0["description"].string)
+            Track(id: $0["id"].string!, startedLocal: "2026-10-11T09:39:00", trackType: $0["trackType"].string!, name: $0["name"].string, description: $0["description"].string)
         }
         let written = input["written"].list!.map {
             EditPlan.Write(id: $0["id"].string!, trackType: $0["trackType"].string!, name: $0["name"].string!, description: $0["description"].string!)
@@ -783,7 +783,7 @@ func distanceJSON(_ range: DistanceRange?) -> RuleJSON {
 
 func framable(_ input: RuleJSON) -> [Track] {
     (input["tracks"].list ?? []).map { t in
-        Track(id: "a", startedAt: "", trackType: "walking", bbox: t["bbox"].list?.map { $0.double! },
+        Track(id: "a", startedLocal: "", trackType: "walking", bbox: t["bbox"].list?.map { $0.double! },
               pending: t["pending"].bool ?? false, isPrivate: t["private"].bool ?? false)
     }
 }

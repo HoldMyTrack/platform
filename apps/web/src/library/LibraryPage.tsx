@@ -5,7 +5,7 @@ import { useAuth } from '../auth/AuthContext.tsx';
 import { t, tn } from '../i18n/index.ts';
 import { CheckAllMenu } from '../ui/CheckAllMenu.tsx';
 import { ConfirmDialog } from '../ui/ConfirmDialog.tsx';
-import { dateFilterBounds, setDateFilter } from '../ui/dateFilter.ts';
+import { dateFilterBounds, setDateFilter, trackDay } from '../ui/dateFilter.ts';
 import { todayIn } from '../ui/dateMath.ts';
 import { formatDistance, formatDuration, formatShortDate, formatTotalDistance, formatTrackType } from '../ui/format.ts';
 import { rowLabel } from '../ui/TrackRow.tsx';
@@ -439,7 +439,7 @@ function LibraryRow({
   const system = useUnitSystem();
   const label = rowLabel(row);
   const TypeIcon = typeIcon(row.trackType);
-  const day = todayIn(row.timezone, new Date(row.startedAt));
+  const day = trackDay(row);
   const href = mapHref(row.id, day);
   return (
     <tr className={row.pending ? 'library__row library__row--pending' : 'library__row'}>

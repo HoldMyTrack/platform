@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/HoldMyTrack/platform/services/server/internal/ingest"
 	"github.com/HoldMyTrack/platform/services/server/internal/tracktype"
 )
 
@@ -33,7 +34,7 @@ const shownSecondsSQL = `(CASE WHEN NOT drawn THEN COALESCE(moving_seconds, dura
 
 // trackRowColumns is a trackRow as columns of tracks, in scanTrackRow's order, for every query
 // that returns rows: the list, its pages (track_page.go) and one track by id.
-var trackRowColumns = `id, started_at, timezone, track_type, name, distance_meters, duration_seconds,
+var trackRowColumns = `id, started_at, ` + ingest.StartedLocalSQL + `, timezone, track_type, name, distance_meters, duration_seconds,
        ` + shownSecondsSQL + `, description,
        ` + trackBBoxColumns + `,
        edit_pending, route_edit IS NOT NULL, trajectory IS NULL, raw_payload_key IS NOT NULL, editable_times,
@@ -45,7 +46,7 @@ var trackRowColumns = `id, started_at, timezone, track_type, name, distance_mete
 // is its rows added up (shownSecondsSQL).
 //
 // Name is a user-entered title, nullable: a row with none has never had one set, and the
-// client falls back to started_at for its primary line. No parser reads a name out of a
+// client falls back to its local start for its primary line. No parser reads a name out of a
 // source file. Description (docs/SPEC.md FR-5.5) is separate free text, shown only as a hover
 // tooltip.
 //
@@ -54,8 +55,11 @@ var trackRowColumns = `id, started_at, timezone, track_type, name, distance_mete
 type trackRow struct {
 	ID        string    `json:"id"`
 	StartedAt time.Time `json:"started_at"`
-	// Timezone is the IANA zone it was recorded in (§4.30): a client shows StartedAt, and any
-	// other time of this track's, in it.
+	// StartedLocal is StartedAt on the clock where it was recorded: what a client shows and
+	// dates the track by, never converting StartedAt itself (§4.30).
+	StartedLocal string `json:"started_local"`
+	// Timezone is the IANA zone it was recorded in (§4.30): a client shows the times of its
+	// points and photos in it.
 	Timezone        string   `json:"timezone"`
 	TrackType       string   `json:"track_type"`
 	Name            *string  `json:"name"`
@@ -117,7 +121,7 @@ func scanTrackRow(row rowScanner) (trackRow, error) {
 	var splitGroup *string
 	var split splitRef
 	var avail trackAvailability
-	if err := row.Scan(&a.ID, &a.StartedAt, &a.Timezone, &a.TrackType, &a.Name, &a.DistanceMeters, &a.DurationSeconds, &a.MovingSeconds, &a.Description,
+	if err := row.Scan(&a.ID, &a.StartedAt, &a.StartedLocal, &a.Timezone, &a.TrackType, &a.Name, &a.DistanceMeters, &a.DurationSeconds, &a.MovingSeconds, &a.Description,
 		&minLon, &minLat, &maxLon, &maxLat, &a.Pending, &a.Edited, &a.Private, &avail.hasOriginal, &avail.editableTimes,
 		&splitGroup, &split.From, &split.To, &a.Trips, &a.AddedAt); err != nil {
 		return trackRow{}, err

@@ -37,6 +37,11 @@ struct PanelFormatTests {
         #expect(format.focusedFooter(label: "Morning run", meters: 5_200) == "“Morning run” · \(format.totalDistance(5_200))")
     }
 
+    @Test func aStartIsTheClockTimeTheServerGives() {
+        // Midnight in Oslo in 1965, which the phone's own zone data puts at 11 PM the day before.
+        #expect(PanelFormat.started("1965-07-04T00:00:00").replacingOccurrences(of: "\u{202F}", with: " ") == "Jul 4, 1965, 12:00 AM")
+    }
+
     @Test func aMomentJoinsTheDateAndTimeWithAComma() throws {
         let utc = try #require(TimeZone(identifier: "UTC"))
         let moment = PanelFormat.dateTime(Date(timeIntervalSince1970: 1_790_000_000), zone: utc)

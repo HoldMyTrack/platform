@@ -10,7 +10,7 @@ import { MAX_TRACK_DESCRIPTION_LEN, MAX_TRACK_NAME_LEN, MAX_TRACK_TYPE_LEN } fro
 import type { TypeFacet } from './trackFacets.ts';
 import { TrackTypePicker } from './TrackTypePicker.tsx';
 import { ConfirmDialog } from './ConfirmDialog.tsx';
-import { formatStartedAt } from './format.ts';
+import { formatStarted } from './format.ts';
 import { PhotosTab } from './PhotosTab.tsx';
 import { RouteEditor } from './RouteEditor.tsx';
 import { t, tn } from '../i18n/index.ts';
@@ -304,7 +304,7 @@ export function EditTrackWindow({
       <header className="edit-route__head">
         <span className="edit-route__title">{single ? t('edit.title_one') : tn('edit.title_many', tracks.length)}</span>
         <span className="edit-route__subtitle">
-          {single ? single.name?.trim() || formatStartedAt(single.startedAt, single.timezone) : t('edit.multi_subtitle')}
+          {single ? single.name?.trim() || formatStarted(single.startedLocal) : t('edit.multi_subtitle')}
         </span>
       </header>
 

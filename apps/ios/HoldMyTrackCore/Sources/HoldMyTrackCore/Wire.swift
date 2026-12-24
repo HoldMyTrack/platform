@@ -124,7 +124,7 @@ struct TripRefJSON: Codable, Sendable, Equatable {
 
 struct TrackRowJSON: Codable, Sendable, Equatable {
     let id: String
-    let startedAt: String
+    let startedLocal: String
     let timezone: String
     let trackType: String
     let name: String?
@@ -141,7 +141,7 @@ struct TrackRowJSON: Codable, Sendable, Equatable {
 
     enum CodingKeys: String, CodingKey {
         case id, timezone, name, description, bbox, pending, edited, `private`, photos, trips
-        case startedAt = "started_at"
+        case startedLocal = "started_local"
         case trackType = "track_type"
         case distanceMeters = "distance_meters"
         case movingSeconds = "moving_seconds"
@@ -188,7 +188,7 @@ struct TrackPageBoundsJSON: Codable, Sendable, Equatable {
 /// A track as the area list's row shows it; `GET /v2/tracks/{id}` has the rest.
 struct AreaTrackRowJSON: Codable, Sendable, Equatable {
     let id: String
-    let startedAt: String
+    let startedLocal: String
     let timezone: String
     let trackType: String
     let name: String?
@@ -201,7 +201,7 @@ struct AreaTrackRowJSON: Codable, Sendable, Equatable {
 
     enum CodingKeys: String, CodingKey {
         case id, timezone, name, bbox, pending, `private`, trips
-        case startedAt = "started_at"
+        case startedLocal = "started_local"
         case trackType = "track_type"
         case distanceMeters = "distance_meters"
         case movingSeconds = "moving_seconds"
@@ -399,14 +399,13 @@ struct OverlapJSON: Codable, Sendable, Equatable {
     let trackID: String
     let name: String
     let trackType: String
-    let startedAt: String
-    let timezone: String?
+    let startedLocal: String
 
     enum CodingKeys: String, CodingKey {
-        case key, name, timezone
+        case key, name
         case trackID = "track_id"
         case trackType = "track_type"
-        case startedAt = "started_at"
+        case startedLocal = "started_local"
     }
 }
 

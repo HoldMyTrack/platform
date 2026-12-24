@@ -526,7 +526,7 @@ final class SyncPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
             SimilarTracksViewController.Item(kind: TrackTypes.shared.kind(other.type), title: Self.title(other), meta: meta(other)) { [weak self] in self?.pick(other) }
         }
         let onMap = overlaps[track.id].map { o in
-            let started = format.moment(o.startedAt, zone: o.timezone ?? "")
+            let started = PanelFormat.started(o.startedLocal)
             let named = !o.name.trimmingCharacters(in: .whitespaces).isEmpty
             return SimilarTracksViewController.Item(kind: TrackTypes.shared.kind(o.trackType), title: named ? o.name : started,
                                                     meta: [named ? started : nil, TrackTypes.shared.label(o.trackType)].compactMap { $0 }.joined(separator: " · ")) { [weak self] in

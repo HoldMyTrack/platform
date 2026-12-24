@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { Lock, X } from 'lucide-react';
 import type { Track } from '../api.ts';
-import { formatTrackType, formatDistance, formatDuration, formatStartedAt } from './format.ts';
+import { formatTrackType, formatDistance, formatDuration, formatStarted } from './format.ts';
 import type { UnitSystem } from './units.ts';
 import { typeIcon } from './trackKindIcon.ts';
 import { t, tn } from '../i18n/index.ts';
@@ -10,7 +10,7 @@ import { useDismiss } from './useDismiss.ts';
 /** A row's primary line: its user-entered name (§4.7) when it has one, else
  *  its start date/time — also how the toolbar names a single selected track. */
 export function rowLabel(track: Track): string {
-  return track.name?.trim() || formatStartedAt(track.startedAt, track.timezone);
+  return track.name?.trim() || formatStarted(track.startedLocal);
 }
 
 interface TrackRowProps {
@@ -50,7 +50,7 @@ export function TrackRow({
 }: TrackRowProps) {
   const isPending = track.pending;
   const otherTrips = track.trips.filter((s) => s.id !== openTripId);
-  // A user-entered name (§4.7) leads; started_at is the fallback for a row
+  // A user-entered name (§4.7) leads; its local start is the fallback for a row
   // that has none — never the reverse, so a track's date doesn't disappear from the list
   // just because it also has a name (shown in the meta line below instead). Sorting itself is
   // untouched either way: the list's order comes entirely from the server's own
@@ -98,7 +98,7 @@ export function TrackRow({
           {/* The date moves down here, ahead of distance/duration, once a name has taken its
               place as the title above — otherwise it's already the title and repeating it here
               would be redundant. Type trails the line. */}
-          {displayName && `${formatStartedAt(track.startedAt, track.timezone)} · `}
+          {displayName && `${formatStarted(track.startedLocal)} · `}
           {/* A private track has no track, so no distance or duration — "0.0 mi · 0m" would
               read as broken data rather than as hidden on purpose. Its badge says why. */}
           {!track.private && (

@@ -7,7 +7,7 @@ import dev.holdmytrack.android.net.Session
 import dev.holdmytrack.android.recording.RecordingFormat
 import java.text.NumberFormat
 import java.time.Instant
-import java.time.OffsetDateTime
+import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -26,10 +26,7 @@ object PanelFormat {
 
     /** A moment on this phone, in its time zone and the app's language: "Oct 11, 2026, 9:39 AM". */
     fun localDateTime(res: Resources, at: Instant): String =
-        DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
-            .withLocale(locale(res))
-            .withZone(ZoneId.systemDefault())
-            .format(at)
+        dateTime(res).withZone(ZoneId.systemDefault()).format(at)
 
     /** A count, grouped in the app's language, as the web's `toLocaleString`. */
     fun count(res: Resources, n: Int): String = NumberFormat.getIntegerInstance(locale(res)).format(n)
@@ -75,18 +72,19 @@ object PanelFormat {
     /** A row's primary line: its name when it has one, else its start time — also how the
      *  toolbar names one selected track. */
     fun rowLabel(res: Resources, track: Track): String =
-        track.name?.trim()?.takeIf { it.isNotEmpty() } ?: startedAt(res, track.startedAt, track.timezone)
+        track.name?.trim()?.takeIf { it.isNotEmpty() } ?: startedAt(res, track.startedLocal)
 
-    /** The zone a track's times are shown in, from its own [timezone] ([TrackZone]). */
+    /** The zone a track's points' and photos' times are shown in, from its own [timezone] ([TrackZone]). */
     fun zone(timezone: String?): ZoneId = TrackZone.of(timezone, Session.timezone)
 
-    /** "Sep 24, 2026, 4:00 AM", in [timezone], the zone the track was recorded in
+    /** "Sep 24, 2026, 4:00 AM", a track's start from its [startedLocal]
      *  (`docs/IMPLEMENTATION.md` §4.30), as the web shows it. */
-    fun startedAt(res: Resources, iso: String, timezone: String?): String =
-        runCatching {
-            DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
-                .withLocale(locale(res))
-                .withZone(zone(timezone))
-                .format(OffsetDateTime.parse(iso))
-        }.getOrDefault(iso)
+    fun startedAt(res: Resources, startedLocal: String): String =
+        runCatching { dateTime(res).format(LocalDateTime.parse(startedLocal)) }.getOrDefault(startedLocal)
+
+    /** When a photo was taken, in [timezone], its track's. */
+    fun takenAt(res: Resources, at: Instant, timezone: String?): String = dateTime(res).withZone(zone(timezone)).format(at)
+
+    private fun dateTime(res: Resources): DateTimeFormatter =
+        DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(locale(res))
 }

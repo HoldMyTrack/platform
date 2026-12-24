@@ -1,5 +1,3 @@
-import { todayIn } from './dateMath.ts';
-
 /**
  * The web's Dates filter (docs/SPEC.md FR-5.12), as plain values: From (`after`) and To
  * (`before`), local YYYY-MM-DD dates, both inclusive and either empty; both empty is all time.
@@ -11,9 +9,14 @@ export interface DateFilter {
 
 export const ALL_TIME: DateFilter = { after: null, before: null };
 
+/** The local YYYY-MM-DD day a track is on, where it was recorded (docs/SPEC.md FR-3.7). */
+export function trackDay(track: { startedLocal: string }): string {
+  return track.startedLocal.slice(0, 10);
+}
+
 /** Whether Dates match the track, by its local day (docs/SPEC.md FR-3.7), as the server filters the list. */
-export function inDates(track: { startedAt: string; timezone: string }, { after, before }: DateFilter): boolean {
-  const day = todayIn(track.timezone, new Date(track.startedAt));
+export function inDates(track: { startedLocal: string }, { after, before }: DateFilter): boolean {
+  const day = trackDay(track);
   return (after === null || day >= after) && (before === null || day <= before);
 }
 

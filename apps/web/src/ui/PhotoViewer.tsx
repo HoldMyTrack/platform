@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, ExternalLink, Maximize, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { API_BASE_URL, type Photo } from '../api.ts';
 import { t } from '../i18n/index.ts';
-import { formatStartedAt } from './format.ts';
+import { formatTakenAt } from './format.ts';
 import { arrowKeyAction, DOUBLE_CLICK_SCALE, pannable, FIT_VIEW, MAX_SCALE, ZOOM_STEP, clampView, fitSize, panBy, zoomAt, type Size, type ZoomView } from './photoZoom.ts';
 
 interface PhotoViewerProps {
@@ -189,7 +189,7 @@ export function PhotoViewer({ photos, index, onIndex, onClose }: PhotoViewerProp
         )}
         <div className="photo-viewer__text">
           {photo.caption && <span className="photo-viewer__caption">{photo.caption}</span>}
-          {photo.takenAt && <span className="photo-viewer__taken">{t('photos.taken', { when: formatStartedAt(photo.takenAt, photo.timezone) })}</span>}
+          {photo.takenAt && <span className="photo-viewer__taken">{t('photos.taken', { when: formatTakenAt(photo.takenAt, photo.timezone) })}</span>}
         </div>
         <div className="photo-viewer__tools">
           <button type="button" className="photo-viewer__btn" aria-label={t('photos.zoom_out')} title={t('photos.zoom_out')} disabled={!zoomed} onClick={zoomOut}>

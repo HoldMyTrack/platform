@@ -74,8 +74,12 @@ struct PanelFormat {
 
     func count(_ n: Int) -> String { NumberFormatter.localizedString(from: NSNumber(value: n), number: .decimal) }
 
-    /// "Oct 11, 2026, 9:39 AM", in the zone the track was recorded in.
-    func startedAt(_ track: Track) -> String { moment(track.startedAt, zone: track.timezone) }
+    /// A track's start, "Oct 11, 2026, 9:39 AM", from its startedLocal: read and written as UTC,
+    /// so it shows exactly the clock time given.
+    static func started(_ local: String) -> String {
+        guard let date = iso(local + "Z") else { return local }
+        return dateTime(date, zone: .gmt)
+    }
 
     /// An ISO 8601 moment as "Oct 11, 2026, 9:39 AM", in zone, else the account's (TrackZone).
     func moment(_ iso: String, zone: String) -> String {
@@ -115,7 +119,7 @@ struct PanelFormat {
     }
 
     /// A row's first line: its name, else its start.
-    func label(_ track: Track) -> String { track.title ?? startedAt(track) }
+    func label(_ track: Track) -> String { track.title ?? Self.started(track.startedLocal) }
 
     /// "Tracks: 6 · 74.8 km · 9h 6m".
     func summary(count: Int, meters: Double, seconds: Int) -> String {
