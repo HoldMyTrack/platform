@@ -259,6 +259,13 @@ function rememberTypes(types: Schema<'TrackTypes'>): void {
 }
 
 /** [notFound] is what a `404` throws, for a caller that tells it from other failures. */
+let toSignIn = false;
+
+/** Whether a 401 is sending the page to sign-in. */
+export function sessionEnded(): boolean {
+  return toSignIn;
+}
+
 /**
  * `fetch` for one of the API's paths under /v2, with the session cookie. A 401 means the session
  * ended under the open tab: the page goes to sign-in, and the promise never settles, so no caller
@@ -267,6 +274,7 @@ function rememberTypes(types: Schema<'TrackTypes'>): void {
 async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
   const res = await fetch(`${API_BASE_URL}${API_V2}${path}`, { ...init, credentials: 'include' });
   if (res.status !== 401) return res;
+  toSignIn = true;
   window.location.replace('/signin');
   return new Promise<Response>(() => {});
 }

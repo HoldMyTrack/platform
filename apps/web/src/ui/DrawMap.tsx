@@ -96,14 +96,14 @@ export function DrawMap({ map, state, dispatch, tools, isDemo, restored, locked,
   }, [map, showTracks, satellite]);
   useEffect(() => () => removeDrawTracks(map), [map]);
 
-  // A drawing brought back somewhere else on the map, or too small to see on it. The person's own move, so the opening view
-  // gives way to it (bbox.ts).
+  // A drawing brought back somewhere else on the map, or too small to see on it. The person's own
+  // move, so the opening view gives way to it (bbox.ts).
   useEffect(() => {
-    const { points } = latest.current.drawing;
     if (!restored) return;
-    const box = unionBBox(points.map((p) => [p.lng, p.lat, p.lng, p.lat]));
+    const { drawing } = latest.current;
+    const box = unionBBox(drawing.points.map((p) => [p.lng, p.lat, p.lng, p.lat]));
     const view = map.getBounds();
-    if (box && !draftReadable(box, [view.getWest(), view.getSouth(), view.getEast(), view.getNorth()], map.getZoom())) flyToBBox(map, box, { [APP_FLIGHT]: false });
+    if (box && !draftReadable(drawing, box, [view.getWest(), view.getSouth(), view.getEast(), view.getNorth()], map.getZoom())) flyToBBox(map, box, { [APP_FLIGHT]: false });
   }, [map, restored]);
 
   useEffect(() => {
@@ -121,8 +121,11 @@ export function DrawMap({ map, state, dispatch, tools, isDemo, restored, locked,
       if (index === null) return;
       e.preventDefault();
       map.dragPan.disable();
-      if (index !== knobs.a) tools.setKnobs({ ...knobs, a: index });
-      tools.setMoveTo(null);
+      // Pressed again, a point already dragged stays where it was let go.
+      if (index !== knobs.a) {
+        tools.setKnobs({ ...knobs, a: index });
+        tools.setMoveTo(null);
+      }
       dragging = true;
     };
     const onMove = (e: MapMouseEvent | MapTouchEvent) => {

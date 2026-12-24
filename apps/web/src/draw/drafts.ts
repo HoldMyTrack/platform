@@ -1,10 +1,11 @@
 import type { Drawing, Leg, LegMode, LngLat, Miss } from './drawing.ts';
 
 /**
- * An unsaved drawing kept in the browser (useDraw.ts), so a reload, a crash or a sign-up doesn't
- * lose it: one per account, kept until Save or Discard. The demo's carries over to the first
- * real account that opens Draw in the same browser without a draft of its own, which is how a
- * drawing made in the demo survives Sign up to save.
+ * An unsaved drawing kept in the browser, so a reload, a crash or a sign-up doesn't lose it. Each
+ * tab with Draw open has its own (draftStore.ts), kept until Save or Discard; one whose tab is gone
+ * comes back the next time Draw opens. The demo's carries over to the first real account that opens
+ * Draw in the same browser with none of its own to bring back, which is how a drawing made in the
+ * demo survives Sign up to save.
  */
 
 export interface DrawForm {
@@ -18,6 +19,8 @@ export interface Draft {
   drawing: Drawing;
   nextMode: LegMode;
   form: DrawForm;
+  /** When it last changed, in ms. */
+  at: number;
 }
 
 export const EMPTY_FORM: DrawForm = { date: '', time: '', endTime: '', name: '' };
@@ -25,10 +28,14 @@ export const EMPTY_FORM: DrawForm = { date: '', time: '', endTime: '', name: '' 
 const PREFIX = 'hmt_draw_draft:';
 export const DEMO_ACCOUNT = 'demo';
 
-/** `account` is the header's `data-draw-account`, or the demo. static/header.js removes the draft
- *  under the same key when the account is deleted. */
-export function draftKey(account: string): string {
-  return PREFIX + account;
+/** `account` is the header's `data-draw-account`, or the demo. static/header.js removes every
+ *  draft of an account when it is deleted. */
+export function draftKey(account: string, id: string): string {
+  return `${PREFIX}${account}:${id}`;
+}
+
+export function isDraft(account: string, key: string): boolean {
+  return key.startsWith(draftKey(account, ''));
 }
 
 /** Whether there is anything worth keeping: a point. */
@@ -36,12 +43,14 @@ export function worthKeeping(draft: Draft): boolean {
   return draft.drawing.points.length > 0;
 }
 
-/** Which stored draft an account opening Draw gets back: its own, else the demo's (which the
- *  caller then removes). The demo itself never takes another's. */
-export function draftToRestore(account: string, own: Draft | null, demo: Draft | null): { draft: Draft; fromDemo: boolean } | null {
-  if (own) return { draft: own, fromDemo: false };
-  if (account !== DEMO_ACCOUNT && demo) return { draft: demo, fromDemo: true };
-  return null;
+/** The stored drafts an account opening Draw may get back, the first one no other tab has being the
+ *  one: this tab's last, then the account's own, then the demo's, each newest first. */
+export function draftOrder(account: string, stored: readonly { key: string; at: number }[], last: string | null): string[] {
+  const rank = (key: string) => (key === last ? 0 : isDraft(account, key) ? 1 : 2);
+  return stored
+    .filter(({ key }) => isDraft(account, key) || isDraft(DEMO_ACCOUNT, key))
+    .sort((a, b) => rank(a.key) - rank(b.key) || b.at - a.at)
+    .map(({ key }) => key);
 }
 
 export function serializeDraft(draft: Draft): string {
@@ -61,13 +70,14 @@ export function parseDraft(text: string | null): Draft | null {
   const { points, legs, trackType } = raw.drawing;
   if (!Array.isArray(points) || !points.every(isLngLat)) return null;
   if (!Array.isArray(legs) || !legs.every(isLeg) || legs.length !== Math.max(points.length - 1, 0)) return null;
-  if (typeof trackType !== 'string' || !isMode(raw.nextMode)) return null;
+  if (typeof trackType !== 'string' || !isMode(raw.nextMode) || typeof raw.at !== 'number') return null;
   const { date, time, endTime, name } = raw.form;
   if (![date, time, endTime, name].every((v) => typeof v === 'string')) return null;
   return {
     drawing: { points, legs, trackType },
     nextMode: raw.nextMode,
     form: { date, time, endTime, name } as DrawForm,
+    at: raw.at,
   };
 }
 

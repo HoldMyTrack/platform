@@ -2,9 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 // Plain .mjs, like the other unit tests: Node strips the types from the imported .ts module.
 import { askKey, drawingMeters, drawReducer, freehandLegs, initialDrawState, legLine, legMeters, misses, pathAsks, withAnswers } from '../src/draw/drawing.ts';
+import { unionBBox } from '../src/map/bbox.ts';
 import { draftReadable } from '../src/draw/draftView.ts';
 import { drawnTrackBody, endsNextDay, saveBlocker } from '../src/draw/saving.ts';
-import { DEMO_ACCOUNT, draftKey, draftToRestore, EMPTY_FORM, parseDraft, serializeDraft } from '../src/draw/drafts.ts';
+import { DEMO_ACCOUNT, draftKey, draftOrder, EMPTY_FORM, parseDraft, serializeDraft } from '../src/draw/drafts.ts';
 
 const A = { lng: 12.49, lat: 41.9 };
 const B = { lng: 12.491, lat: 41.9 };
@@ -154,15 +155,16 @@ test('an end time no later than the start is on the next day', () => {
   assert.equal(endsNextDay('', '13:30'), false);
 });
 
-const draft = (points, legs) => ({ drawing: { points, legs: legs.map((l) => (typeof l === 'string' ? leg(l) : l)), trackType: 'walk' }, nextMode: 'paths', form: { ...EMPTY_FORM, date: '2010-05-03' } });
+const draft = (points, legs) => ({ drawing: { points, legs: legs.map((l) => (typeof l === 'string' ? leg(l) : l)), trackType: 'walk' }, nextMode: 'paths', form: { ...EMPTY_FORM, date: '2010-05-03' }, at: 5 });
 
-test('an account gets its own draft back, else the demo one; the demo never takes another', () => {
-  const own = draft([A], []);
-  const demo = draft([A, B], ['paths']);
-  assert.deepEqual(draftToRestore('a@b.c', own, demo), { draft: own, fromDemo: false });
-  assert.deepEqual(draftToRestore('a@b.c', null, demo), { draft: demo, fromDemo: true });
-  assert.equal(draftToRestore(DEMO_ACCOUNT, null, null), null);
-  assert.deepEqual(draftToRestore(DEMO_ACCOUNT, demo, demo), { draft: demo, fromDemo: false });
+test('a tab gets its last draft back, then the newest of the account, then the demo one', () => {
+  const at = (account, id, when) => ({ key: draftKey(account, id), at: when });
+  const stored = [at(DEMO_ACCOUNT, 'd', 9), at('a', 'old', 1), at('a', 'new', 3), at('a', 'mid', 2), at('b', 'x', 8), at('ab', 'y', 8), { key: 'hmt_draw_show_tracks', at: 9 }];
+  const ids = (account, last) => draftOrder(account, stored, last).map((key) => key.split(':').at(-1));
+  assert.deepEqual(ids('a', null), ['new', 'mid', 'old', 'd']);
+  assert.deepEqual(ids('a', draftKey('a', 'old')), ['old', 'new', 'mid', 'd']);
+  assert.deepEqual(ids('a', draftKey('b', 'x')), ['new', 'mid', 'old', 'd'], "another account's stays out");
+  assert.deepEqual(ids(DEMO_ACCOUNT, null), ['d']);
 });
 
 test('a draft reads back as written; anything else reads as none', () => {
@@ -295,10 +297,18 @@ test('a leg over the antimeridian goes the short way, and a point added there ke
 });
 
 test('a drawing brought back is flown to unless it can be seen where the map is', () => {
-  const walk = [12.48, 41.88, 12.51, 41.9];
-  assert.equal(draftReadable(walk, [-170, -80, 190, 80], 1.3), false, 'a speck on the world');
-  assert.equal(draftReadable(walk, [12.4, 41.8, 12.6, 42], 12), true);
-  assert.equal(draftReadable(walk, [12.45, 41.86, 12.55, 41.93], 11), true);
-  assert.equal(draftReadable(walk, [2.3, 48.8, 2.4, 48.9], 13), false, 'elsewhere');
-  assert.equal(draftReadable([179.9, -17, 180.2, -16.9], [-180.3, -17.2, -179.5, -16.7], 11), true, 'over the antimeridian');
+  const at = (lng, lat) => ({ lng, lat });
+  const readable = (points, view, zoom, modes = points.slice(1).map(() => 'freehand')) =>
+    draftReadable({ points, legs: modes.map((m) => leg(m)), trackType: 'walk' }, unionBBox(points.map((p) => [p.lng, p.lat, p.lng, p.lat])), view, zoom);
+  const walk = [at(12.48, 41.88), at(12.51, 41.9)];
+  assert.equal(readable(walk, [-170, -80, 190, 80], 1.3), false, 'a speck on the world');
+  assert.equal(readable(walk, [12.4, 41.8, 12.6, 42], 12), true);
+  assert.equal(readable(walk, [12.45, 41.86, 12.55, 41.93], 11), true);
+  assert.equal(readable(walk, [2.3, 48.8, 2.4, 48.9], 13), false, 'elsewhere');
+  assert.equal(readable([at(179.9, -17), at(-179.8, -16.9)], [-180.3, -17.2, -179.5, -16.7], 11), true, 'over the antimeridian');
+  const loop = [at(12.4, 41.8), at(12.6, 41.8), at(12.6, 42), at(12.4, 42), at(12.4, 41.8)];
+  assert.equal(readable(loop, [12.49, 41.89, 12.51, 41.91], 15), false, 'inside a loop');
+  assert.equal(readable(loop, [12.49, 41.79, 12.51, 41.81], 15), true, 'on a leg between its points');
+  assert.equal(readable(loop.slice(0, 2), [12.49, 41.79, 12.51, 41.81], 15, ['gap']), false, 'in a gap');
+  assert.equal(readable([at(12.5, 41.9)], [12.49, 41.89, 12.51, 41.91], 15), true, 'one point');
 });

@@ -1292,6 +1292,94 @@ describe('map flows', () => {
     }
   });
 
+  it('Draw keeps a drawing for each tab, and brings back one whose tab is gone', async () => {
+    const drafts = (p) => p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('hmt_draw_draft:')).length);
+    const open = async (p) => {
+      await p.goto(`${BASE}/?draw#map=12.00/41.45/-81.70&theme=light`);
+      await p.waitForFunction(() => Boolean(window.__holdmytrack), undefined, { timeout: 60_000 });
+      await p.locator('.draw-panel').waitFor();
+    };
+    const draw = async (p, points) => {
+      await p.getByRole('button', { name: 'Freehand' }).click();
+      const box = await p.locator('.maplibregl-canvas').boundingBox();
+      for (let i = 0; i < points; i++) {
+        // Apart in time and place, or two clicks are a double one.
+        await p.mouse.click(box.x + box.width / 2 + i * 70, box.y + box.height / 2 + (i % 2) * 60);
+        await has(p, i + 1);
+        await p.waitForTimeout(350);
+      }
+    };
+    const has = (p, points) => p.locator('.draw-panel__stats', { hasText: new RegExp(`(?<!\\d)${points} points?`) }).waitFor({ timeout: 10_000 });
+    const back = (p) => p.getByText('Your unsaved drawing is back.');
+    const discard = async (p) => {
+      await p.getByRole('button', { name: 'Close without saving' }).click();
+      await p.getByRole('button', { name: 'Discard', exact: true }).click();
+      await p.locator('.draw-panel').waitFor({ state: 'detached' });
+    };
+    const pages = [];
+    const tab = async () => {
+      const p = await page.context().newPage();
+      pages.push(p);
+      await open(p);
+      return p;
+    };
+    try {
+      const a = await tab();
+      await draw(a, 2);
+      const b = await tab();
+      await has(b, 0);
+      await draw(b, 3);
+      assert.equal(await drafts(a), 2);
+
+      // A reload brings back the tab's own, though the other's is newer.
+      a.once('dialog', (dialog) => dialog.accept());
+      await a.reload();
+      await a.waitForFunction(() => Boolean(window.__holdmytrack), undefined, { timeout: 60_000 });
+      await a.locator('[data-draw-start]').click();
+      await back(a).waitFor({ timeout: 10_000 });
+      await has(a, 2);
+
+      // Discarding one leaves the other, and a tab closed for good leaves its drawing to the next.
+      await discard(b);
+      assert.equal(await drafts(a), 1);
+      await a.close();
+      await b.locator('[data-draw-start]').click();
+      await back(b).waitFor();
+      await has(b, 2);
+
+      // Pressed again, a point dragged but not applied stays where it was let go.
+      await b.getByRole('button', { name: 'Move point' }).click();
+      const box = await b.locator('.maplibregl-canvas').boundingBox();
+      const at = (x, y) => [box.x + box.width / 2 + x, box.y + box.height / 2 + y];
+      await b.mouse.move(...at(70, 60));
+      await b.mouse.down();
+      await b.mouse.move(...at(100, 120), { steps: 4 });
+      await b.mouse.up();
+      const apply = b.getByRole('button', { name: 'Apply', exact: true });
+      const moved = await b.locator('.draw-panel__stats').textContent();
+      assert.equal(await apply.isEnabled(), true);
+      await b.waitForTimeout(400);
+      await b.mouse.click(...at(100, 120));
+      await b.waitForTimeout(200);
+      assert.equal(await apply.isEnabled(), true);
+      assert.equal(await b.locator('.draw-panel__stats').textContent(), moved);
+      await apply.click();
+
+      // A session that ended goes to sign-in without asking.
+      let asked = 0;
+      b.on('dialog', (dialog) => { asked++; void dialog.accept(); });
+      await b.route('**/v2/tracks/drawn', (route) => route.fulfill({ status: 401, json: {} }));
+      await b.getByLabel('Date').fill('2009-05-03');
+      await b.locator('.draw-panel__actions button').click();
+      await b.waitForURL((url) => !url.search.includes('draw') || url.pathname !== '/', { timeout: 30_000 });
+      assert.equal(asked, 0);
+      assert.equal(await drafts(page), 1);
+    } finally {
+      for (const p of pages) if (!p.isClosed()) await p.close();
+      await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('hmt_draw_draft:')).forEach((k) => localStorage.removeItem(k)));
+    }
+  });
+
   describe('the bell over a list of its own', () => {
     let all; // newest first
     let from; // the first one the server has yet

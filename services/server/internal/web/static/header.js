@@ -36,9 +36,9 @@
   });
 })();
 
-// A deleted account's unsaved drawing goes with it (docs/SPEC.md FR-1.12). Deleting is a form
+// A deleted account's unsaved drawings go with it (docs/SPEC.md FR-1.12). Deleting is a form
 // post that ends signed out, so the submit notes whose it is for the page a deletion lands on; a
-// mistyped email lands elsewhere and nothing is removed. The key is apps/web's draw/drafts.ts's.
+// mistyped email lands elsewhere and nothing is removed. The keys are apps/web's draw/drafts.ts's.
 (function () {
   var NOTE = 'hmt.deletingAccount';
   try {
@@ -55,7 +55,11 @@
     }
     if (location.pathname === '/signin' && new URLSearchParams(location.search).has('deleted')) {
       var deleted = sessionStorage.getItem(NOTE);
-      if (deleted) localStorage.removeItem('hmt_draw_draft:' + deleted);
+      if (deleted) {
+        Object.keys(localStorage).forEach(function (key) {
+          if (key.indexOf('hmt_draw_draft:' + deleted + ':') === 0) localStorage.removeItem(key);
+        });
+      }
       sessionStorage.removeItem(NOTE);
     }
   } catch (e) {

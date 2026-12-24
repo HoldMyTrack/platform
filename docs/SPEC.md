@@ -140,7 +140,7 @@ Every provider: a provider-only account has no password and can set one through 
 - At once: every session ends, the provider links and every unused reset, verification or app sign-in link stop working, nothing can sign in, and the email is free for a new account. An Apple link's access is revoked at Apple too (FR-1.11).
 - Within minutes: tracks and originals, tiles, photos, Trips, Private locations, captures, the record of imports, data downloads, avatar and settings are deleted. A file being processed finishes first, and an object-storage outage holds the deletion until storage is back, so nothing is left behind.
 - Backups keep the data for up to 8 weeks. Trip copies others accepted stay theirs (FR-13.8).
-- The Android and iOS apps also clear the account's unsynced recordings on that phone, and the web its unsaved drawing (FR-3.9) in the browser it was deleted in. An unverified account deletes on the web by verifying first, or by email (FR-9.2).
+- The Android and iOS apps also clear the account's unsynced recordings on that phone, and the web its unsaved drawings (FR-3.9) in the browser it was deleted in. An unverified account deletes on the web by verifying first, or by email (FR-9.2).
 
 ### FR-1.13 Download your data
 
@@ -266,7 +266,7 @@ Draw makes a drawn track (FR-3.8) on the web map, on a screen wider than 768 px.
 - Edit route's tools (FR-5.7) work on the points placed: each shows what it would do and changes nothing until applied, and the drawing can't be saved in between. Bridge joins its ends straight or along paths. Split needs a saved track.
 - Changing the type finds the legs along paths again for the new one. Every change can be undone, a type change with the route it replaced. A saved track's type change leaves its route as it is (FR-5.5).
 - A saved drawing is processed like an upload (FR-3.2), and a notification says when it's ready (FR-9.7). The next one starts on the same day and type.
-- An unsaved drawing is kept by the browser, per account, until it is saved or discarded, or the account is deleted there. The demo can draw but not save: its drawing goes to the next account that opens Draw in that browser with none of its own.
+- An unsaved drawing is kept by the browser, per account, until it is saved or discarded, or the account is deleted there. Each tab draws its own. Opening Draw brings back the tab's last drawing, else the newest one not open in another tab, so several left behind come back one at a time. The demo can draw but not save: its drawing goes to the next account that opens Draw in that browser with none of its own to bring back.
 
 ## 6. FR-4 — Map Visualization
 

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useReducer, useState, type Dispatch, type SetStateAction } from 'react';
 import { isPlainClick } from '../ui/tour/tourRules.ts';
-import { saveDrawnTrack } from '../api.ts';
-import { DEMO_ACCOUNT, draftKey, draftToRestore, EMPTY_FORM, parseDraft, serializeDraft, worthKeeping, type DrawForm } from './drafts.ts';
+import { saveDrawnTrack, sessionEnded } from '../api.ts';
+import { claimDraft, dropDraft, storeDraft } from './draftStore.ts';
+import { DEMO_ACCOUNT, EMPTY_FORM, type DrawForm } from './drafts.ts';
 import { drawReducer, initialDrawState, type DrawAction, type DrawState } from './drawing.ts';
 import { drawnTrackBody } from './saving.ts';
 import { useDrawTool, type ToolSession } from './useDrawTool.ts';
@@ -38,7 +39,7 @@ const SHOW_TRACKS_KEY = 'hmt_draw_show_tracks';
  * Whether Draw is open, the drawing and its form. It opens from the header's Draw link
  * (`[data-draw-start]`, templates/header.html): a plain click on the map page opens it in place,
  * and every other page follows the link to `/?draw` (`requested`). While open, the link is marked
- * as the page, the drawing is kept as a draft (drafts.ts) and leaving the page with points asks
+ * as the page, the drawing is kept as this tab's draft (drafts.ts) and leaving the page with points asks
  * first, except in the demo.
  */
 export function useDraw({ requested, blocked, isDemo }: { requested: boolean; blocked: boolean; isDemo: boolean }): DrawSession {
@@ -54,8 +55,8 @@ export function useDraw({ requested, blocked, isDemo }: { requested: boolean; bl
     setShowTracksState(shown);
     writeStored(SHOW_TRACKS_KEY, shown ? 'on' : 'off');
   }, []);
-  // Nothing is written until the stored draft is in the state, or opening would erase it.
-  const [loaded, setLoaded] = useState(false);
+  // The draft this tab holds. Nothing is written until it is in the state, or opening would erase it.
+  const [kept, setKept] = useState<string | null>(null);
   const [saving, setSaving] = useState<SaveState>(IDLE);
 
   useEffect(() => {
@@ -77,29 +78,39 @@ export function useDraw({ requested, blocked, isDemo }: { requested: boolean; bl
   }, [open]);
 
   useEffect(() => {
-    if (!open || loaded) return;
-    setLoaded(true);
-    const pick = draftToRestore(account, parseDraft(readStored(draftKey(account))), parseDraft(readStored(draftKey(DEMO_ACCOUNT))));
-    if (!pick) return;
-    if (pick.fromDemo) removeStored(draftKey(DEMO_ACCOUNT));
-    dispatch({ type: 'restore', drawing: pick.draft.drawing, nextMode: pick.draft.nextMode });
-    setForm(pick.draft.form);
-    setRestored(true);
-  }, [open, loaded, account]);
+    if (!open) return;
+    const closing = new AbortController();
+    let release: (() => void) | undefined;
+    void claimDraft(account, closing.signal).then((claim) => {
+      if (!claim) return;
+      if (closing.signal.aborted) return claim.release();
+      release = claim.release;
+      setKept(claim.key);
+      if (!claim.draft) return;
+      dispatch({ type: 'restore', drawing: claim.draft.drawing, nextMode: claim.draft.nextMode });
+      setForm(claim.draft.form);
+      setRestored(true);
+    });
+    return () => {
+      closing.abort();
+      release?.();
+      setKept(null);
+    };
+  }, [open, account]);
 
   useEffect(() => {
-    if (!open || !loaded) return;
-    const draft = { drawing: state.drawing, nextMode: state.nextMode, form };
-    if (worthKeeping(draft)) writeStored(draftKey(account), serializeDraft(draft));
-    else removeStored(draftKey(account));
-  }, [open, loaded, account, state.drawing, state.nextMode, form]);
+    if (open && kept) storeDraft(kept, { drawing: state.drawing, nextMode: state.nextMode, form, at: Date.now() });
+  }, [open, kept, state.drawing, state.nextMode, form]);
 
   // Not in the demo: its draft waits for the account signed up next, which Sign up to save leaves for.
   const hasPoints = state.drawing.points.length > 0;
   const warnOnLeave = hasPoints && account !== DEMO_ACCOUNT;
   useEffect(() => {
     if (!open || !warnOnLeave) return;
-    const onLeave = (event: BeforeUnloadEvent) => event.preventDefault();
+    // On the way to sign-in there is nothing to stay for: no request is answered, and the draft waits.
+    const onLeave = (event: BeforeUnloadEvent) => {
+      if (!sessionEnded()) event.preventDefault();
+    };
     window.addEventListener('beforeunload', onLeave);
     return () => window.removeEventListener('beforeunload', onLeave);
   }, [open, warnOnLeave]);
@@ -126,14 +137,13 @@ export function useDraw({ requested, blocked, isDemo }: { requested: boolean; bl
   useEffect(() => setSaving((s) => (s.stage === 'failed' ? IDLE : s)), [state.drawing, form]);
 
   const close = useCallback(() => {
-    removeStored(draftKey(account));
+    if (kept) dropDraft(kept);
     setOpen(false);
     setRestored(false);
     setForm(EMPTY_FORM);
     dispatch({ type: 'reset' });
     setSaving(IDLE);
-    setLoaded(false);
-  }, [account]);
+  }, [kept]);
 
   return { open, state, dispatch, tools, form, setForm, showTracks, setShowTracks, restored, saving, save, close };
 }
@@ -142,7 +152,7 @@ function onPhone(): boolean {
   return window.matchMedia(PHONE_WIDTH).matches;
 }
 
-// Storage can be full, or refused in a private window: a draft is a convenience, never an error.
+// Storage can be refused in a private window: "Show my tracks" then starts on.
 function readStored(key: string): string | null {
   try {
     return window.localStorage.getItem(key);
@@ -156,13 +166,5 @@ function writeStored(key: string, value: string): void {
     window.localStorage.setItem(key, value);
   } catch {
     // Kept in memory only.
-  }
-}
-
-function removeStored(key: string): void {
-  try {
-    window.localStorage.removeItem(key);
-  } catch {
-    // Nothing to remove.
   }
 }
