@@ -24,6 +24,7 @@ const (
 	FailTooManyPoints     = "too_many_points"
 	FailTypeTooLong       = "type_too_long"
 	FailImplausible       = "implausible"
+	FailBefore1970        = "before_1970"
 	FailInternal          = "internal"
 )
 
@@ -59,6 +60,8 @@ func FailureCode(err error) string {
 		return FailTypeTooLong
 	case errors.Is(err, errImplausible):
 		return FailImplausible
+	case errors.Is(err, errBefore1970):
+		return FailBefore1970
 	case errors.As(err, &pe):
 		return FailUnreadableFile
 	default:

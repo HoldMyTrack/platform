@@ -14,7 +14,7 @@ import (
 func TestProfileTotalsCountEveryTrack(t *testing.T) {
 	d := newDBTest(t)
 	me := d.newAccount(false)
-	for _, year := range []int{812, 2026, time.Now().Year() + 20} {
+	for _, year := range []int{1970, 2026, time.Now().Year() + 20} {
 		d.newTrack(me, testTrack{trackType: "walking", distanceMeters: 1000, startedAt: time.Date(year, 5, 1, 10, 0, 0, 0, time.UTC)})
 	}
 	var hist trackHistogramResponse

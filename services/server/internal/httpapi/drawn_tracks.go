@@ -252,7 +252,7 @@ func (s *Server) handleDrawnTrack(w http.ResponseWriter, r *http.Request) {
 	if end.IsZero() {
 		end, d.EndEstimated = ingest.EstimatedEnd(start, d.Meters(), d.TrackType), true
 	}
-	// UTC, since JSON drops the seconds of an old zone's offset (Bogotá's was -04:56:16).
+	// UTC, since JSON drops the seconds of an old zone's offset (Monrovia's was -00:44:30 until 1972).
 	d.StartedAt, d.EndedAt = start.UTC(), end.UTC()
 
 	act := d.Track()

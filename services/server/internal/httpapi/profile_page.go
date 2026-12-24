@@ -210,7 +210,7 @@ func statsOf(days []histogramBucket) trackStatsBlock {
 }
 
 // yearsShown is the years that get a grid, newest first: the current one and every earlier year with
-// a track. A drawing can have any past date, and the empty years after it would be megabytes of blank days.
+// a track. A drawing can be from 1970, and the empty years after it would be megabytes of blank days.
 func yearsShown(days []histogramBucket, current int) []int {
 	years := []int{current}
 	for i := len(days) - 1; i >= 0; i-- {
