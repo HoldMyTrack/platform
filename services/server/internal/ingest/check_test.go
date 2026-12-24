@@ -49,6 +49,16 @@ func TestCheck(t *testing.T) {
 		{"a stray point in 1900", parse.Track{Points: append(walk(2), pt(41.5, -81.7, time.Date(1900, 1, 1, 0, 0, 0, 0, time.UTC)))}, FailImplausible},
 		{"the first moment of 1970", parse.Track{Points: []parse.Point{pt(41.5, -81.7, time.Unix(0, 0)), pt(41.6, -81.7, time.Unix(600, 0))}}, ""},
 		{"a second before 1970", parse.Track{Points: []parse.Point{pt(41.5, -81.7, time.Unix(-1, 0)), pt(41.6, -81.7, time.Unix(600, 0))}}, FailBefore1970},
+		{"one place repeated", parse.Track{Points: []parse.Point{pt(41.5, -81.7, t0), pt(41.5, -81.7, t0.Add(time.Hour))}}, FailNoMovement},
+		{"under a meter", parse.Track{Points: []parse.Point{pt(41.5, -81.7, t0), pt(41.5+0.9/111195, -81.7, t0.Add(time.Hour))}}, FailNoMovement},
+		{"over a meter", parse.Track{Points: []parse.Point{pt(41.5, -81.7, t0), pt(41.5+1.1/111195, -81.7, t0.Add(time.Hour))}}, ""},
+		{"each point a segment of its own", parse.Track{Points: func() []parse.Point {
+			points := walk(3)
+			for i := range points {
+				points[i].Break = i > 0
+			}
+			return points
+		}()}, ""},
 		{"a route across the world", parse.Track{Points: []parse.Point{pt(-70, 0, t0), pt(70, 90, t0.Add(time.Hour)), pt(-70, 179, t0.Add(2*time.Hour))}}, FailTooLarge},
 	}
 	for _, c := range cases {

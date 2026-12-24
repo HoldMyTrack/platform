@@ -1355,7 +1355,7 @@ export interface paths {
                 409: components["responses"]["OverLimit"];
                 413: components["responses"]["Error"];
                 415: components["responses"]["Error"];
-                /** @description The file can't become a track; error says why: unreadable_file, no_track, no_timestamps, too_few_points, too_many_points, too_large, implausible, before_1970 or track_type_too_long. The only refusal also recorded in the file's notification. */
+                /** @description The file can't become a track; error says why: unreadable_file, no_track, no_timestamps, too_few_points, too_many_points, too_large, implausible, before_1970, no_movement or track_type_too_long. The only refusal also recorded in the file's notification. */
                 422: {
                     headers: {
                         [name: string]: unknown;

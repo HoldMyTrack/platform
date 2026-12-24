@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -155,7 +156,7 @@ func (s *Server) handleSyncTracks(w http.ResponseWriter, r *http.Request) {
 	var items []ingest.RawItem
 	var slots []int // results index of each item
 	for i, act := range req.Tracks {
-		item, rejection, err := s.syncItem(l, req.Source, pick.batch, act)
+		item, rejection, err := s.syncItem(ctx, l, userID, req.Source, pick.batch, act)
 		if err != nil {
 			httpErrorT(w, r, http.StatusInternalServerError, "error.internal")
 			return
@@ -266,7 +267,7 @@ func (s *Server) handleSyncKnown(w http.ResponseWriter, r *http.Request) {
 // syncItem validates one batch entry and turns it into the item EnqueueRaw takes, or returns
 // why it was rejected — one bad entry is that entry's result, never the whole batch's. An error
 // is a fault of ours, and fails the request.
-func (s *Server) syncItem(l *i18n.Localizer, source, batch string, act syncTrackRequest) (item ingest.RawItem, rejection string, err error) {
+func (s *Server) syncItem(ctx context.Context, l *i18n.Localizer, userID, source, batch string, act syncTrackRequest) (item ingest.RawItem, rejection string, err error) {
 	if act.ExternalID == "" {
 		return ingest.RawItem{}, l.T("error.sync_external_id_required"), nil
 	}
@@ -279,8 +280,17 @@ func (s *Server) syncItem(l *i18n.Localizer, source, batch string, act syncTrack
 	// Everything ingest would fail on for the track's own sake, so a track taken always
 	// becomes one (ingest.Check). A client can send any custom track_type (GPS Logger's
 	// free-text field), which the check bounds by the column's width.
-	if err := ingest.Check(act.payload().Track()); err != nil {
-		return ingest.RawItem{}, refusalMessage(l, err, s.refused(err, source)), nil
+	// One the account already has goes on to EnqueueRaw, which answers already_processed: it may
+	// have been saved before the rule it fails.
+	if refusal := ingest.Check(act.payload().Track()); refusal != nil {
+		done, err := ingest.Processed(ctx, s.pool, userID, source, act.ExternalID)
+		if err != nil {
+			s.log.Error("sync dedupe check failed", "err", err)
+			return ingest.RawItem{}, "", err
+		}
+		if !done {
+			return ingest.RawItem{}, refusalMessage(l, refusal, s.refused(refusal, source)), nil
+		}
 	}
 	// Postgres's text can't hold a NUL, which JSON can carry; refused rather than stored by a
 	// job that would fail on it.

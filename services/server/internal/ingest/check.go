@@ -36,6 +36,9 @@ var earliestStart = time.Unix(0, 0)
 // errBefore1970 is a recording or drawing that starts before earliestStart.
 var errBefore1970 = errors.New("the track starts before 1970")
 
+// errNoMovement is a recording whose points together cover less than parse.MinLineM.
+var errNoMovement = fmt.Errorf("the track covers less than %d meter", parse.MinLineM)
+
 // CheckFile parses a file as ingest will and runs Check on it. A request runs it before
 // accepting the file (SPEC.md FR-3.1); its errors classify with FailureCode. A parser that
 // panics on the file has failed to read it: the file is refused as unreadable, with the panic
@@ -57,12 +60,23 @@ func CheckFile(filename string, data []byte) (err error) {
 // accepted fails later except on our side (IMPLEMENTATION.md §4.1). It checks the points before
 // Private locations: clipping keeps a stretch of them, so it can only shrink the tiles and
 // metrics checked here.
+//
+// Movement is checked here and not in checkRecorded, which Process runs on a Trip's copies: a
+// motionless track saved before this rule would fail the copy of its whole Trip. It is measured
+// over the gaps too: a logger that writes each point as its own segment has no line but went
+// somewhere.
 func Check(act parse.Track) error {
 	points, err := recordedPoints(act.Points)
 	if err != nil {
 		return err
 	}
-	return checkRecorded(act.TrackType, points)
+	if err := checkRecorded(act.TrackType, points); err != nil {
+		return err
+	}
+	if parse.Meters(points) < parse.MinLineM {
+		return errNoMovement
+	}
+	return nil
 }
 
 // recordedPoints keeps the points every reader can use (keepValid, keepTimed), and fails with
@@ -78,7 +92,7 @@ func recordedPoints(points []parse.Point) ([]parse.Point, error) {
 	return points, nil
 }
 
-// checkRecorded is Check after recordedPoints.
+// checkRecorded is Check after recordedPoints, but for movement.
 func checkRecorded(trackType string, points []parse.Point) error {
 	if utf8.RuneCountInString(trackType) > MaxTrackTypeLen {
 		return ErrTypeTooLong
