@@ -1242,6 +1242,8 @@ describe('map flows', () => {
       await click(260, 60);
       await panel.getByText("Paths can't be looked up right now").waitFor();
       assert.match(await stats.textContent(), /4 points · 1 straight leg/);
+      // On the map too, where the click was: the panel's own may be scrolled away.
+      await page.locator('.draw-hint--missed', { hasText: "Paths can't be looked up right now" }).waitFor();
       refuse = false;
       await panel.getByRole('button', { name: 'Try again' }).click();
       await page.waitForFunction(() => {
@@ -1266,13 +1268,13 @@ describe('map flows', () => {
       assert.equal(await save.isDisabled(), true);
       await panel.getByRole('button', { name: 'Cancel', exact: true }).click();
       // The shortcut works with the focus left on a checkbox.
-      await panel.getByRole('button', { name: 'Reverse the direction' }).click();
+      await panel.getByRole('button', { name: 'Reverse', exact: true }).click();
       const showTracks = panel.getByLabel('Show my tracks');
       await showTracks.click();
       await showTracks.click();
       assert.equal(await panel.getByRole('button', { name: 'Undo' }).isEnabled(), true);
       await page.keyboard.press('Control+z');
-      await page.waitForFunction(() => [...document.querySelectorAll('.draw-tools__step')].find((b) => b.textContent === 'Undo').disabled);
+      await page.waitForFunction(() => [...document.querySelectorAll('.draw-steps__step')].find((b) => b.textContent === 'Undo').disabled);
 
       await save.click();
       await panel.getByText('Saved. It').waitFor({ timeout: 30_000 });

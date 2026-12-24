@@ -16,7 +16,7 @@ const TOOL: Record<DrawTool, { icon: LucideIcon; name: MessageKey; about: Messag
   bridge: { icon: Link, name: 'edit_route.bridge', about: 'edit_route.about.bridge' },
   break: { icon: Unlink, name: 'edit_route.break', about: 'edit_route.about.break' },
   add: { icon: MapPinPlus, name: 'edit_route.add_point', about: 'edit_route.about.add' },
-  move: { icon: Move, name: 'edit_route.move_point', about: 'edit_route.about.move' },
+  move: { icon: Move, name: 'edit_route.move_point', about: 'draw.about.move' },
   delete: { icon: MapPinX, name: 'edit_route.delete_point', about: 'edit_route.about.delete' },
   split: { icon: Split, name: 'edit_route.split', about: 'edit_route.about.split' },
 };
@@ -29,17 +29,16 @@ const GROUP: Record<(typeof DRAW_TOOL_GROUPS)[number]['group'], MessageKey> = {
 
 interface DrawToolsProps {
   state: DrawState;
-  dispatch: Dispatch<DrawAction>;
   tools: ToolSession;
 }
 
 /**
  * Draw's tools, in its panel (DrawPanel.tsx): every tool with its name, the picked one's
- * description, knobs and Apply, and the steps on the whole route. A Draw tool has no Apply: its
+ * description, knobs and Apply. A Draw tool has no Apply: its
  * clicks on the map add legs.
  */
-export function DrawTools({ state, dispatch, tools }: DrawToolsProps) {
-  const { drawing, past, future } = state;
+export function DrawTools({ state, tools }: DrawToolsProps) {
+  const { drawing } = state;
   const { tool, knobs, outcome } = tools;
   const n = drawing.points.length;
   const last = Math.max(n - 1, 0);
@@ -84,8 +83,8 @@ export function DrawTools({ state, dispatch, tools }: DrawToolsProps) {
             onChange={(a) => tools.setKnobs({ ...knobs, a })}
           />
         )}
-        {(tool === 'move' || tool === 'delete' || tool === 'split') && n >= 2 && (
-          <Knob label={t('edit_route.knob')} value={knobs.a} max={last} step={1} text={pointOf(knobs.a)} onChange={(a) => { tools.setMoveTo(null); tools.setKnobs({ ...knobs, a }); }} />
+        {(tool === 'delete' || tool === 'split') && n >= 2 && (
+          <Knob label={t('edit_route.knob')} value={knobs.a} max={last} step={1} text={pointOf(knobs.a)} onChange={(a) => tools.setKnobs({ ...knobs, a })} />
         )}
 
         {tool === 'bridge' && (
@@ -101,7 +100,8 @@ export function DrawTools({ state, dispatch, tools }: DrawToolsProps) {
         {finding && <p className="draw-tools__reason" role="status">{t('draw.finding_paths')}</p>}
         {outcome && (
           <div className="draw-tools__apply">
-            {'reason' in outcome && <p className="draw-tools__reason" role="status">{t(outcome.reason)}</p>}
+            {/* Move point's description says it already. */}
+            {'reason' in outcome && outcome.reason !== 'edit_route.reason.move_drag' && <p className="draw-tools__reason" role="status">{t(outcome.reason)}</p>}
             <button type="button" className="draw-panel__primary draw-panel__primary--wide" disabled={!('action' in outcome)} onClick={tools.apply}>
               {t('edit_route.apply')}
             </button>
@@ -110,16 +110,6 @@ export function DrawTools({ state, dispatch, tools }: DrawToolsProps) {
             )}
           </div>
         )}
-      </div>
-
-      <div className="draw-tools__group" role="group" aria-label={t('draw.group.route')}>
-        <span className="draw-tools__group-label">{t('draw.group.route')}</span>
-        <div className="draw-tools__steps">
-          <Step icon={Undo2} label={t('draw.undo')} disabled={past.length === 0} onClick={() => dispatch({ type: 'undo' })} />
-          <Step icon={Redo2} label={t('draw.redo')} disabled={future.length === 0} onClick={() => dispatch({ type: 'redo' })} />
-          <Step icon={ArrowLeftRight} label={t('draw.reverse')} disabled={n < 2} onClick={() => dispatch({ type: 'reverse' })} />
-          <Step icon={Trash2} label={t('draw.clear')} disabled={n === 0} danger onClick={() => dispatch({ type: 'clear' })} />
-        </div>
       </div>
     </section>
   );
@@ -173,9 +163,24 @@ function Knob({ label, value, max, step, text, onChange }: { label: string; valu
   );
 }
 
+/** What acts on the whole route, beside Save at the panel's foot, so it is in reach wherever the
+ *  panel is scrolled. */
+export function DrawSteps({ state, dispatch, disabled }: { state: DrawState; dispatch: Dispatch<DrawAction>; disabled: boolean }) {
+  const { drawing, past, future } = state;
+  const n = drawing.points.length;
+  return (
+    <div className="draw-steps" role="group" aria-label={t('draw.group.route')}>
+      <Step icon={Undo2} label={t('draw.undo')} disabled={disabled || past.length === 0} onClick={() => dispatch({ type: 'undo' })} />
+      <Step icon={Redo2} label={t('draw.redo')} disabled={disabled || future.length === 0} onClick={() => dispatch({ type: 'redo' })} />
+      <Step icon={ArrowLeftRight} label={t('draw.reverse')} disabled={disabled || n < 2} onClick={() => dispatch({ type: 'reverse' })} />
+      <Step icon={Trash2} label={t('draw.clear')} disabled={disabled || n === 0} danger onClick={() => dispatch({ type: 'clear' })} />
+    </div>
+  );
+}
+
 function Step({ icon: Icon, label, disabled, danger, onClick }: { icon: LucideIcon; label: string; disabled: boolean; danger?: boolean; onClick: () => void }) {
   return (
-    <button type="button" className={`draw-tools__step${danger ? ' draw-tools__step--danger' : ''}`} disabled={disabled} onClick={onClick}>
+    <button type="button" className={`draw-steps__step${danger ? ' draw-steps__step--danger' : ''}`} disabled={disabled} onClick={onClick}>
       <Icon size={16} aria-hidden="true" />
       {label}
     </button>

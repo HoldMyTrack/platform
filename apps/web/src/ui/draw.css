@@ -147,11 +147,38 @@
   color: var(--fm-accent-strong);
 }
 
+.draw-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--fm-space-4);
+  padding: var(--fm-space-8) var(--fm-space-16) 0;
+  border-top: 1px solid rgb(var(--fm-ink-rgb) / 8%);
+}
+
+.draw-steps__step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--fm-space-4);
+  padding: var(--fm-space-6) 0;
+  border: 0;
+  border-radius: var(--fm-radius-sm);
+  background: none;
+  color: var(--fm-ink);
+  font: inherit;
+  font-size: var(--fm-text-xs);
+  font-weight: var(--fm-weight-semibold);
+  cursor: pointer;
+}
+
+.draw-steps__step:hover:not(:disabled) {
+  background: var(--fm-surface-tint);
+}
+
 .draw-panel__actions {
   display: flex;
   gap: var(--fm-space-8);
-  padding: var(--fm-space-12) var(--fm-space-16);
-  border-top: 1px solid rgb(var(--fm-ink-rgb) / 8%);
+  padding: var(--fm-space-8) var(--fm-space-16) var(--fm-space-12);
 }
 
 .draw-panel__primary {
@@ -213,6 +240,18 @@
   pointer-events: none;
 }
 
+/* Why the leg just drawn is straight, in the hint's place. */
+.draw-hint--missed {
+  width: max-content;
+  max-width: min(420px, calc(100% - var(--fm-space-32)));
+  padding: var(--fm-space-10) var(--fm-space-16);
+  border: 1px solid var(--fm-accent);
+  border-radius: var(--fm-radius-md);
+  line-height: 1.4;
+  white-space: normal;
+  pointer-events: auto;
+}
+
 /* The tools (DrawTools.tsx), between the drawing's length and its details. */
 .draw-tools {
   display: flex;
@@ -244,15 +283,13 @@
   text-transform: uppercase;
 }
 
-.draw-tools__list,
-.draw-tools__steps {
+.draw-tools__list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--fm-space-4);
 }
 
-.draw-tools__tool,
-.draw-tools__step {
+.draw-tools__tool {
   display: flex;
   align-items: center;
   gap: var(--fm-space-8);
@@ -269,8 +306,7 @@
   cursor: pointer;
 }
 
-.draw-tools__tool:hover:not(:disabled),
-.draw-tools__step:hover:not(:disabled) {
+.draw-tools__tool:hover:not(:disabled) {
   background: var(--fm-surface-tint-strong);
 }
 
@@ -281,12 +317,12 @@
 }
 
 .draw-tools__tool:disabled,
-.draw-tools__step:disabled {
+.draw-steps__step:disabled {
   color: var(--fm-ink-faint);
   cursor: default;
 }
 
-.draw-tools__step--danger:not(:disabled) {
+.draw-steps__step--danger:not(:disabled) {
   color: var(--fm-danger);
 }
 
@@ -310,14 +346,14 @@
   color: var(--fm-ink-secondary);
 }
 
-.draw-panel__missed {
+.draw-misses {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: var(--fm-space-6);
 }
 
-.draw-panel__missed p {
+.draw-misses p {
   margin: 0;
 }
 

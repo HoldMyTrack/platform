@@ -2,24 +2,17 @@ import { useState, type ChangeEvent } from 'react';
 import { Info, X } from 'lucide-react';
 import type { DrawSession } from '../draw/useDraw.ts';
 import type { DrawForm } from '../draw/drafts.ts';
-import { drawingMeters, misses, straightLegs, transient, type Miss } from '../draw/drawing.ts';
+import { drawingMeters, misses, straightLegs } from '../draw/drawing.ts';
 import { endsNextDay, FIRST_DAY, saveBlocker } from '../draw/saving.ts';
 import { MAX_TRACK_NAME_LEN, MAX_TRACK_TYPE_LEN } from '../limits.ts';
 import { ConfirmDialog } from './ConfirmDialog.tsx';
-import { DrawTools } from './DrawTools.tsx';
+import { DrawSteps, DrawTools } from './DrawTools.tsx';
+import { DrawMisses } from './DrawMisses.tsx';
 import { TrackTypePicker } from './TrackTypePicker.tsx';
 import type { TypeFacet } from './trackFacets.ts';
 import { formatDistance } from './format.ts';
 import { useUnitSystem } from './units.ts';
-import type { MessageKey } from '../i18n/en.ts';
 import { t, tn } from '../i18n/index.ts';
-
-const MISS: Record<Miss, MessageKey> = {
-  no_path: 'draw.miss.no_path',
-  too_long: 'draw.miss.too_long',
-  unavailable: 'draw.miss.unavailable',
-  limited: 'draw.miss.limited',
-};
 
 interface DrawPanelProps {
   session: DrawSession;
@@ -85,14 +78,9 @@ export function DrawPanel({ session, facets, today, isDemo }: DrawPanelProps) {
 
         {/* Beside the count of straight legs, not down by the tools: it is why they are straight. */}
         {missed.length > 0 && (
-          <div className="draw-panel__note" role="status">
+          <div className="draw-panel__note">
             <Info size={16} aria-hidden="true" />
-            <div className="draw-panel__missed">
-              {missed.map((miss) => <p key={miss}>{(miss === 'too_long' && session.tools.tooLong) || t(MISS[miss])}</p>)}
-              {missed.some(transient) && (
-                <button type="button" className="draw-tools__retry" onClick={session.tools.retryPaths}>{t('draw.retry_paths')}</button>
-              )}
-            </div>
+            <DrawMisses missed={missed} tools={session.tools} />
           </div>
         )}
 
@@ -101,7 +89,7 @@ export function DrawPanel({ session, facets, today, isDemo }: DrawPanelProps) {
           <span>{t('draw.show_tracks')}</span>
         </label>
 
-        <DrawTools state={state} dispatch={dispatch} tools={session.tools} />
+        <DrawTools state={state} tools={session.tools} />
 
         <h3 className="draw-panel__section">{t('draw.details_title')}</h3>
         <label className="draw-field">
@@ -148,6 +136,7 @@ export function DrawPanel({ session, facets, today, isDemo }: DrawPanelProps) {
         </p>
       </div>
 
+      <DrawSteps state={state} dispatch={dispatch} disabled={sending} />
       <div className="draw-panel__actions">
         {isDemo ? (
           <a className="draw-panel__primary draw-panel__primary--wide" href="/signup">

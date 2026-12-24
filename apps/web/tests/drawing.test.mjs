@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 // Plain .mjs, like the other unit tests: Node strips the types from the imported .ts module.
-import { askKey, drawingMeters, drawReducer, straightLegs, initialDrawState, legLine, legMeters, misses, pathAsks, withAnswers } from '../src/draw/drawing.ts';
+import { askKey, drawingMeters, drawReducer, straightLegs, initialDrawState, legLine, legMeters, misses, newestMisses, pathAsks, withAnswers } from '../src/draw/drawing.ts';
 import { unionBBox } from '../src/map/bbox.ts';
 import { circleAround, haversineM, pixelsToMeters } from '../src/geo.ts';
 import { draftReadable } from '../src/draw/draftView.ts';
@@ -327,4 +327,12 @@ test('a pixel covers less ground zoomed in and away from the equator', () => {
   assert.ok(Math.abs(pixelsToMeters(1, 0, 0) - 78_184) < 100);
   assert.ok(Math.abs(pixelsToMeters(24, 41.4, 10.8) - 790) < 15);
   assert.equal(pixelsToMeters(1, 60, 5).toFixed(3), (pixelsToMeters(1, 0, 5) / 2).toFixed(3));
+});
+
+test('the map says why the last leg is straight, and whatever can be tried again', () => {
+  const missed = (...reasons) => ({ points: [A, B, C], legs: reasons.map((m) => (m === 'freehand' ? leg(m) : leg('paths', null, m))), trackType: 'walk' });
+  assert.deepEqual(newestMisses(missed('no_path', 'too_long')), ['too_long']);
+  assert.deepEqual(newestMisses(missed('no_path', 'freehand')), []);
+  assert.deepEqual(newestMisses(missed('unavailable', 'freehand')), ['unavailable']);
+  assert.deepEqual(newestMisses({ points: [A], legs: [], trackType: 'walk' }), []);
 });

@@ -368,6 +368,13 @@ export function misses(d: Drawing): Miss[] {
   return [...new Set(d.legs.flatMap((leg) => (leg.mode === 'paths' && leg.miss ? [leg.miss] : [])))];
 }
 
+/** The reasons to say on the map, where the person is looking: the last leg's, since that is the one
+ *  just added, and any Try again can help. The panel lists them all. */
+export function newestMisses(d: Drawing): Miss[] {
+  const last = d.legs[d.legs.length - 1];
+  return misses(d).filter((miss) => transient(miss) || (last?.mode === 'paths' && last.miss === miss));
+}
+
 /** Whether some leg is a line, not a gap: a track needs one part with two points. */
 export function hasLine(d: Drawing): boolean {
   return d.legs.some((leg) => leg.mode !== 'gap');
