@@ -262,8 +262,8 @@ A past journey no device recorded can be saved as a drawing, which becomes a tra
 
 Draw makes a drawn track (FR-3.8) on the web map, on a screen wider than 768 px.
 
-- Each click adds a point at the end, joined along paths (FR-5.13) or by a straight line. A leg along paths puts the points placed for it onto the path. One with no path is straight, and Draw says why.
-- Edit route's tools (FR-5.7) work on the points placed: each shows what it would do and changes nothing until applied, and the drawing can't be saved in between. Bridge joins its ends straight or along paths. Split needs a saved track.
+- Each click adds a point at the end, joined along paths (FR-5.13) or by a straight line. A leg along paths puts the points placed for it onto the path. One with no path is straight, and Draw says why. A circle around the last point shows how far a leg can follow paths (FR-5.13).
+- Edit route's tools (FR-5.7) work on the points placed, and a section can also start or end between two: each shows what it would do and changes nothing until applied, and the drawing can't be saved in between. Bridge joins its ends straight or along paths. Split needs a saved track.
 - Changing the type finds the legs along paths again for the new one. Every change can be undone, a type change with the route it replaced. A saved track's type change leaves its route as it is (FR-5.5).
 - A saved drawing is processed like an upload (FR-3.2), and a notification says when it's ready (FR-9.7). The next one starts on the same day and type.
 - An unsaved drawing is kept by the browser, per account, until it is saved or discarded, or the account is deleted there. Each tab draws its own. Opening Draw brings back the tab's last drawing, else the newest one not open in another tab, so several left behind come back one at a time. The demo can draw but not save: its drawing goes to the next account that opens Draw in that browser with none of its own to bring back.

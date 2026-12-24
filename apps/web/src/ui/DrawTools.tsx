@@ -1,10 +1,12 @@
 import type { Dispatch } from 'react';
 import { ArrowLeftRight, Crop, Link, MapPinPlus, MapPinX, Move, Redo2, Route, Spline, Split, Trash2, Undo2, Unlink, type LucideIcon } from 'lucide-react';
-import { DRAW_TOOL_GROUPS, isDrawTool, isRangeTool, type DrawTool } from '../draw/drawTools.ts';
+import { DRAW_TOOL_GROUPS, isDrawTool, isRangeTool, rangeStep, type DrawTool } from '../draw/drawTools.ts';
 import type { ToolSession } from '../draw/useDrawTool.ts';
-import { misses, pathAsks, transient, type DrawAction, type DrawState, type Miss } from '../draw/drawing.ts';
+import { metersTo, pathAsks, type DrawAction, type Drawing, type DrawState } from '../draw/drawing.ts';
 import type { MessageKey } from '../i18n/en.ts';
 import { t } from '../i18n/index.ts';
+import { formatDistance } from './format.ts';
+import { useUnitSystem } from './units.ts';
 
 // Edit route's icons and names (RouteEditor.tsx), and two for drawing.
 const TOOL: Record<DrawTool, { icon: LucideIcon; name: MessageKey; about: MessageKey }> = {
@@ -17,13 +19,6 @@ const TOOL: Record<DrawTool, { icon: LucideIcon; name: MessageKey; about: Messag
   move: { icon: Move, name: 'edit_route.move_point', about: 'edit_route.about.move' },
   delete: { icon: MapPinX, name: 'edit_route.delete_point', about: 'edit_route.about.delete' },
   split: { icon: Split, name: 'edit_route.split', about: 'edit_route.about.split' },
-};
-
-const MISS: Record<Miss, MessageKey> = {
-  no_path: 'draw.miss.no_path',
-  too_long: 'draw.miss.too_long',
-  unavailable: 'draw.miss.unavailable',
-  limited: 'draw.miss.limited',
 };
 
 const GROUP: Record<(typeof DRAW_TOOL_GROUPS)[number]['group'], MessageKey> = {
@@ -50,7 +45,6 @@ export function DrawTools({ state, dispatch, tools }: DrawToolsProps) {
   const last = Math.max(n - 1, 0);
   const shown = tools.preview ?? drawing;
   const finding = pathAsks(shown).length > 0;
-  const missed = misses(shown);
   const pointOf = (i: number) => t('edit_route.point_of', { i: String(i + 1), n: String(n) });
 
   return (
@@ -78,10 +72,7 @@ export function DrawTools({ state, dispatch, tools }: DrawToolsProps) {
         <p className="draw-tools__about">{t(TOOL[tool].about)}</p>
 
         {!isDrawTool(tool) && n >= 2 && isRangeTool(tool) && (
-          <>
-            <Knob label={t('edit_route.range_start')} value={knobs.a} max={last} step={1} text={pointOf(knobs.a)} onChange={(a) => tools.setKnobs({ ...knobs, a })} />
-            <Knob label={t('edit_route.range_end')} value={knobs.b} max={last} step={1} text={pointOf(knobs.b)} onChange={(b) => tools.setKnobs({ ...knobs, b })} />
-          </>
+          <SectionKnobs drawing={drawing} a={Math.min(knobs.a, knobs.b)} b={Math.max(knobs.a, knobs.b)} onChange={(a, b) => tools.setKnobs({ a, b })} />
         )}
         {tool === 'add' && n >= 2 && (
           <Knob
@@ -108,15 +99,6 @@ export function DrawTools({ state, dispatch, tools }: DrawToolsProps) {
         )}
 
         {finding && <p className="draw-tools__reason" role="status">{t('draw.finding_paths')}</p>}
-        {missed.length > 0 && (
-          <div className="draw-tools__missed" role="status">
-            {missed.map((miss) => <p key={miss}>{t(MISS[miss])}</p>)}
-            {missed.some(transient) && (
-              <button type="button" className="draw-tools__retry" onClick={tools.retryPaths}>{t('draw.retry_paths')}</button>
-            )}
-          </div>
-        )}
-
         {outcome && (
           <div className="draw-tools__apply">
             {'reason' in outcome && <p className="draw-tools__reason" role="status">{t(outcome.reason)}</p>}
@@ -140,6 +122,42 @@ export function DrawTools({ state, dispatch, tools }: DrawToolsProps) {
         </div>
       </div>
     </section>
+  );
+}
+
+/** A section's two knobs on one line, as Edit route has them (RouteEditor.tsx, trackControls.css). */
+function SectionKnobs({ drawing, a, b, onChange }: { drawing: Drawing; a: number; b: number; onChange: (a: number, b: number) => void }) {
+  const units = useUnitSystem();
+  const last = drawing.points.length - 1;
+  const step = rangeStep(drawing.points.length);
+  const at = (pos: number) => formatDistance(metersTo(drawing, pos), units);
+  const knob = (label: string, value: number, side: string, set: (v: number) => void) => (
+    <input
+      type="range"
+      className={`track-filters__range ${side}`}
+      aria-label={label}
+      aria-valuetext={at(value)}
+      min={0}
+      max={last}
+      step={step}
+      value={value}
+      onChange={(e) => set(Number(e.target.value))}
+    />
+  );
+  return (
+    <div className="draw-tools__knob">
+      <span className="draw-tools__knob-head" aria-hidden="true">
+        <span className="draw-tools__group-label">{t('draw.section')}</span>
+        <span className="draw-tools__knob-value">{at(a)} – {at(b)}</span>
+      </span>
+      <div className="track-filters__track-wrap">
+        <div className="track-filters__track" />
+        <div className="track-filters__fill" style={{ left: `${(a / last) * 100}%`, right: `${100 - (b / last) * 100}%` }} />
+        {/* Together at the far end, only the first can move: it goes on top. */}
+        {knob(t('edit_route.range_start'), a, a > last / 2 ? 'draw-tools__knob-top' : '', (v) => onChange(Math.min(v, b), b))}
+        {knob(t('edit_route.range_end'), b, '', (v) => onChange(a, Math.max(v, a)))}
+      </div>
+    </div>
   );
 }
 

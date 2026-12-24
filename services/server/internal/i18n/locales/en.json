@@ -430,7 +430,7 @@
   "error.drawn_start_ahead": "This start time is still ahead. Choose an earlier one.",
   "error.drawn_end_ahead": "This end time is still ahead. Choose an earlier one, or leave it empty.",
   "error.drawn_no_line": "Draw a line at least 1 meter long.",
-  "error.path_leg_too_long": "This leg is too long to follow paths (at most {km} km, or {miles} miles). Add a point in between.",
+  "error.path_leg_too_long": "A leg can follow paths for at most {km} km ({miles} miles) in a straight line. A longer one is drawn straight: use Add point to divide it.",
   "error.place_search_rate_limit": "Too many place searches in the last hour (at most {max}). Try again later.",
   "error.route_points_rate_limit": "Too many tracks opened for editing in the last hour (at most {max}). Try again later.",
   "error.gpx_rate_limit": "Too many downloads in the last hour (at most {max}). Try again later.",

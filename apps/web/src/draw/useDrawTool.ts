@@ -22,6 +22,8 @@ export interface ToolSession {
   apply: () => void;
   /** Drops the change shown, back to drawing. */
   cancel: () => void;
+  /** The server's words on a leg too long to follow paths, its limit included. */
+  tooLong: string | null;
   /** Asks again for the paths that couldn't be looked up. */
   retryPaths: () => void;
 }
@@ -54,7 +56,7 @@ export function useDrawTool(state: DrawState, dispatch: Dispatch<DrawAction>): T
   // A Draw tool follows the drawing's mode, which Undo, a restored draft and Start over can change.
   const current: DrawTool = isDrawTool(tool) ? state.nextMode : tool;
   const outcome = isDrawTool(current) ? null : applied ? { reason: 'draw.reason.applied' as const } : toolOutcome(current, state.drawing, knobs, join, moveTo);
-  const { preview, retry } = useLegPaths(state, dispatch, outcome && 'action' in outcome ? drawReducer(state, outcome.action).drawing : null);
+  const { preview, tooLong, retry } = useLegPaths(state, dispatch, outcome && 'action' in outcome ? drawReducer(state, outcome.action).drawing : null);
 
   const pick = (next: DrawTool) => {
     setTool(next);
@@ -80,5 +82,5 @@ export function useDrawTool(state: DrawState, dispatch: Dispatch<DrawAction>): T
       set(value);
     };
 
-  return { tool: current, knobs, join, moveTo, outcome, preview, pick, setKnobs: asking(setKnobs), setJoin: asking(setJoin), setMoveTo: asking(setMoveTo), apply, cancel: () => pick(state.nextMode), retryPaths: retry };
+  return { tool: current, knobs, join, moveTo, outcome, preview, pick, setKnobs: asking(setKnobs), setJoin: asking(setJoin), setMoveTo: asking(setMoveTo), apply, cancel: () => pick(state.nextMode), tooLong, retryPaths: retry };
 }

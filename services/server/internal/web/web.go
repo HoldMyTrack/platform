@@ -155,6 +155,9 @@ type AppPage struct {
 	// TileVersion is the account's tile cache key (httpapi's setTileCacheControl), read by the
 	// map from <meta name="tile-version"> — empty when it couldn't be read.
 	TileVersion string
+	// PathLegMaxKm is the longest leg that can follow paths (pathserver.MaxLegKm), which Draw
+	// shows as a circle, read from <meta name="path-leg-max-km">.
+	PathLegMaxKm int
 }
 
 // New builds a Renderer over fsys (Embedded(), or os.DirFS of a checkout's internal/web in dev).

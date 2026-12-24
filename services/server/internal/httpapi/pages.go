@@ -7,6 +7,7 @@ import (
 
 	"github.com/HoldMyTrack/platform/services/server/internal/fog"
 	"github.com/HoldMyTrack/platform/services/server/internal/i18n"
+	"github.com/HoldMyTrack/platform/services/server/internal/pathserver"
 	"github.com/HoldMyTrack/platform/services/server/internal/web"
 )
 
@@ -111,8 +112,9 @@ func (s *Server) appShell(titleKey string) http.HandlerFunc {
 			tileVersion = fog.TileVersion(acct.info.userID, mapVersion)
 		}
 		s.pages.RenderApp(w, web.AppPage{
-			PageData:    web.PageData{Title: l.T(titleKey), Path: r.URL.Path, NoIndex: true, User: acct.user, Lang: lang},
-			TileVersion: tileVersion,
+			PageData:     web.PageData{Title: l.T(titleKey), Path: r.URL.Path, NoIndex: true, User: acct.user, Lang: lang},
+			TileVersion:  tileVersion,
+			PathLegMaxKm: pathserver.MaxLegKm,
 			// Only a dev server honours this, and only for a request Vite's dev proxy marked
 			// (apps/web/vite.config.ts); `vite preview` and production get the built bundle.
 			ViteDev: s.pages.Dev() && r.Header.Get(viteDevHeader) == "dev",

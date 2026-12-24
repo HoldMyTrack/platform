@@ -1241,7 +1241,7 @@ describe('map flows', () => {
       refuse = true;
       await click(260, 60);
       await panel.getByText("Paths can't be looked up right now").waitFor();
-      assert.match(await stats.textContent(), /4 points · 1 leg freehand/);
+      assert.match(await stats.textContent(), /4 points · 1 straight leg/);
       refuse = false;
       await panel.getByRole('button', { name: 'Try again' }).click();
       await page.waitForFunction(() => {
@@ -1326,6 +1326,11 @@ describe('map flows', () => {
     try {
       const a = await tab();
       await draw(a, 2);
+      // Two points are enough to break: a section can start and end between them.
+      await a.getByRole('button', { name: 'Break', exact: true }).click();
+      assert.equal(await a.locator('.draw-tools__card input[type=range]').count(), 2);
+      assert.equal(await a.getByRole('button', { name: 'Apply', exact: true }).isEnabled(), true);
+      await a.getByRole('button', { name: 'Cancel', exact: true }).click();
       const b = await tab();
       await has(b, 0);
       await draw(b, 3);

@@ -999,7 +999,10 @@ export async function findPathLeg({ from, to, trackType }: PathAsk): Promise<Pat
       signal: AbortSignal.timeout(PATH_LEG_TIMEOUT_MS),
     });
     if (res.status === 429) return { miss: 'limited' };
-    if (!res.ok) return { miss: parseErrorBody(await res.text(), '').code === 'path_leg_too_long' ? 'too_long' : 'unavailable' };
+    if (!res.ok) {
+      const { code, message } = parseErrorBody(await res.text(), '');
+      return code === 'path_leg_too_long' ? { miss: 'too_long', message } : { miss: 'unavailable' };
+    }
     const { result, path } = (await res.json()) as ResponseJson<'/path-legs', 'post'>;
     if (result !== 'found') return { miss: result };
     return path.length < 2 ? { miss: 'no_path' } : { path };

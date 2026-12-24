@@ -310,19 +310,14 @@
   color: var(--fm-ink-secondary);
 }
 
-.draw-tools__missed {
+.draw-panel__missed {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: var(--fm-space-6);
-  padding: var(--fm-space-8) var(--fm-space-10);
-  border-radius: var(--fm-radius-sm);
-  background: rgb(var(--fm-accent-rgb) / 8%);
-  font-size: var(--fm-text-sm);
-  line-height: 1.4;
 }
 
-.draw-tools__missed p {
+.draw-panel__missed p {
   margin: 0;
 }
 
@@ -333,6 +328,7 @@
   background: none;
   color: var(--fm-accent-strong);
   font: inherit;
+  font-size: var(--fm-text-sm);
   font-weight: var(--fm-weight-semibold);
   text-decoration: underline;
   cursor: pointer;
@@ -359,9 +355,13 @@
   font-size: var(--fm-text-sm);
 }
 
-.draw-tools__knob input {
+.draw-tools__knob > input {
   width: 100%;
   accent-color: var(--fm-accent-strong);
+}
+
+.draw-tools__knob-top {
+  z-index: 1;
 }
 
 .draw-tools__join {

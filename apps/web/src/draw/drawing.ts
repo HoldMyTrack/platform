@@ -289,7 +289,8 @@ export interface PathAsk {
   trackType: string;
 }
 
-export type PathAnswer = { path: Path } | { miss: Miss };
+/** `message` is the server's own words, which name its limit. */
+export type PathAnswer = { path: Path } | { miss: Miss; message?: string };
 
 /** The server's answers, by `askKey`. */
 export type Answers = ReadonlyMap<string, PathAnswer>;
@@ -348,8 +349,17 @@ export function drawingMeters(d: Drawing): number {
   return total;
 }
 
+/** How far along the drawing `pos` is, in metres, as `pointAt` reads it. */
+export function metersTo(d: Drawing, pos: number): number {
+  let total = 0;
+  d.legs.forEach((leg, i) => {
+    if (leg.mode !== 'gap' && pos > i) total += lineMeters(legLine(d, i)) * Math.min(pos - i, 1);
+  });
+  return total;
+}
+
 /** How many of its legs are straight lines: drawn so, or for want of a path. */
-export function freehandLegs(d: Drawing): number {
+export function straightLegs(d: Drawing): number {
   return d.legs.filter((leg) => leg.mode === 'freehand' || (leg.mode === 'paths' && leg.miss)).length;
 }
 

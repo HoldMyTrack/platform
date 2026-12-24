@@ -13,9 +13,10 @@ const PREVIEW_REST_MS = 400;
  * server that can't look paths up now is asked no more until Try again: every waiting leg gets
  * its refusal.
  *
- * Returns the preview with the paths found for it, and Try again.
+ * Returns the preview with the paths found for it, the server's words on a leg too long for it, and
+ * Try again.
  */
-export function useLegPaths(state: DrawState, dispatch: Dispatch<DrawAction>, preview: Drawing | null): { preview: Drawing | null; retry: () => void } {
+export function useLegPaths(state: DrawState, dispatch: Dispatch<DrawAction>, preview: Drawing | null): { preview: Drawing | null; tooLong: string | null; retry: () => void } {
   const [answers, setAnswers] = useState<Answers>(new Map());
   const [round, setRound] = useState(0);
   const asking = useRef(false);
@@ -63,5 +64,8 @@ export function useLegPaths(state: DrawState, dispatch: Dispatch<DrawAction>, pr
     dispatch({ type: 'retry' });
   };
 
-  return { preview: shown, retry };
+  // The limit is the server's (ADR-0048). A draft brought back holds the miss without the words.
+  const tooLong = [...answers.values()].flatMap((a) => ('miss' in a && a.miss === 'too_long' && a.message ? [a.message] : []))[0] ?? null;
+
+  return { preview: shown, tooLong, retry };
 }

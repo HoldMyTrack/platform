@@ -61,7 +61,10 @@ func TestHeaderDemoMenu(t *testing.T) {
 		t.Fatal(err)
 	}
 	rec := httptest.NewRecorder()
-	r.RenderApp(rec, AppPage{PageData: PageData{Title: "Map", Path: "/", User: &User{DisplayName: "Demo User", IsDemo: true}}})
+	r.RenderApp(rec, AppPage{PageData: PageData{Title: "Map", Path: "/", User: &User{DisplayName: "Demo User", IsDemo: true}}, PathLegMaxKm: 30})
+	if !strings.Contains(rec.Body.String(), `<meta name="path-leg-max-km" content="30" />`) {
+		t.Error("the app shell is missing the longest leg along paths")
+	}
 	if body := rec.Body.String(); !strings.Contains(body, "Demo User") || !strings.Contains(body, `href="/signup">Create your own account`) {
 		t.Errorf("demo menu missing its name or Create your own account")
 	}

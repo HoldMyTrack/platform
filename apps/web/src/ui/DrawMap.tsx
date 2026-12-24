@@ -40,6 +40,9 @@ const HINT: Record<DrawTool, MessageKey> = {
   split: 'draw.hint.point',
 };
 
+/** The longest leg that can follow paths, which the server sets (web.AppPage's PathLegMaxKm). */
+const MAX_LEG_M = Number(document.querySelector<HTMLMetaElement>('meta[name="path-leg-max-km"]')?.content ?? 0) * 1000;
+
 /** To about 0.1 m, as the server's paths are. */
 const rounded = (degrees: number) => Math.round(degrees * 1e6) / 1e6;
 
@@ -56,12 +59,13 @@ export function DrawMap({ map, state, dispatch, tools, isDemo, restored, locked,
 
   const knobPoints: LngLat[] = [];
   if (!isDrawTool(tool) && drawing.points.length >= 2) {
-    if (tool === 'add') knobPoints.push(pointAt(drawing, knobs.a));
+    if (tool === 'add' || isRangeTool(tool)) knobPoints.push(pointAt(drawing, knobs.a));
     else if (tool === 'move') knobPoints.push((preview ?? drawing).points[knobs.a]!);
     else knobPoints.push(drawing.points[knobs.a]!);
-    if (isRangeTool(tool)) knobPoints.push(drawing.points[knobs.b]!);
+    if (isRangeTool(tool)) knobPoints.push(pointAt(drawing, knobs.b));
   }
-  const data: DrawLayerData = { drawing: preview ?? drawing, before: preview ? drawing : null, knobs: knobPoints };
+  const end = drawing.points[drawing.points.length - 1];
+  const data: DrawLayerData = { drawing: preview ?? drawing, before: preview ? drawing : null, knobs: knobPoints, reach: tool === 'paths' && end && MAX_LEG_M > 0 ? { from: end, meters: MAX_LEG_M } : null };
 
   // The handlers read the latest values here, so a drag survives the re-renders it causes.
   const latest = useRef({ data, tool, knobs, drawing, tools, locked });

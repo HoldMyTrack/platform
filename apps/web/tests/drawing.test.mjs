@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 // Plain .mjs, like the other unit tests: Node strips the types from the imported .ts module.
-import { askKey, drawingMeters, drawReducer, freehandLegs, initialDrawState, legLine, legMeters, misses, pathAsks, withAnswers } from '../src/draw/drawing.ts';
+import { askKey, drawingMeters, drawReducer, straightLegs, initialDrawState, legLine, legMeters, misses, pathAsks, withAnswers } from '../src/draw/drawing.ts';
 import { unionBBox } from '../src/map/bbox.ts';
+import { circleAround, haversineM } from '../src/geo.ts';
 import { draftReadable } from '../src/draw/draftView.ts';
 import { drawnTrackBody, endsNextDay, saveBlocker } from '../src/draw/saving.ts';
 import { DEMO_ACCOUNT, draftKey, draftOrder, EMPTY_FORM, parseDraft, serializeDraft } from '../src/draw/drafts.ts';
@@ -23,7 +24,7 @@ test('the first point has no leg; each later one adds a leg in the mode picked t
   const s = run([add(A), add(B), freehand, add(C), paths, add(D)]);
   assert.deepEqual(s.drawing.points, [A, B, C, D]);
   assert.deepEqual(modes(s), ['paths', 'freehand', 'paths']);
-  assert.equal(freehandLegs(s.drawing), 1);
+  assert.equal(straightLegs(s.drawing), 1);
 });
 
 test('switching the mode changes no leg already drawn and is not undone', () => {
@@ -241,7 +242,7 @@ test('an answer reaches the drawings Undo and Redo go back to', () => {
 test('a leg with no path is drawn straight and says why; Try again asks only for what may be found', () => {
   let s = run([add(A), add(B), add(C), { type: 'answers', answers: answers([A, B, { miss: 'no_path' }], [B, C, { miss: 'unavailable' }]) }]);
   assert.deepEqual(misses(s.drawing), ['no_path', 'unavailable']);
-  assert.equal(freehandLegs(s.drawing), 2);
+  assert.equal(straightLegs(s.drawing), 2);
   assert.ok(Math.abs(drawingMeters(s.drawing) - legMeters(A, C)) < 0.01);
   s = run([{ type: 'retry' }], s);
   assert.deepEqual(pathAsks(s.drawing), [{ from: B, to: C, trackType: 'walk' }]);
@@ -311,4 +312,13 @@ test('a drawing brought back is flown to unless it can be seen where the map is'
   assert.equal(readable(loop, [12.49, 41.79, 12.51, 41.81], 15), true, 'on a leg between its points');
   assert.equal(readable(loop.slice(0, 2), [12.49, 41.79, 12.51, 41.81], 15, ['gap']), false, 'in a gap');
   assert.equal(readable([at(12.5, 41.9)], [12.49, 41.89, 12.51, 41.91], 15), true, 'one point');
+});
+
+test('the circle around a point is as far everywhere, over the antimeridian too', () => {
+  for (const [lng, lat] of [[12.5, 41.9], [179.9, 65]]) {
+    const ring = circleAround(lng, lat, 30_000);
+    for (const [x, y] of ring) assert.ok(Math.abs(haversineM(lat, lng, y, x) - 30_000) < 1);
+    assert.deepEqual(ring[0], ring.at(-1));
+    for (let i = 1; i < ring.length; i++) assert.ok(Math.abs(ring[i][0] - ring[i - 1][0]) < 1);
+  }
 });

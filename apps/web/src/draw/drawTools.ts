@@ -7,8 +7,9 @@ import { drawReducer, hasLine, legLine, legMeters, lineMeters, shortWay, type Dr
  * map, at once; every other tool takes knobs, shows on the map what it would do and waits for
  * Apply. Pure functions, no React.
  *
- * A knob is a point's index; Add point's is a position along the line, `i + f` being a fraction
- * `f` of the way along leg `i`, as in routeTools.ts.
+ * A knob is a point's index; Add point's and a section's are positions along the line, `i + f`
+ * being a fraction `f` of the way along leg `i`, as in routeTools.ts. A section's end between two
+ * points gets a point of its own, so a drawing of two points can still be broken in the middle.
  */
 export type DrawTool = 'paths' | 'freehand' | 'chop' | 'bridge' | 'break' | 'add' | 'move' | 'delete' | 'split';
 
@@ -32,10 +33,20 @@ export interface Knobs {
   b: number;
 }
 
-/** Where a tool's knobs start: a range tool's at both ends, Add point's in the middle of the last
- *  leg, a point tool's on the last point. */
+/** The step of a section's knobs: a tenth of a leg, or whole points once legs are a few pixels wide. */
+export function rangeStep(pointCount: number): number {
+  return pointCount <= 20 ? 0.1 : 1;
+}
+
+/** Where a tool's knobs start: a range tool's at both ends, but Break's around the middle third,
+ *  since all of the route can't go; Add point's in the middle of the last leg, a point tool's on the
+ *  last point. */
 export function defaultKnobs(tool: DrawTool, pointCount: number): Knobs {
   const last = Math.max(pointCount - 1, 0);
+  if (tool === 'break' && last > 0) {
+    const stepped = (pos: number) => (rangeStep(pointCount) === 1 ? Math.round(pos) : Math.round(pos * 10) / 10);
+    return { a: stepped(last / 3), b: stepped((last * 2) / 3) };
+  }
   if (isRangeTool(tool)) return { a: 0, b: last };
   if (tool === 'add') return { a: Math.max(last - 0.5, 0), b: 0 };
   return { a: last, b: 0 };
@@ -87,17 +98,22 @@ export function nearestOnLine(d: Drawing, at: LngLat): number | null {
   return best.leg + (length === 0 ? 0 : Math.min(1, best.meters / length));
 }
 
-/** Where a click on the map puts the knobs: a range tool moves the nearer knob to the nearest
- *  point, Add point goes to the nearest place on the line, a point tool to the nearest point. */
+/** How near a point, in parts of a leg, a click puts a section's knob on the point itself. */
+const ON_POINT = 0.08;
+
+/** Where a click on the map puts the knobs: a range tool moves the nearer knob to the nearest place
+ *  on the line, Add point goes there too, a point tool to the nearest point. */
 export function placeKnobs(tool: DrawTool, knobs: Knobs, d: Drawing, at: LngLat): Knobs {
   if (d.points.length === 0) return knobs;
   if (tool === 'add') {
     const pos = nearestOnLine(d, at);
     return pos === null ? knobs : { ...knobs, a: pos };
   }
-  const i = nearestPoint(d.points, at);
-  if (!isRangeTool(tool)) return { ...knobs, a: i };
-  return Math.abs(i - knobs.a) <= Math.abs(i - knobs.b) ? { ...knobs, a: i } : { ...knobs, b: i };
+  if (!isRangeTool(tool)) return { ...knobs, a: nearestPoint(d.points, at) };
+  const place = nearestOnLine(d, at);
+  if (place === null) return knobs;
+  const pos = Math.abs(place - Math.round(place)) <= ON_POINT ? Math.round(place) : place;
+  return Math.abs(pos - knobs.a) <= Math.abs(pos - knobs.b) ? { ...knobs, a: pos } : { ...knobs, b: pos };
 }
 
 export type ToolOutcome = { action: DrawAction } | { reason: MessageKey };
@@ -109,8 +125,34 @@ export type ToolOutcome = { action: DrawAction } | { reason: MessageKey };
 export function toolOutcome(tool: Exclude<DrawTool, LegMode>, d: Drawing, knobs: Knobs, join: LegMode, moveTo: LngLat | null): ToolOutcome {
   const outcome = rawOutcome(tool, d, knobs, join, moveTo);
   if (!('action' in outcome)) return outcome;
-  const after = drawReducer({ drawing: d, nextMode: 'paths', past: [], future: [] }, outcome.action).drawing;
+  const after = changed(d, outcome.action);
   return hasLine(after) ? outcome : { reason: 'edit_route.reason.no_line' };
+}
+
+const changed = (d: Drawing, action: DrawAction): Drawing => drawReducer({ drawing: d, nextMode: 'paths', past: [], future: [] }, action).drawing;
+
+/** The drawing with a point at each end of a section, and which points they are; null where an end
+ *  is in a gap. */
+function withEnds(d: Drawing, from: number, to: number): { drawing: Drawing; from: number; to: number } | null {
+  let drawing = d;
+  let a = from;
+  let b = to;
+  if (!Number.isInteger(to)) {
+    const leg = Math.floor(to);
+    drawing = changed(drawing, { type: 'insert', pos: to });
+    if (drawing === d) return null;
+    // On the same leg, `from` is now that much further along its shorter first half.
+    if (from > leg) a = leg + (from - leg) / (to - leg);
+    b = leg + 1;
+  }
+  if (!Number.isInteger(a)) {
+    const before = drawing;
+    drawing = changed(drawing, { type: 'insert', pos: a });
+    if (drawing === before) return null;
+    a = Math.floor(a) + 1;
+    b += 1;
+  }
+  return { drawing, from: a, to: b };
 }
 
 function rawOutcome(tool: Exclude<DrawTool, LegMode>, d: Drawing, knobs: Knobs, join: LegMode, moveTo: LngLat | null): ToolOutcome {
@@ -118,6 +160,15 @@ function rawOutcome(tool: Exclude<DrawTool, LegMode>, d: Drawing, knobs: Knobs, 
   if (n < 2) return { reason: 'draw.reason.draw_first' };
   const from = Math.min(knobs.a, knobs.b);
   const to = Math.max(knobs.a, knobs.b);
+  const between = !Number.isInteger(from) || !Number.isInteger(to);
+  if (isRangeTool(tool) && between && from !== to) {
+    const leg = Math.floor(from);
+    if (tool === 'bridge' && to <= leg + 1 && d.legs[leg]!.mode === join) return { reason: 'draw.reason.already_joined' };
+    const ends = withEnds(d, from, to);
+    if (!ends) return { reason: 'edit_route.reason.gap' };
+    const cut = { from: ends.from, to: ends.to };
+    return { action: { type: 'apply', drawing: changed(ends.drawing, tool === 'bridge' ? { type: 'bridge', ...cut, join } : { type: tool, ...cut }) } };
+  }
   switch (tool) {
     case 'chop':
       if (from === to) return { reason: 'edit_route.reason.knobs_together' };
@@ -129,6 +180,7 @@ function rawOutcome(tool: Exclude<DrawTool, LegMode>, d: Drawing, knobs: Knobs, 
       return { action: { type: 'bridge', from, to, join } };
     case 'break':
       if (from === to) return { reason: 'edit_route.reason.knobs_together' };
+      if (from === 0 && to === n - 1) return { reason: 'draw.reason.whole_route' };
       if (to === from + 1 && d.legs[from]!.mode === 'gap') return { reason: 'edit_route.reason.already_gap' };
       return { action: { type: 'break', from, to } };
     case 'add': {
