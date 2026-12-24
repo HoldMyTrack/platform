@@ -494,7 +494,7 @@ A track is split in two at a point on its route, which on the web can lie anywhe
 The list holds every track whose route crosses the visible map, of all time unless the Dates filter (FR-5.12) narrows it, and the map draws the same set.
 
 - A track with no route (FR-7.1) is in it while the circle of the Private location holding its first hidden point reaches the visible map, and focusing its row frames that circle.
-- From zoom 4, where routes are drawn (FR-4.1), the list follows the map each time it settles after a move; further out it lists nothing. The camera moving onto a track or a Trip leaves the list as it is.
+- From zoom 4, where routes are drawn (FR-4.1), the list follows the map each time it settles after a move; further out it lists nothing. The camera moving onto a track or a Trip leaves the list as it is, and so does a panel or sheet opening over the map or closing, unless that uncovers map the list wasn't read for.
 - At most the newest 1,000. Past that the map draws only the listed routes and says how many the area holds, and only zooming in or Dates bring the rest in.
 - A reload keeps Focused, Checked and Hidden on tracks still listed, and every filter as set.
 

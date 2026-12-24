@@ -248,7 +248,17 @@ function placeOf(op: EditOp): [number, number] {
   return [p[0]!, p[1]!];
 }
 
-function pathOutcome({ recorded, visible, starts, taken }: EditedRoute, { lo, hi, path }: SectionState, preview: Preview): SectionOutcome {
+/** The points a path between these knobs runs from and to: past any others recorded at a knob's own
+ *  moment, which an edit can't tell from it, so they stay in the route with it. */
+export function pathEnds(visible: readonly RoutePoint[], lo: number, hi: number): [number, number] {
+  let [from, to] = [lo, hi];
+  while (from + 1 < to && visible[from + 1]![2] === visible[lo]![2]) from++;
+  while (to - 1 > from && visible[to - 1]![2] === visible[hi]![2]) to--;
+  return [from, to];
+}
+
+function pathOutcome({ recorded, visible, starts, taken }: EditedRoute, { lo: loKnob, hi: hiKnob, path }: SectionState, preview: Preview): SectionOutcome {
+  const [lo, hi] = pathEnds(visible, loKnob, hiKnob);
   if (hi <= lo) return { preview, reason: 'edit_route.reason.knobs_together' };
   if (starts.some((s) => s > lo && s <= hi)) return { preview, reason: 'edit_route.path.gap' };
   const [a, b] = [visible[lo]!, visible[hi]!];

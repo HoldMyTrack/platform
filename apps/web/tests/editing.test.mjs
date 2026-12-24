@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 // Plain .mjs, like the other unit tests: Node strips the types from the imported .ts module.
-import { hasRoute, NO_STEPS, pointOutcome, sectionOutcome, stepsReducer, takenTimes, thinned, threadBetween, touchDrawing } from '../src/draw/editing.ts';
+import { hasRoute, NO_STEPS, pathEnds, pointOutcome, sectionOutcome, stepsReducer, takenTimes, thinned, threadBetween, touchDrawing } from '../src/draw/editing.ts';
 import { applyEditStretched, editEntries, foldEdit } from '../src/ui/editRouteOps.ts';
 
 const T = 1788249600000;
@@ -76,6 +76,19 @@ test('what an earlier Bridge removed stays removed around a new point, added poi
   const line = [[13.001, 52.0002], [13.001, 52.0048]];
   const { ops } = sectionOutcome(route, section({ lo: 0, hi: 1, join: 'paths', path: path(...line) }));
   assert.deepEqual(routeAfter(P, [...bridged, ...ops]).visible.map((p) => p[0]), [13, 13.001, 13.001, 13]);
+});
+
+test("points recorded at a knob's own moment stay, in the preview as after Apply", () => {
+  const twins = [P[0], P[1], [13.0001, 52.0011, P[1][2]], P[2], P[3], [13.0001, 52.0041, P[4][2]], P[4], P[5]];
+  const route = routeAfter(twins, []);
+  assert.deepEqual(pathEnds(twins, 1, 6), [2, 5]);
+  assert.deepEqual(pathEnds(twins, 1, 2), [1, 2]);
+  assert.deepEqual(pathEnds([], 0, 0), [0, 0]);
+  const out = sectionOutcome(route, section({ lo: 1, hi: 6, join: 'paths', path: path([13.002, 52.002]) }));
+  const [[from, to]] = out.preview.drawing.removed;
+  const seen = [...twins.slice(0, from), ...out.ops[0].points, ...twins.slice(to + 1)];
+  assert.deepEqual(routeAfter(twins, out.ops).visible, seen);
+  assert.equal(sectionOutcome(route, section({ lo: 1, hi: 2, join: 'paths', path: path([13.002, 52.002]) })).reason, 'edit_route.path.no_room');
 });
 
 test('a section bridged along paths again leaves nothing of the path before', () => {

@@ -11,6 +11,7 @@ import {
   hasRoute,
   isPointTool,
   NO_STEPS,
+  pathEnds,
   plainPreview,
   pointOutcome,
   sectionOutcome,
@@ -156,7 +157,7 @@ export function useRouteSession(track: Track | null, loaded: Loaded | null): Rou
   const pos = oneKnob && last >= 0 ? knobFromTime(visible, oneKnob) : null;
   const at = hasPointKnob(tool) ? placeKnob(visible, route.starts, isSmooth(tool), pos) : (pos ?? last / 2);
 
-  const [from, to] = [visible[lo], visible[hi]];
+  const [from, to] = pathEnds(visible, lo, hi).map((i) => visible[i]);
   const ask: PathAsk | null =
     tool === 'bridge' && join === 'paths' && splitAt === null && from && to && hi > lo && !route.starts.some((s) => s > lo && s <= hi)
       ? { from: placeOf(from), to: placeOf(to), kind }

@@ -2,7 +2,7 @@
  * End-to-end flows over the map's state rules: an upload reaching an empty account, Dates
  * narrowing the list and keeping the selection, a Trip opened and closed by Back, a route edit's
  * reprocess, a delete, the list following the map from zoom 4, the Dates menu, the editing panel
- * outliving its track's row, the header's menus closing, place search, a drawing saved, a route mended and split, a crowded one edited by its slider, the tour's offer and header link, and the bell.
+ * outliving its track's row, the header's menus closing, place search, a drawing saved, a route mended and split, a crowded one edited by its slider, the list kept under the phone's editing sheet, the tour's offer and header link, and the bell.
  * Each run signs up a fresh account, uploads the sample files, and deletes the account at the end.
  *
  *   npm run verify:map
@@ -1442,7 +1442,11 @@ describe('map flows', () => {
 
       await tool('add');
       await page.evaluate((center) => window.__holdmytrack.jumpTo({ center, zoom: 17 }), [start[0], start[1] + 200 * 0.0000126]);
-      await page.waitForFunction(() => window.__holdmytrack.areTilesLoaded(), undefined, { timeout: 30_000 });
+      // The route's points are all the click needs; every tile of the basemap can take a slow runner longer.
+      await page.waitForFunction(() => {
+        const map = window.__holdmytrack;
+        return map.queryRenderedFeatures(map.project(map.getCenter()), { layers: ['route-edit-points'] }).length > 0;
+      }, undefined, { timeout: 60_000 });
       const canvas = await page.locator('.maplibregl-canvas').boundingBox();
       const middle = await page.evaluate(() => window.__holdmytrack.project(window.__holdmytrack.getCenter()));
       const onLine = [canvas.x + middle.x, canvas.y + middle.y];
@@ -1491,6 +1495,71 @@ describe('map flows', () => {
       await panel.waitFor({ state: 'detached' });
     } finally {
       await page.unroute(routePoints);
+      for (const { id } of await added()) await call('DELETE', `/tracks/${id}`);
+    }
+  });
+
+  it("on a phone the editing sheet keeps the list and what is hidden, and a zoom under it doesn't", async () => {
+    // One track above the middle of the map, one in the half the sheet takes.
+    const walk = (lat, day) => `<gpx><trk><trkseg>${[-81.705, -81.695].map((lon, i) => `<trkpt lat="${lat}" lon="${lon}"><time>2026-09-0${day}T10:${i}0:00Z</time></trkpt>`).join('')}</trkseg></trk></gpx>`;
+    const before = (await call('GET', '/tracks')).tracks.map((a) => a.id);
+    const added = async () => (await call('GET', '/tracks')).tracks.filter((a) => !before.includes(a.id));
+    const desktop = page.viewportSize();
+    const panel = page.getByTestId('edit-panel');
+    const listed = [];
+    const onRequest = (request) => {
+      if (listRequest(new URL(request.url()))) listed.push(request.url());
+    };
+    /** Past the list's own wait for the map to settle. */
+    const settle = () => page.waitForTimeout(1500);
+    try {
+      for (const [name, body] of [['upper.gpx', walk(41.452, 3)], ['lower.gpx', walk(41.435, 4)]]) {
+        const upload = await context.request.post(`${API_BASE}/v2/tracks/upload`, { multipart: { file: { name, mimeType: 'application/gpx+xml', buffer: Buffer.from(body) } } });
+        assert.ok(upload.ok(), await upload.text());
+      }
+      await settledTracks(before.length + 2);
+      const [lower, upper] = (await added()).map((a) => a.id);
+      await page.setViewportSize({ width: 390, height: 800 });
+      await page.goto(`${BASE}/#map=13.00/41.45/-81.70&theme=light`);
+      await page.reload();
+      await page.waitForFunction(() => Boolean(window.__holdmytrack), undefined, { timeout: 60_000 });
+      await row(lower).waitFor({ state: 'attached', timeout: 30_000 });
+      await page.getByTestId('tracks-panel-sheet-toggle').click();
+      await row(lower).locator('.tracks-panel__checkbox').check();
+      await page.locator('.tracks-panel__visibility').click();
+      await row(lower).locator('.tracks-panel__checkbox').uncheck();
+      await row(upper).locator('.tracks-panel__checkbox').check();
+      assert.equal(await hiddenRows().count(), 1);
+      await settle();
+
+      page.on('request', onRequest);
+      const height = () => page.evaluate(() => window.__holdmytrack.getContainer().clientHeight);
+      const full = await height();
+      await page.locator('.tracks-panel__edit').click();
+      await panel.waitFor();
+      await page.waitForFunction((h) => window.__holdmytrack.getContainer().clientHeight < h, full, { timeout: 5_000 });
+      await settle();
+      const close = panel.getByRole('button', { name: 'Close without saving' });
+      await close.click();
+      await panel.waitFor({ state: 'detached' });
+      await settle();
+      assert.deepEqual(listed, []);
+      assert.equal(await hiddenRows().count(), 1);
+
+      // Zoomed in under the sheet, the list follows; the map the sheet then uncovers is asked about too.
+      await page.locator('.tracks-panel__edit').click();
+      await panel.waitFor();
+      await settle();
+      await page.evaluate(() => window.__holdmytrack.zoomTo(14, { animate: false }));
+      await settle();
+      assert.equal(listed.length, 1);
+      await close.click();
+      await panel.waitFor({ state: 'detached' });
+      await settle();
+      assert.equal(listed.length, 2);
+    } finally {
+      page.off('request', onRequest);
+      await page.setViewportSize(desktop);
       for (const { id } of await added()) await call('DELETE', `/tracks/${id}`);
     }
   });
