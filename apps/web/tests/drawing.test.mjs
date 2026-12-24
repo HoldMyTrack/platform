@@ -19,7 +19,7 @@ const add = (point) => ({ type: 'add', point });
 const freehand = { type: 'mode', mode: 'freehand' };
 const paths = { type: 'mode', mode: 'paths' };
 const modes = (s) => s.drawing.legs.map((leg) => leg.mode);
-const leg = (mode, path = null, miss = null) => (mode === 'paths' ? { mode, path, miss } : { mode });
+const leg = (mode, path = null, miss = null) => (mode === 'paths' ? { mode, kind: 'trails', path, miss } : { mode });
 
 test('the first point has no leg; each later one adds a leg in the mode picked then', () => {
   const s = run([add(A), add(B), freehand, add(C), paths, add(D)]);
@@ -105,8 +105,8 @@ test('Start over keeps the type; reset starts fresh, with the type given', () =>
 
 test('restore brings a drawing back with nothing to undo', () => {
   const drawing = { points: [A, B], legs: [leg('freehand')], trackType: 'hike' };
-  const s = run([add(C), { type: 'restore', drawing, nextMode: 'freehand' }]);
-  assert.deepEqual(s, { drawing, nextMode: 'freehand', past: [], future: [] });
+  const s = run([add(C), { type: 'restore', drawing, nextMode: 'freehand', nextKind: 'roads' }]);
+  assert.deepEqual(s, { drawing, nextMode: 'freehand', nextKind: 'roads', past: [], future: [] });
 });
 
 test('the length adds the legs; a thousandth of a degree east at 41.9° N is about 83 m', () => {
@@ -147,7 +147,7 @@ test('what Save sends: paths as found, a leg without one as freehand, only the t
   assert.notEqual(drawnTrackBody(d, form({ name: 'Old walk', date: '2010-05-04' })).external_id, external_id);
 });
 
-const draft = (points, legs) => ({ drawing: { points, legs: legs.map((l) => (typeof l === 'string' ? leg(l) : l)), trackType: 'walk' }, nextMode: 'paths', form: { ...EMPTY_FORM, date: '2010-05-03' }, at: 5 });
+const draft = (points, legs) => ({ drawing: { points, legs: legs.map((l) => (typeof l === 'string' ? leg(l) : l)), trackType: 'walk' }, nextMode: 'paths', nextKind: 'roads', form: { ...EMPTY_FORM, date: '2010-05-03' }, at: 5 });
 
 test('a tab gets its last draft back, then the newest of the account, then the demo one', () => {
   const at = (account, id, when) => ({ key: draftKey(account, id), at: when });
@@ -171,6 +171,7 @@ test('a draft reads back as written; anything else reads as none', () => {
   assert.equal(parseDraft(serializeDraft(draft([A, B], []))), null, 'a leg missing');
   assert.equal(parseDraft(serializeDraft(draft([{ lng: 200, lat: 0 }], []))), null, 'off the globe');
   assert.equal(parseDraft(serializeDraft({ ...d, nextMode: 'car' })), null);
+  assert.equal(parseDraft(serializeDraft({ ...d, nextKind: undefined })), null);
 });
 
 test('Chop keeps the section; the whole drawing or a point is no section', () => {
@@ -198,15 +199,15 @@ test('Bridge joins the ends with one leg, straight or along paths; Break leaves 
 // A path from a little north of each point to a little north of the next.
 const off = (p) => ({ lng: p.lng, lat: p.lat + 0.0001 });
 const along = (a, b) => [[a.lng, a.lat], [(a.lng + b.lng) / 2, a.lat + 0.001], [b.lng, b.lat]];
-const answers = (...entries) => new Map(entries.map(([from, to, answer, trackType = 'walk']) => [askKey({ from, to, trackType }), answer]));
+const answers = (...entries) => new Map(entries.map(([from, to, answer, kind = 'trails']) => [askKey({ from, to, kind }), answer]));
 const found = (a, b) => ({ path: along(a, b) });
 
 test('a found path moves the points placed for it onto the path, and the next leg is asked for from there', () => {
   let s = run([add(A), add(B), add(C)]);
-  assert.deepEqual(pathAsks(s.drawing), [{ from: A, to: B, trackType: 'walk' }, { from: B, to: C, trackType: 'walk' }]);
+  assert.deepEqual(pathAsks(s.drawing), [{ from: A, to: B, kind: 'trails' }, { from: B, to: C, kind: 'trails' }]);
   s = run([{ type: 'answers', answers: answers([A, B, found(off(A), off(B))]) }], s);
   assert.deepEqual(s.drawing.points, [off(A), off(B), C]);
-  assert.deepEqual(pathAsks(s.drawing), [{ from: off(B), to: C, trackType: 'walk' }]);
+  assert.deepEqual(pathAsks(s.drawing), [{ from: off(B), to: C, kind: 'trails' }]);
   assert.equal(s.past.length, 3, 'an answer is no step');
   assert.ok(drawingMeters(s.drawing) > legMeters(A, B) + legMeters(B, C), 'the path is longer than the straight line');
 });
@@ -217,15 +218,25 @@ test('a point another drawn leg ends at stays where it is', () => {
   assert.deepEqual(d.points, [A, B, off(C)]);
 });
 
-test('Undo brings back the paths as they were, for a type change too', () => {
+test("a change of type asks for no path again, since the kind of path is the drawing's own", () => {
   const walked = run([add(A), add(B), { type: 'answers', answers: answers([A, B, found(A, B)]) }]);
   const ridden = run([{ type: 'retype', trackType: 'ride' }], walked);
-  assert.deepEqual(pathAsks(ridden.drawing), [{ from: A, to: B, trackType: 'ride' }]);
+  assert.equal(ridden.drawing.legs, walked.drawing.legs);
   assert.equal(run([{ type: 'undo' }], ridden).drawing, walked.drawing);
 });
 
+test('a leg keeps the kind of path picked when it was drawn', () => {
+  const kind = (k) => ({ type: 'kind', kind: k });
+  const s = run([add(A), add(B), kind('roads'), add(C)]);
+  const kinds = (d) => pathAsks(d).map((a) => a.kind);
+  assert.deepEqual(kinds(s.drawing), ['trails', 'roads']);
+  assert.deepEqual(kinds(run([kind('bike'), { type: 'move', index: 1, point: off(B) }], s).drawing), ['trails', 'roads']);
+  assert.deepEqual(kinds(run([kind('bike'), { type: 'bridge', from: 0, to: 1, join: 'paths' }], s).drawing), ['bike', 'roads'], 'Bridge takes the one picked');
+  assert.equal(run([{ type: 'reset', trackType: 'ride' }], s).nextKind, 'trails');
+});
+
 test('an answer reaches the drawings Undo and Redo go back to', () => {
-  const s = run([add(A), add(B), { type: 'retype', trackType: 'ride' }, { type: 'answers', answers: answers([A, B, found(A, B)]) }, { type: 'undo' }]);
+  const s = run([add(A), add(B), add(C), { type: 'answers', answers: answers([A, B, found(A, B)]) }, { type: 'undo' }]);
   assert.deepEqual(pathAsks(s.drawing), []);
   assert.equal(run([{ type: 'answers', answers: answers([A, B, found(A, B)]) }], s), s, 'nothing left to fill');
 });
@@ -236,7 +247,7 @@ test('a leg with no path is drawn straight and says why; Try again asks only for
   assert.equal(straightLegs(s.drawing), 2);
   assert.ok(Math.abs(drawingMeters(s.drawing) - legMeters(A, C)) < 0.01);
   s = run([{ type: 'retry' }], s);
-  assert.deepEqual(pathAsks(s.drawing), [{ from: B, to: C, trackType: 'walk' }]);
+  assert.deepEqual(pathAsks(s.drawing), [{ from: B, to: C, kind: 'trails' }]);
   assert.equal(run([{ type: 'retry' }], s), s);
 });
 
@@ -321,7 +332,7 @@ test('a pixel covers less ground zoomed in and away from the equator', () => {
 });
 
 test('a leg is asked for by the zoom its points were clicked at', () => {
-  const ask = (from, to) => ({ from, to, trackType: 'walk' });
+  const ask = (from, to) => ({ from, to, kind: 'trails' });
   const zoomedOut = withSnaps(new Map(), [A, B], 900);
   const zoomedIn = withSnaps(zoomedOut, [A, B, C, D], 20);
   assert.equal(snapOf(ask(A, B), zoomedIn), 900);

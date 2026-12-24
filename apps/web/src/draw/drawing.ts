@@ -6,8 +6,7 @@ import { haversineM } from '../geo.ts';
  * render it and send it actions.
  *
  * Leg `i` joins point `i` to point `i + 1`. A leg takes the mode picked when its end point was
- * added, so switching the mode changes the next leg only. The type is part of the drawing because
- * changing it redraws the Follow paths legs for it, which Undo takes back together.
+ * added, and a Follow paths leg the kind of path picked, so switching either changes the next leg only.
  *
  * A Follow paths leg waits for its path until the server answers (useLegPaths.ts, `withAnswers`).
  * It then holds the path itself, so Undo brings the old one back without asking again.
@@ -29,12 +28,17 @@ export type Miss = 'no_path' | 'too_long' | 'unavailable' | 'limited';
 
 /** A Follow paths leg with neither `path` nor `miss` is waiting. A gap is what Break leaves: no
  *  part of the route (ADR-0050). */
-export type Leg = { mode: 'paths'; path: Path | null; miss: Miss | null } | { mode: 'freehand' } | { mode: 'gap' };
+export type Leg = PathsLeg | { mode: 'freehand' } | { mode: 'gap' };
 
-const WAITING: Leg = { mode: 'paths', path: null, miss: null };
+/** `kind` is the server's name for what it follows (pathKinds.ts). */
+export type PathsLeg = { mode: 'paths'; kind: string; path: Path | null; miss: Miss | null };
+
+const waiting = (kind: string): Leg => ({ mode: 'paths', kind, path: null, miss: null });
 const FREEHAND: Leg = { mode: 'freehand' };
 const GAP: Leg = { mode: 'gap' };
-const newLeg = (mode: LegMode): Leg => (mode === 'paths' ? WAITING : FREEHAND);
+const newLeg = (mode: LegMode, kind: string): Leg => (mode === 'paths' ? waiting(kind) : FREEHAND);
+/** The leg to be looked up again, or as it is when it follows no paths. */
+const again = (leg: Leg): Leg => (leg.mode === 'paths' ? waiting(leg.kind) : leg);
 
 export interface Drawing {
   points: readonly LngLat[];
@@ -47,6 +51,8 @@ export interface DrawState {
   drawing: Drawing;
   /** The mode the next added point's leg takes. */
   nextMode: LegMode;
+  /** The kind of path it follows then. */
+  nextKind: string;
   past: readonly Drawing[];
   future: readonly Drawing[];
 }
@@ -76,32 +82,38 @@ export type DrawAction =
   | { type: 'undo' }
   | { type: 'redo' }
   | { type: 'mode'; mode: LegMode }
+  | { type: 'kind'; kind: string }
   /** An empty drawing of `trackType` with nothing to undo: Draw closing, or a new drawing after Save. */
   | { type: 'reset'; trackType?: string }
   /** A draft brought back (drafts.ts), with nothing to undo. */
-  | { type: 'restore'; drawing: Drawing; nextMode: LegMode };
+  | { type: 'restore'; drawing: Drawing; nextMode: LegMode; nextKind: string };
 
 export const DEFAULT_TRACK_TYPE = 'walk';
+/** The first the server offers. */
+const DEFAULT_KIND = 'trails';
 
 export const initialDrawState: DrawState = {
   drawing: { points: [], legs: [], trackType: DEFAULT_TRACK_TYPE },
   nextMode: 'paths',
+  nextKind: DEFAULT_KIND,
   past: [],
   future: [],
 };
 
-type Change = Exclude<DrawAction, { type: 'mode' | 'undo' | 'redo' | 'reset' | 'restore' | 'answers' | 'retry' }>;
+type Change = Exclude<DrawAction, { type: 'mode' | 'kind' | 'undo' | 'redo' | 'reset' | 'restore' | 'answers' | 'retry' }>;
 
 export function drawReducer(state: DrawState, action: DrawAction): DrawState {
   switch (action.type) {
     case 'mode':
       return { ...state, nextMode: action.mode };
+    case 'kind':
+      return { ...state, nextKind: action.kind };
     case 'reset': {
       const trackType = action.trackType ?? DEFAULT_TRACK_TYPE;
       return trackType === DEFAULT_TRACK_TYPE ? initialDrawState : { ...initialDrawState, drawing: { ...initialDrawState.drawing, trackType } };
     }
     case 'restore':
-      return { drawing: retried(action.drawing), nextMode: action.nextMode, past: [], future: [] };
+      return { drawing: retried(action.drawing), nextMode: action.nextMode, nextKind: action.nextKind, past: [], future: [] };
     case 'answers': {
       const answered = (d: Drawing) => withAnswers(d, action.answers);
       const [drawing, past, future] = [answered(state.drawing), mapped(state.past, answered), mapped(state.future, answered)];
@@ -122,7 +134,7 @@ export function drawReducer(state: DrawState, action: DrawAction): DrawState {
       return { ...state, drawing: next, past: [...state.past, state.drawing], future: rest };
     }
     default: {
-      const next = changed(state.drawing, action, state.nextMode);
+      const next = changed(state.drawing, action, state);
       if (next === state.drawing) return state;
       return { ...state, drawing: next, past: [...state.past, state.drawing], future: [] };
     }
@@ -137,11 +149,11 @@ function mapped<T>(list: readonly T[], f: (item: T) => T): readonly T[] {
 
 const samePlace = (a: LngLat | undefined, b: LngLat | undefined) => a !== undefined && b !== undefined && a.lng === b.lng && a.lat === b.lat;
 
-function changed(d: Drawing, action: Change, mode: LegMode): Drawing {
+function changed(d: Drawing, action: Change, { nextMode, nextKind }: Pick<DrawState, 'nextMode' | 'nextKind'>): Drawing {
   switch (action.type) {
     case 'add':
       if (samePlace(d.points[d.points.length - 1], action.point)) return d;
-      return { ...d, points: [...d.points, action.point], legs: d.points.length === 0 ? [] : [...d.legs, newLeg(mode)] };
+      return { ...d, points: [...d.points, action.point], legs: d.points.length === 0 ? [] : [...d.legs, newLeg(nextMode, nextKind)] };
     case 'insert':
       return inserted(d, action.pos);
     case 'move': {
@@ -149,7 +161,7 @@ function changed(d: Drawing, action: Change, mode: LegMode): Drawing {
       return {
         ...d,
         points: d.points.map((p, i) => (i === action.index ? action.point : p)),
-        legs: d.legs.map((leg, i) => (leg.mode === 'paths' && (i === action.index || i === action.index - 1) ? WAITING : leg)),
+        legs: d.legs.map((leg, i) => (i === action.index || i === action.index - 1 ? again(leg) : leg)),
       };
     }
     case 'remove':
@@ -169,22 +181,27 @@ function changed(d: Drawing, action: Change, mode: LegMode): Drawing {
       return { ...d, points: d.points.slice(from, to + 1), legs: d.legs.slice(from, to) };
     }
     case 'bridge':
-      return joined(d, action.from, action.to, newLeg(action.join));
+      return joined(d, action.from, action.to, newLeg(action.join, nextKind));
     case 'break':
       return joined(d, action.from, action.to, GAP);
     case 'clear':
       return d.points.length === 0 ? d : { ...d, points: [], legs: [] };
     case 'retype': {
       const trackType = action.trackType.trim();
-      return trackType === '' || trackType === d.trackType ? d : { ...d, trackType, legs: mapped(d.legs, (leg) => (leg.mode === 'paths' ? WAITING : leg)) };
+      return trackType === '' || trackType === d.trackType ? d : { ...d, trackType };
     }
   }
+}
+
+/** Whether two legs join their points the same way. */
+export function sameWay(a: Leg, b: { mode: Leg['mode']; kind?: string }): boolean {
+  return a.mode === b.mode && (a.mode !== 'paths' || a.kind === b.kind);
 }
 
 /** The points between `from` and `to` removed, one leg of `leg` joining them. */
 function joined(d: Drawing, from: number, to: number, leg: Leg): Drawing {
   if (!(from >= 0 && to < d.points.length && to > from)) return d;
-  if (to === from + 1 && d.legs[from]!.mode === leg.mode) return d;
+  if (to === from + 1 && sameWay(d.legs[from]!, leg)) return d;
   return {
     ...d,
     points: [...d.points.slice(0, from + 1), ...d.points.slice(to)],
@@ -202,7 +219,7 @@ function removed(d: Drawing, index: number): Drawing {
   if (index === 0 || last) return { ...d, points, legs: last ? d.legs.slice(0, -1) : d.legs.slice(1) };
   const arriving = d.legs[index - 1]!;
   const gap = arriving.mode === 'gap' || d.legs[index]!.mode === 'gap';
-  const legs = [...d.legs.slice(0, index - 1), gap ? GAP : arriving.mode === 'paths' ? WAITING : arriving, ...d.legs.slice(index + 1)];
+  const legs = [...d.legs.slice(0, index - 1), gap ? GAP : again(arriving), ...d.legs.slice(index + 1)];
   return { ...d, points, legs };
 }
 
@@ -270,7 +287,7 @@ function inserted(d: Drawing, pos: number): Drawing {
   const { at: place, before } = placeAlong(line, pos - i);
   const at = wrapped(place);
   // Half of a leg with no path may have one: two points too far apart are what a point between is for.
-  let halves: [Leg, Leg] = leg.mode === 'paths' ? [WAITING, WAITING] : [leg, leg];
+  let halves: [Leg, Leg] = [again(leg), again(leg)];
   if (leg.mode === 'paths' && leg.path) {
     const [first, second] = [line.slice(0, before), line.slice(before)];
     halves = [{ ...leg, path: [...first, at].map(wrapped).map(position) }, { ...leg, path: [at, ...second].map(wrapped).map(position) }];
@@ -286,7 +303,7 @@ function inserted(d: Drawing, pos: number): Drawing {
 export interface PathAsk {
   from: LngLat;
   to: LngLat;
-  trackType: string;
+  kind: string;
 }
 
 export type PathAnswer = { path: Path } | { miss: Miss };
@@ -294,15 +311,15 @@ export type PathAnswer = { path: Path } | { miss: Miss };
 /** The server's answers, by `askKey`. */
 export type Answers = ReadonlyMap<string, PathAnswer>;
 
-export function askKey({ from, to, trackType }: PathAsk): string {
-  return `${from.lng},${from.lat}|${to.lng},${to.lat}|${trackType}`;
+export function askKey({ from, to, kind }: PathAsk): string {
+  return `${from.lng},${from.lat}|${to.lng},${to.lat}|${kind}`;
 }
 
-const waits = (leg: Leg | undefined) => leg?.mode === 'paths' && !leg.path && !leg.miss;
+const waits = (leg: Leg | undefined): leg is PathsLeg => leg?.mode === 'paths' && !leg.path && !leg.miss;
 
 /** What to ask for the waiting legs, in the drawing's order. */
 export function pathAsks(d: Drawing): PathAsk[] {
-  return d.legs.flatMap((leg, i) => (waits(leg) ? [{ from: d.points[i]!, to: d.points[i + 1]!, trackType: d.trackType }] : []));
+  return d.legs.flatMap((leg, i) => (waits(leg) ? [{ from: d.points[i]!, to: d.points[i + 1]!, kind: leg.kind }] : []));
 }
 
 /**
@@ -316,13 +333,13 @@ export function withAnswers(d: Drawing, answers: Answers): Drawing {
   const legs = [...d.legs];
   legs.forEach((leg, i) => {
     if (!waits(leg)) return;
-    const answer = answers.get(askKey({ from: points[i]!, to: points[i + 1]!, trackType: d.trackType }));
+    const answer = answers.get(askKey({ from: points[i]!, to: points[i + 1]!, kind: leg.kind }));
     if (!answer) return;
     if ('miss' in answer) {
-      legs[i] = { mode: 'paths', path: null, miss: answer.miss };
+      legs[i] = { ...leg, miss: answer.miss };
       return;
     }
-    legs[i] = { mode: 'paths', path: answer.path, miss: null };
+    legs[i] = { ...leg, path: answer.path };
     if (i === 0 || legs[i - 1]!.mode === 'gap') points[i] = lngLat(answer.path[0]!);
     if (i === legs.length - 1 || legs[i + 1]!.mode === 'gap' || waits(legs[i + 1])) points[i + 1] = lngLat(answer.path[answer.path.length - 1]!);
   });
@@ -335,7 +352,7 @@ export function transient(miss: Miss): boolean {
 }
 
 function retried(d: Drawing): Drawing {
-  const legs = mapped(d.legs, (leg) => (leg.mode === 'paths' && leg.miss && transient(leg.miss) ? WAITING : leg));
+  const legs = mapped(d.legs, (leg) => (leg.mode === 'paths' && leg.miss && transient(leg.miss) ? again(leg) : leg));
   return legs === d.legs ? d : { ...d, legs };
 }
 

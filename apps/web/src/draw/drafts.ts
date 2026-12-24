@@ -16,6 +16,7 @@ export interface DrawForm {
 export interface Draft {
   drawing: Drawing;
   nextMode: LegMode;
+  nextKind: string;
   form: DrawForm;
   /** When it last changed, in ms. */
   at: number;
@@ -68,12 +69,13 @@ export function parseDraft(text: string | null): Draft | null {
   const { points, legs, trackType } = raw.drawing;
   if (!Array.isArray(points) || !points.every(isLngLat)) return null;
   if (!Array.isArray(legs) || !legs.every(isLeg) || legs.length !== Math.max(points.length - 1, 0)) return null;
-  if (typeof trackType !== 'string' || !isMode(raw.nextMode) || typeof raw.at !== 'number') return null;
+  if (typeof trackType !== 'string' || !isMode(raw.nextMode) || typeof raw.nextKind !== 'string' || typeof raw.at !== 'number') return null;
   const { date, name } = raw.form;
   if (![date, name].every((v) => typeof v === 'string')) return null;
   return {
     drawing: { points, legs, trackType },
     nextMode: raw.nextMode,
+    nextKind: raw.nextKind,
     form: { date, name } as DrawForm,
     at: raw.at,
   };
@@ -90,7 +92,7 @@ function isMode(v: unknown): v is LegMode {
 function isLeg(v: unknown): v is Leg {
   if (!isRecord(v)) return false;
   if (v.mode !== 'paths') return v.mode === 'freehand' || v.mode === 'gap';
-  return (v.miss === null || MISSES.includes(v.miss as Miss)) && (v.path === null || (Array.isArray(v.path) && v.path.length >= 2 && v.path.every(isPosition)));
+  return typeof v.kind === 'string' && (v.miss === null || MISSES.includes(v.miss as Miss)) && (v.path === null || (Array.isArray(v.path) && v.path.length >= 2 && v.path.every(isPosition)));
 }
 
 const MISSES: readonly Miss[] = ['no_path', 'too_long', 'unavailable', 'limited'];

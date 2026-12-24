@@ -36,8 +36,8 @@ export function DrawPanel({ session, today, isDemo }: DrawPanelProps) {
 
   const { drawing } = state;
   const straight = straightLegs(drawing);
-  const missed = triable(session.tools.preview ?? drawing);
-  const blocker = saveBlocker(drawing, form, today, session.tools.preview !== null);
+  const missed = triable((session.tools.pending && session.tools.preview) || drawing);
+  const blocker = saveBlocker(drawing, form, today, session.tools.pending);
   const set = (field: keyof DrawForm) => (e: ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [field]: e.target.value }));
 
   const close = () => (drawing.points.length > 0 ? setConfirmClose(true) : discard());
@@ -91,7 +91,7 @@ export function DrawPanel({ session, today, isDemo }: DrawPanelProps) {
           <span>{t('draw.show_tracks')}</span>
         </label>
 
-        <DrawTools state={state} tools={session.tools} />
+        <DrawTools state={state} dispatch={dispatch} tools={session.tools} />
 
         <h3 className="draw-panel__section">{t('draw.details_title')}</h3>
         <label className="draw-field">
@@ -107,7 +107,6 @@ export function DrawPanel({ session, today, isDemo }: DrawPanelProps) {
             labelledBy="draw-type-label"
             maxLength={MAX_TRACK_TYPE_LEN}
           />
-          <span className="draw-field__hint">{t('draw.type_hint')}</span>
         </div>
 
         <label className="draw-field">

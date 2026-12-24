@@ -80,7 +80,7 @@ export interface DrawLayerData {
   /** The drawing as it is, while `drawing` shows what a tool's Apply would leave. */
   before: Drawing | null;
   knobs: readonly LngLat[];
-  /** The point Apply would delete. */
+  /** The point a click would delete. */
   deleted: LngLat | null;
   /** How far the next leg can follow paths: a dotted circle around where it starts. */
   reach: { from: LngLat; meters: number } | null;
@@ -104,7 +104,9 @@ export function setDrawData(map: MapLibreMap, { drawing, before, knobs, deleted,
   if (reach) features.push({ type: 'Feature', properties: { role: 'reach' }, geometry: { type: 'LineString', coordinates: circleAround(reach.from.lng, reach.from.lat, reach.meters) } });
   if (deleted) features.push({ type: 'Feature', properties: { role: 'cross' }, geometry: { type: 'Point', coordinates: at(deleted) } });
   knobs.forEach((p) => features.push({ type: 'Feature', properties: { role: 'knob' }, geometry: { type: 'Point', coordinates: at(p) } }));
-  drawing.points.forEach((p, index) => features.push({ type: 'Feature', properties: { role: 'point', index, first: index === 0 }, geometry: { type: 'Point', coordinates: at(p) } }));
+  // With one to be deleted the points stay as they are, so the pointer still finds it by its index.
+  const { points } = deleted && before ? before : drawing;
+  points.forEach((p, index) => features.push({ type: 'Feature', properties: { role: 'point', index, first: index === 0 }, geometry: { type: 'Point', coordinates: at(p) } }));
   source.setData({ type: 'FeatureCollection', features } as never);
 }
 

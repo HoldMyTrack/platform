@@ -87,7 +87,7 @@ export function useDraw({ requested, blocked, isDemo }: { requested: boolean; bl
       release = claim.release;
       setKept(claim.key);
       if (!claim.draft) return;
-      dispatch({ type: 'restore', drawing: claim.draft.drawing, nextMode: claim.draft.nextMode });
+      dispatch({ type: 'restore', drawing: claim.draft.drawing, nextMode: claim.draft.nextMode, nextKind: claim.draft.nextKind });
       setForm(claim.draft.form);
       setRestored(true);
     });
@@ -99,8 +99,8 @@ export function useDraw({ requested, blocked, isDemo }: { requested: boolean; bl
   }, [open, account]);
 
   useEffect(() => {
-    if (open && kept) storeDraft(kept, { drawing: state.drawing, nextMode: state.nextMode, form, at: Date.now() });
-  }, [open, kept, state.drawing, state.nextMode, form]);
+    if (open && kept) storeDraft(kept, { drawing: state.drawing, nextMode: state.nextMode, nextKind: state.nextKind, form, at: Date.now() });
+  }, [open, kept, state.drawing, state.nextMode, state.nextKind, form]);
 
   // Not in the demo: its draft waits for the account signed up next, which Sign up to save leaves for.
   const hasPoints = state.drawing.points.length > 0;

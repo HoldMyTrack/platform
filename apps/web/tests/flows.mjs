@@ -1209,8 +1209,8 @@ describe('map flows', () => {
     const asked = [];
     let refuse = false;
     await page.route('**/v2/path-legs', async (route) => {
-      const { from, to, track_type } = route.request().postDataJSON();
-      asked.push(track_type);
+      const { from, to, kind } = route.request().postDataJSON();
+      asked.push(kind);
       if (refuse) return route.fulfill({ json: { result: 'unavailable', path: [] } });
       const path = [[from.lon, from.lat + 0.0001], [(from.lon + to.lon) / 2, from.lat + 0.01], [to.lon, to.lat + 0.0001]];
       return route.fulfill({ json: { result: 'found', path } });
@@ -1235,7 +1235,8 @@ describe('map flows', () => {
       await click(220, -40);
       await page.waitForFunction(() => /3 points$/.test(document.querySelector('.draw-panel__stats').textContent));
       await panel.getByText('To save, pick a date.').waitFor();
-      assert.deepEqual(asked, ['walk', 'walk']);
+      assert.deepEqual(asked, ['trails', 'trails']);
+      await panel.getByRole('radio', { name: 'Roads' }).click();
 
       // A leg that can't be looked up is straight until Try again.
       refuse = true;
@@ -1246,6 +1247,7 @@ describe('map flows', () => {
       await popUp.waitFor();
       await popUp.waitFor({ state: 'detached', timeout: 15_000 });
       refuse = false;
+      assert.equal(asked.at(-1), 'roads');
       await panel.getByRole('button', { name: 'Try again' }).click();
       await page.waitForFunction(() => {
         const panel = document.querySelector('.draw-panel');
@@ -1264,10 +1266,34 @@ describe('map flows', () => {
       assert.equal(asked.length, legsAsked, 'the draft holds its paths');
 
       // A change shown but not applied would be left out, so Save waits for Apply or Cancel.
-      await panel.getByRole('button', { name: 'Delete point' }).click();
+      await panel.getByRole('button', { name: 'Break', exact: true }).click();
       await panel.getByText('To save, apply or cancel the change').waitFor();
       assert.equal(await save.isDisabled(), true);
       await panel.getByRole('button', { name: 'Cancel', exact: true }).click();
+
+      // A point's tool acts at once, and Undo takes it back.
+      const points = (n) => page.locator('.draw-panel__stats', { hasText: new RegExp(`(?<!\\d)${n} points?`) }).waitFor();
+      const undo = panel.getByRole('button', { name: 'Undo' });
+      await panel.getByRole('button', { name: 'Delete point' }).click();
+      await click(330, -140); // off every point
+      await points(4);
+      const last = await page.evaluate(() => {
+        const map = window.__holdmytrack.map ?? window.__holdmytrack;
+        const { features } = map.getSource('draw').serialize().data;
+        return map.project(features.filter((f) => f.properties.role === 'point').at(-1).geometry.coordinates);
+      });
+      await page.mouse.click(canvas.x + last.x, canvas.y + last.y);
+      await points(3);
+      await undo.click();
+      await points(4);
+      await panel.getByRole('button', { name: 'Move point' }).click();
+      const unmoved = await stats.textContent();
+      await page.mouse.move(canvas.x + last.x, canvas.y + last.y);
+      await page.mouse.down();
+      await page.mouse.move(canvas.x + last.x + 30, canvas.y + last.y + 50, { steps: 4 });
+      await page.mouse.up();
+      await page.waitForFunction((t) => document.querySelector('.draw-panel__stats').textContent !== t, unmoved);
+      await undo.click();
       // The shortcut works with the focus left on a checkbox.
       await panel.getByRole('button', { name: 'Reverse', exact: true }).click();
       const showTracks = panel.getByLabel('Show my tracks');
@@ -1360,23 +1386,22 @@ describe('map flows', () => {
       await back(b).waitFor();
       await has(b, 2);
 
-      // Pressed again, a point dragged but not applied stays where it was let go.
+      // A dragged point stays where it is let go, pressed again too.
       await b.getByRole('button', { name: 'Move point' }).click();
       const box = await b.locator('.maplibregl-canvas').boundingBox();
       const at = (x, y) => [box.x + box.width / 2 + x, box.y + box.height / 2 + y];
+      const undo = b.getByRole('button', { name: 'Undo' });
+      assert.equal(await undo.isDisabled(), true);
       await b.mouse.move(...at(70, 60));
       await b.mouse.down();
       await b.mouse.move(...at(100, 120), { steps: 4 });
       await b.mouse.up();
-      const apply = b.getByRole('button', { name: 'Apply', exact: true });
-      const moved = await b.locator('.draw-panel__stats').textContent();
-      assert.equal(await apply.isEnabled(), true);
       await b.waitForTimeout(400);
+      assert.equal(await undo.isEnabled(), true);
+      const moved = await b.locator('.draw-panel__stats').textContent();
       await b.mouse.click(...at(100, 120));
       await b.waitForTimeout(200);
-      assert.equal(await apply.isEnabled(), true);
       assert.equal(await b.locator('.draw-panel__stats').textContent(), moved);
-      await apply.click();
 
       // A session that ended goes to sign-in without asking.
       let asked = 0;

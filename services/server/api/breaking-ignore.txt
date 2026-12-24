@@ -25,3 +25,7 @@ POST /auth/reset-password api path removed without deprecation
 GET /tracks/summary api path removed without deprecation
 GET /tracks/graph-stats api path removed without deprecation
 GET /tracks/trends api path removed without deprecation
+
+# 2026-12: a drawing says which kind of path a leg follows instead of the track's type. Only Draw, on
+# the web and unreleased until this change, asks for legs; no app does.
+POST /path-legs added the new required request property `kind`

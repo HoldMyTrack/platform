@@ -8,8 +8,7 @@ import (
 )
 
 // pathLegsPerHour bounds `POST /v2/path-legs` per account. Each point added to a drawing is a
-// leg, and changing its type asks for every leg again, so a long drawing retyped a few times
-// fits; every account shares BRouter's few slots.
+// leg, and moving one asks for two again, so a long drawing reshaped as it goes fits; every account shares BRouter's few slots.
 const pathLegsPerHour = 1000
 
 type pathPoint struct {
@@ -18,9 +17,10 @@ type pathPoint struct {
 }
 
 type pathLegRequest struct {
-	From      pathPoint `json:"from"`
-	To        pathPoint `json:"to"`
-	TrackType string    `json:"track_type"`
+	From pathPoint `json:"from"`
+	To   pathPoint `json:"to"`
+	// Kind is a pathserver.Kinds id.
+	Kind string `json:"kind"`
 	// SnapM is how far from the points the path may start and end, in meters.
 	SnapM float64 `json:"snap_m"`
 }
@@ -51,11 +51,12 @@ func (s *Server) handlePathLeg(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, "from and to must each have a lat from -90 to 90 and a lon from -180 to 180", http.StatusBadRequest)
 		return
 	}
-	if n := len([]rune(req.TrackType)); n < 1 || n > maxTrackTypeLen {
-		writeAPIError(w, "track_type must be 1 to 50 characters", http.StatusBadRequest)
+	kind, ok := pathserver.KindByID(req.Kind)
+	if !ok {
+		writeAPIError(w, "unknown kind of path", http.StatusBadRequest)
 		return
 	}
-	if pathserver.TooLong(from, to, req.TrackType) {
+	if pathserver.TooLong(from, to) {
 		httpErrorT(w, r, http.StatusBadRequest, "error.path_leg_too_long", "km", pathserver.MaxLegKm, "miles", pathserver.MaxLegKm*1000/1609)
 		return
 	}
@@ -64,7 +65,7 @@ func (s *Server) handlePathLeg(w http.ResponseWriter, r *http.Request) {
 	}
 	info := authInfoFromContext(r.Context())
 	caller := pathserver.Caller{Key: rateKey(info, rateLimitAddress(r)), Demo: info.isDemo}
-	path, result := s.pathServer.Leg(r.Context(), caller, from, to, req.TrackType, req.SnapM)
+	path, result := s.pathServer.Leg(r.Context(), caller, from, to, kind, req.SnapM)
 	if clientGone(w, r) {
 		return
 	}

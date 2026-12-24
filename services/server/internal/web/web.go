@@ -158,6 +158,9 @@ type AppPage struct {
 	// PathLegMaxKm is the longest leg that can follow paths (pathserver.MaxLegKm), which Draw
 	// shows as a circle, read from <meta name="path-leg-max-km">.
 	PathLegMaxKm int
+	// PathKinds are the kinds of path a leg can follow (pathserver.Kinds), as JSON objects of id
+	// and label, read from <meta name="path-kinds">.
+	PathKinds string
 }
 
 // New builds a Renderer over fsys (Embedded(), or os.DirFS of a checkout's internal/web in dev).

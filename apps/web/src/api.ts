@@ -990,15 +990,15 @@ export async function searchPlaces(q: string, bbox: string, signal?: AbortSignal
 }
 
 /**
- * `POST /v2/path-legs`: the way between two points for a track type (`SPEC.md` FR-5.13), or why
+ * `POST /v2/path-legs`: the way between two points along a kind of path (`SPEC.md` FR-5.13), or why
  * there is none. `snapMeters` is how far off a road a click may be. Never rejects: Draw draws a leg it can't look up straight.
  */
-export async function findPathLeg({ from, to, trackType }: PathAsk, snapMeters: number): Promise<PathAnswer> {
+export async function findPathLeg({ from, to, kind }: PathAsk, snapMeters: number): Promise<PathAnswer> {
   try {
     const res = await apiFetch('/path-legs', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: jsonBody<'/path-legs', 'post'>({ from: { lat: from.lat, lon: from.lng }, to: { lat: to.lat, lon: to.lng }, track_type: trackType, snap_m: snapMeters }),
+      body: jsonBody<'/path-legs', 'post'>({ from: { lat: from.lat, lon: from.lng }, to: { lat: to.lat, lon: to.lng }, kind: kind as PathKindId, snap_m: snapMeters }),
       signal: AbortSignal.timeout(PATH_LEG_TIMEOUT_MS),
     });
     if (res.status === 429) return { miss: 'limited' };
@@ -1013,6 +1013,9 @@ export async function findPathLeg({ from, to, trackType }: PathAsk, snapMeters: 
     return { miss: 'unavailable' };
   }
 }
+
+/** The server names the kinds to the page too (draw/pathKinds.ts), so one it adds needs no change here. */
+type PathKindId = RequestJson<'/path-legs', 'post'>['kind'];
 
 /** Longer than the server waits for its path server. */
 const PATH_LEG_TIMEOUT_MS = 30_000;

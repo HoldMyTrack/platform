@@ -62,7 +62,6 @@ func TestContractLimitsMatchTheHandlers(t *testing.T) {
 		got, want int
 	}{
 		{"track_type", maxLength(property(track, "track_type")), maxTrackTypeLen},
-		{"track_type of a leg", maxLength(property(body("POST", "/path-legs"), "track_type")), maxTrackTypeLen},
 		{"track_type of a drawing", maxLength(property(drawn, "track_type")), maxTrackTypeLen},
 		{"name of a drawing", maxLength(property(drawn, "name")), maxTrackNameLen},
 		{"points of a drawing", maxItems(property(drawn, "points")), maxDrawnPoints},

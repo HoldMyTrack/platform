@@ -2436,7 +2436,7 @@ export interface paths {
         put?: never;
         /**
          * One leg of a drawing, along mapped paths
-         * @description The way from one point to the next that the track's type allows: roads for a car, a bike's ways for anything on wheels, and the paths open on foot for the rest. A type that follows neither, such as train, ferry or kayaking, gets no_path at any length. An account's legs, or a demo visitor's, are worked on one at a time, and one that waits over 5 s comes back unavailable, so send the next once the last is answered. The points are kept in memory only and never logged.
+         * @description The way from one point to the next along one kind of path. An account's legs, or a demo visitor's, are worked on one at a time, and one that waits over 5 s comes back unavailable, so send the next once the last is answered. The points are kept in memory only and never logged.
          */
         post: {
             parameters: {
@@ -2450,7 +2450,11 @@ export interface paths {
                     "application/json": {
                         from: components["schemas"]["point"];
                         to: components["schemas"]["point"];
-                        track_type: string;
+                        /**
+                         * @description What to follow: paths open on foot, a bike's ways, or roads open to a car. It needn't match the track's type.
+                         * @enum {string}
+                         */
+                        kind: "trails" | "bike" | "roads";
                         /** @description How far from the points the path may start and end, in meters, kept between 250 (the default) and 1500. Send what a click can be off by at the map's zoom. */
                         snap_m?: number;
                     };
@@ -2465,7 +2469,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             /**
-                             * @description no_path when no mapped path joins the points or the type follows none, unavailable when the path server is off, busy or failing. The client draws either leg freehand.
+                             * @description no_path when no mapped path of the kind joins the points, unavailable when the path server is off, busy or failing. The client draws either leg freehand.
                              * @enum {string}
                              */
                             result: "found" | "no_path" | "unavailable";

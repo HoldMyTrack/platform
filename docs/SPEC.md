@@ -263,9 +263,9 @@ A past journey no device recorded can be saved as a drawing, which becomes a tra
 Draw makes a drawn track (FR-3.8) on the web map, on a screen wider than 768 px.
 
 - Each click adds a point at the end, joined along paths (FR-5.13) or by a straight line. A leg along paths puts the points placed for it onto the path. One with no path is straight, and a pop-up says why. A circle around the last point shows how far a leg can follow paths (FR-5.13).
-- Edit route's tools (FR-5.7) work on the points placed, and a section can also start or end between two: each shows what it would do and changes nothing until applied, and the drawing can't be saved in between. Bridge joins its ends straight or along paths. Split (FR-5.9) isn't one of them.
+- Edit route's tools (FR-5.7) work on the points placed, and a section can also start or end between two: Add point, Move point and Delete point act at once, Delete point showing what would go while the pointer is on a point; a section's tools show what they would do and change nothing until applied, and the drawing can't be saved in between. Bridge joins its ends straight or along paths. Split (FR-5.9) isn't one of them.
 - It asks for a date, a type and an optional name, and no times.
-- Changing the type finds the legs along paths again for the new one. Every change can be undone, a type change with the route it replaced. A saved track's type change leaves its route as it is (FR-5.5).
+- The kind of path a leg follows (FR-5.13) is picked apart from the track's type and holds for the legs drawn from then on. Every change can be undone. A change of type leaves the route as it is.
 - A saved drawing is processed like an upload (FR-3.2), and a notification says when it's ready (FR-9.7). The next one starts on the same day and type.
 - An unsaved drawing is kept by the browser, per account, until it is saved or discarded, or the account is deleted there. Each tab draws its own. Opening Draw brings back the tab's last drawing, else the newest one not open in another tab, so several left behind come back one at a time. The demo can draw but not save: its drawing goes to the next account that opens Draw in that browser with none of its own to bring back.
 
@@ -505,9 +505,9 @@ The list holds every track whose route crosses the visible map, of all time unle
 
 ### FR-5.13 A path between two points
 
-- `POST /v2/path-legs` finds the way between two points along the paths OpenStreetMap has, by the track's kind (FR-5.1): the roads open to a car for motor and buses, the ways a bike takes for wheels, solowheels and e-scooters, and the paths open on foot for every other type, an untyped track included. A type that moves on rails, cables, water, snow, ice or in the air gets no path.
+- `POST /v2/path-legs` finds the way between two points along the paths OpenStreetMap has, of the kind asked for: the paths open on foot, a bike's ways, or the roads open to a car. The kind needn't match a track's type.
 - Where no mapped path joins the points, or none passes near each (within 250 m, and up to 1.5 km where the map is zoomed out), the answer says so instead of leading elsewhere. It also says when paths can't be looked up at the moment.
-- The points are at most 30 km apart in a straight line, for a type that gets paths. An account's paths, or a demo visitor's, are looked up one at a time. The path has no elevation.
+- The points are at most 30 km apart in a straight line. An account's paths, or a demo visitor's, are looked up one at a time. The path has no elevation.
 - The points stay on our own server, in memory only, without the account, and are never logged.
 - An account may ask for 1,000 an hour, as may a demo session's address.
 

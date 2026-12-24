@@ -10,14 +10,14 @@ import (
 )
 
 // A leg of a drawing (docs/SPEC.md FR-5.13): the path server's answer, for an account and for
-// the demo, the points and type checked, the longest leg and the per-account limit.
+// the demo, the points and kind checked, the longest leg and the per-account limit.
 func TestPathLegs(t *testing.T) {
 	d := newDBTest(t)
 	me := d.newAccount(false)
 	type m = map[string]any
 	at := func(lat, lon float64) m { return m{"lat": lat, "lon": lon} }
 	from, to := at(41.5085, -81.6125), at(41.5120, -81.6075)
-	ask := m{"from": from, "to": to, "track_type": "walking"}
+	ask := m{"from": from, "to": to, "kind": "trails"}
 
 	var res pathLegResponse
 	d.decode(d.do(me, http.MethodPost, "/v2/path-legs", ask), http.StatusOK, &res)
@@ -39,13 +39,14 @@ func TestPathLegs(t *testing.T) {
 	}
 
 	for name, bad := range map[string]m{
-		"no from":       {"to": to, "track_type": "walking"},
-		"no lon":        {"from": m{"lat": 41.5}, "to": to, "track_type": "walking"},
-		"lat past 90":   {"from": at(91, 0), "to": to, "track_type": "walking"},
-		"lon past 180":  {"from": from, "to": at(41, 181), "track_type": "walking"},
-		"no type":       {"from": from, "to": to},
-		"unknown field": {"from": from, "to": to, "track_type": "walking", "profile": "rail"},
-		"too long":      {"from": from, "to": at(42.5, -81.6), "track_type": "walking"},
+		"no from":       {"to": to, "kind": "trails"},
+		"no lon":        {"from": m{"lat": 41.5}, "to": to, "kind": "trails"},
+		"lat past 90":   {"from": at(91, 0), "to": to, "kind": "trails"},
+		"lon past 180":  {"from": from, "to": at(41, 181), "kind": "trails"},
+		"no kind":       {"from": from, "to": to},
+		"unknown kind":  {"from": from, "to": to, "kind": "rail"},
+		"unknown field": {"from": from, "to": to, "kind": "trails", "profile": "rail"},
+		"too long":      {"from": from, "to": at(42.5, -81.6), "kind": "trails"},
 	} {
 		if rec := d.do(me, http.MethodPost, "/v2/path-legs", bad); rec.Code != http.StatusBadRequest {
 			t.Errorf("%s: status %d, want 400", name, rec.Code)
