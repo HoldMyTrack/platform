@@ -406,7 +406,7 @@ flowchart TD
 
 ### 4.8 Track graph — a private, per-user contribution grid
 
-`/profile` (FR-6) is server-rendered from three queries however many years it shows (`profile_page.go`): the day histogram over the whole history, the earliest track and Trends. Every year's cards are derived in Go from local-day buckets (§4.30). `internal/web/format.go` ports the web's `format.ts` and changes with it; its `Imperial` decides every client's units, sent as the Account's `unit_system`. Shading is a count or distance quantiles of that year's active days, never a composite effort score, which would need a training-load formula.
+`/profile` (FR-6) is server-rendered from two queries however many years it shows (`profile_page.go`): the day histogram over the whole history and Trends. Every year's cards are derived in Go from local-day buckets (§4.30). `internal/web/format.go` ports the web's `format.ts` and changes with it; its `Imperial` decides every client's units, sent as the Account's `unit_system`. Shading is a count or distance quantiles of that year's active days, never a composite effort score, which would need a training-load formula.
 
 The explored places (FR-6.3, `profile_exploration.go`) open a level at a time by link, as the page's toggles do, so a request queries only the countries and the opened chain, never an account's thousands of cities at once. Explored comes from `visitedCTEs`, the sets Fog's tiles and tooltip count from, and the totals from the seed's `*_total` columns. The count words are the web's Fog catalog entries, copied into the server's as `fog.count.*`: the profile is server-rendered and can't read the web's.
 

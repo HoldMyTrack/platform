@@ -16,5 +16,6 @@ export function todayIn(zone: string | undefined, now: Date = new Date()): strin
     day: '2-digit',
   }).formatToParts(now);
   const part = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
-  return `${part('year')}-${part('month')}-${part('day')}`;
+  // A drawn track can be from before the year 1000, which 'numeric' writes with fewer digits.
+  return `${part('year').padStart(4, '0')}-${part('month')}-${part('day')}`;
 }

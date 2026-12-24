@@ -6,10 +6,11 @@ public enum PanelRules {
         focused.map { checked.union([$0]) } ?? checked
     }
 
-    /// Whether Info shows the pace bands' legend: the map draws focused's bands (bandsDrawn), and
-    /// the toolbar's target is that track alone, checked or only focused.
-    public static func infoShowsBands(checked: Set<String>, focused: String?, bandsDrawn: Bool) -> Bool {
-        guard bandsDrawn, let focused else { return false }
+    /// Whether Info shows the pace bands' legend: the map draws focused in this many pace
+    /// bands, none for a drawn track, and the toolbar's target is that track alone, checked or only
+    /// focused.
+    public static func infoShowsBands(checked: Set<String>, focused: String?, bands: Int) -> Bool {
+        guard bands > 0, let focused else { return false }
         return targetIDs(checked: checked, focused: focused) == [focused]
     }
 

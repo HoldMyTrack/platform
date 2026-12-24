@@ -10,6 +10,11 @@
                  { "date": "2026-03-01", "count": 1, "distanceMeters": 1000 }, { "date": "2026-03-05", "count": 1, "distanceMeters": 500 }],
         "today": "2026-03-07", "weeks": 1 },
       "expected": { "count": 5, "distanceMeters": 3500, "activeDays": 4, "longestStreakDays": 3, "weeks": [1, 0, 0, 0, 1, 0, 0] } },
+    { "name": "old drawn tracks count, and a streak runs across 1970", "input": {
+        "days": [{ "date": "1812-06-24", "count": 1, "distanceMeters": 100 }, { "date": "1969-12-31", "count": 1, "distanceMeters": 100 },
+                 { "date": "1970-01-01", "count": 1, "distanceMeters": 100 }],
+        "today": "2026-03-07", "weeks": 1 },
+      "expected": { "count": 3, "distanceMeters": 300, "activeDays": 3, "longestStreakDays": 2, "weeks": [0, 0, 0, 0, 0, 0, 0] } },
     { "name": "three or more is the darkest, and the last column is this week", "input": {
         "days": [{ "date": "2026-11-15", "count": 5, "distanceMeters": 100 }, { "date": "2026-11-21", "count": 2, "distanceMeters": 100 }],
         "today": "2026-11-21", "weeks": 2 },

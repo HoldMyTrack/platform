@@ -6,10 +6,11 @@ object PanelRules {
      *  selected one. */
     fun boldIds(checked: Set<String>, focused: String?): Set<String> = checked + setOfNotNull(focused)
 
-    /** Whether Info shows the pace bands' legend: the map draws [focused]'s bands ([bandsDrawn]),
-     *  and the toolbar's target is that track alone, checked or only focused. */
-    fun infoShowsBands(checked: Set<String>, focused: String?, bandsDrawn: Boolean): Boolean =
-        bandsDrawn && focused != null && targetIds(checked, focused) == setOf(focused)
+    /** Whether Info shows the pace bands' legend: the map draws [focused] in [bands]
+     *  pace bands, none for a drawn track, and the toolbar's target is that track alone, checked
+     *  or only focused. */
+    fun infoShowsBands(checked: Set<String>, focused: String?, bands: Int): Boolean =
+        bands > 0 && focused != null && targetIds(checked, focused) == setOf(focused)
 
     enum class SummaryKind { CHECKED, FOCUSED }
 

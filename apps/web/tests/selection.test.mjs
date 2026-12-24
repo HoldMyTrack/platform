@@ -15,11 +15,11 @@ test('the toolbar target is the checked set itself, so state identity holds', ()
 });
 
 test('Info shows the bands legend while the target is the focused track alone', () => {
-  assert.equal(infoShowsBands(toolbarTarget(new Set(), 'a'), 'a', true), true);
-  assert.equal(infoShowsBands(toolbarTarget(new Set(['a']), 'a'), 'a', true), true);
-  assert.equal(infoShowsBands(toolbarTarget(new Set(['a', 'b']), 'a'), 'a', true), false);
-  assert.equal(infoShowsBands(toolbarTarget(new Set(['b']), 'a'), 'a', true), false);
-  assert.equal(infoShowsBands(toolbarTarget(new Set(), 'a'), 'a', false), false);
+  assert.equal(infoShowsBands(toolbarTarget(new Set(), 'a'), 'a', 3), true);
+  assert.equal(infoShowsBands(toolbarTarget(new Set(['a']), 'a'), 'a', 3), true);
+  assert.equal(infoShowsBands(toolbarTarget(new Set(['a', 'b']), 'a'), 'a', 3), false);
+  assert.equal(infoShowsBands(toolbarTarget(new Set(['b']), 'a'), 'a', 3), false);
+  assert.equal(infoShowsBands(toolbarTarget(new Set(), 'a'), 'a', 0), false);
 });
 
 test('Info reads at once the first time, then waits for a changed target to settle', () => {

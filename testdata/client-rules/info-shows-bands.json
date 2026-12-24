@@ -1,12 +1,14 @@
 {
   "rule": "infoShowsBands",
-  "description": "Whether Info shows the pace bands' legend: the map draws the focused track's bands, and the toolbar's target is that track alone, checked or only focused.",
+  "description": "Whether Info shows the pace bands' legend: the map draws the focused track in at least one band, and the toolbar's target is that track alone, checked or only focused.",
   "cases": [
-    { "name": "the focused track alone", "input": { "checked": [], "focused": "a", "bandsDrawn": true }, "expected": true },
-    { "name": "the focused track, also the only one checked", "input": { "checked": ["a"], "focused": "a", "bandsDrawn": true }, "expected": true },
-    { "name": "the focused track among others checked", "input": { "checked": ["a", "b"], "focused": "a", "bandsDrawn": true }, "expected": false },
-    { "name": "another track checked", "input": { "checked": ["b"], "focused": "a", "bandsDrawn": true }, "expected": false },
-    { "name": "no bands drawn yet", "input": { "checked": [], "focused": "a", "bandsDrawn": false }, "expected": false },
-    { "name": "nothing focused", "input": { "checked": ["a"], "bandsDrawn": false }, "expected": false }
+    { "name": "the focused track alone", "input": { "checked": [], "focused": "a", "bands": 3 }, "expected": true },
+    { "name": "the focused track, also the only one checked", "input": { "checked": ["a"], "focused": "a", "bands": 3 }, "expected": true },
+    { "name": "the focused track among others checked", "input": { "checked": ["a", "b"], "focused": "a", "bands": 3 }, "expected": false },
+    { "name": "another track checked", "input": { "checked": ["b"], "focused": "a", "bands": 3 }, "expected": false },
+    { "name": "one band", "input": { "checked": [], "focused": "a", "bands": 1 }, "expected": true },
+    { "name": "no bands: still loading, or a drawn track", "input": { "checked": [], "focused": "a", "bands": 0 }, "expected": false },
+    { "name": "no bands, the track also checked", "input": { "checked": ["a"], "focused": "a", "bands": 0 }, "expected": false },
+    { "name": "nothing focused", "input": { "checked": ["a"], "bands": 0 }, "expected": false }
   ]
 }

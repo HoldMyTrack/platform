@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -33,9 +32,6 @@ const (
 	// maxDrawnBodyBytes holds maxDrawnRoutePoints as JSON with room to spare.
 	maxDrawnBodyBytes = 6 << 20
 )
-
-// firstDrawnYear is the earliest year a drawing can be dated.
-const firstDrawnYear = 1900
 
 type drawnTrackRequest struct {
 	// ExternalID is the client's own id for the drawing, so a request sent again is the same track.
@@ -114,7 +110,9 @@ func (r drawnTrackRequest) drawingOf() (points []parse.DrawnPoint, legs []parse.
 // midnight. An end not later than the start is the next day's; no end is the zero time.
 func drawnSpan(date, startTime, endTime string, loc *time.Location) (start, end time.Time, err error) {
 	day, err := time.Parse(dateLayout, date)
-	if err != nil {
+	// Year 1 begins at Go's zero time, which reads as no time at all, and JSON can't hold one
+	// before year 0.
+	if err != nil || day.Year() < 2 {
 		return time.Time{}, time.Time{}, errors.New(`invalid "date", want YYYY-MM-DD`)
 	}
 	if startTime == "" {
@@ -159,11 +157,11 @@ func localMoment(day time.Time, hhmm string, loc *time.Location) (time.Time, err
 	return t, nil
 }
 
-// drawnTimeError is the message key for a drawing dated outside firstDrawnYear to today, or
+// drawnTimeError is the message key for a drawing dated after today, or
 // starting or ending (zero for no end typed) after now; "" when its times are fine.
 func drawnTimeError(date string, start, end, now time.Time) string {
 	switch {
-	case date < fmt.Sprintf("%d-01-01", firstDrawnYear), date > now.In(start.Location()).Format(dateLayout):
+	case date > now.In(start.Location()).Format(dateLayout):
 		return "error.drawn_date"
 	case start.After(now):
 		return "error.drawn_start_ahead"
@@ -248,8 +246,7 @@ func (s *Server) handleDrawnTrack(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if key := drawnTimeError(req.Date, start, end, time.Now()); key != "" {
-		// As text: a number would read "1,900".
-		httpErrorT(w, r, http.StatusBadRequest, key, "year", strconv.Itoa(firstDrawnYear))
+		httpErrorT(w, r, http.StatusBadRequest, key)
 		return
 	}
 	if end.IsZero() {

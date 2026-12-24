@@ -76,7 +76,7 @@ public enum ProfileStats {
 
 /// Which of the You tab's reads to make again, as Android's YouRefresh. Both are made on every
 /// return to the app or from another of its screens (resumed). On a switch between tabs the
-/// numbers, which read every track day since 1970, are read only when the tracks could have
+/// numbers, which read every track day, are read only when the tracks could have
 /// changed: the tile version moved, a notification came, the day turned, or they're maxAge old;
 /// the account once it is that old. A landed track is announced before the tile version moves,
 /// which waits for its coverage render.

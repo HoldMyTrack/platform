@@ -54,6 +54,8 @@ final class TracksPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
     /// The pace bands' colors, slowest first, while the map draws them for the focused track:
     /// Info shows their legend then.
     private(set) var bandColors: [String]?
+    /// How many bands the map draws it in: none for a drawn track.
+    private(set) var bandCount = 0
 
     private var rows: [TrackRowCell.Row] = []
     private var format: PanelFormat
@@ -368,8 +370,9 @@ final class TracksPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
         }
     }
 
-    /// The map draws the focused track's pace bands in colors, slowest first, or none (nil).
-    func setBands(_ colors: [String]?) {
+    /// The map draws the focused track in count pace bands, in colors, slowest first, or none (nil).
+    func setBands(_ colors: [String]?, count: Int) {
+        bandCount = count
         bandColors = colors?.isEmpty == true ? nil : colors
     }
 

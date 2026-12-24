@@ -352,7 +352,7 @@ let rules: [String: @Sendable (RuleJSON) throws -> RuleJSON] = [
         let shown = TripPicker.shown(trips, target: input.strings("target"), query: input["query"].string ?? "")
         return .object(["search": .bool(shown.search), "rows": .array(shown.rows.map { .object(["id": .string($0.id), "holdsAll": .bool($0.holdsAll)]) })])
     },
-    "infoShowsBands": { input in .bool(PanelRules.infoShowsBands(checked: Set(input.strings("checked")), focused: input["focused"].string, bandsDrawn: input["bandsDrawn"].bool!)) },
+    "infoShowsBands": { input in .bool(PanelRules.infoShowsBands(checked: Set(input.strings("checked")), focused: input["focused"].string, bands: input.int("bands"))) },
     "toolbarTarget": { input in .ids(PanelRules.targetIDs(checked: Set(input.strings("checked")), focused: input["focused"].string)) },
     "targetVisibility": { input in .ids(PanelRules.toggledVisibility(hidden: Set(input.strings("hidden")), target: Set(input.strings("target")))) },
     "distanceBounds": { input in distanceJSON(TrackFacets.distanceBounds(tracks(input["tracks"]))) },

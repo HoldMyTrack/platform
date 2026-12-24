@@ -90,8 +90,7 @@ func TestDrawnTimeError(t *testing.T) {
 		{"2026-12-23", hour(19), time.Time{}, "error.drawn_start_ahead"},
 		{"2026-12-23", hour(9), hour(23), "error.drawn_end_ahead"},
 		{"2026-12-24", hour(24), time.Time{}, "error.drawn_date"},
-		{"1900-01-01", time.Date(1900, 1, 1, 0, 0, 0, 0, time.UTC), time.Time{}, ""},
-		{"1899-12-31", time.Date(1899, 12, 31, 0, 0, 0, 0, time.UTC), time.Time{}, "error.drawn_date"},
+		{"1812-06-24", time.Date(1812, 6, 24, 0, 0, 0, 0, time.UTC), time.Time{}, ""},
 	} {
 		if got := drawnTimeError(tc.date, tc.start, tc.end, now); got != tc.want {
 			t.Errorf("%s, %v to %v: %q, want %q", tc.date, tc.start, tc.end, got, tc.want)

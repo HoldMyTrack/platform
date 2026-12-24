@@ -1,6 +1,6 @@
 {
   "rule": "youRefresh",
-  "description": "Which of the You tab's reads to make again. Both are made on every return to the app or from another of its screens (resumed). On a switch between tabs, the numbers, which read every track day since 1970, are read only when the tracks could have changed: the account's tile version moved, a notification came (notified, when the newest was announced, \"\" with none: a landed track is announced before the tile version moves), the day turned, or they're 10 minutes old or more; the account once it's that old. numbers and accountAtMs are the last reads, null before the first.",
+  "description": "Which of the You tab's reads to make again. Both are made on every return to the app or from another of its screens (resumed). On a switch between tabs, the numbers, which read every track day, are read only when the tracks could have changed: the account's tile version moved, a notification came (notified, when the newest was announced, \"\" with none: a landed track is announced before the tile version moves), the day turned, or they're 10 minutes old or more; the account once it's that old. numbers and accountAtMs are the last reads, null before the first.",
   "clients": ["android", "ios"],
   "cases": [
     { "name": "the first showing reads both", "input": { "numbers": null, "accountAtMs": null, "now": { "atMs": 1000, "tileVersion": "7", "today": "2026-11-21" }, "resumed": false },

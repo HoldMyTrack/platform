@@ -6,7 +6,7 @@ import java.time.LocalDate
  * Which of the You tab's reads to make again (`YouFragment`); its Private locations are read on
  * every show, since the map's editor changes them. Both reads below are made on every return to
  * the app or from another of its screens (Settings, Profile, an upload). On a switch between
- * tabs, the numbers, which read every track day since 1970, are read only when the tracks could
+ * tabs, the numbers, which read every track day, are read only when the tracks could
  * have changed: the account's tile version moved (a sync, an upload, a delete or an edit), a
  * notification came, the day turned, or they're older than [MAX_AGE_MS]; the account once it's
  * that old. A landed track is announced before the tile version moves, which waits for its

@@ -22,12 +22,12 @@ import (
 // week/month switch are links (`?shade=`, `?bucket=`), and a cell's or a bar's detail is its
 // native tooltip (`title`).
 //
-// One query covers every grid: the daily totals from the first track's year to now
-// (dailyTotals, the histogram endpoint's own query). Each year's stats and the all-time cards
+// One query covers every grid: every day with a track (trackDays, the histogram
+// endpoint's own query). Each year's stats and the all-time cards
 // are derived from those days here, rather than asked for one year at a time — count and
 // distance are sums, active days the number of days, the longest streak the longest run of
-// consecutive ones — so the page costs three queries however many years it shows: that,
-// the earliest track, and Trends.
+// consecutive ones — so the page costs two queries however many years it shows: that
+// and Trends.
 
 // profileView is what templates/pages/profile.html reads from PageData.Page.
 type profileView struct {
@@ -125,17 +125,7 @@ func (s *Server) buildProfile(ctx context.Context, l *i18n.Localizer, acct *page
 	now = now.In(loc)
 	currentYear := now.Year()
 
-	firstYear := currentYear
-	earliest, err := s.earliestTrack(ctx, userID, nil)
-	if err != nil {
-		return profileView{}, err
-	}
-	if earliest != nil && earliest.Year() < currentYear {
-		firstYear = earliest.Year()
-	}
-	days, err := s.dailyTotals(ctx, userID,
-		time.Date(firstYear, time.January, 1, 0, 0, 0, 0, loc),
-		time.Date(currentYear+1, time.January, 1, 0, 0, 0, 0, loc), nil)
+	days, err := s.trackDays(ctx, userID, nil, nil, nil)
 	if err != nil {
 		return profileView{}, err
 	}
@@ -219,8 +209,8 @@ func statsOf(days []histogramBucket) trackStatsBlock {
 	return b
 }
 
-// yearsShown is the years that get a grid, newest first: the current one and every year with a
-// track. A drawing can be from 1900, and the empty years after it would be megabytes of blank days.
+// yearsShown is the years that get a grid, newest first: the current one and every earlier year with
+// a track. A drawing can have any past date, and the empty years after it would be megabytes of blank days.
 func yearsShown(days []histogramBucket, current int) []int {
 	years := []int{current}
 	for i := len(days) - 1; i >= 0; i-- {

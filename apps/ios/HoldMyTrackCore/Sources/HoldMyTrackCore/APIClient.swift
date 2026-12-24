@@ -154,10 +154,10 @@ public final class APIClient: Sendable {
         return (json.buckets.map(\.date), json.earliest)
     }
 
-    /// Every track day from from through to, ascending, with its count and distance: the You
+    /// Every track day there is, however old, ascending, with its count and distance: the You
     /// tab's numbers and recent weeks (ProfileStats).
-    public func trackDays(from: String, to: String) async throws -> [TrackDay] {
-        let items = [URLQueryItem(name: "from", value: from), URLQueryItem(name: "to", value: to)]
+    public func allTrackDays() async throws -> [TrackDay] {
+        let items = [URLQueryItem(name: "all", value: "true")]
         let json: HistogramJSON = try await decode(send("GET", "v2/tracks/histogram", query: items))
         return json.buckets.map { TrackDay(date: $0.date, count: $0.count, distanceMeters: $0.distanceMeters) }
     }

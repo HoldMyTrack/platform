@@ -3,7 +3,6 @@ package httpapi
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -77,9 +76,8 @@ type trackHistogramResponse struct {
 	Bucket string `json:"bucket"` // "day"
 	// The window the buckets came from, inclusive at both ends. In calendar-window mode it
 	// is whatever was asked for, so a client can lay out the empty days in between; in
-	// track-day mode it is the first and last day the page actually returned, since the
-	// page is defined by a bar count rather than by a window. Both are empty when a page
-	// came back with nothing.
+	// other modes it is the first and last day actually returned, since neither is defined by
+	// a window. Both are empty when nothing came back.
 	From    string            `json:"from"`
 	To      string            `json:"to"`
 	Buckets []histogramBucket `json:"buckets"`
@@ -91,16 +89,18 @@ type trackHistogramResponse struct {
 	Earliest string `json:"earliest,omitempty"`
 }
 
-// handleTrackHistogram serves §4.7's `GET /v2/tracks/histogram` in two modes, both
-// returning the same body. The filter is deliberately not applied (no `types`) in either —
+// handleTrackHistogram serves §4.7's `GET /v2/tracks/histogram` in three modes, all
+// returning the same body. The filter is deliberately not applied (no `types`) in any —
 // this chart is the backdrop a selected sub-range highlights against, and narrowing it the
-// same way as the list would defeat that. `trip` is the exception: both modes, and
+// same way as the list would defeat that. `trip` is the exception: every mode, and
 // `earliest`, then cover only that Trip's tracks, since inside a Trip the picker spans
 // the Trip alone (§4.23).
 //
 //   - `?days=N[&before=YYYY-MM-DD]` — track-day pagination: the N most recent distinct
 //     days-with-track, or the N most recent strictly before `before`. This is what the
 //     range picker's strip pages through, one screen of bars per request.
+//   - `?all=true` — every day-with-track there is, for the apps' all-time numbers: a client
+//     naming a first day of its own would miss a track older than it.
 //   - `?from=&to=` — a calendar window, both optional, defaulting to the trailing
 //     histogramWindowMonths months. Still the endpoint's default behaviour, and still what
 //     a caller laying days out against real elapsed time (§4.8's year grid) wants.
@@ -122,16 +122,20 @@ func (s *Server) handleTrackHistogram(w http.ResponseWriter, r *http.Request) {
 		from    string
 		to      string
 	)
-	if q.Get("days") != "" {
+	all, paged := q.Get("all") == "true", q.Get("days") != ""
+	switch {
+	case all:
+		buckets, err = s.trackDays(r.Context(), userIDFromContext(r.Context()), nil, nil, trip)
+	case paged:
 		buckets, err = s.trackDayPage(r, q, trip)
-	} else {
+	default:
 		buckets, from, to, err = s.trackCalendarWindow(r, q, loc, trip)
 	}
 	if err != nil {
 		s.writeHistogramError(w, r, err)
 		return
 	}
-	if q.Get("days") != "" && len(buckets) > 0 {
+	if (all || paged) && len(buckets) > 0 {
 		from, to = buckets[0].Date, buckets[len(buckets)-1].Date
 	}
 
@@ -155,8 +159,8 @@ func (s *Server) handleTrackHistogram(w http.ResponseWriter, r *http.Request) {
 }
 
 // earliestTrack is the local date the account's first track started on — or the
-// Trip's, when trip is set — nil when there is none: the histogram's `earliest`, and how far
-// back the Profile page's year grids go. A date, at midnight UTC.
+// Trip's, when trip is set — nil when there is none: the histogram's `earliest`. A date,
+// at midnight UTC.
 func (s *Server) earliestTrack(ctx context.Context, userID string, trip *string) (*time.Time, error) {
 	var earliest *time.Time
 	err := s.pool.QueryRow(ctx,
@@ -170,7 +174,7 @@ func (s *Server) earliestTrack(ctx context.Context, userID string, trip *string)
 
 // dailyTotals is the histogram's calendar-window query for the local dates [first, end): one
 // bucket per local day with track, ascending, over one Trip's tracks when trip is
-// set — the JSON endpoint's `?from=&to=` mode and the Profile page's year grids both read it.
+// set — the JSON endpoint's `?from=&to=` mode.
 func (s *Server) dailyTotals(ctx context.Context, userID string, first, end time.Time, trip *string) ([]histogramBucket, error) {
 	return s.scanHistogramBuckets(ctx, trackHistogramQuery, userID, sqlDate(first), sqlDate(end), trip)
 }
@@ -192,15 +196,22 @@ func (s *Server) writeHistogramError(w http.ResponseWriter, r *http.Request, err
 	writeAPIError(w, "internal error", http.StatusInternalServerError)
 }
 
-// trackDayPage is the `?days=N&before=` mode. Buckets come back newest-first from the
-// LIMIT and are reversed here, so every response this endpoint sends is in ascending date
-// order regardless of which mode produced it — a client should not have to check.
+// trackDayPage is the `?days=N&before=` mode.
 func (s *Server) trackDayPage(r *http.Request, q url.Values, trip *string) ([]histogramBucket, error) {
 	limit, before, err := parseDayPage(q)
 	if err != nil {
 		return nil, err
 	}
-	buckets, err := s.scanHistogramBuckets(r.Context(), trackDayPageQuery, userIDFromContext(r.Context()), before, limit, trip)
+	return s.trackDays(r.Context(), userIDFromContext(r.Context()), before, &limit, trip)
+}
+
+// trackDays is the most recent days with track, before one and at most limit of them when given;
+// with neither, all of them, which the You tab and the Profile page both total, so they agree.
+// Buckets come back newest-first from the LIMIT and are reversed here, so every response this
+// endpoint sends is in ascending date order regardless of which mode produced it — a client
+// should not have to check.
+func (s *Server) trackDays(ctx context.Context, userID string, before *string, limit *int, trip *string) ([]histogramBucket, error) {
+	buckets, err := s.scanHistogramBuckets(ctx, trackDayPageQuery, userID, before, limit, trip)
 	if err != nil {
 		return nil, err
 	}
@@ -229,8 +240,7 @@ func parseDayPage(q url.Values) (int, *string, error) {
 }
 
 // dateWindow is the calendar window a `from`/`to` query asks for, both inclusive local dates in
-// loc: `to` defaults to today, `from` to histogramWindowMonths before `to`. The histogram's
-// calendar mode and Trends share it.
+// loc: `to` defaults to today, `from` to histogramWindowMonths before `to`.
 func dateWindow(q url.Values, now time.Time, loc *time.Location) (first, last time.Time, err error) {
 	now = now.In(loc)
 	last = time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
@@ -245,13 +255,11 @@ func dateWindow(q url.Values, now time.Time, loc *time.Location) (first, last ti
 			return first, last, badRequest{errors.New(`invalid "from" date, want YYYY-MM-DD`)}
 		}
 	}
+	if first.Year() < 1 { // Postgres has no year 0
+		return first, last, badRequest{errors.New("the window must start in year 1 or later")}
+	}
 	if first.After(last) {
 		return first, last, badRequest{errors.New(`"from" must not be after "to"`)}
-	}
-	// Every bucket in the window is a row: 0001-01-01 to 9999-12-31 would be half a million
-	// weekly ones. No track is older than the earliest drawing.
-	if earliest := time.Date(firstDrawnYear, 1, 1, 0, 0, 0, 0, loc); first.Before(earliest) {
-		return first, last, badRequest{fmt.Errorf(`"from" must be %d-01-01 or later`, firstDrawnYear)}
 	}
 	if latest := now.AddDate(2, 0, 0); last.After(latest) {
 		return first, last, badRequest{errors.New(`"to" must be within two years from now`)}

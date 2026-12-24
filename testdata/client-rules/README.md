@@ -54,7 +54,7 @@ The geometric and numeric rules (`editRoute*`, `photoClusters`, `photoMarkerLayo
 | `boldTracks` | `checked` (ids), `focused` | ids |
 | `masterCheckboxTap` | `listed`, `checked` (counts: the listed rows, and how many of them are checked) | `"checkAll"` or `"uncheckAll"` |
 | `targetSummaryKind` | `checked`, `targets` (counts) | `"checked"` or `"focused"` |
-| `infoShowsBands` | `checked` (ids), `focused`, `bandsDrawn` | boolean |
+| `infoShowsBands` | `checked` (ids), `focused`, `bands` (how many the map draws) | boolean |
 | `targetVisibility` | `hidden`, `target` (ids) | hidden ids |
 | `photoScope` | `mode` (`normal`, `fog`), `editWindowIds`, `focused`, `tripId` | `{ track }`, `{ trip }` or `null` |
 | `photoGroup` | `photos` (`{ lat, lon }`) | `"open"` or `{ fit: [west, south, east, north] }` |
