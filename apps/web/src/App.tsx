@@ -15,7 +15,7 @@ import { setFogWords } from './map/webLayers.ts';
  */
 function AuthenticatedApp() {
   return (
-    <MapView initialPrivateLocationsOpen={openPrivateLocations} initialTripsOpen={openTrips} initialTrack={openTrack} initialTour={openTour} />
+    <MapView initialPrivateLocationsOpen={openPrivateLocations} initialTripsOpen={openTrips} initialTrack={openTrack} initialTour={openTour} initialDraw={openDraw} />
   );
 }
 
@@ -36,6 +36,9 @@ const openTrack = takeTrackParam();
 
 /** `?tour` is the map arriving to start the tour: the header's Take a tour from any other page (`SPEC.md` FR-4.14). Taken once and stripped, so a refresh doesn't start it again. */
 const openTour = takeParam('tour') !== null;
+
+/** `?draw` is the map arriving with Draw open: the header's Draw from any other page. Taken once and stripped, like `?tour`. */
+const openDraw = takeParam('draw') !== null;
 
 function takeTrackParam(): { id: string; day: string } | null {
   const params = new URLSearchParams(window.location.search);

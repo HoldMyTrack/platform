@@ -15,7 +15,7 @@ func TestRenderApp(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	user := &User{Email: "someone@example.com"}
+	user := &User{ID: "account-1", Email: "someone@example.com"}
 
 	rec := httptest.NewRecorder()
 	r.RenderApp(rec, AppPage{PageData: PageData{Title: "Map", Path: "/", User: user}})
@@ -29,6 +29,7 @@ func TestRenderApp(t *testing.T) {
 		`<div id="root"></div>`,
 		"someone@example.com",
 		`href="/profile"`,
+		`href="/?draw" data-draw-start data-draw-account="account-1"`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("built: missing %q", want)
@@ -60,7 +61,10 @@ func TestHeaderDemoMenu(t *testing.T) {
 		t.Fatal(err)
 	}
 	rec := httptest.NewRecorder()
-	r.RenderApp(rec, AppPage{PageData: PageData{Title: "Map", Path: "/", User: &User{DisplayName: "Demo User", IsDemo: true}}})
+	r.RenderApp(rec, AppPage{PageData: PageData{Title: "Map", Path: "/", User: &User{DisplayName: "Demo User", IsDemo: true}}, PathLegMaxKm: 30})
+	if !strings.Contains(rec.Body.String(), `<meta name="path-leg-max-km" content="30" />`) {
+		t.Error("the app shell is missing the longest leg along paths")
+	}
 	if body := rec.Body.String(); !strings.Contains(body, "Demo User") || !strings.Contains(body, `href="/signup">Create your own account`) {
 		t.Errorf("demo menu missing its name or Create your own account")
 	}

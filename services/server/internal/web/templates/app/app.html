@@ -9,6 +9,8 @@
     <title>{{.Title}}</title>
     <meta name="robots" content="noindex" />
     {{if .TileVersion}}<meta name="tile-version" content="{{.TileVersion}}" />{{end}}
+    <meta name="path-leg-max-km" content="{{.PathLegMaxKm}}" />
+    <meta name="path-kinds" content="{{.PathKinds}}" />
     {{template "head-site"}}
     <link rel="stylesheet" href="{{asset "search-picker.css"}}" />
     {{template "head-scripts"}}

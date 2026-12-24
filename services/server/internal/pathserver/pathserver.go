@@ -1,6 +1,6 @@
 // Package pathserver finds the way along mapped paths between two points, for drawing a track
 // (docs/SPEC.md FR-5.13, IMPLEMENTATION.md §4.38). BRouter, in its own container on our own copy
-// of its map data, does the routing; this package picks its profile, keeps it to the requests
+// of its map data, does the routing; this package says which kinds of path it offers, keeps it to the requests
 // it can hold, and turns away an answer that starts or ends somewhere else.
 package pathserver
 
@@ -19,10 +19,8 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode"
 
 	"github.com/HoldMyTrack/platform/services/server/internal/ingest"
-	"github.com/HoldMyTrack/platform/services/server/internal/tracktype"
 )
 
 const (
@@ -30,9 +28,12 @@ const (
 	// dense the city is: with two at once on one CPU, 30 km across Tokyo took up to 4 s and 49 km
 	// ran into its 10 s limit.
 	MaxLegKm = 30
-	// maxSnapM is how far from a point asked for its path may start or end. BRouter looks for the
-	// nearest way up to 60 km off, so a point in a lake is answered with a street on its shore.
-	maxSnapM = 250
+	// minSnapM and maxSnapM bound how far from a point asked for its path may start or end; the
+	// caller says how far in between, since a click on a map of a whole county is a few pixels,
+	// and hundreds of meters, off the road meant. BRouter looks for the nearest way up to 60 km
+	// off, so a point in a lake is answered with a street on its shore.
+	minSnapM = 250
+	maxSnapM = 1500
 	// slots is how many legs BRouter works on at once, one under its MAXTHREADS in both compose
 	// files. At that number it stops the oldest unfinished, so the rest wait here; the one to
 	// spare is for a leg it has answered and not yet counted as finished.
@@ -95,129 +96,40 @@ func New(baseURL string, log *slog.Logger) *Service {
 	}
 }
 
-// The types that move on rails, cables, water, snow, ice or in the air follow no path or road.
-// Types are free text and often run together ("AlpineSki"), so a word that means one of these
-// wherever it stands is a stem; one that also sits inside other words ("ice" in "service",
-// "surf" in "mixed_surface") counts only whole; and one that can name where a walk or ride goes
-// ("rail" in "rail_trail_ride") only when no word of onPathStems is there too.
-var (
-	offPathStems = []string{
-		"paddl", "kayak", "canoe", "sail", "swim", "diving", "scuba", "snorkel", "surfing", "windsurf", "kitesurf",
-		"kiteboard", "wakeboard", "whitewater", "watersport", "boating", "skiing", "skitour", "snowboard", "snowmobil",
-		"snowsport", "iceskat", "glid", "flying", "wingsuit", "wingfoil", "helicopter", "aircraft", "airplane", "balloon",
-		"subway", "monorail", "funicular", "rowingmachine", "skydiv", "yacht", "parachut", "snowkit", "packraft",
-	}
-	offPathWords = []string{
-		"surf", "sup", "dive", "raft", "rafting", "rowing", "rower", "indoorrowing", "motorboat", "speedboat", "apnea",
-		"kite", "kiting", "sled", "sledding", "sledging", "tobogganing", "luge", "jumpmaster", "drone", "cable", "gondola", "rowboat",
-		"trainride", "ferryride", "boatride", // GPX and TCX types arrive in lower case
-	}
-	placeWords = []string{"rail", "railway", "train", "tram", "metro", "ferry", "boat", "water", "snow", "ice", "plane", "flight", "fly", "cruise"}
-	// roadWords are a motor vehicle's that KindOf doesn't know.
-	roadWords = []string{
-		"bus", "busride", "minibus", "schoolbus", "coach", "carride", "taxi", "truck", "moped", "motocross", "atv",
-	}
-	// wheelWords are a bike's.
-	wheelWords  = []string{"bmx", "recumbent"}
-	onPathStems = []string{
-		"walk", "hik", "trail", "trek", "run", "jog", "cycl", "bik", "snow_shoe", "fly_fish", "cross_train",
-	}
-	// wholeTypes match only as the whole type, since "mountain_climb" is on foot and so is
-	// "horse_ride". The first are FIT sub-sports, stored without their sport: Garmin has "resort"
-	// and "backcountry" under skiing and the others under cycling. The rest are Strava's rides.
-	wholeTypes = map[string]string{
-		"road": "trekking", "mountain": "trekking", "downhill": "trekking", "commuting": "trekking",
-		"mixed_surface": "trekking", "resort": "", "backcountry": "",
-		"ride": "trekking", "gravelride": "trekking", "gravel_ride": "trekking", "virtualride": "trekking",
-		"virtual_ride": "trekking",
-	}
-)
-
-// Profile is the BRouter profile a track type's legs follow: a car's roads, a bus's too, a
-// bike's for anything on wheels, and the paths open on foot for the rest, an untyped track
-// among them. It is empty for a type that follows none (offPath), which comes before the kind,
-// since "motor_boating" and "cable_car" carry a car's words.
-func Profile(trackType string) string {
-	t := strings.ToLower(trackType)
-	if profile, ok := wholeTypes[t]; ok {
-		return profile
-	}
-	words := typeWords(trackType)
-	if offPath(t, words) {
-		return ""
-	}
-	kind := tracktype.KindOf(trackType)
-	if kind == tracktype.Other {
-		// KindOf reads "CarRide" as one word.
-		kind = tracktype.KindOf(strings.Join(words, "_"))
-	}
-	switch kind {
-	case tracktype.Motor:
-		return "car-vario"
-	case tracktype.Wheels, tracktype.Solowheel, tracktype.EScooter:
-		return "trekking"
-	case tracktype.Other:
-		// KindOf reads a bike on snow or ice as neither.
-		if strings.Contains(t, "bik") || strings.Contains(t, "cycl") {
-			return "trekking"
-		}
-		if slices.ContainsFunc(words, func(w string) bool { return slices.Contains(roadWords, w) }) {
-			return "car-vario"
-		}
-		if slices.ContainsFunc(words, func(w string) bool { return slices.Contains(wheelWords, w) }) {
-			return "trekking"
-		}
-	}
-	return "hiking-mountain"
+// Kind is a kind of path a leg can follow. It is the drawing's own choice, apart from the track's
+// type: a walk can go along a road.
+type Kind struct {
+	// ID is what a client sends; its name is the message "path_kind.<ID>".
+	ID string
+	// profile is the BRouter profile that looks for it.
+	profile string
 }
 
-// typeWords splits a type into its words, in lower case: "TrainRide" and "train_ride" are both
-// train and ride.
-func typeWords(trackType string) []string {
-	var spaced strings.Builder
-	lower := false
-	for _, r := range trackType {
-		switch {
-		case !unicode.IsLetter(r) && !unicode.IsDigit(r):
-			r = ' '
-		case lower && unicode.IsUpper(r):
-			spaced.WriteByte(' ')
-		}
-		lower = unicode.IsLower(r)
-		spaced.WriteRune(unicode.ToLower(r))
+// Kinds are the kinds on offer, the one Draw starts with first. Of BRouter's bike profiles
+// "trekking" keeps most to bike paths: "gravel" and "fastbike" leave them for shorter roads.
+var Kinds = []Kind{
+	{ID: "trails", profile: "hiking-mountain"},
+	{ID: "bike", profile: "trekking"},
+	{ID: "roads", profile: "car-vario"},
+}
+
+// KindByID is the kind a client named, and false for none.
+func KindByID(id string) (Kind, bool) {
+	i := slices.IndexFunc(Kinds, func(k Kind) bool { return k.ID == id })
+	if i < 0 {
+		return Kind{}, false
 	}
-	return strings.Fields(spaced.String())
+	return Kinds[i], true
 }
 
-// offPath reports whether the type t, in lower case and split into words, follows no path.
-func offPath(t string, words []string) bool {
-	in := func(stem string) bool { return strings.Contains(t, stem) }
-	whole := func(w string) bool { return slices.Contains(words, w) }
-	switch {
-	case in("roller"): // roller skiing is on wheels
-		return false
-	case slices.ContainsFunc(offPathStems, in), slices.ContainsFunc(offPathWords, whole),
-		slices.ContainsFunc(words, func(w string) bool { return strings.HasSuffix(w, "ski") }):
-		return true
-	default:
-		joined := strings.Join(words, "_")
-		return slices.ContainsFunc(placeWords, whole) &&
-			!slices.ContainsFunc(onPathStems, func(stem string) bool { return strings.Contains(joined, stem) })
-	}
+// TooLong reports whether the leg is over MaxLegKm.
+func TooLong(from, to Point) bool {
+	return meters(from, to) > MaxLegKm*1000
 }
 
-// TooLong reports whether the leg is over MaxLegKm, which binds only a type with a Profile.
-func TooLong(from, to Point, trackType string) bool {
-	return Profile(trackType) != "" && meters(from, to) > MaxLegKm*1000
-}
-
-// Leg is the path from one point to the other for caller's trackType, as [lon, lat] pairs, empty
+// Leg is the path from one point to the other of kind for caller, as [lon, lat] pairs, empty
 // unless Found.
-func (s *Service) Leg(ctx context.Context, caller Caller, from, to Point, trackType string) ([][2]float64, Result) {
-	profile := Profile(trackType)
-	if profile == "" {
-		return nil, NoPath
-	}
+func (s *Service) Leg(ctx context.Context, caller Caller, from, to Point, kind Kind, snapM float64) ([][2]float64, Result) {
 	if s.baseURL == "" {
 		return nil, Unavailable
 	}
@@ -231,7 +143,7 @@ func (s *Service) Leg(ctx context.Context, caller Caller, from, to Point, trackT
 	}
 	defer release()
 	// BRouter works on after its caller hangs up, so the slot is held until it answers.
-	path, err := s.fetch(context.WithoutCancel(ctx), from, to, profile)
+	path, err := s.fetch(context.WithoutCancel(ctx), from, to, kind.profile)
 	if errors.Is(err, errTooSlow) {
 		s.log.Warn("path server ran out of time on a leg", "err", err)
 		return nil, NoPath
@@ -243,7 +155,7 @@ func (s *Service) Leg(ctx context.Context, caller Caller, from, to Point, trackT
 		s.log.Error("path server failed", "err", err)
 		return nil, Unavailable
 	}
-	if !joins(path, from, to) {
+	if !joins(path, from, to, snapM) {
 		return nil, NoPath
 	}
 	return path, Found
@@ -417,14 +329,16 @@ func parsePath(body []byte) ([][2]float64, error) {
 	return path, nil
 }
 
-// joins reports whether path is a line from near from to near to.
-func joins(path [][2]float64, from, to Point) bool {
+// joins reports whether path is a line from near from to near to, each within snapM kept to its
+// bounds.
+func joins(path [][2]float64, from, to Point, snapM float64) bool {
 	if len(path) < 2 {
 		return false
 	}
+	snapM = min(max(snapM, minSnapM), maxSnapM)
 	first, last := path[0], path[len(path)-1]
-	return meters(from, Point{Lat: first[1], Lon: first[0]}) <= maxSnapM &&
-		meters(to, Point{Lat: last[1], Lon: last[0]}) <= maxSnapM
+	return meters(from, Point{Lat: first[1], Lon: first[0]}) <= snapM &&
+		meters(to, Point{Lat: last[1], Lon: last[0]}) <= snapM
 }
 
 func meters(a, b Point) float64 { return ingest.HaversineM(a.Lat, a.Lon, b.Lat, b.Lon) }

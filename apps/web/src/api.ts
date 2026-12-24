@@ -3,6 +3,7 @@ import { t } from './i18n/index.ts';
 import { rememberTypeKinds, rememberTypeLabels } from './ui/trackTypes.ts';
 import { deleteDone, parseErrorBody } from './apiError.ts';
 import type { components, paths } from './apiSchema.ts';
+import type { PathAnswer, PathAsk } from './draw/drawing.ts';
 import type { SpotCategory, SpotInArea } from './map/spots.ts';
 
 /**
@@ -156,6 +157,8 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
 export interface Track {
   id: string;
   startedAt: string;
+  /** `startedAt` has a day and no time anyone gave: a drawn track's. */
+  dateOnly: boolean;
   /** The IANA zone it was recorded in (IMPLEMENTATION.md §4.30): every time of this track
    *  is shown in it, not the browser's or the account's. */
   timezone: string;
@@ -229,6 +232,7 @@ function toTrack(a: Schema<'TrackRow'> | Schema<'AreaTrackRow'>): Track {
   return {
     id: a.id,
     startedAt: a.started_at,
+    dateOnly: a.date_only,
     timezone: a.timezone,
     trackType: a.track_type,
     name: a.name,
@@ -258,6 +262,18 @@ function rememberTypes(types: Schema<'TrackTypes'>): void {
 }
 
 /** [notFound] is what a `404` throws, for a caller that tells it from other failures. */
+let toSignIn = false;
+
+/** Whether the page is on its way to sign-in. */
+export function sessionEnded(): boolean {
+  return toSignIn;
+}
+
+export function leaveForSignIn(): void {
+  toSignIn = true;
+  window.location.replace('/signin');
+}
+
 /**
  * `fetch` for one of the API's paths under /v2, with the session cookie. A 401 means the session
  * ended under the open tab: the page goes to sign-in, and the promise never settles, so no caller
@@ -266,7 +282,7 @@ function rememberTypes(types: Schema<'TrackTypes'>): void {
 async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
   const res = await fetch(`${API_BASE_URL}${API_V2}${path}`, { ...init, credentials: 'include' });
   if (res.status !== 401) return res;
-  window.location.replace('/signin');
+  leaveForSignIn();
   return new Promise<Response>(() => {});
 }
 
@@ -976,6 +992,58 @@ export type PlaceSearchResult = ResponseJson<'/places/search', 'get'>;
 export async function searchPlaces(q: string, bbox: string, signal?: AbortSignal): Promise<PlaceSearchResult> {
   return getJson<PlaceSearchResult>(`/places/search?${new URLSearchParams({ q, bbox })}`, signal);
 }
+
+/**
+ * `POST /v2/path-legs`: the way between two points along a kind of path (`SPEC.md` FR-5.13), or why
+ * there is none. `snapMeters` is how far off a road a click may be. Never rejects: Draw draws a leg it can't look up straight.
+ */
+export async function findPathLeg({ from, to, kind }: PathAsk, snapMeters: number): Promise<PathAnswer> {
+  try {
+    const res = await apiFetch('/path-legs', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: jsonBody<'/path-legs', 'post'>({ from: { lat: from.lat, lon: from.lng }, to: { lat: to.lat, lon: to.lng }, kind: kind as PathKindId, snap_m: snapMeters }),
+      signal: AbortSignal.timeout(PATH_LEG_TIMEOUT_MS),
+    });
+    if (res.status === 429) return { miss: 'limited' };
+    if (!res.ok) {
+      const { code } = parseErrorBody(await res.text(), '');
+      return code === 'path_leg_too_long' ? { miss: 'too_long' } : { miss: 'unavailable' };
+    }
+    const { result, path } = (await res.json()) as ResponseJson<'/path-legs', 'post'>;
+    if (result !== 'found') return { miss: result };
+    return path.length < 2 ? { miss: 'no_path' } : { path };
+  } catch {
+    return { miss: 'unavailable' };
+  }
+}
+
+/** The server names the kinds to the page too (draw/pathKinds.ts), so one it adds needs no change here. */
+type PathKindId = RequestJson<'/path-legs', 'post'>['kind'];
+
+/** Longer than the server waits for its path server. */
+const PATH_LEG_TIMEOUT_MS = 30_000;
+
+export type DrawnTrackBody = RequestJson<'/tracks/drawn', 'post'>;
+
+/** `POST /v2/tracks/drawn` (`SPEC.md` FR-3.8): queues the drawing to become a track. Throws with
+ *  the server's reason. */
+export async function saveDrawnTrack(track: DrawnTrackBody): Promise<void> {
+  let res: Response;
+  try {
+    res = await apiFetch('/tracks/drawn', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: jsonBody<'/tracks/drawn', 'post'>(track),
+      signal: AbortSignal.timeout(SAVE_TIMEOUT_MS),
+    });
+  } catch {
+    throw new Error(t('common.network_error'));
+  }
+  if (!res.ok) throw new Error(await errorMessageFromResponse(res, t('common.request_failed', { status: res.status })));
+}
+
+const SAVE_TIMEOUT_MS = 60_000;
 
 /** One place the account has captured with the Android app (FR-14.6). */
 export type SpotCapture = Schema<'SpotCapture'>;

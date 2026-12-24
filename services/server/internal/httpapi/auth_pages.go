@@ -79,7 +79,7 @@ func (s *Server) lookupPageAccount(r *http.Request) (*pageAccount, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &pageAccount{info: info, profile: resp, user: &web.User{Email: resp.Email, DisplayName: resp.DisplayName, AvatarURL: resp.AvatarURL, IsDemo: resp.IsDemo, IsAdmin: info.isAdmin && !info.isDemo}}, nil
+	return &pageAccount{info: info, profile: resp, user: &web.User{ID: info.userID, Email: resp.Email, DisplayName: resp.DisplayName, AvatarURL: resp.AvatarURL, IsDemo: resp.IsDemo, IsAdmin: info.isAdmin && !info.isDemo}}, nil
 }
 
 // appCookieName marks a request from a native app's WebView (SPEC.md FR-9.6): the app puts it

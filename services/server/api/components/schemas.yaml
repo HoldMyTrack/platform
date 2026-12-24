@@ -15,11 +15,14 @@ Error:
       description: For a person, in the request's language when the server has it translated.
 TrackRow:
   type: object
-  required: [id, started_at, timezone, track_type, name, distance_meters, duration_seconds, moving_seconds, description, bbox, pending, edited, private, split, trips, added_at]
+  required: [id, started_at, date_only, timezone, track_type, name, distance_meters, duration_seconds, moving_seconds, description, bbox, pending, edited, private, split, trips, added_at]
   additionalProperties: false
   properties:
     id: { type: string, format: uuid }
     started_at: { type: string, format: date-time }
+    date_only:
+      type: boolean
+      description: Nobody gave started_at a time of day, so a client shows its date alone. A drawn track's, unless both its times were given.
     added_at:
       type: string
       format: date-time
@@ -75,11 +78,12 @@ TrackRow:
 AreaTrackRow:
   type: object
   description: A track as a list row shows it; GET /tracks/{id} has the rest.
-  required: [id, started_at, timezone, track_type, name, distance_meters, moving_seconds, bbox, pending, private, trips]
+  required: [id, started_at, date_only, timezone, track_type, name, distance_meters, moving_seconds, bbox, pending, private, trips]
   additionalProperties: false
   properties:
     id: { type: string, format: uuid }
     started_at: { type: string, format: date-time }
+    date_only: { type: boolean, description: As TrackRow's. }
     timezone: { type: string }
     track_type: { type: string }
     name: { type: string, nullable: true }

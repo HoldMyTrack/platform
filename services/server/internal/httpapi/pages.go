@@ -1,12 +1,14 @@
 package httpapi
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/url"
 	"strings"
 
 	"github.com/HoldMyTrack/platform/services/server/internal/fog"
 	"github.com/HoldMyTrack/platform/services/server/internal/i18n"
+	"github.com/HoldMyTrack/platform/services/server/internal/pathserver"
 	"github.com/HoldMyTrack/platform/services/server/internal/web"
 )
 
@@ -111,13 +113,29 @@ func (s *Server) appShell(titleKey string) http.HandlerFunc {
 			tileVersion = fog.TileVersion(acct.info.userID, mapVersion)
 		}
 		s.pages.RenderApp(w, web.AppPage{
-			PageData:    web.PageData{Title: l.T(titleKey), Path: r.URL.Path, NoIndex: true, User: acct.user, Lang: lang},
-			TileVersion: tileVersion,
+			PageData:     web.PageData{Title: l.T(titleKey), Path: r.URL.Path, NoIndex: true, User: acct.user, Lang: lang},
+			TileVersion:  tileVersion,
+			PathLegMaxKm: pathserver.MaxLegKm,
+			PathKinds:    pathKinds(l),
 			// Only a dev server honours this, and only for a request Vite's dev proxy marked
 			// (apps/web/vite.config.ts); `vite preview` and production get the built bundle.
 			ViteDev: s.pages.Dev() && r.Header.Get(viteDevHeader) == "dev",
 		})
 	}
+}
+
+// pathKinds is what Draw offers to follow (web.AppPage's PathKinds).
+func pathKinds(l *i18n.Localizer) string {
+	type kind struct {
+		ID    string `json:"id"`
+		Label string `json:"label"`
+	}
+	kinds := make([]kind, 0, len(pathserver.Kinds))
+	for _, k := range pathserver.Kinds {
+		kinds = append(kinds, kind{k.ID, l.T("path_kind." + k.ID)})
+	}
+	b, _ := json.Marshal(kinds) // strings always marshal
+	return string(b)
 }
 
 // viteDevHeader is how Vite's dev proxy tells the app shell to load the bundle from Vite's

@@ -2,6 +2,7 @@ import type { GeoJSONSource, Map as MapLibreMap, MapMouseEvent, MapTouchEvent } 
 import type { RoutePoint } from '../api.ts';
 import { stretchRuns } from '../ui/editRouteOps.ts';
 import type { Drawing } from '../ui/routeTools.ts';
+import { CROSS_IMAGE, ensureCrossImage } from './crossImage.ts';
 import { overlayInPlace } from './overlayOrder.ts';
 
 /**
@@ -26,11 +27,9 @@ const CROSS_LAYER_ID = 'route-edit-cross';
 const DRAG_SOURCE_ID = 'route-edit-drag';
 const DRAG_LINE_LAYER_ID = 'route-edit-drag-line';
 const DRAG_POINT_LAYER_ID = 'route-edit-drag-point';
-const CROSS_IMAGE = 'route-edit-cross';
 
 const ACCENT = '#b07e2e'; // the tracks' own line, tracksGroup.ts
 const ADDED = '#2b6cb0';
-const DELETED = '#c53030';
 
 // A little wider than tracks.ts's CLICK_TOLERANCE_PX — a 3px dot is a smaller target than a line.
 const CLICK_TOLERANCE_PX = 5;
@@ -57,10 +56,7 @@ export function ensureRouteEditLayer(map: MapLibreMap, beforeId: string | undefi
   if (!map.getSource(DRAG_SOURCE_ID)) {
     map.addSource(DRAG_SOURCE_ID, { type: 'geojson', data: EMPTY });
   }
-  if (!map.hasImage(CROSS_IMAGE)) {
-    const image = crossImage();
-    if (image) map.addImage(CROSS_IMAGE, image, { pixelRatio: 2 });
-  }
+  ensureCrossImage(map);
   const add = (layer: Parameters<MapLibreMap['addLayer']>[0]) => {
     if (!map.getLayer(layer.id)) map.addLayer(layer, beforeId);
   };
@@ -158,31 +154,6 @@ export function ensureRouteEditLayer(map: MapLibreMap, beforeId: string | undefi
     DRAG_POINT_LAYER_ID,
   ];
   if (!overlayInPlace(map.getLayersOrder(), ids, beforeId)) for (const id of ids) map.moveLayer(id, beforeId);
-}
-
-/** A ring with a cross in it, 2× for sharp screens: the point Delete point removes. */
-function crossImage(): ImageData | null {
-  const size = 36;
-  const ctx = document.createElement('canvas').getContext('2d');
-  if (!ctx) return null;
-  ctx.canvas.width = size;
-  ctx.canvas.height = size;
-  ctx.fillStyle = '#ffffff';
-  ctx.strokeStyle = DELETED;
-  ctx.lineWidth = 4;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.arc(size / 2, size / 2, size / 2 - 3, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-  const r = size / 5;
-  ctx.beginPath();
-  ctx.moveTo(size / 2 - r, size / 2 - r);
-  ctx.lineTo(size / 2 + r, size / 2 + r);
-  ctx.moveTo(size / 2 + r, size / 2 - r);
-  ctx.lineTo(size / 2 - r, size / 2 + r);
-  ctx.stroke();
-  return ctx.getImageData(0, 0, size, size);
 }
 
 /**

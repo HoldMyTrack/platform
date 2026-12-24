@@ -199,6 +199,7 @@
   left: 0;
   right: 0;
   width: 100%;
+  height: 100%; /* the wrap's, so the thumb centers on its line */
   margin: 0;
   background: transparent;
   appearance: none;
@@ -218,7 +219,6 @@
   pointer-events: auto;
   width: 16px;
   height: 16px;
-  margin-top: calc(-1 * var(--fm-space-8));
   border-radius: 50%;
   border: 2px solid var(--fm-accent);
   background: var(--fm-surface);

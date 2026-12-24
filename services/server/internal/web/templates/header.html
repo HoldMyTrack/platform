@@ -1,7 +1,8 @@
 {{/* The header every page shares (ADR-0012), the React app's shell included — brand,
      tagline, Take a tour (signed in; a link to /?tour that the map page takes over to
      start the tour in place, apps/web's ui/tour/useTour.ts), the Upload menu (signed in;
-     static/upload.js), the bell (signed in, not the demo; static/notifications.js), Library (signed in; every track, /library), the Info menu, the account menu. Its styles are
+     static/upload.js), Draw (signed in, the demo too, hidden on a phone; a link to /?draw that the map page takes over to
+     open the drawing panel in place, apps/web's draw/useDraw.ts), the bell (signed in, not the demo; static/notifications.js), Library (signed in; every track, /library), the Info menu, the account menu. Its styles are
      static/header.css, which the app's shell loads alone and every other page alongside
      pages.css. The menus are
      <details> dropdowns: they open and close with no script, and static/header.js closes
@@ -48,6 +49,7 @@
       </div>
     </details>
     {{end}}
+    <a class="header-link draw-link" href="/?draw" data-draw-start{{if not .IsDemo}} data-draw-account="{{.ID}}"{{end}} aria-label="{{t "header.draw"}}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9" /><path d="M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z" /></svg><span class="header-link__label">{{t "header.draw"}}</span></a>
     <a class="header-link" href="/library"{{if eq $.Path "/library"}} aria-current="page"{{end}} aria-label="{{t "header.library"}}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 6 4 14" /><path d="M12 6v14" /><path d="M8 8v12" /><path d="M4 4v16" /></svg><span class="header-link__label">{{t "header.library"}}</span></a>
     {{end}}
     <details class="header-menu language-menu">

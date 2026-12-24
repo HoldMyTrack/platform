@@ -2,13 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useWindowFocus } from './useWindowFocus.ts';
 import { onTabListKeyDown } from './tabKeys.ts';
 import type { Map as MapLibreMap } from 'maplibre-gl';
-import { deletePhoto, listAccountTypes, saveTrackRouteEdit, SplitHidesPartError, updateTrack, updatePhoto, uploadPhoto, type Track, type TrackDetail, type Photo, type RouteEdit } from '../api.ts';
+import { deletePhoto, saveTrackRouteEdit, SplitHidesPartError, updateTrack, updatePhoto, uploadPhoto, type Track, type TrackDetail, type Photo, type RouteEdit } from '../api.ts';
 import type { PhotoMarkerOverlay } from '../map/photos.ts';
 import { draftIsEmpty, draftSize, EMPTY_DRAFT, isoSeconds, type PhotoDraft } from './photoDraft.ts';
 import { fieldWrites, saveProblem, type TrackFields } from './editSave.ts';
 import { MAX_TRACK_DESCRIPTION_LEN, MAX_TRACK_NAME_LEN, MAX_TRACK_TYPE_LEN } from '../limits.ts';
-import type { TypeFacet } from './trackFacets.ts';
 import { TrackTypePicker } from './TrackTypePicker.tsx';
+import { useAccountTypes } from './useAccountTypes.ts';
 import { ConfirmDialog } from './ConfirmDialog.tsx';
 import { formatStartedAt } from './format.ts';
 import { PhotosTab } from './PhotosTab.tsx';
@@ -126,12 +126,7 @@ export function EditTrackWindow({
   const [trackType, setTrackType] = useState(mixedTypes ? '' : tracks[0]!.trackType);
   // The Type picker lists every type the account uses, not only the area's (FR-5.5). Until they
   // arrive, or when the read fails, it lists the current type and still takes a new one.
-  const [knownTypes, setKnownTypes] = useState<TypeFacet[]>([]);
-  useEffect(() => {
-    const aborter = new AbortController();
-    listAccountTypes(aborter.signal).then(setKnownTypes, () => {});
-    return () => aborter.abort();
-  }, []);
+  const knownTypes = useAccountTypes();
   const [name, setName] = useState(single?.name ?? '');
   const [description, setDescription] = useState(single?.description ?? '');
   const [routePending, setRoutePending] = useState<RoutePending | null>(null);
@@ -304,7 +299,7 @@ export function EditTrackWindow({
       <header className="edit-route__head">
         <span className="edit-route__title">{single ? t('edit.title_one') : tn('edit.title_many', tracks.length)}</span>
         <span className="edit-route__subtitle">
-          {single ? single.name?.trim() || formatStartedAt(single.startedAt, single.timezone) : t('edit.multi_subtitle')}
+          {single ? single.name?.trim() || formatStartedAt(single.startedAt, single.timezone, single.dateOnly) : t('edit.multi_subtitle')}
         </span>
       </header>
 

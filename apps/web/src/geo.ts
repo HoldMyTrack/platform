@@ -7,3 +7,21 @@ export function haversineM(lat1: number, lon1: number, lat2: number, lon2: numbe
   const h = Math.sin(((lat2 - lat1) * rad) / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(((lon2 - lon1) * rad) / 2) ** 2;
   return 2 * EARTH_RADIUS_M * Math.asin(Math.min(1, Math.sqrt(h)));
 }
+
+/** How far on the ground `px` screen pixels reach at a map zoom (MapLibre's 512 px tiles). */
+export function pixelsToMeters(px: number, lat: number, zoom: number): number {
+  return (px * 2 * Math.PI * EARTH_RADIUS_M * Math.cos((lat * Math.PI) / 180)) / (512 * 2 ** zoom);
+}
+
+/** A circle of `meters` on the ground around a place, as closed `[lng, lat]` positions. Its
+ *  longitudes run on past ±180 rather than jump. */
+export function circleAround(lng: number, lat: number, meters: number, sides = 128): [number, number][] {
+  const rad = Math.PI / 180;
+  const reach = meters / EARTH_RADIUS_M;
+  return Array.from({ length: sides + 1 }, (_, i) => {
+    const bearing = ((i % sides) / sides) * 2 * Math.PI;
+    const north = Math.asin(Math.sin(lat * rad) * Math.cos(reach) + Math.cos(lat * rad) * Math.sin(reach) * Math.cos(bearing));
+    const east = Math.atan2(Math.sin(bearing) * Math.sin(reach) * Math.cos(lat * rad), Math.cos(reach) - Math.sin(lat * rad) * Math.sin(north));
+    return [lng + east / rad, north / rad];
+  });
+}

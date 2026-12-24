@@ -1,0 +1,360 @@
+/* Draw (DrawPanel.tsx in place of the Tracks panel, DrawMap.tsx over the map). */
+
+.draw-panel {
+  flex: none;
+  width: 380px;
+  display: flex;
+  flex-direction: column;
+  background: var(--fm-surface);
+  border-right: 1px solid rgb(var(--fm-ink-rgb) / 10%);
+}
+
+.draw-panel__head {
+  display: flex;
+  align-items: center;
+  gap: var(--fm-space-8);
+  padding: var(--fm-space-12) var(--fm-space-12) var(--fm-space-12) var(--fm-space-16);
+  border-bottom: 1px solid rgb(var(--fm-ink-rgb) / 8%);
+}
+
+.draw-panel__title {
+  flex: 1;
+  margin: 0;
+  font-family: var(--fm-font-serif);
+  font-size: var(--fm-text-xl);
+  font-weight: var(--fm-weight-semibold);
+}
+
+.draw-panel__close {
+  display: flex;
+  padding: var(--fm-space-6);
+  border: 0;
+  border-radius: var(--fm-radius-sm);
+  background: none;
+  color: var(--fm-ink-secondary);
+  cursor: pointer;
+}
+
+.draw-panel__close:hover {
+  background: rgb(var(--fm-ink-rgb) / 6%);
+}
+
+.draw-panel__body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--fm-space-16);
+  padding: var(--fm-space-16);
+  overflow-y: auto;
+}
+
+.draw-panel__intro {
+  margin: 0;
+  color: var(--fm-ink-secondary);
+  font-size: var(--fm-text-md);
+  line-height: 1.45;
+}
+
+.draw-panel__stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--fm-space-4) var(--fm-space-12);
+  padding: var(--fm-space-12) var(--fm-space-16);
+  border-radius: var(--fm-radius-lg);
+  background: var(--fm-surface-tint);
+}
+
+.draw-panel__distance {
+  font-family: var(--fm-font-serif);
+  font-size: 28px;
+  font-weight: var(--fm-weight-semibold);
+}
+
+.draw-panel__counts {
+  color: var(--fm-ink-secondary);
+  font-size: var(--fm-text-md);
+}
+
+.draw-panel__switch {
+  display: flex;
+  align-items: center;
+  gap: var(--fm-space-8);
+  font-size: var(--fm-text-md);
+  cursor: pointer;
+}
+
+.draw-panel__switch input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--fm-accent-strong);
+}
+
+.draw-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fm-space-6);
+  min-width: 0;
+}
+
+.draw-field__label {
+  color: var(--fm-ink-secondary);
+  font-size: var(--fm-text-sm);
+  font-weight: var(--fm-weight-semibold);
+}
+
+.draw-field__input {
+  height: 40px;
+  box-sizing: border-box;
+  padding: 0 var(--fm-space-10);
+  border: 1px solid var(--fm-border-strong);
+  border-radius: var(--fm-radius-sm);
+  background: var(--fm-surface);
+  color: var(--fm-ink);
+  font: inherit;
+  font-size: var(--fm-text-lg);
+}
+
+.draw-field__hint {
+  color: var(--fm-ink-secondary);
+  font-size: var(--fm-text-sm);
+  line-height: 1.4;
+}
+
+/* Something that happened; what explains a group is plain, .draw-group__about. */
+.draw-panel__note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--fm-space-10);
+  margin: 0;
+  padding: var(--fm-space-10) var(--fm-space-12);
+  border-radius: var(--fm-radius-md);
+  background: rgb(var(--fm-accent-rgb) / 8%);
+  font-size: var(--fm-text-sm);
+  line-height: 1.45;
+}
+
+.draw-panel__note svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--fm-accent-strong);
+}
+
+.draw-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--fm-space-4);
+  padding: var(--fm-space-8) var(--fm-space-16) 0;
+  border-top: 1px solid rgb(var(--fm-ink-rgb) / 8%);
+}
+
+.draw-steps__step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--fm-space-4);
+  padding: var(--fm-space-6) 0;
+  border: 0;
+  border-radius: var(--fm-radius-sm);
+  background: none;
+  color: var(--fm-ink);
+  font: inherit;
+  font-size: var(--fm-text-xs);
+  font-weight: var(--fm-weight-semibold);
+  cursor: pointer;
+}
+
+.draw-steps__step:hover:not(:disabled) {
+  background: var(--fm-surface-tint);
+}
+
+.draw-panel__actions {
+  display: flex;
+  gap: var(--fm-space-8);
+  padding: var(--fm-space-8) var(--fm-space-16) var(--fm-space-12);
+}
+
+.draw-panel__primary {
+  height: 40px;
+  border: 0;
+  background: var(--fm-accent-strong);
+  color: var(--fm-on-accent);
+  border-radius: var(--fm-radius-md);
+  font: inherit;
+  font-size: var(--fm-text-md);
+  font-weight: var(--fm-weight-semibold);
+  cursor: pointer;
+}
+
+.draw-panel__primary--wide {
+  flex: 1;
+  width: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+.draw-panel__footnote {
+  margin: 0;
+  padding: 0 var(--fm-space-16) var(--fm-space-12);
+  color: var(--fm-ink-secondary);
+  font-size: var(--fm-text-sm);
+  line-height: 1.4;
+}
+
+.draw-panel__footnote--error {
+  color: var(--fm-danger);
+}
+
+.draw-panel__primary:hover:not(:disabled) {
+  background: var(--fm-accent-hover);
+}
+
+.draw-panel__primary:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.draw-hint {
+  position: absolute;
+  top: 60px;
+  left: 50%;
+  /* Under the menus that open from the row above it (.map-toggles). */
+  z-index: 2;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: var(--fm-space-8) var(--fm-space-16);
+  border-radius: var(--fm-radius-pill);
+  background: rgb(var(--fm-surface-rgb) / 94%);
+  box-shadow: var(--fm-shadow-sm);
+  font-size: var(--fm-text-sm);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* Draw, Edit and Track: the tools (DrawTools.tsx), then the drawing's details. */
+.draw-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fm-space-8);
+  min-width: 0;
+  margin: 0;
+  padding: var(--fm-space-8) var(--fm-space-12) var(--fm-space-12);
+  border: 1px solid var(--fm-border);
+  border-radius: var(--fm-radius-md);
+}
+
+.draw-group__title {
+  padding: 0 var(--fm-space-6);
+  font-family: var(--fm-font-serif);
+  font-size: var(--fm-text-lg);
+  font-weight: var(--fm-weight-semibold);
+}
+
+.draw-group__about {
+  margin: 0;
+  color: var(--fm-ink-secondary);
+  font-size: var(--fm-text-sm);
+  line-height: 1.45;
+}
+
+.draw-tools__list {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: var(--fm-space-4);
+}
+
+.draw-tools__tool {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--fm-space-4);
+  padding: var(--fm-space-8) var(--fm-space-2);
+  border: 1px solid transparent;
+  border-radius: var(--fm-radius-sm);
+  background: var(--fm-surface-tint);
+  color: var(--fm-ink);
+  font: inherit;
+  font-size: var(--fm-text-sm);
+  font-weight: var(--fm-weight-semibold);
+  text-align: center;
+  cursor: pointer;
+}
+
+.draw-tools__tool:hover:not(:disabled) {
+  background: var(--fm-surface-tint-strong);
+}
+
+.draw-tools__tool[aria-pressed='true'] {
+  border-color: var(--fm-accent-strong);
+  background: rgb(var(--fm-accent-rgb) / 14%);
+  color: var(--fm-accent-strong);
+}
+
+.draw-tools__tool:disabled,
+.draw-steps__step:disabled {
+  color: var(--fm-ink-faint);
+  cursor: default;
+}
+
+.draw-steps__step--danger:not(:disabled) {
+  color: var(--fm-danger);
+}
+
+.draw-misses {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--fm-space-6);
+}
+
+.draw-misses p {
+  margin: 0;
+}
+
+.draw-tools__retry {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fm-accent-strong);
+  font: inherit;
+  font-size: var(--fm-text-sm);
+  font-weight: var(--fm-weight-semibold);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.draw-tools__segmented {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: var(--fm-space-2);
+  padding: 3px;
+  border-radius: var(--fm-radius-md);
+  background: var(--fm-surface-tint-strong);
+}
+
+.draw-tools__segmented button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--fm-space-2);
+  padding: var(--fm-space-6) 0;
+  border: 0;
+  border-radius: var(--fm-radius-sm);
+  background: transparent;
+  color: var(--fm-ink);
+  font: inherit;
+  font-size: var(--fm-text-sm);
+  font-weight: var(--fm-weight-semibold);
+  cursor: pointer;
+}
+
+.draw-tools__segmented button[aria-checked='true'] {
+  background: var(--fm-ink);
+  color: var(--fm-on-accent);
+}

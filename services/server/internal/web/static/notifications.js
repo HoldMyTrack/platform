@@ -35,6 +35,21 @@
     }
   }
 
+  var toasts = document.createElement('div');
+  toasts.className = 'toasts';
+  toasts.setAttribute('role', 'status');
+  document.body.appendChild(toasts);
+
+  // What a page itself has to say (the map's ui/popUp.ts), in the demo too, which has no bell. Said
+  // again, it takes the place of the one still showing.
+  window.addEventListener('hmt:pop-up', function (event) {
+    Array.from(toasts.children).forEach(function (box) {
+      if (box.dataset.said === event.detail.text) box.closeToast();
+    });
+    toast({ text: event.detail.text, close: event.detail.close, items: [] }, true);
+    toasts.firstChild.dataset.said = event.detail.text;
+  });
+
   var menu = document.querySelector('[data-bell-menu]');
   if (!menu) {
     forgetSince();
@@ -65,11 +80,6 @@
   var timer = null;
   var busy = false;
   var again = false;
-
-  var toasts = document.createElement('div');
-  toasts.className = 'toasts';
-  toasts.setAttribute('role', 'status');
-  document.body.appendChild(toasts);
 
   function readSince() {
     try {
@@ -308,10 +318,10 @@
 
   // A success goes after TOAST_MS of being looked at: the time stands still while the pointer or
   // the focus is on it, and while the tab is hidden or an open header menu is over it. A failure stays until closed.
-  // `passing` is one the bell doesn't list.
+  // `passing` is one the bell doesn't list; with no `id`, it is the page's own.
   function toast(n, passing) {
     var box = el('div', 'toast' + (n.failed ? ' toast--failed' : '') + (passing ? ' toast--passing' : ''));
-    box.dataset.id = n.id;
+    if (n.id) box.dataset.id = n.id;
     var to = href(n.target);
     // One with files to name opens the list, where they are; one that leads nowhere only closes.
     var opensList = n.items.length > 0;
@@ -323,13 +333,13 @@
         expanded[n.id] = true;
         menu.open = true;
       } else if (to) follow(event, m, n.target);
-      markRead(n);
+      if (n.id) markRead(n);
       close();
     });
     box.appendChild(m);
     var x = el('button', 'toast__close', '×');
     x.type = 'button';
-    x.setAttribute('aria-label', strings.close);
+    x.setAttribute('aria-label', n.close || strings.close);
     x.addEventListener('click', close);
     box.appendChild(x);
 

@@ -2,7 +2,7 @@
  * End-to-end flows over the map's state rules: an upload reaching an empty account, Dates
  * narrowing the list and keeping the selection, a Trip opened and closed by Back, a route edit's
  * reprocess, a delete, the list following the map from zoom 4, the Dates menu, the Edit window
- * outliving its track's row, the header's menus closing, place search, the tour's offer and header link, and the bell.
+ * outliving its track's row, the header's menus closing, place search, a drawing saved, the tour's offer and header link, and the bell.
  * Each run signs up a fresh account, uploads the sample files, and deletes the account at the end.
  *
  *   npm run verify:map
@@ -1201,6 +1201,296 @@ describe('map flows', () => {
       await page.setViewportSize({ width: 1280, height: 800 });
       await asSender('DELETE', '/account', { email });
       await other.close();
+    }
+  });
+
+  it('Draw follows paths, keeps a draft over a reload and saves a track', async () => {
+    // Stubbed: the path server is optional in the dev stack. Each path ends a little north of the points.
+    const asked = [];
+    let refuse = false;
+    await page.route('**/v2/path-legs', async (route) => {
+      const { from, to, kind } = route.request().postDataJSON();
+      asked.push(kind);
+      if (refuse) return route.fulfill({ json: { result: 'unavailable', path: [] } });
+      const path = [[from.lon, from.lat + 0.0001], [(from.lon + to.lon) / 2, from.lat + 0.01], [to.lon, to.lat + 0.0001]];
+      return route.fulfill({ json: { result: 'found', path } });
+    });
+    const panel = page.locator('.draw-panel');
+    const stats = panel.locator('.draw-panel__stats');
+    const save = panel.locator('.draw-panel__actions button');
+    const canvas = await page.locator('.maplibregl-canvas').boundingBox();
+    const click = (x, y) => page.mouse.click(canvas.x + canvas.width / 2 + x, canvas.y + canvas.height / 2 + y);
+    const before = (await call('GET', '/tracks')).tracks.length;
+    try {
+      // The map afresh: a Trip an earlier flow left open would list its own tracks alone.
+      await page.goto(`${BASE}/#map=12.00/41.45/-81.70&theme=light`);
+      await page.reload();
+      await page.waitForFunction(() => Boolean(window.__holdmytrack), undefined, { timeout: 60_000 });
+      await page.locator('[data-draw-start]').click();
+      await panel.waitFor();
+      assert.equal(await page.locator('.tracks-panel').count(), 0, 'in place of the Tracks panel');
+
+      await click(0, 0);
+      await click(120, 40);
+      await click(220, -40);
+      await page.waitForFunction(() => /3 points$/.test(document.querySelector('.draw-panel__stats').textContent));
+      await panel.getByText('To save, pick a date.').waitFor();
+      assert.deepEqual(asked, ['trails', 'trails']);
+      await panel.getByRole('radio', { name: 'Roads' }).click();
+
+      // A leg that can't be looked up is straight until Try again.
+      refuse = true;
+      await click(260, 60);
+      await panel.getByText("Paths can't be looked up right now").waitFor();
+      assert.match(await stats.textContent(), /4 points · 1 straight leg/);
+      const popUp = page.locator('.toast', { hasText: "Paths can't be looked up right now" });
+      await popUp.waitFor();
+      await popUp.waitFor({ state: 'detached', timeout: 15_000 });
+      refuse = false;
+      assert.equal(asked.at(-1), 'roads');
+      await panel.getByRole('button', { name: 'Try again' }).click();
+      await page.waitForFunction(() => {
+        const panel = document.querySelector('.draw-panel');
+        return /4 points$/.test(panel.querySelector('.draw-panel__stats').textContent) && !panel.textContent.includes('Finding paths');
+      });
+
+      await panel.getByLabel('Date').fill('2009-05-03');
+      const drawn = await stats.textContent();
+      const legsAsked = asked.length;
+      page.once('dialog', (dialog) => dialog.accept());
+      await page.reload();
+      await page.waitForFunction(() => Boolean(window.__holdmytrack), undefined, { timeout: 60_000 });
+      await page.locator('[data-draw-start]').click();
+      await panel.getByText('Your unsaved drawing is back.').waitFor();
+      assert.equal(await stats.textContent(), drawn);
+      assert.equal(asked.length, legsAsked, 'the draft holds its paths');
+
+      // A point's tool acts at once, and Undo takes it back.
+      const points = (n) => page.locator('.draw-panel__stats', { hasText: new RegExp(`(?<!\\d)${n} points?`) }).waitFor();
+      const undo = panel.getByRole('button', { name: 'Undo' });
+      await panel.getByRole('button', { name: 'Delete point' }).click();
+      await click(330, -140); // off every point
+      await points(4);
+      const last = await page.evaluate(() => {
+        const map = window.__holdmytrack.map ?? window.__holdmytrack;
+        const { features } = map.getSource('draw').serialize().data;
+        return map.project(features.filter((f) => f.properties.role === 'point').at(-1).geometry.coordinates);
+      });
+      await page.mouse.click(canvas.x + last.x, canvas.y + last.y);
+      await points(3);
+      await undo.click();
+      await points(4);
+      await panel.getByRole('button', { name: 'Move point' }).click();
+      const unmoved = await stats.textContent();
+      await page.mouse.move(canvas.x + last.x, canvas.y + last.y);
+      await page.mouse.down();
+      await page.mouse.move(canvas.x + last.x + 30, canvas.y + last.y + 50, { steps: 4 });
+      await page.mouse.up();
+      await page.waitForFunction((t) => document.querySelector('.draw-panel__stats').textContent !== t, unmoved);
+      await undo.click();
+      // An undo during a drag ends it: the point it held may have another number then.
+      await panel.getByRole('button', { name: 'Reverse', exact: true }).click();
+      await page.mouse.move(canvas.x + last.x, canvas.y + last.y);
+      await page.mouse.down();
+      await page.mouse.move(canvas.x + last.x + 30, canvas.y + last.y + 50, { steps: 4 });
+      await page.keyboard.press('Control+z');
+      await page.waitForTimeout(100);
+      await page.mouse.move(canvas.x + last.x + 60, canvas.y + last.y + 50, { steps: 4 });
+      await page.mouse.up();
+      await page.waitForTimeout(200);
+      assert.equal(await stats.textContent(), unmoved);
+      assert.equal(await undo.isDisabled(), true);
+      // The shortcut works with the focus left on a checkbox.
+      await panel.getByRole('button', { name: 'Reverse', exact: true }).click();
+      const showTracks = panel.getByLabel('Show my tracks');
+      await showTracks.click();
+      await showTracks.click();
+      assert.equal(await panel.getByRole('button', { name: 'Undo' }).isEnabled(), true);
+      await page.keyboard.press('Control+z');
+      await page.waitForFunction(() => [...document.querySelectorAll('.draw-steps__step')].find((b) => b.textContent === 'Undo').disabled);
+
+      await save.click();
+      await panel.getByText('Saved. It').waitFor({ timeout: 30_000 });
+      assert.match(await stats.textContent(), /0 points/);
+      assert.equal(await panel.getByLabel('Date').inputValue(), '2009-05-03');
+      const tracks = await settledTracks(before + 1);
+      const saved = tracks.find((a) => a.started_at.startsWith('2009-05-03'));
+      assert.equal(saved.track_type, 'walk');
+
+      // With nothing drawn, closing asks nothing.
+      await panel.getByRole('button', { name: 'Close without saving' }).click();
+      await panel.waitFor({ state: 'detached' });
+      await row(saved.id).waitFor({ timeout: 30_000 });
+      // A day is all anyone gave it.
+      assert.equal(saved.date_only, true);
+      const line = await row(saved.id).textContent();
+      assert.match(line, /May 3, 2009/);
+      assert.doesNotMatch(line, /\d:\d\d/);
+      await call('DELETE', `/tracks/${saved.id}`);
+    } finally {
+      await page.unroute('**/v2/path-legs');
+    }
+  });
+
+  it('Draw keeps a drawing for each tab, and brings back one whose tab is gone', async () => {
+    const drafts = (p) => p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('hmt_draw_draft:')).length);
+    const open = async (p) => {
+      await p.goto(`${BASE}/?draw#map=12.00/41.45/-81.70&theme=light`);
+      await p.waitForFunction(() => Boolean(window.__holdmytrack), undefined, { timeout: 60_000 });
+      await p.locator('.draw-panel').waitFor();
+    };
+    const draw = async (p, points) => {
+      await p.getByRole('button', { name: 'Freehand' }).click();
+      const box = await p.locator('.maplibregl-canvas').boundingBox();
+      for (let i = 0; i < points; i++) {
+        // Apart in time and place, or two clicks are a double one.
+        await p.mouse.click(box.x + box.width / 2 + i * 70, box.y + box.height / 2 + (i % 2) * 60);
+        await has(p, i + 1);
+        await p.waitForTimeout(350);
+      }
+    };
+    const has = (p, points) => p.locator('.draw-panel__stats', { hasText: new RegExp(`(?<!\\d)${points} points?`) }).waitFor({ timeout: 10_000 });
+    const back = (p) => p.getByText('Your unsaved drawing is back.');
+    const discard = async (p) => {
+      await p.getByRole('button', { name: 'Close without saving' }).click();
+      await p.getByRole('button', { name: 'Discard', exact: true }).click();
+      await p.locator('.draw-panel').waitFor({ state: 'detached' });
+    };
+    const pages = [];
+    const tab = async () => {
+      const p = await page.context().newPage();
+      pages.push(p);
+      await open(p);
+      return p;
+    };
+    try {
+      const a = await tab();
+      await draw(a, 2);
+      const b = await tab();
+      await has(b, 0);
+      await draw(b, 3);
+      assert.equal(await drafts(a), 2);
+
+      // A reload brings back the tab's own, though the other's is newer.
+      a.once('dialog', (dialog) => dialog.accept());
+      await a.reload();
+      await a.waitForFunction(() => Boolean(window.__holdmytrack), undefined, { timeout: 60_000 });
+      await a.locator('[data-draw-start]').click();
+      await back(a).waitFor({ timeout: 10_000 });
+      await has(a, 2);
+
+      // Discarding one leaves the other, and a tab closed for good leaves its drawing to the next.
+      await discard(b);
+      assert.equal(await drafts(a), 1);
+      await a.close();
+      await b.locator('[data-draw-start]').click();
+      await back(b).waitFor();
+      await has(b, 2);
+
+      // A dragged point stays where it is let go, pressed again too.
+      await b.getByRole('button', { name: 'Move point' }).click();
+      const box = await b.locator('.maplibregl-canvas').boundingBox();
+      const at = (x, y) => [box.x + box.width / 2 + x, box.y + box.height / 2 + y];
+      const undo = b.getByRole('button', { name: 'Undo' });
+      assert.equal(await undo.isDisabled(), true);
+      await b.mouse.move(...at(70, 60));
+      await b.mouse.down();
+      await b.mouse.move(...at(100, 120), { steps: 4 });
+      await b.mouse.up();
+      await b.waitForTimeout(400);
+      assert.equal(await undo.isEnabled(), true);
+      const moved = await b.locator('.draw-panel__stats').textContent();
+      await b.mouse.click(...at(100, 120));
+      await b.waitForTimeout(200);
+      assert.equal(await b.locator('.draw-panel__stats').textContent(), moved);
+
+      // A session that ended goes to sign-in without asking.
+      let asked = 0;
+      b.on('dialog', (dialog) => { asked++; void dialog.accept(); });
+      await b.route('**/v2/tracks/drawn', (route) => route.fulfill({ status: 401, json: {} }));
+      await b.getByLabel('Date').fill('2009-05-03');
+      await b.locator('.draw-panel__actions button').click();
+      await b.waitForURL((url) => !url.search.includes('draw') || url.pathname !== '/', { timeout: 30_000 });
+      assert.equal(asked, 0);
+      assert.equal(await drafts(page), 1);
+
+      // The account deleted in another tab takes a drawing still open with it.
+      const c = await tab();
+      c.on('dialog', (dialog) => { asked++; void dialog.accept(); });
+      await back(c).waitFor();
+      await page.evaluate(() => {
+        const account = document.querySelector('[data-draw-account]').getAttribute('data-draw-account');
+        localStorage.setItem('hmt_deleted_account', account);
+        localStorage.removeItem('hmt_deleted_account');
+      });
+      await c.locator('.draw-panel').waitFor({ state: 'detached' });
+      assert.equal(asked, 0);
+      assert.equal(await drafts(page), 0);
+    } finally {
+      for (const p of pages) if (!p.isClosed()) await p.close();
+      await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('hmt_draw_draft:')).forEach((k) => localStorage.removeItem(k)));
+    }
+  });
+
+  it('Draw looks a restored leg up by the zoom it was drawn at, and a second finger ends a drag', async () => {
+    const snaps = [];
+    let refuse = true;
+    const pages = [];
+    const open = async (zoom) => {
+      const p = await page.context().newPage();
+      pages.push(p);
+      await p.route('**/v2/path-legs', (route) => {
+        const { from, to, snap_m } = route.request().postDataJSON();
+        snaps.push(snap_m);
+        return route.fulfill(refuse ? { status: 503, json: {} } : { json: { result: 'found', path: [[from.lon, from.lat], [to.lon, to.lat]] } });
+      });
+      await p.goto(`${BASE}/?draw#map=${zoom}/41.45/-81.70&theme=light`);
+      await p.waitForFunction(() => Boolean(window.__holdmytrack), undefined, { timeout: 60_000 });
+      await p.locator('.draw-panel').waitFor();
+      return p;
+    };
+    const straight = (p) => p.locator('.draw-panel__stats', { hasText: '2 points · 1 straight leg' }).waitFor({ timeout: 10_000 });
+    try {
+      const a = await open(12);
+      const box = await a.locator('.maplibregl-canvas').boundingBox();
+      const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+      await a.mouse.click(x, y);
+      await a.waitForTimeout(400);
+      await a.mouse.click(x + 100, y + 40);
+      await straight(a);
+
+      await a.getByRole('button', { name: 'Move point' }).click();
+      const undo = a.getByRole('button', { name: 'Undo' });
+      const stats = a.locator('.draw-panel__stats');
+      const touch = await a.context().newCDPSession(a);
+      const fingers = (type, ...at) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([px, py], id) => ({ x: px, y: py, id })) });
+      const before = await stats.textContent();
+      await fingers('touchStart', [x + 100, y + 40]);
+      await fingers('touchMove', [x + 110, y + 60]);
+      await fingers('touchStart', [x + 110, y + 60], [x - 200, y - 100]);
+      await fingers('touchMove', [x + 112, y + 62], [x - 210, y - 110]);
+      await fingers('touchEnd');
+      await a.waitForTimeout(300);
+      assert.equal(await stats.textContent(), before);
+      // The same with one finger moves it.
+      await fingers('touchStart', [x + 100, y + 40]);
+      await fingers('touchMove', [x + 110, y + 100]);
+      await fingers('touchEnd');
+      await a.waitForFunction((t) => document.querySelector('.draw-panel__stats').textContent !== t, before);
+      await undo.click();
+      await straight(a);
+
+      const drawnAt = snaps[0];
+      assert.ok(drawnAt > 0);
+      await a.close();
+      refuse = false;
+      snaps.length = 0;
+      const b = await open(6);
+      await b.locator('.draw-panel__stats', { hasText: /2 points$/ }).waitFor({ timeout: 10_000 });
+      assert.deepEqual(snaps, [drawnAt]);
+    } finally {
+      for (const p of pages) if (!p.isClosed()) await p.close();
+      await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('hmt_draw_draft:')).forEach((k) => localStorage.removeItem(k)));
     }
   });
 

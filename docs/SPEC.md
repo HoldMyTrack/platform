@@ -140,7 +140,7 @@ Every provider: a provider-only account has no password and can set one through 
 - At once: every session ends, the provider links and every unused reset, verification or app sign-in link stop working, nothing can sign in, and the email is free for a new account. An Apple link's access is revoked at Apple too (FR-1.11).
 - Within minutes: tracks and originals, tiles, photos, Trips, Private locations, captures, the record of imports, data downloads, avatar and settings are deleted. A file being processed finishes first, and an object-storage outage holds the deletion until storage is back, so nothing is left behind.
 - Backups keep the data for up to 8 weeks. Trip copies others accepted stay theirs (FR-13.8).
-- The Android and iOS apps also clear the account's unsynced recordings on that phone. An unverified account deletes on the web by verifying first, or by email (FR-9.2).
+- The Android and iOS apps also clear the account's unsynced recordings on that phone, and the web its unsaved drawings (FR-3.9) in the browser it was deleted in. An unverified account deletes on the web by verifying first, or by email (FR-9.2).
 
 ### FR-1.13 Download your data
 
@@ -176,7 +176,7 @@ Every account can keep up to 50,000 tracks and 5 GB of originals, the same for e
 
 ### FR-2.3 Create a registered account from a demo session
 
-Signing up from a demo session makes an ordinary new account (FR-1.1). Nothing carries over and the shared account is unchanged. Leaving without signing up keeps the demo session.
+Signing up from a demo session makes an ordinary new account (FR-1.1). Nothing carries over but a drawing not yet saved (FR-3.9), and the shared account is unchanged. Leaving without signing up keeps the demo session.
 
 ## 5. FR-3 — Track Upload & Ingestion
 
@@ -251,12 +251,23 @@ A past journey no device recorded can be saved as a drawing, which becomes a tra
 - A drawing is 2 to 10,000 points and the leg between each two: along paths (FR-5.13), a straight line, or a gap that is no part of the route, as Break leaves (FR-5.7). At least one leg isn't a gap, and a drawing with no stretch of at least 1 meter is refused. With the paths' own points it holds at most 50,000.
 - It has a date from 1970 (in UTC, FR-3.1) to today, a type and an optional name, start and end time, all local where it starts (FR-3.7). With no start time it starts at 00:00; an end not later than the start is the next day's.
 - The points' times run evenly by distance from the start to the end or, with no end time, to one estimated from a typical speed for its type. It has no elevation. A start or an end later than now is refused.
-- Its pace, speed and moving time are never shown, and it has no pace bands (FR-4.6). Its end is shown only when it was given, and its elapsed time only when the start was too.
-- Its start is always the drawing's. A split, or a route edit that moves either end of the route, hides the end and elapsed time; a Private location leaves both as given.
+- Its pace, speed and moving time are never shown, and it has no pace bands (FR-4.6). It shows only its date, unless both its start and end times were given; then it shows both and its elapsed time. The apps show its made-up start time too (#1126).
+- Its start is always the drawing's. A split, or a route edit that moves either end of the route, hides its times, so only the date shows; a Private location leaves them as given.
 - It counts as a track, with its distance, in Trips, Trends and every other total, and adds no time to any.
 - Fog, places, Private locations (FR-7.1), Edit route and Split work as for any track; photos go by position before time (FR-15.2). A Trip copy of it (FR-13.8) is a drawn track too. The copy, and a GPX download (FR-17.2) with its made-up times, run evenly from the start over the visible route alone, so they don't say how much a Private location hides.
 - The drawing is the track's original, kept as drawn. Sent again with the same id, it is the same track.
 - At most 100 an hour per account, refused ones included, within the account's limits (FR-1.14). A demo session can't save one.
+
+### FR-3.9 Drawing on the web
+
+Draw makes a drawn track (FR-3.8) on the web map, on a screen wider than 768 px.
+
+- Each click adds a point at the end, joined along paths (FR-5.13) or by a straight line. A leg along paths puts the points placed for it onto the path. One with no path is straight, and a pop-up says why. A circle around the last point shows how far a leg can follow paths (FR-5.13).
+- Add point, Move point and Delete point (FR-5.7) work on the points placed and act at once, Delete point showing what would go while the pointer is on a point. What changes a section or splits the track waits for Edit route, once it is saved.
+- It asks for a date, a type and an optional name, and no times.
+- The kind of path a leg follows (FR-5.13) is picked apart from the track's type and holds for the legs drawn from then on. Every change can be undone. A change of type leaves the route as it is.
+- A saved drawing is processed like an upload (FR-3.2), and a notification says when it's ready (FR-9.7). The next one starts on the same day and type.
+- An unsaved drawing is kept by the browser, per account, until it is saved or discarded, or the account is deleted there. Each tab draws its own. Opening Draw brings back the tab's last drawing, else the newest one not open in another tab, so several left behind come back one at a time. The demo can draw but not save: its drawing goes to the next account that opens Draw in that browser with none of its own to bring back.
 
 ## 6. FR-4 — Map Visualization
 
@@ -456,7 +467,7 @@ stateDiagram-v2
 - At most one track is Focused, by clicking its row or route; any number are Checked. Bold is either, on the map and in its image (FR-4.7). The toolbar acts on the Checked ones when any are, else the Focused one. A Type or Distance filter that hides a Checked track unchecks it.
 - On the web they're independent and checking never moves the camera; in the apps focusing unchecks the rest, and the first check takes the Focused one in (`apps/docs/SPEC.md` FR-2.7).
 - Hiding keeps Focused and Checked; camera fits skip Hidden. A fit over several tracks (the opening view, Dates, a Trip's, the toolbar's over Checked ones) skips Pending and Private ones too, so only a Private row framed alone frames its location's circle (FR-5.11). Opening or closing a Trip clears Hidden, Focused and Checked; a list reloaded for a new area or Dates keeps them on tracks still listed (FR-5.11). Fog sets Focused and Checked aside until Normal.
-- Info, on the toolbar, shows one track's type, start and end, distance, moving and elapsed time, pace on foot or speed otherwise, and elevation gain; for several, their count, first start, last end (left out when the last is a drawn track with no end given) and totals, a Private track counting without adding to them. It says that moving time leaves out stretches slower than 1.8 km/h (1.1 mph), and while the Focused track is drawn in pace bands it shows their legend.
+- Info, on the toolbar, shows one track's type, start and end, distance, moving and elapsed time, pace on foot or speed otherwise, and elevation gain; for several, their count, first start, last end (left out when the last is a drawn track without its times) and totals, a Private track counting without adding to them. It says that moving time leaves out stretches slower than 1.8 km/h (1.1 mph), and while the Focused track is drawn in pace bands it shows their legend.
 - Pending wins over Hidden, and reprocessing never changes visibility: a hidden track stays hidden after Pending clears.
 - Leaving Pending brings the route back at once, and Fog once redrawn.
 - A track entirely inside Private locations, or left with no line outside them, is Normal with no geometry.
@@ -494,9 +505,9 @@ The list holds every track whose route crosses the visible map, of all time unle
 
 ### FR-5.13 A path between two points
 
-- `POST /v2/path-legs` finds the way between two points along the paths OpenStreetMap has, by the track's kind (FR-5.1): the roads open to a car for motor and buses, the ways a bike takes for wheels, solowheels and e-scooters, and the paths open on foot for every other type, an untyped track included. A type that moves on rails, cables, water, snow, ice or in the air gets no path.
-- Where no mapped path joins the points, or none passes within 250 m of each, the answer says so instead of leading elsewhere. It also says when paths can't be looked up at the moment.
-- The points are at most 30 km apart in a straight line, for a type that gets paths. An account's paths, or a demo visitor's, are looked up one at a time. The path has no elevation.
+- `POST /v2/path-legs` finds the way between two points along the paths OpenStreetMap has, of the kind asked for: the paths open on foot, a bike's ways, or the roads open to a car. The kind needn't match a track's type.
+- Where no mapped path joins the points, or none passes near each (within 250 m, and up to 1.5 km where the map is zoomed out), the answer says so instead of leading elsewhere. It also says when paths can't be looked up at the moment.
+- The points are at most 30 km apart in a straight line. An account's paths, or a demo visitor's, are looked up one at a time. The path has no elevation.
 - The points stay on our own server, in memory only, without the account, and are never logged.
 - An account may ask for 1,000 an hour, as may a demo session's address.
 

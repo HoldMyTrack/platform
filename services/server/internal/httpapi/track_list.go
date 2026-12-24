@@ -31,9 +31,13 @@ ORDER BY started_at DESC, id DESC`
 // (ADR-0051).
 const shownSecondsSQL = `(CASE WHEN NOT drawn THEN COALESCE(moving_seconds, duration_seconds) END)`
 
+// dateOnlySQL is whether a tracks row's start is a day and no more: a drawn track whose start and
+// end weren't both typed (ADR-0051), which alone leave it a duration.
+const dateOnlySQL = `(drawn AND duration_seconds IS NULL)`
+
 // trackRowColumns is a trackRow as columns of tracks, in scanTrackRow's order, for every query
 // that returns rows: the list, its pages (track_page.go) and one track by id.
-var trackRowColumns = `id, started_at, timezone, track_type, name, distance_meters, duration_seconds,
+var trackRowColumns = `id, started_at, ` + dateOnlySQL + `, timezone, track_type, name, distance_meters, duration_seconds,
        ` + shownSecondsSQL + `, description,
        ` + trackBBoxColumns + `,
        edit_pending, route_edit IS NOT NULL, trajectory IS NULL, raw_payload_key IS NOT NULL, editable_times,
@@ -54,6 +58,8 @@ var trackRowColumns = `id, started_at, timezone, track_type, name, distance_mete
 type trackRow struct {
 	ID        string    `json:"id"`
 	StartedAt time.Time `json:"started_at"`
+	// DateOnly is a StartedAt nobody gave a time of day: a client shows its date alone.
+	DateOnly bool `json:"date_only"`
 	// Timezone is the IANA zone it was recorded in (§4.30): a client shows StartedAt, and any
 	// other time of this track's, in it.
 	Timezone        string   `json:"timezone"`
@@ -117,7 +123,7 @@ func scanTrackRow(row rowScanner) (trackRow, error) {
 	var splitGroup *string
 	var split splitRef
 	var avail trackAvailability
-	if err := row.Scan(&a.ID, &a.StartedAt, &a.Timezone, &a.TrackType, &a.Name, &a.DistanceMeters, &a.DurationSeconds, &a.MovingSeconds, &a.Description,
+	if err := row.Scan(&a.ID, &a.StartedAt, &a.DateOnly, &a.Timezone, &a.TrackType, &a.Name, &a.DistanceMeters, &a.DurationSeconds, &a.MovingSeconds, &a.Description,
 		&minLon, &minLat, &maxLon, &maxLat, &a.Pending, &a.Edited, &a.Private, &avail.hasOriginal, &avail.editableTimes,
 		&splitGroup, &split.From, &split.To, &a.Trips, &a.AddedAt); err != nil {
 		return trackRow{}, err

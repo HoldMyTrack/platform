@@ -71,6 +71,7 @@ var Guides = []Guide{
 
 // User is the signed-in account as the header shows it; nil when nobody is signed in.
 type User struct {
+	ID          string // the account's id, which names its unsaved drawing in the browser
 	Email       string // "" for a demo session
 	DisplayName string
 	AvatarURL   string // "" when no avatar is set
@@ -154,6 +155,12 @@ type AppPage struct {
 	// TileVersion is the account's tile cache key (httpapi's setTileCacheControl), read by the
 	// map from <meta name="tile-version"> — empty when it couldn't be read.
 	TileVersion string
+	// PathLegMaxKm is the longest leg that can follow paths (pathserver.MaxLegKm), which Draw
+	// shows as a circle, read from <meta name="path-leg-max-km">.
+	PathLegMaxKm int
+	// PathKinds are the kinds of path a leg can follow (pathserver.Kinds), as JSON objects of id
+	// and label, read from <meta name="path-kinds">.
+	PathKinds string
 }
 
 // New builds a Renderer over fsys (Embedded(), or os.DirFS of a checkout's internal/web in dev).
