@@ -988,14 +988,14 @@ export async function searchPlaces(q: string, bbox: string, signal?: AbortSignal
 
 /**
  * `POST /v2/path-legs`: the way between two points for a track type (`SPEC.md` FR-5.13), or why
- * there is none. Never rejects: Draw draws a leg it can't look up straight.
+ * there is none. `snapMeters` is how far off a road a click may be. Never rejects: Draw draws a leg it can't look up straight.
  */
-export async function findPathLeg({ from, to, trackType }: PathAsk): Promise<PathAnswer> {
+export async function findPathLeg({ from, to, trackType }: PathAsk, snapMeters: number): Promise<PathAnswer> {
   try {
     const res = await apiFetch('/path-legs', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: jsonBody<'/path-legs', 'post'>({ from: { lat: from.lat, lon: from.lng }, to: { lat: to.lat, lon: to.lng }, track_type: trackType }),
+      body: jsonBody<'/path-legs', 'post'>({ from: { lat: from.lat, lon: from.lng }, to: { lat: to.lat, lon: to.lng }, track_type: trackType, snap_m: snapMeters }),
       signal: AbortSignal.timeout(PATH_LEG_TIMEOUT_MS),
     });
     if (res.status === 429) return { miss: 'limited' };

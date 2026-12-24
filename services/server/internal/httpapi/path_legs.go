@@ -21,6 +21,8 @@ type pathLegRequest struct {
 	From      pathPoint `json:"from"`
 	To        pathPoint `json:"to"`
 	TrackType string    `json:"track_type"`
+	// SnapM is how far from the points the path may start and end, in meters.
+	SnapM float64 `json:"snap_m"`
 }
 
 type pathLegResponse struct {
@@ -62,7 +64,7 @@ func (s *Server) handlePathLeg(w http.ResponseWriter, r *http.Request) {
 	}
 	info := authInfoFromContext(r.Context())
 	caller := pathserver.Caller{Key: rateKey(info, rateLimitAddress(r)), Demo: info.isDemo}
-	path, result := s.pathServer.Leg(r.Context(), caller, from, to, req.TrackType)
+	path, result := s.pathServer.Leg(r.Context(), caller, from, to, req.TrackType, req.SnapM)
 	if clientGone(w, r) {
 		return
 	}

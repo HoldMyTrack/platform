@@ -7,6 +7,7 @@ import { pointAt, type DrawAction, type DrawState, type LngLat } from '../draw/d
 import { removeDrawTracks, showDrawTracks } from '../map/drawTracks.ts';
 import { drawPointAt, ensureDrawLayer, removeDrawLayer, setDrawData, type DrawLayerData } from '../map/drawLayer.ts';
 import { APP_FLIGHT, flyToBBox, unionBBox } from '../map/bbox.ts';
+import { pixelsToMeters } from '../geo.ts';
 import { TEXT_FIELDS, undoKey } from './undoKeys.ts';
 import { PlaceSearch } from './PlaceSearch.tsx';
 import type { MessageKey } from '../i18n/en.ts';
@@ -42,6 +43,9 @@ const HINT: Record<DrawTool, MessageKey> = {
 
 /** The longest leg that can follow paths, which the server sets (web.AppPage's PathLegMaxKm). */
 const MAX_LEG_M = Number(document.querySelector<HTMLMetaElement>('meta[name="path-leg-max-km"]')?.content ?? 0) * 1000;
+
+/** How far from a road a click still means it, on screen. The server keeps it within its bounds. */
+const SNAP_PX = 24;
 
 /** To about 0.1 m, as the server's paths are. */
 const rounded = (degrees: number) => Math.round(degrees * 1e6) / 1e6;
@@ -99,6 +103,11 @@ export function DrawMap({ map, state, dispatch, tools, isDemo, restored, locked,
     return () => void map.off('styledata', show);
   }, [map, showTracks, satellite]);
   useEffect(() => () => removeDrawTracks(map), [map]);
+
+  const { snapMeters } = tools;
+  useEffect(() => {
+    snapMeters.current = () => Math.round(pixelsToMeters(SNAP_PX, map.getCenter().lat, map.getZoom()));
+  }, [map, snapMeters]);
 
   // A drawing brought back somewhere else on the map, or too small to see on it. The person's own
   // move, so the opening view gives way to it (bbox.ts).

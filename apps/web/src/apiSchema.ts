@@ -2451,6 +2451,8 @@ export interface paths {
                         from: components["schemas"]["point"];
                         to: components["schemas"]["point"];
                         track_type: string;
+                        /** @description How far from the points the path may start and end, in meters, kept between 250 (the default) and 1500. Send what a click can be off by at the map's zoom. */
+                        snap_m?: number;
                     };
                 };
             };
@@ -2467,7 +2469,7 @@ export interface paths {
                              * @enum {string}
                              */
                             result: "found" | "no_path" | "unavailable";
-                            /** @description [lon, lat] pairs from from to to, empty unless found. The ends lie on the path, up to 250 m from the points asked for. */
+                            /** @description [lon, lat] pairs from from to to, empty unless found. The ends lie on the path, up to snap_m from the points asked for. */
                             path: [
                                 number,
                                 number

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type Dispatch } from 'react';
+import { useEffect, useRef, useState, type Dispatch, type RefObject } from 'react';
 import { findPathLeg } from '../api.ts';
 import { askKey, pathAsks, transient, withAnswers, type Answers, type DrawAction, type Drawing, type DrawState, type PathAnswer } from './drawing.ts';
 
@@ -13,10 +13,12 @@ const PREVIEW_REST_MS = 400;
  * server that can't look paths up now is asked no more until Try again: every waiting leg gets
  * its refusal.
  *
+ * `snapMeters` is how far off a road a click may be at the map's zoom.
+ *
  * Returns the preview with the paths found for it, the server's words on a leg too long for it, and
  * Try again.
  */
-export function useLegPaths(state: DrawState, dispatch: Dispatch<DrawAction>, preview: Drawing | null): { preview: Drawing | null; tooLong: string | null; retry: () => void } {
+export function useLegPaths(state: DrawState, dispatch: Dispatch<DrawAction>, preview: Drawing | null, snapMeters: RefObject<() => number>): { preview: Drawing | null; tooLong: string | null; retry: () => void } {
   const [answers, setAnswers] = useState<Answers>(new Map());
   const [round, setRound] = useState(0);
   const asking = useRef(false);
@@ -45,7 +47,7 @@ export function useLegPaths(state: DrawState, dispatch: Dispatch<DrawAction>, pr
     const { ask } = latest.current;
     if (asking.current || !ask) return;
     asking.current = true;
-    void findPathLeg(ask).then((answer) => {
+    void findPathLeg(ask, snapMeters.current()).then((answer) => {
       asking.current = false;
       const { drawing, shown } = latest.current;
       setAnswers((known) => {
@@ -57,7 +59,7 @@ export function useLegPaths(state: DrawState, dispatch: Dispatch<DrawAction>, pr
       });
       setRound((n) => n + 1);
     });
-  }, [key, round]);
+  }, [key, round, snapMeters]);
 
   const retry = () => {
     setAnswers((known) => new Map([...known].filter(([, answer]) => !('miss' in answer && transient(answer.miss)))));

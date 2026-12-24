@@ -30,9 +30,12 @@ const (
 	// dense the city is: with two at once on one CPU, 30 km across Tokyo took up to 4 s and 49 km
 	// ran into its 10 s limit.
 	MaxLegKm = 30
-	// maxSnapM is how far from a point asked for its path may start or end. BRouter looks for the
-	// nearest way up to 60 km off, so a point in a lake is answered with a street on its shore.
-	maxSnapM = 250
+	// minSnapM and maxSnapM bound how far from a point asked for its path may start or end; the
+	// caller says how far in between, since a click on a map of a whole county is a few pixels,
+	// and hundreds of meters, off the road meant. BRouter looks for the nearest way up to 60 km
+	// off, so a point in a lake is answered with a street on its shore.
+	minSnapM = 250
+	maxSnapM = 1500
 	// slots is how many legs BRouter works on at once, one under its MAXTHREADS in both compose
 	// files. At that number it stops the oldest unfinished, so the rest wait here; the one to
 	// spare is for a leg it has answered and not yet counted as finished.
@@ -213,7 +216,7 @@ func TooLong(from, to Point, trackType string) bool {
 
 // Leg is the path from one point to the other for caller's trackType, as [lon, lat] pairs, empty
 // unless Found.
-func (s *Service) Leg(ctx context.Context, caller Caller, from, to Point, trackType string) ([][2]float64, Result) {
+func (s *Service) Leg(ctx context.Context, caller Caller, from, to Point, trackType string, snapM float64) ([][2]float64, Result) {
 	profile := Profile(trackType)
 	if profile == "" {
 		return nil, NoPath
@@ -243,7 +246,7 @@ func (s *Service) Leg(ctx context.Context, caller Caller, from, to Point, trackT
 		s.log.Error("path server failed", "err", err)
 		return nil, Unavailable
 	}
-	if !joins(path, from, to) {
+	if !joins(path, from, to, snapM) {
 		return nil, NoPath
 	}
 	return path, Found
@@ -417,14 +420,16 @@ func parsePath(body []byte) ([][2]float64, error) {
 	return path, nil
 }
 
-// joins reports whether path is a line from near from to near to.
-func joins(path [][2]float64, from, to Point) bool {
+// joins reports whether path is a line from near from to near to, each within snapM kept to its
+// bounds.
+func joins(path [][2]float64, from, to Point, snapM float64) bool {
 	if len(path) < 2 {
 		return false
 	}
+	snapM = min(max(snapM, minSnapM), maxSnapM)
 	first, last := path[0], path[len(path)-1]
-	return meters(from, Point{Lat: first[1], Lon: first[0]}) <= maxSnapM &&
-		meters(to, Point{Lat: last[1], Lon: last[0]}) <= maxSnapM
+	return meters(from, Point{Lat: first[1], Lon: first[0]}) <= snapM &&
+		meters(to, Point{Lat: last[1], Lon: last[0]}) <= snapM
 }
 
 func meters(a, b Point) float64 { return ingest.HaversineM(a.Lat, a.Lon, b.Lat, b.Lon) }

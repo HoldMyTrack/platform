@@ -1,4 +1,4 @@
-import { useState, type Dispatch } from 'react';
+import { useRef, useState, type Dispatch, type RefObject } from 'react';
 import { clampKnobs, defaultKnobs, isDrawTool, toolOutcome, type DrawTool, type Knobs, type ToolOutcome } from './drawTools.ts';
 import { drawReducer, type DrawAction, type DrawState, type LegMode, type LngLat } from './drawing.ts';
 import { useLegPaths } from './useLegPaths.ts';
@@ -24,6 +24,8 @@ export interface ToolSession {
   cancel: () => void;
   /** The server's words on a leg too long to follow paths, its limit included. */
   tooLong: string | null;
+  /** How far off a road a click may be, which DrawMap sets from the map's zoom. */
+  snapMeters: RefObject<() => number>;
   /** Asks again for the paths that couldn't be looked up. */
   retryPaths: () => void;
 }
@@ -56,7 +58,8 @@ export function useDrawTool(state: DrawState, dispatch: Dispatch<DrawAction>): T
   // A Draw tool follows the drawing's mode, which Undo, a restored draft and Start over can change.
   const current: DrawTool = isDrawTool(tool) ? state.nextMode : tool;
   const outcome = isDrawTool(current) ? null : applied ? { reason: 'draw.reason.applied' as const } : toolOutcome(current, state.drawing, knobs, join, moveTo);
-  const { preview, tooLong, retry } = useLegPaths(state, dispatch, outcome && 'action' in outcome ? drawReducer(state, outcome.action).drawing : null);
+  const snapMeters = useRef(() => 0);
+  const { preview, tooLong, retry } = useLegPaths(state, dispatch, outcome && 'action' in outcome ? drawReducer(state, outcome.action).drawing : null, snapMeters);
 
   const pick = (next: DrawTool) => {
     setTool(next);
@@ -82,5 +85,5 @@ export function useDrawTool(state: DrawState, dispatch: Dispatch<DrawAction>): T
       set(value);
     };
 
-  return { tool: current, knobs, join, moveTo, outcome, preview, pick, setKnobs: asking(setKnobs), setJoin: asking(setJoin), setMoveTo: asking(setMoveTo), apply, cancel: () => pick(state.nextMode), tooLong, retryPaths: retry };
+  return { tool: current, knobs, join, moveTo, outcome, preview, pick, setKnobs: asking(setKnobs), setJoin: asking(setJoin), setMoveTo: asking(setMoveTo), apply, cancel: () => pick(state.nextMode), tooLong, snapMeters, retryPaths: retry };
 }

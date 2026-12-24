@@ -114,7 +114,7 @@ func TestLegFound(t *testing.T) {
 		asked = r.URL.Query()
 		_, _ = w.Write([]byte(park))
 	})
-	path, result := s.Leg(context.Background(), Caller{Key: "me"}, from, to, "cycling")
+	path, result := s.Leg(context.Background(), Caller{Key: "me"}, from, to, "cycling", 0)
 	if result != Found || len(path) != 3 || path[0] != [2]float64{-81.612423, 41.508453} {
 		t.Fatalf("got %v %v", result, path)
 	}
@@ -157,7 +157,7 @@ func TestLegNotFound(t *testing.T) {
 			w.WriteHeader(tc.status)
 			_, _ = w.Write([]byte(tc.body))
 		})
-		path, result := s.Leg(context.Background(), Caller{Key: "me"}, from, to, "walking")
+		path, result := s.Leg(context.Background(), Caller{Key: "me"}, from, to, "walking", 0)
 		if result != tc.want || path != nil {
 			t.Errorf("%s: got %v %v, want %v", tc.name, result, path, tc.want)
 		}
@@ -174,7 +174,7 @@ func TestLegOutOfTime(t *testing.T) {
 		w.WriteHeader(http.StatusBadRequest)
 		_, _ = w.Write([]byte("pass0 timeout after 10 seconds\n"))
 	})
-	if _, result := s.Leg(context.Background(), Caller{Key: "me"}, from, to, "driving"); result != NoPath {
+	if _, result := s.Leg(context.Background(), Caller{Key: "me"}, from, to, "driving", 0); result != NoPath {
 		t.Errorf("got %v", result)
 	}
 	if l := logged.String(); !strings.Contains(l, "level=WARN") || strings.Contains(l, "41.5") {
@@ -185,20 +185,20 @@ func TestLegOutOfTime(t *testing.T) {
 func TestLegServerDown(t *testing.T) {
 	s, logged := brouter(t, nil)
 	s.baseURL = "http://127.0.0.1:1"
-	if _, result := s.Leg(context.Background(), Caller{Key: "me"}, from, to, "walking"); result != Unavailable {
+	if _, result := s.Leg(context.Background(), Caller{Key: "me"}, from, to, "walking", 0); result != Unavailable {
 		t.Errorf("got %v", result)
 	}
 	if logged.Len() == 0 || strings.Contains(logged.String(), "41.5") || strings.Contains(logged.String(), "lonlats") {
 		t.Errorf("logged %q", logged)
 	}
-	if _, result := New("", slog.Default()).Leg(context.Background(), Caller{Key: "me"}, from, to, "walking"); result != Unavailable {
+	if _, result := New("", slog.Default()).Leg(context.Background(), Caller{Key: "me"}, from, to, "walking", 0); result != Unavailable {
 		t.Errorf("off: got %v", result)
 	}
 }
 
 func TestLegAcrossTheAntimeridian(t *testing.T) {
 	s, _ := brouter(t, func(http.ResponseWriter, *http.Request) { t.Error("asked") })
-	if _, result := s.Leg(context.Background(), Caller{Key: "me"}, Point{-17, 179.99}, Point{-17, -179.99}, "walking"); result != NoPath {
+	if _, result := s.Leg(context.Background(), Caller{Key: "me"}, Point{-17, 179.99}, Point{-17, -179.99}, "walking", 0); result != NoPath {
 		t.Errorf("got %v", result)
 	}
 }
@@ -209,7 +209,7 @@ func TestLegAtTheWestEdge(t *testing.T) {
 		w.WriteHeader(http.StatusBadRequest)
 		_, _ = w.Write([]byte("Index -1 out of bounds for length 1024"))
 	})
-	if _, result := s.Leg(context.Background(), Caller{Key: "me"}, Point{66, -179.95}, Point{66.1, -179.9}, "walking"); result != NoPath || logged.Len() > 0 {
+	if _, result := s.Leg(context.Background(), Caller{Key: "me"}, Point{66, -179.95}, Point{66.1, -179.9}, "walking", 0); result != NoPath || logged.Len() > 0 {
 		t.Errorf("got %v, logged %q", result, logged)
 	}
 }
@@ -225,7 +225,7 @@ func TestTooLong(t *testing.T) {
 
 func TestLegOffPaths(t *testing.T) {
 	s, _ := brouter(t, func(http.ResponseWriter, *http.Request) { t.Error("asked") })
-	if _, result := s.Leg(context.Background(), Caller{Key: "me"}, from, to, "train"); result != NoPath {
+	if _, result := s.Leg(context.Background(), Caller{Key: "me"}, from, to, "train", 0); result != NoPath {
 		t.Errorf("got %v", result)
 	}
 }
@@ -242,7 +242,7 @@ func TestSlots(t *testing.T) {
 	s.slotWait = 50 * time.Millisecond
 	results := make(chan Result, 2)
 	leg := func(ctx context.Context, account string) Result {
-		_, r := s.Leg(ctx, Caller{Key: account}, from, to, "walking")
+		_, r := s.Leg(ctx, Caller{Key: account}, from, to, "walking", 0)
 		return r
 	}
 	ctx, leave := context.WithCancel(context.Background())
@@ -288,7 +288,7 @@ func TestLegsTakeTurns(t *testing.T) {
 	var wg sync.WaitGroup
 	for range 8 {
 		wg.Go(func() {
-			if _, r := s.Leg(context.Background(), Caller{Key: "me"}, from, to, "walking"); r != Found {
+			if _, r := s.Leg(context.Background(), Caller{Key: "me"}, from, to, "walking", 0); r != Found {
 				t.Errorf("got %v", r)
 			}
 		})
@@ -310,7 +310,7 @@ func TestDemoVisitorsShareASlot(t *testing.T) {
 	})
 	answered := make(chan string, 10)
 	leg := func(c Caller) {
-		if _, r := s.Leg(context.Background(), c, from, to, "walking"); r != Found {
+		if _, r := s.Leg(context.Background(), c, from, to, "walking", 0); r != Found {
 			t.Errorf("%s: %v", c.Key, r)
 		}
 		answered <- c.Key
@@ -355,5 +355,23 @@ func TestDemoVisitorsShareASlot(t *testing.T) {
 	}
 	if place > 3 {
 		t.Errorf("the other visitor was answered %dth, after the busy one's queue", place+1)
+	}
+}
+
+// How far off its path a point may be is the caller's to say, within bounds.
+func TestJoinsWithin(t *testing.T) {
+	// The path ends about 1,000 m north of to.
+	from, to := Point{41.5, -81.6}, Point{41.6, -81.6}
+	path := [][2]float64{{-81.6, 41.5}, {-81.6, 41.609}}
+	for snapM, want := range map[float64]bool{0: false, 900: false, 1100: true, 1e9: true} {
+		if got := joins(path, from, to, snapM); got != want {
+			t.Errorf("within %g m: %v, want %v", snapM, got, want)
+		}
+	}
+	if joins([][2]float64{{-81.6, 41.5}, {-81.6, 41.62}}, from, to, 1e9) {
+		t.Error("a path ending 2 km off joins")
+	}
+	if !joins([][2]float64{{-81.6, 41.5}, {-81.6, 41.602}}, from, to, 0) {
+		t.Error("a path ending 220 m off doesn't join")
 	}
 }

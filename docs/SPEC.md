@@ -505,7 +505,7 @@ The list holds every track whose route crosses the visible map, of all time unle
 ### FR-5.13 A path between two points
 
 - `POST /v2/path-legs` finds the way between two points along the paths OpenStreetMap has, by the track's kind (FR-5.1): the roads open to a car for motor and buses, the ways a bike takes for wheels, solowheels and e-scooters, and the paths open on foot for every other type, an untyped track included. A type that moves on rails, cables, water, snow, ice or in the air gets no path.
-- Where no mapped path joins the points, or none passes within 250 m of each, the answer says so instead of leading elsewhere. It also says when paths can't be looked up at the moment.
+- Where no mapped path joins the points, or none passes near each (within 250 m, and up to 1.5 km where the map is zoomed out), the answer says so instead of leading elsewhere. It also says when paths can't be looked up at the moment.
 - The points are at most 30 km apart in a straight line, for a type that gets paths. An account's paths, or a demo visitor's, are looked up one at a time. The path has no elevation.
 - The points stay on our own server, in memory only, without the account, and are never logged.
 - An account may ask for 1,000 an hour, as may a demo session's address.

@@ -666,7 +666,7 @@ export const en = {
   'draw.save_date_range': 'Pick a date from 1970 to today.',
   'draw.finding_paths': 'Finding paths…',
   'draw.retry_paths': 'Try again',
-  'draw.miss.no_path': 'No mapped path for this type joins some of the points, so those legs are straight.',
+  'draw.miss.no_path': 'No path for this type joins some of the points, so those legs are straight. Try moving them nearer a road or path.',
   'draw.miss.too_long': 'Some points are too far apart to follow paths, so those legs are straight. Add a point in between.',
   'draw.miss.unavailable': "Paths can't be looked up right now, so some legs are straight.",
   'draw.miss.limited': "You've looked up too many paths in the last hour, so some legs are straight.",

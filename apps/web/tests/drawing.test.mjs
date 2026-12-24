@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 // Plain .mjs, like the other unit tests: Node strips the types from the imported .ts module.
 import { askKey, drawingMeters, drawReducer, straightLegs, initialDrawState, legLine, legMeters, misses, pathAsks, withAnswers } from '../src/draw/drawing.ts';
 import { unionBBox } from '../src/map/bbox.ts';
-import { circleAround, haversineM } from '../src/geo.ts';
+import { circleAround, haversineM, pixelsToMeters } from '../src/geo.ts';
 import { draftReadable } from '../src/draw/draftView.ts';
 import { drawnTrackBody, endsNextDay, saveBlocker } from '../src/draw/saving.ts';
 import { DEMO_ACCOUNT, draftKey, draftOrder, EMPTY_FORM, parseDraft, serializeDraft } from '../src/draw/drafts.ts';
@@ -321,4 +321,10 @@ test('the circle around a point is as far everywhere, over the antimeridian too'
     assert.deepEqual(ring[0], ring.at(-1));
     for (let i = 1; i < ring.length; i++) assert.ok(Math.abs(ring[i][0] - ring[i - 1][0]) < 1);
   }
+});
+
+test('a pixel covers less ground zoomed in and away from the equator', () => {
+  assert.ok(Math.abs(pixelsToMeters(1, 0, 0) - 78_184) < 100);
+  assert.ok(Math.abs(pixelsToMeters(24, 41.4, 10.8) - 790) < 15);
+  assert.equal(pixelsToMeters(1, 60, 5).toFixed(3), (pixelsToMeters(1, 0, 5) / 2).toFixed(3));
 });

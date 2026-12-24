@@ -19,6 +19,9 @@ path-legs:
               from: { $ref: "#/point" }
               to: { $ref: "#/point" }
               track_type: { type: string, minLength: 1, maxLength: 50 }
+              snap_m:
+                type: number
+                description: How far from the points the path may start and end, in meters, kept between 250 (the default) and 1500. Send what a click can be off by at the map's zoom.
     responses:
       "200":
         description: The leg, or why there is none
@@ -40,7 +43,7 @@ path-legs:
                     minItems: 2
                     maxItems: 2
                     items: { type: number }
-                  description: "[lon, lat] pairs from from to to, empty unless found. The ends lie on the path, up to 250 m from the points asked for."
+                  description: "[lon, lat] pairs from from to to, empty unless found. The ends lie on the path, up to snap_m from the points asked for."
       "400": { $ref: "../components/responses.yaml#/Error" }
       "401": { $ref: "../components/responses.yaml#/Unauthenticated" }
       "403": { $ref: "../components/responses.yaml#/NotVerified" }

@@ -724,12 +724,12 @@ flowchart LR
     S -- yes --> B[BRouter]
     B -- failure --> U
     B -- "no way, no map data, out of time" --> N[no_path]
-    B -- path --> E{ends within 250 m of the points?}
+    B -- path --> E{ends near enough to the points?}
     E -- no --> N
     E -- yes --> F[found]
 ```
 
-- BRouter looks for the nearest way up to 60 km from a point and answers as if nothing were wrong: a point in Lake Erie comes back as a street on the shore, 20 km away. Hence the check on the ends.
+- BRouter looks for the nearest way up to 60 km from a point and answers as if nothing were wrong: a point in Lake Erie comes back as a street on the shore, 20 km away. Hence the check on the ends. How near is `snap_m`, which Draw takes from the zoom: zoomed out, a click meant for a road is hundreds of meters off it.
 - At its `MAXTHREADS` BRouter stops the oldest route it is working on, so the API queues instead, and `MAXTHREADS` in both compose files is one over its slots: BRouter counts a leg for a moment after answering it, and with no thread to spare the next leg would stop the other one. BRouter works on after its caller hangs up, so a slot is held until it answers, and its `maxRunningTime` stays under the API's timeout. The slots are per `api` process: a second one would overrun BRouter.
 - An account has one leg worked on at a time, so none takes every slot. The demo's visitors share one account, so each address takes turns as an account does, and all of them together get one slot, since a script can hold many addresses.
 - BRouter prints each request with its points, so the container's command drops those lines before Docker keeps them and Alloy ships them (§5.8). The endpoint is a POST for the same reason.
