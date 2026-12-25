@@ -1249,9 +1249,11 @@ describe('map flows', () => {
     // Stubbed: the path server is optional in the dev stack. Each path ends a little north of the points.
     const asked = [];
     let refuse = false;
+    let held = Promise.resolve();
     await page.route('**/v2/path-legs', async (route) => {
       const { from, to, kind } = route.request().postDataJSON();
       asked.push(kind);
+      await held;
       if (refuse) return route.fulfill({ json: { result: 'unavailable', path: [] } });
       const path = [[from.lon, from.lat + 0.0001], [(from.lon + to.lon) / 2, from.lat + 0.01], [to.lon, to.lat + 0.0001]];
       return route.fulfill({ json: { result: 'found', path } });
@@ -1276,6 +1278,7 @@ describe('map flows', () => {
       await click(220, -40);
       await page.waitForFunction(() => /3 points$/.test(document.querySelector('.draw-panel__stats').textContent));
       await panel.getByText('To save, pick a date.').waitFor();
+      await page.waitForFunction(() => !document.querySelector('.draw-waiting__leg'));
       assert.deepEqual(asked, ['trails', 'trails']);
       await panel.getByRole('radio', { name: 'Roads' }).click();
 
@@ -1292,8 +1295,45 @@ describe('map flows', () => {
       await panel.getByRole('button', { name: 'Try again' }).click();
       await page.waitForFunction(() => {
         const panel = document.querySelector('.draw-panel');
-        return /4 points$/.test(panel.querySelector('.draw-panel__stats').textContent) && !panel.textContent.includes('Finding paths');
+        return /4 points$/.test(panel.querySelector('.draw-panel__stats').textContent) && !document.querySelector('.draw-waiting__leg');
       });
+
+      // A slow lookup shows on the map and in the panel, and points can still be added.
+      const status = panel.getByTestId('path-status');
+      assert.equal(await status.textContent(), '');
+      const height = (await status.boundingBox()).height;
+      let answer;
+      held = new Promise((resolve) => (answer = resolve));
+      await click(60, 130);
+      await status.getByText('Finding a path…').waitFor();
+      assert.ok(await panel.getByText('To save, pick a date.').isVisible(), 'what is missing stays said');
+      await click(-140, 90);
+      await status.getByText('Finding paths: 2 left').waitFor();
+      assert.equal((await status.boundingBox()).height, height, 'the tools stay where they are');
+      assert.equal(await page.locator('.draw-waiting--shown .draw-waiting__leg').count(), 2);
+      const running = () => page.locator('.draw-waiting__line').first().evaluate((el) => getComputedStyle(el).animationName);
+      assert.equal(await running(), 'draw-waiting-run');
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      assert.equal(await running(), 'none');
+      await page.emulateMedia({ reducedMotion: null });
+      for (const colorScheme of ['dark', 'light']) {
+        await page.emulateMedia({ colorScheme });
+        await page.waitForTimeout(500);
+        await page.screenshot({ path: new URL(`./screenshots/flows-draw-finding-${colorScheme}.png`, import.meta.url).pathname });
+      }
+      await page.emulateMedia({ colorScheme: null });
+      await status.getByText('This can take 20 seconds').waitFor({ timeout: 10_000 });
+      assert.equal((await status.boundingBox()).height, height, 'on one line');
+      answer();
+      await page.waitForFunction(() => !document.querySelector('.draw-waiting__leg') && document.querySelector('[data-testid="path-status"]').textContent === '');
+      for (let i = 0; i < 2; i++) await panel.getByRole('button', { name: 'Undo' }).click();
+
+      // A short confirmation is no wider than it needs to be.
+      await panel.getByRole('button', { name: 'Close without saving' }).click();
+      const dialog = page.getByTestId('confirm-dialog');
+      assert.ok((await dialog.boundingBox()).width < 360, `${(await dialog.boundingBox()).width} px wide`);
+      await page.screenshot({ path: new URL('./screenshots/flows-draw-discard.png', import.meta.url).pathname });
+      await dialog.getByRole('button', { name: 'Cancel' }).click();
 
       await panel.getByLabel('Date').fill('2009-05-03');
       const drawn = await stats.textContent();
@@ -1425,9 +1465,12 @@ describe('map flows', () => {
     const before = (await call('GET', '/tracks')).tracks.map((a) => a.id);
     const added = async () => (await call('GET', '/tracks')).tracks.filter((a) => !before.includes(a.id));
     const asked = [];
+    let answer;
+    const held = new Promise((resolve) => (answer = resolve));
     await page.route('**/v2/path-legs', async (route) => {
       const { from, to, kind } = route.request().postDataJSON();
       asked.push(kind);
+      await held;
       const path = [[from.lon, from.lat], [(from.lon + to.lon) / 2, from.lat + 0.01], [to.lon, to.lat]];
       return route.fulfill({ json: { result: 'found', path } });
     });
@@ -1498,8 +1541,27 @@ describe('map flows', () => {
 
       await tool('bridge');
       await panel.getByRole('radio', { name: 'Along paths' }).click();
+      await panel.getByTestId('path-status').getByText('Finding a path…').waitFor();
+      assert.equal(await page.locator('.draw-waiting--shown .draw-waiting__leg').count(), 1);
+      assert.equal(await apply.isDisabled(), true);
+      await page.screenshot({ path: new URL('./screenshots/flows-bridge-finding.png', import.meta.url).pathname });
+      answer();
       await page.waitForFunction(() => !document.querySelector('[data-testid="edit-route-apply"]').disabled, undefined, { timeout: 10_000 });
       assert.deepEqual(asked, ['trails']);
+      // A quick lookup shows no wait.
+      await page.evaluate(() => {
+        window.__waits = 0;
+        window.__waitWatch = new MutationObserver(() => {
+          if (document.querySelector('.draw-waiting--shown, .path-status__spinner')) window.__waits++;
+        });
+        window.__waitWatch.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+      });
+      await panel.getByRole('radio', { name: 'Bike paths' }).click();
+      await page.waitForFunction(() => document.querySelector('[data-testid="edit-route-apply"]').disabled);
+      await page.waitForFunction(() => !document.querySelector('[data-testid="edit-route-apply"]').disabled, undefined, { timeout: 10_000 });
+      assert.deepEqual(asked, ['trails', 'bike']);
+      assert.equal(await page.evaluate(() => (window.__waitWatch.disconnect(), window.__waits)), 0);
+      await panel.getByRole('radio', { name: 'Trails' }).click();
       await apply.click();
       await points(5);
 

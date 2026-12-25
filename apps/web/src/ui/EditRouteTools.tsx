@@ -4,6 +4,7 @@ import { EDIT_POINT_TOOLS, hasRoute, isPointTool, SECTION_TOOLS, type EditTool }
 import type { RouteSession } from '../draw/useRouteSession.ts';
 import { t, tn } from '../i18n/index.ts';
 import { PathKinds, POINT_TOOL, Step, ToolList, type ToolLook } from './DrawTools.tsx';
+import { PathStatus } from './PathStatus.tsx';
 import { distanceValue, formatClockTime, formatDistance, unitLabel } from './format.ts';
 import { isRangeTool, isSmooth, knobReadout } from './routeTools.ts';
 import { useUnitSystem } from './units.ts';
@@ -91,13 +92,17 @@ export function EditRouteStats({ session, track }: { session: RouteSession | nul
 
 /** The tool's knobs, Apply, and why it can't run. */
 function KnobsAndApply({ session, busy }: { session: RouteSession; busy: boolean }) {
-  const { splitAt, reason } = session;
+  const { splitAt } = session;
+  const finding = session.reason === 'draw.finding_paths';
+  // PathStatus says this one, once it has taken a moment.
+  const reason = finding ? null : session.reason;
   return (
     <>
       <Knobs session={session} disabled={busy || splitAt !== null} />
-      <button type="button" className="draw-panel__primary" disabled={busy || reason !== null} aria-describedby={reason ? 'edit-route-reason' : undefined} onClick={session.apply} data-testid="edit-route-apply">
+      <button type="button" className="draw-panel__primary" disabled={busy || session.reason !== null} aria-describedby={reason ? 'edit-route-reason' : undefined} onClick={session.apply} data-testid="edit-route-apply">
         {t('edit_route.apply')}
       </button>
+      {session.tool === 'bridge' && session.join === 'paths' && reason === null && <PathStatus finding={session.finding} />}
       {reason && (
         <p id="edit-route-reason" className="draw-group__about" role="status" data-testid="edit-route-reason">
           {t(reason)}
