@@ -174,7 +174,7 @@ body {
   display: flex;
   flex-direction: column;
   background: var(--fm-surface);
-  border-right: 1px solid rgb(var(--fm-ink-rgb) / 10%);
+  border-right: 1px solid var(--fm-map-panel-border);
   overflow: hidden;
 }
 
@@ -919,7 +919,7 @@ button.tracks-panel__trip-badge:hover {
   border-radius: var(--fm-radius-md);
   padding: var(--fm-space-10) var(--fm-space-16);
   background: var(--fm-surface);
-  box-shadow: var(--fm-shadow-lg);
+  box-shadow: var(--fm-map-ring), var(--fm-shadow-lg);
   font-size: var(--fm-text-lg);
   font-weight: var(--fm-weight-semibold);
   color: var(--fm-ink);
@@ -1099,7 +1099,7 @@ button.tracks-panel__trip-badge:hover {
   padding: var(--fm-space-4);
   border-radius: var(--fm-radius-lg);
   background: var(--fm-surface);
-  box-shadow: var(--fm-shadow-md);
+  box-shadow: var(--fm-map-ring), var(--fm-shadow-md);
   pointer-events: auto;
   white-space: nowrap;
 }
@@ -1229,7 +1229,7 @@ button.tracks-panel__trip-badge:hover {
 .export-viewfinder__note--error {
   padding: var(--fm-space-4) var(--fm-space-12);
   background: var(--fm-surface);
-  box-shadow: var(--fm-shadow-md);
+  box-shadow: var(--fm-map-ring), var(--fm-shadow-md);
   color: var(--fm-danger);
   font-weight: var(--fm-weight-regular);
 }
@@ -1265,7 +1265,7 @@ button.tracks-panel__trip-badge:hover {
   padding: var(--fm-space-4);
   border-radius: var(--fm-radius-md);
   background: rgb(var(--fm-surface-rgb) / 92%);
-  box-shadow: var(--fm-shadow-sm);
+  box-shadow: var(--fm-map-ring), var(--fm-shadow-sm);
 }
 
 .map-mode-toggle__btn {
@@ -1287,8 +1287,8 @@ button.tracks-panel__trip-badge:hover {
    cursor right after it's clicked. */
 .map-mode-toggle__btn--active,
 .map-mode-toggle__btn--active:hover {
-  background: var(--fm-ink);
-  color: var(--fm-on-accent);
+  background: var(--fm-toggle-on);
+  color: var(--fm-on-toggle-on);
 }
 
 /* The Overlays dropdown (OverlaysMenu.tsx): a toggle group whose one button opens a panel of
@@ -1350,7 +1350,7 @@ button.tracks-panel__trip-badge:hover {
   z-index: 3;
   width: 14rem;
   max-width: calc(100vw - 32px);
-  border: 1px solid var(--fm-border-panel);
+  border: 1px solid var(--fm-map-popup-border);
   border-radius: var(--fm-radius-lg);
   background: var(--fm-surface);
   box-shadow: var(--fm-shadow-lg);
@@ -1448,7 +1448,7 @@ button.tracks-panel__trip-badge:hover {
   border: 0;
   border-radius: var(--fm-radius-pill);
   background: var(--fm-surface);
-  box-shadow: var(--fm-shadow-md);
+  box-shadow: var(--fm-map-ring), var(--fm-shadow-md);
   font: inherit;
   font-size: var(--fm-text-sm);
   color: var(--fm-ink);
@@ -1819,7 +1819,7 @@ button.tracks-panel__trip-badge:hover {
   padding: var(--fm-space-8) var(--fm-space-12);
   border-radius: var(--fm-radius-lg);
   background: var(--fm-surface);
-  box-shadow: var(--fm-shadow-md);
+  box-shadow: var(--fm-map-ring), var(--fm-shadow-md);
   font-size: var(--fm-text-sm);
   line-height: 1.35;
   color: var(--fm-ink);
@@ -1989,7 +1989,7 @@ button.tracks-panel__trip-badge:hover {
   padding: var(--fm-space-12) var(--fm-space-16);
   border-radius: var(--fm-radius-lg);
   background: rgb(var(--fm-surface-rgb) / 96%);
-  box-shadow: var(--fm-shadow-md);
+  box-shadow: var(--fm-map-ring), var(--fm-shadow-md);
   color: var(--fm-ink);
 }
 
@@ -2504,7 +2504,7 @@ button.tracks-panel__trip-badge:hover {
     width: 100%;
     height: var(--phone-sheet-peek);
     border-right: none;
-    border-top: 1px solid rgb(var(--fm-ink-rgb) / 10%);
+    border-top: 1px solid var(--fm-map-panel-border);
     box-shadow: 0 -2px 10px rgb(var(--fm-shadow-rgb) / 18%);
     /* Above the map's own floating widgets (the mode toggle, z-index: 3)
        and MapLibre's own controls, below the app header (z-index: 5). */
@@ -2587,6 +2587,11 @@ button.tracks-panel__trip-badge:hover {
    the dark palette inverts them (--fm-control-icon-filter) rather than restyling each glyph. */
 .maplibregl-ctrl-group {
   background: var(--fm-surface);
+}
+
+/* MapLibre's own ring, under the dark map's. */
+.maplibregl-ctrl-group:not(:empty) {
+  box-shadow: var(--fm-map-ring), 0 0 0 2px rgb(0 0 0 / 10%);
 }
 
 .maplibregl-ctrl-group button + button {
