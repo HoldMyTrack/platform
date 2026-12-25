@@ -743,6 +743,7 @@ flowchart LR
 - Legs over 30 km, which only roads allow, take turns at one slot between them, so long drives leave the other to everyone else's short legs.
 - BRouter prints each request with its points, so the container's command drops those lines before Docker keeps them and Alloy ships them (§5.8). The endpoint is a POST for the same reason.
 - Two places no road joins, such as an island with its own roads, can take BRouter its whole 20 s. Running out of time is `no_path`, since asking again would hold a slot as long, and a warning in the log, since a slow server looks the same.
+- A leg's time is CPU, not disk, and Java's optimizing compiler shares BRouter's one CPU with the search: with it, the first legs of 25 km after a start took 4 to 10 s on the droplet. `TieredStopAtLevel=1` leaves that compiler out, for 1.5 to 3.5 s from the first leg. A BRouter that has answered many legs would be faster with it, but drawing is too rare to keep one warm between restarts.
 - Before the first load there is no `segments4` directory and every leg is `unavailable`. A square missing from a loaded set is `no_path`, since open sea has no file either, so a partial set isn't noticed.
 - The data's format belongs to the BRouter release: a new set may need a new image, and the reverse.
 - The container mounts the directory above `segments4`, since a refresh swaps that by renaming and a mount of it would keep the old one.
