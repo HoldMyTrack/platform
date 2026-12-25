@@ -2,6 +2,8 @@
 export interface PathKind {
   id: string;
   label: string;
+  /** The longest leg along it, in a straight line. */
+  max_km: number;
 }
 
 /** The kinds the server offers, the one Draw starts with first (web.AppPage's PathKinds). */

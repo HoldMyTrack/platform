@@ -1311,6 +1311,15 @@ describe('map flows', () => {
       await page.waitForFunction((t) => document.querySelector('.draw-panel__stats').textContent === t, drawn);
       assert.equal(await panel.getByText('Your unsaved drawing is back.').count(), 0);
       await panel.getByRole('button', { name: 'Follow paths' }).click();
+      // The circle is as far as the kind of path picked goes.
+      const across = () => page.evaluate(() => {
+        const { features } = window.__holdmytrack.getSource('draw').serialize().data;
+        const lats = features.find((f) => f.properties.role === 'reach').geometry.coordinates.map((c) => c[1]);
+        return (Math.max(...lats) - Math.min(...lats)) * 111.2;
+      });
+      assert.ok(Math.abs((await across()) - 400) < 5, `roads: ${await across()} km`);
+      await panel.getByRole('radio', { name: 'Trails' }).click();
+      assert.ok(Math.abs((await across()) - 60) < 1, `trails: ${await across()} km`);
       // The circle says what it is at any zoom, on the circle's northwest, and as it moves.
       const label = page.locator('.draw-reach-label text').first();
       for (let zoom = 8.4; zoom < 10.4; zoom += 0.13) {

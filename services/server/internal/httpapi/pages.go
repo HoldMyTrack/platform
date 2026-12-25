@@ -113,10 +113,9 @@ func (s *Server) appShell(titleKey string) http.HandlerFunc {
 			tileVersion = fog.TileVersion(acct.info.userID, mapVersion)
 		}
 		s.pages.RenderApp(w, web.AppPage{
-			PageData:     web.PageData{Title: l.T(titleKey), Path: r.URL.Path, NoIndex: true, User: acct.user, Lang: lang},
-			TileVersion:  tileVersion,
-			PathLegMaxKm: pathserver.MaxLegKm,
-			PathKinds:    pathKinds(l),
+			PageData:    web.PageData{Title: l.T(titleKey), Path: r.URL.Path, NoIndex: true, User: acct.user, Lang: lang},
+			TileVersion: tileVersion,
+			PathKinds:   pathKinds(l),
 			// Only a dev server honours this, and only for a request Vite's dev proxy marked
 			// (apps/web/vite.config.ts); `vite preview` and production get the built bundle.
 			ViteDev: s.pages.Dev() && r.Header.Get(viteDevHeader) == "dev",
@@ -129,10 +128,11 @@ func pathKinds(l *i18n.Localizer) string {
 	type kind struct {
 		ID    string `json:"id"`
 		Label string `json:"label"`
+		MaxKm int    `json:"max_km"`
 	}
 	kinds := make([]kind, 0, len(pathserver.Kinds))
 	for _, k := range pathserver.Kinds {
-		kinds = append(kinds, kind{k.ID, l.T("path_kind." + k.ID)})
+		kinds = append(kinds, kind{k.ID, l.T("path_kind." + k.ID), k.MaxLegKm})
 	}
 	b, _ := json.Marshal(kinds) // strings always marshal
 	return string(b)

@@ -276,12 +276,12 @@ services:
       # a leg for a moment after answering it.
       MAXTHREADS: "3"
       # maxRunningTime stays under internal/pathserver's requestTimeout.
-      JAVA_OPTS: "-Xmx256M -Xms64M -XX:+ExitOnOutOfMemoryError -DmaxRunningTime=10 -DuseRFCMimeType=false"
+      JAVA_OPTS: "-Xmx256M -Xms64M -XX:+ExitOnOutOfMemoryError -DmaxRunningTime=20 -DuseRFCMimeType=false"
     volumes:
       # The directory holding segments4, not segments4 itself: a refresh swaps that by renaming,
       # which a mount of it wouldn't see.
       - ${BROUTER_DIR:-/srv/holdmytrack-brouter}:/data:ro
-    # Two legs at once use about 180 MB; one CPU leaves the other to the map and the database.
+    # Two drives of 500 km at once used under 300 MB; one CPU leaves the other to the map and the database.
     mem_limit: 512m
     cpus: 1
 

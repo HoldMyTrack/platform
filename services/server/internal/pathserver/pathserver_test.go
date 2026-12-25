@@ -147,9 +147,41 @@ func TestLegAtTheWestEdge(t *testing.T) {
 }
 
 func TestTooLong(t *testing.T) {
-	if TooLong(Point{0, 0}, Point{0.26, 0}) || !TooLong(Point{0, 0}, Point{0.28, 0}) {
-		t.Error("the limit isn't between 28 and 32 km")
+	for id, km := range map[string]float64{"trails": 30, "bike": 30, "roads": 200} {
+		kind, _ := KindByID(id)
+		north := func(km float64) Point { return Point{Lat: km / 111.2} }
+		if kind.TooLong(Point{}, north(km-1)) || !kind.TooLong(Point{}, north(km+1)) {
+			t.Errorf("%s: the limit isn't %g km", id, km)
+		}
 	}
+}
+
+// One long leg at a time, whoever asks, so the other slot stays with the short ones.
+func TestLongLegsShareASlot(t *testing.T) {
+	started, finish := make(chan struct{}, 10), make(chan struct{})
+	s, _ := brouter(t, func(w http.ResponseWriter, _ *http.Request) {
+		started <- struct{}{}
+		<-finish
+		_, _ = w.Write([]byte(park))
+	})
+	s.slotWait = 50 * time.Millisecond
+	roads := Kinds[2]
+	far := Point{Lat: from.Lat + 1, Lon: from.Lon}
+	done := make(chan Result, 2)
+	go func() { _, r := s.Leg(context.Background(), Caller{Key: "a"}, from, far, roads, 0); done <- r }()
+	<-started
+	if _, r := s.Leg(context.Background(), Caller{Key: "b"}, from, far, roads, 0); r != Unavailable {
+		t.Errorf("a second long leg: %v", r)
+	}
+	go func() { _, r := s.Leg(context.Background(), Caller{Key: "c"}, from, to, roads, 0); done <- r }()
+	select {
+	case <-started:
+	case <-time.After(5 * time.Second):
+		t.Error("a short leg had no slot beside a long one")
+	}
+	close(finish)
+	<-done
+	<-done
 }
 
 // BRouter never has more than its slots at once, an account never more than one of them, and a
