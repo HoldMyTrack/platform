@@ -13,7 +13,7 @@
   padding: 0 var(--fm-space-6) 0 var(--fm-space-10);
   border-radius: var(--fm-radius-md);
   background: var(--fm-surface);
-  box-shadow: var(--fm-shadow-sm);
+  box-shadow: var(--fm-map-ring), var(--fm-shadow-sm);
 }
 
 .place-search__box:focus-within {
@@ -67,7 +67,7 @@
   flex-direction: column;
   max-height: 60vh;
   overflow-y: auto;
-  border: 1px solid var(--fm-border-panel);
+  border: 1px solid var(--fm-map-popup-border);
   border-radius: var(--fm-radius-lg);
   background: var(--fm-surface);
   box-shadow: var(--fm-shadow-lg);

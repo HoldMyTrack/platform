@@ -52,6 +52,18 @@
   --fm-border-panel: #e2dcc8;
   /* The outline of a popup over the map: the panels' own border vanishes on a dark map. */
   --fm-map-popup-border: var(--fm-border-panel);
+  /* The same for what floats over the map on a shadow alone (its buttons, toggles, notices): a
+     ring that shows on the dark map only, where a shadow doesn't. Goes before the shadow. */
+  --fm-map-ring: 0 0 0 1px transparent;
+  /* The side panel's edge against the map. */
+  --fm-map-panel-border: rgb(var(--fm-ink-rgb) / 10%);
+
+  /* The one that is on among the map's toggles and Draw's kinds of path. Ink fills it here; the
+     dark palette's ink is the brightest color on the screen, so there it takes the accent's tint. */
+  --fm-toggle-on: var(--fm-ink);
+  --fm-on-toggle-on: var(--fm-on-accent);
+  /* The count on it. */
+  --fm-toggle-on-badge: rgb(var(--fm-surface-rgb) / 25%);
 
   /* Decoration and large shapes only: as text, or under white text, it reads at 3.3:1, under
      WCAG AA's 4.5. Filled buttons and accent text use --fm-accent-strong. */
@@ -142,6 +154,12 @@
   --fm-border-strong: #3a463e;
   --fm-border-panel: #34403a;
   --fm-map-popup-border: var(--fm-ink-faint);
+  --fm-map-ring: 0 0 0 1px var(--fm-border-panel);
+  --fm-map-panel-border: var(--fm-border-panel);
+
+  --fm-toggle-on: rgb(var(--fm-accent-rgb) / 14%);
+  --fm-on-toggle-on: var(--fm-accent-strong);
+  --fm-toggle-on-badge: rgb(var(--fm-accent-rgb) / 18%);
 
   --fm-accent: #d6a553;
   --fm-accent-rgb: 214 165 83;
@@ -185,6 +203,12 @@
     --fm-border-strong: #3a463e;
     --fm-border-panel: #34403a;
     --fm-map-popup-border: var(--fm-ink-faint);
+    --fm-map-ring: 0 0 0 1px var(--fm-border-panel);
+    --fm-map-panel-border: var(--fm-border-panel);
+
+    --fm-toggle-on: rgb(var(--fm-accent-rgb) / 14%);
+    --fm-on-toggle-on: var(--fm-accent-strong);
+    --fm-toggle-on-badge: rgb(var(--fm-accent-rgb) / 18%);
 
     --fm-accent: #d6a553;
     --fm-accent-rgb: 214 165 83;

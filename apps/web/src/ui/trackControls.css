@@ -733,7 +733,7 @@
   padding: var(--fm-space-12) var(--fm-space-16);
   border-radius: var(--fm-radius-lg);
   background: rgb(var(--fm-surface-rgb) / 96%);
-  box-shadow: var(--fm-shadow-md);
+  box-shadow: var(--fm-map-ring), var(--fm-shadow-md);
   color: var(--fm-ink);
   pointer-events: auto;
 }
