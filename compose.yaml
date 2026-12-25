@@ -261,7 +261,8 @@ services:
       # a leg for a moment after answering it.
       MAXTHREADS: "3"
       # maxRunningTime stays under internal/pathserver's requestTimeout.
-      JAVA_OPTS: "-Xmx256M -Xms64M -XX:+ExitOnOutOfMemoryError -DmaxRunningTime=20 -DuseRFCMimeType=false"
+      # TieredStopAtLevel=1 keeps the first legs after a start fast (docs/IMPLEMENTATION.md §4.38).
+      JAVA_OPTS: "-Xmx256M -Xms64M -XX:TieredStopAtLevel=1 -XX:+ExitOnOutOfMemoryError -DmaxRunningTime=20 -DuseRFCMimeType=false"
     volumes:
       - ${BROUTER_DIR:-./.brouter}:/data:ro
     mem_limit: 512m
