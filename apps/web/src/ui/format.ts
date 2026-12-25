@@ -78,7 +78,7 @@ function cached<F extends Intl.DateTimeFormat | Intl.NumberFormat>(key: string, 
 }
 
 /** The time of day of `ms` (epoch milliseconds) in `timeZone`, a track's own: the times of
- *  its points and photos in the Edit window. */
+ *  its points and photos in the editing panel. */
 export function formatClockTime(ms: number, timeZone: string): string {
   const zone = trackTimeZone(timeZone);
   return cached(`clock|${zone ?? ''}`, () => new Intl.DateTimeFormat(lang, { hour: '2-digit', minute: '2-digit', ...(zone !== undefined && { timeZone: zone }) })).format(ms);

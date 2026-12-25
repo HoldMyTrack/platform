@@ -27,7 +27,7 @@ interface MapLayersInputs {
   /** The basemap's roads are drawn (overlays.ts). */
   roads: boolean;
   mode: MapMode;
-  /** The Edit window's Route tab has the map. */
+  /** The editing panel has a track's route open. */
   editingRoute: boolean;
   paths: BikePathOverlays;
   spotsShown: readonly SpotCategory[];

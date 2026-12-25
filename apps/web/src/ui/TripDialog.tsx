@@ -76,7 +76,7 @@ export function TripDialog(props: TripDialogProps) {
           <label className="settings-page__section">
             <span className="settings-page__label">{t('trips.description')}</span>
             <textarea
-              className="settings-page__input edit-window__description"
+              className="settings-page__input edit-panel__description"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               maxLength={TRIP_MAX_DESCRIPTION_LEN}

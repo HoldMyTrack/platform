@@ -152,7 +152,7 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
  *
  * `name` (§4.7: a user-entered title only, never parsed from a source file) is what a row leads
  * with when set; `startedAt` is the fallback for a row that has none. `null` means never set, not
- * "set to empty." What only the Edit window needs is TrackDetail's, read per track.
+ * "set to empty." What only the editing panel needs is TrackDetail's, read per track.
  */
 export interface Track {
   id: string;
@@ -180,7 +180,7 @@ export interface Track {
   trips: { id: string; name: string }[];
 }
 
-/** A track as the Edit window needs it: the row, and what the area list leaves out
+/** A track as the editing panel needs it: the row, and what the area list leaves out
  *  (`GET /v2/tracks/{id}`). */
 export interface TrackDetail extends Track {
   /** Free text (`docs/SPEC.md` FR-5.5); `null` means never set. */
@@ -312,7 +312,7 @@ export async function listArea(query: AreaQuery, signal?: AbortSignal): Promise<
 /** Thrown by `getTrack` for a track that was deleted. */
 export class TrackNotFoundError extends Error {}
 
-/** `GET /v2/tracks/{id}`: one track in full, for the Edit window. */
+/** `GET /v2/tracks/{id}`: one track in full, for the editing panel. */
 export async function getTrack(id: string, signal?: AbortSignal): Promise<TrackDetail> {
   const path = `/tracks/${encodeURIComponent(id)}`;
   const body = await getJson<ResponseJson<'/tracks/{id}', 'get'>>(path, signal, () => new TrackNotFoundError(t('common.request_failed', { status: 404 })));
@@ -417,9 +417,9 @@ export async function downloadTracksGpx(ids: readonly string[]): Promise<{ blob:
 
 
 /**
- * `PATCH /v2/tracks/{id}` (`docs/SPEC.md` FR-5.5) — the Edit window's Save, for its Route tab's
+ * `PATCH /v2/tracks/{id}` (`docs/SPEC.md` FR-5.5) — the editing panel's Save, for its Track section's
  * fields. Full-replace-on-save, not per-field: all three fields commit together.
- * Returns the updated row so the caller can `reload()` the list (EditTrackWindow.tsx's caller does,
+ * Returns the updated row so the caller can `reload()` the list (EditPanel.tsx's caller does,
  * matching the "just refetch" convention an upload completion already uses) rather than
  * needing this return value directly — returned anyway: one fewer thing for a caller to
  * assume about the request.
@@ -509,7 +509,7 @@ interface RouteMetricPoint {
   lon: number;
   lat: number;
   speedMps: number;
-  /** The point's moment, epoch seconds — what the Photos tab's slider saves (§4.27). */
+  /** The point's moment, epoch seconds — what a photo's slider saves (§4.27). */
   timeS: number;
 }
 

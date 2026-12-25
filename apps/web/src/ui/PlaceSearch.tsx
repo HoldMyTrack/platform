@@ -28,7 +28,6 @@ export function PlaceSearch({ map, isDemo }: { map: MapLibreMap; isDemo: boolean
   const asked = useRef<string | null>(null);
   /** The search the pinned place was picked from, or null with no pin. */
   const pinnedFor = useRef<string | null>(null);
-  useDismiss(root, open, setOpen);
   // The box goes empty with the controls (Edit takes their place), and the pin with it.
   useEffect(
     () => () => {
@@ -39,6 +38,7 @@ export function PlaceSearch({ map, isDemo }: { map: MapLibreMap; isDemo: boolean
   );
   const current = currentAnswer(answer, text);
   const shown = open && current !== null;
+  useDismiss(root, shown, setOpen);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -111,7 +111,7 @@ export function PlaceSearch({ map, isDemo }: { map: MapLibreMap; isDemo: boolean
           aria-controls={resultsId}
           maxLength={200}
           onChange={(e) => {
-            // Emptied by hand or by the browser's own Escape on a search box: the answer goes too.
+            // Emptied by hand: the answer goes too.
             if (e.target.value === '') clear();
             else {
               if (pinnedFor.current !== null && !keepsPin(pinnedFor.current, e.target.value)) unpin();
@@ -125,10 +125,12 @@ export function PlaceSearch({ map, isDemo }: { map: MapLibreMap; isDemo: boolean
               e.preventDefault();
               return;
             }
-            // With the results open, Escape closes them and keeps the text.
-            if (e.key === 'Escape' && shown) {
+            // With the results open, Escape closes them and keeps the text; the next one empties
+            // the box. Either is marked handled, or the editing panel would close on it too.
+            if (e.key === 'Escape' && (shown || text !== '')) {
               e.preventDefault();
-              setOpen(false);
+              if (shown) setOpen(false);
+              else clear();
             }
           }}
           // A click too: after a pick the box keeps the focus with the list closed.

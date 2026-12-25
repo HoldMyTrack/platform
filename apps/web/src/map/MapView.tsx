@@ -3,7 +3,7 @@ import { Suspense, useCallback, useEffect, useMemo, useReducer, useRef, useState
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { listQuery, tracksQuery as tracksQueryFor } from './trackQuery.ts';
 import { areaLoad } from './areaLoad.ts';
-import { ASKED_FLIGHT, flyToBBox, unionBBox } from './bbox.ts';
+import { ASKED_FLIGHT, flyToBBox, nearAs, unionBBox } from './bbox.ts';
 import { selectionBoxes } from './cameraRules.ts';
 import { mapTapsAct } from './exportFlow.ts';
 import type { MapMode } from './mapMode.ts';
@@ -42,7 +42,7 @@ import type { Track } from '../api.ts';
 import { useAuth } from '../auth/AuthContext.tsx';
 import { TracksPanel, type PanelTab } from '../ui/TracksPanel.tsx';
 import { TrackInfoWindow } from '../ui/TrackInfoWindow.tsx';
-import type { EditWindowResult } from '../ui/EditTrackWindow.tsx';
+import type { EditResult } from '../ui/EditPanel.tsx';
 import { MapControls } from '../ui/MapControls.tsx';
 import { OverlaysMenu } from '../ui/OverlaysMenu.tsx';
 import { BasemapToggle } from '../ui/BasemapToggle.tsx';
@@ -79,21 +79,21 @@ interface MapViewProps {
   initialDraw?: boolean;
 }
 
-// Loaded when first opened, not with the map: the Edit window, with the route editor and photo
-// preparation, is a large part of the app that most visits never open (lazyChunk.ts).
-const EditTrackWindow = lazyChunk(() => import('../ui/EditTrackWindow.tsx').then((m) => m.EditTrackWindow));
+// Loaded when first opened, not with the map: editing, with photo preparation, is a large part of
+// the app that most visits never open (lazyChunk.ts).
+const EditPanel = lazyChunk(() => import('../ui/EditPanel.tsx').then((m) => m.EditPanel));
 
-/** The Edit window's place while its tracks, or its code, are on their way. */
-function EditWindowLoading() {
+/** The editing panel's place while its tracks, or its code, are on their way. */
+function EditPanelLoading() {
   return (
-    <section className="edit-route edit-window" aria-busy="true" data-testid="edit-window-loading">
+    <aside className="draw-panel edit-panel" aria-busy="true" data-testid="edit-panel-loading">
       <p className="tracks-panel__note" role="status">{t('common.loading')}</p>
-    </section>
+    </aside>
   );
 }
 
 /**
- * The map page: the map and its layers, the Tracks panel beside it, and the Edit window, the
+ * The map page: the map and its layers, the panel beside it (Tracks, Draw or editing), the
  * export and the popups over it. It composes the map's state (session.ts) with each feature's
  * hook; the hooks are called in the order their effects must run.
  */
@@ -171,7 +171,7 @@ export function MapView({ initialPrivateLocationsOpen = false, initialTripsOpen 
   // Draw takes the panel's place and the map's taps; Normal mode, so the panel is there to replace.
   const draw = useDraw({ requested: initialDraw, blocked: editOpen, isDemo });
   // A row a fresh list no longer has (deleted elsewhere, left the Trip or the area) leaves the
-  // selection, except the Edit window's while it's open; only a list read for the query shown says
+  // selection, except the editing panel's while it's open; only a list read for the query shown says
   // so. Read through a ref: closing the window is not a new list.
   const editIdsRef = useRef(edit.ids);
   editIdsRef.current = edit.ids;
@@ -208,7 +208,7 @@ export function MapView({ initialPrivateLocationsOpen = false, initialTripsOpen 
     tripId,
     version: `${routeMetricsVersion}|${tripMembers}`,
     editOpen,
-    markersHidden: draw.open || (editOpen && edit.tab === 'route'),
+    markersHidden: draw.open || edit.toolInHand,
     mapHiddenIds,
   });
 
@@ -230,7 +230,7 @@ export function MapView({ initialPrivateLocationsOpen = false, initialTripsOpen 
   useViewOnMap(map, initialTrack, { mode: mapMode, tracks, dates, flyRequest: session.flyRequest, focused: focusedTrackId }, dispatch, focusTrack);
   const urlView = initial.hash.view != null;
   useOpeningView(map, dispatch, { keepCamera: urlView || tripId !== null || initialTrack !== null || draw.restored, drawing: draw.open, country: user.country, earliest, historyReady: daysReady });
-  const zoom = useAreaList(map, dispatch, tripId);
+  const zoom = useAreaList(map, dispatch, tripId, session.area);
   useDatesFlight(map, dispatch, { flyRequest: session.flyRequest, flyYields: session.flyYields, tripId, dates });
   const areaState = areaLoad(zoom, tracks.length, tripId === null ? areaTotal : null);
   // Past the cap the map draws only the listed tracks, so the map and the list stay one set.
@@ -259,7 +259,7 @@ export function MapView({ initialPrivateLocationsOpen = false, initialTripsOpen 
   const bands = useRouteMetrics(map, focusedTrackId, routeMetricsVersion, mapHiddenIds, pendingIds);
 
   // Info over the toolbar's listed target, following it while open; it closes with the toolbar,
-  // and gives way to the Edit window in the same corner.
+  // and gives way to editing.
   const [infoOpen, setInfoOpen] = useState(false);
   const infoTargetIds = useMemo(() => filteredTracks.filter((a) => toolbarTargetIds.has(a.id)).map((a) => a.id), [filteredTracks, toolbarTargetIds]);
   const infoAvailable = mapMode === 'normal' && panelTab === 'tracks' && !editOpen && infoTargetIds.length > 0;
@@ -274,7 +274,7 @@ export function MapView({ initialPrivateLocationsOpen = false, initialTripsOpen 
   );
   const exportStats = useMemo(() => ({ checked: checkedTrackIds, tripId }), [checkedTrackIds, tripId]);
   const exporter = useExportFlow(map, container, exportScene, exportStats);
-  const tapsAct = mapTapsAct(exporter.flow) && !draw.open;
+  const tapsAct = mapTapsAct(exporter.flow) && !draw.open && !edit.toolInHand;
   useEffect(() => setMapTapsActive(tapsAct), [tapsAct]);
   // An export being framed closes when Edit or Draw opens over it.
   const cancelExport = exporter.cancel;
@@ -341,17 +341,20 @@ export function MapView({ initialPrivateLocationsOpen = false, initialTripsOpen 
     },
     [edit.openFor],
   );
-  // The Route tab's session (§4.7.7): flies to the track, then TrackEditor owns the map until the window closes.
+  // The first route tool picked (§4.7.7): EditRouteMap.tsx draws the track until the panel closes. The
+  // map flies to it unless it is already as near, or picking a tool would leave the place zoomed in on.
   const startEditRoute = useCallback(
     (track: Track) => {
       setHoveredTrackId(null);
       edit.startRoute(track.id);
+      const view = map?.getBounds();
+      if (track.bbox && view && nearAs([view.getWest(), view.getSouth(), view.getEast(), view.getNorth()], track.bbox)) return;
       fitToSelection([track], { [ASKED_FLIGHT]: true });
     },
-    [edit.startRoute, fitToSelection],
+    [map, edit.startRoute, fitToSelection],
   );
   const closeEditWindow = useCallback(
-    ({ saved, routeApplied, photosSaved }: EditWindowResult) => {
+    ({ saved, routeApplied, photosSaved }: EditResult) => {
       const editedRoute = edit.close();
       if (routeApplied && editedRoute !== null) awaitEdit(editedRoute);
       // A route edit leaves the row Pending; the poll runs until the reprocess lands.
@@ -410,14 +413,22 @@ export function MapView({ initialPrivateLocationsOpen = false, initialTripsOpen 
   });
   useHashSync(map, pinned);
 
+  // Beside the place search, while drawing and editing.
+  const layerButtons = (
+    <>
+      <OverlaysMenu overlays={overlays} onChange={changeOverlays} flavor={flavor} />
+      {satelliteAvailable && <BasemapToggle satellite={overlays.satellite} onChange={(on) => changeOverlays({ ...overlays, satellite: on })} />}
+    </>
+  );
+
   return (
     <div className="app-shell">
       <DemoBar isDemo={isDemo} />
       <div className="app-body">
         {draw.open && <DrawPanel session={draw} today={today} isDemo={isDemo} />}
         {!draw.open && mapMode === 'normal' && (
-          // Inert while the Edit window is open: it is over the toolbar's target, which the panel
-          // would change or delete under it. display: contents keeps the wrapper out of the layout.
+          // Inert and out of sight while its tracks are edited: it would change or delete them, and
+          // comes back scrolled as it was. display: contents keeps the wrapper out of the layout.
           // Its look comes from the class: the tour makes it inert too, over a panel it shows.
           <div className={`edit-route-lock${editOpen ? ' edit-route-lock--editing' : ''}`} inert={editOpen}>
             <TracksPanel
@@ -464,6 +475,27 @@ export function MapView({ initialPrivateLocationsOpen = false, initialTripsOpen 
           </div>
         )}
 
+        {map && edit.tracks && (
+          <Suspense fallback={<EditPanelLoading />}>
+            <EditPanel
+              map={map}
+              tracks={edit.tracks}
+              routeUnavailable={edit.routeBlocker === null ? null : t(edit.routeBlocker)}
+              onStartRoute={startEditRoute}
+              photosUnavailable={edit.photosBlocker === null ? null : t(edit.photosBlocker)}
+              photos={{ photos: photoLayer.photos.photos, error: photoLayer.photos.error, reload: photoLayer.photos.reload, onOverlay: photoLayer.setOverlay }}
+              isDemo={isDemo}
+              layers={layerButtons}
+              showTracks={draw.showTracks}
+              setShowTracks={draw.setShowTracks}
+              satellite={satelliteShown}
+              onToolInHand={edit.setToolInHand}
+              onClose={closeEditWindow}
+            />
+          </Suspense>
+        )}
+        {edit.open && !edit.tracks && <EditPanelLoading />}
+
         <div
           className={exporter.flow.stage === 'idle' ? 'map-root' : 'map-root map-root--exporting'}
           {...fileDrop.handlers}
@@ -485,32 +517,12 @@ export function MapView({ initialPrivateLocationsOpen = false, initialTripsOpen 
               locked={draw.saving.stage === 'sending'}
               showTracks={draw.showTracks}
               satellite={satelliteShown}
-              layers={
-                <>
-                  <OverlaysMenu overlays={overlays} onChange={changeOverlays} flavor={flavor} />
-                  {satelliteAvailable && <BasemapToggle satellite={overlays.satellite} onChange={(on) => changeOverlays({ ...overlays, satellite: on })} />}
-                </>
-              }
+              layers={layerButtons}
             />
           )}
           {/* Edit and Draw own the map while open, as the other controls step aside: an export would
               draw the tracks without the edit or the drawing, and Escape would reach both. */}
           {map && !editOpen && !draw.open && <MapExport map={map} container={container} exporter={exporter} />}
-          {map && edit.tracks && (
-            <Suspense fallback={<EditWindowLoading />}>
-            <EditTrackWindow
-              map={map}
-              tracks={edit.tracks}
-              routeUnavailable={edit.routeBlocker === null ? null : t(edit.routeBlocker)}
-              onStartRoute={startEditRoute}
-              photosUnavailable={edit.photosBlocker === null ? null : t(edit.photosBlocker)}
-              photos={{ photos: photoLayer.photos.photos, error: photoLayer.photos.error, reload: photoLayer.photos.reload, onOverlay: photoLayer.setOverlay }}
-              onTabChange={edit.setTab}
-              onClose={closeEditWindow}
-            />
-            </Suspense>
-          )}
-          {edit.open && !edit.tracks && <EditWindowLoading />}
           {edit.closedNotice && (
             <ConfirmDialog
               title={t('deleted' in edit.closedNotice ? 'edit.deleted_title' : 'edit.unreadable_title')}
@@ -521,7 +533,7 @@ export function MapView({ initialPrivateLocationsOpen = false, initialTripsOpen 
               onClose={edit.dismissClosedNotice}
             />
           )}
-          {map && !draw.open && photoLayer.popup && (
+          {map && !draw.open && !edit.toolInHand && photoLayer.popup && (
             <PhotoPopup
               map={map}
               photos={photoLayer.popup.photos}

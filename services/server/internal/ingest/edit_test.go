@@ -264,3 +264,48 @@ func TestMovingTimeNeverPastElapsed(t *testing.T) {
 		t.Fatalf("moving %d s past elapsed %d s", m.movingS, m.durationS)
 	}
 }
+
+// A section bridged along paths: the new points are timed among the bad fixes they replace, and
+// take the elevation of the good ones on either side of them all. A split at one of them does too,
+// in both pieces.
+func TestRouteEditAddPassesOverWhatIsTakenOut(t *testing.T) {
+	points, at := editFixture()
+	elevation := func(m float32) *float32 { return &m }
+	for i := range points {
+		points[i].Elevation = elevation(100)
+	}
+	for _, i := range []int{3, 4, 5} {
+		points[i].Elevation = elevation(800)
+	}
+	mid := at[4] + 500
+	edit := RouteEdit{
+		Remove: [][2]int64{{at[3], at[3]}, {at[4], at[4]}},
+		Drop:   []int64{at[5]},
+		Add:    map[int64][2]float64{at[3] + 500: {13.001, 52.00035}, mid: {13.001, 52.00045}, at[5] + 500: {13.001, 52.00055}},
+	}
+	flat := func(name string, got []parse.Point, want int) {
+		t.Helper()
+		if len(got) != want {
+			t.Errorf("%s: %d points, want %d", name, len(got), want)
+		}
+		for _, p := range got {
+			if p.Elevation == nil || *p.Elevation != 100 {
+				t.Errorf("%s: elevation %v at %v, want 100", name, p.Elevation, p.Time)
+			}
+		}
+	}
+	flat("whole", edit.Apply(points), len(points))
+	for name, side := range map[string]SplitRange{"first": {To: &mid}, "second": {From: &mid}} {
+		own := side.applyUnder(&edit, points, nil)
+		want := 5 // three recorded before the section, two new
+		if side.From != nil {
+			want = len(points) - 6 + 2
+		}
+		flat(name, edit.ForPiece(side, own).Apply(own), want)
+	}
+	// Chopped at a new point, it still has the recorded ones outside the Chop to go by.
+	chop := RouteEdit{Keep: &[2]int64{mid, at[7]}, Add: map[int64][2]float64{mid: {13.001, 52.00045}}}
+	if got := chop.Apply(points); got[0].Elevation == nil || *got[0].Elevation != 800 {
+		t.Errorf("chopped at a new point: elevation %v, want 800", got[0].Elevation)
+	}
+}

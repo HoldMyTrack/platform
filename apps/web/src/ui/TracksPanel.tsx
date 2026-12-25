@@ -22,7 +22,7 @@ import { onTabListKeyDown } from './tabKeys.ts';
  * The left sidebar, with three tabs, each about what the map shows under it: **Tracks** (the
  * list, below), **Trips** (TripsTab.tsx — every Trip as a folder, the open one's
  * tracks inside it, FR-13.6) and **Privacy** (PrivateLocationsPanel.tsx — FR-7.1's list,
- * whose editor floats over the map like Edit route's). Importing is the header's Upload menu, not a
+ * whose editor floats over the map). Importing is the header's Upload menu, not a
  * tab here. The tab is MapView's state, so `/?private-locations` can open
  * onto Privacy, `/?trip=` onto Trips, and the tab survives this panel unmounting for Fog.
  *
@@ -117,8 +117,8 @@ interface TracksPanelProps {
    *  (deleting changes distance/duration, editing never does) — MapView's own
    *  handleTracksDeleted does more than a plain reload. */
   onTracksDeleted: (ids: string[]) => void;
-  /** The toolbar's Edit button, over the toolbar's target — MapView opens the Edit window
-   *  (EditTrackWindow.tsx: Track and Route tabs) over the map. */
+  /** The toolbar's Edit button, over the toolbar's target — MapView opens the editing panel
+   *  (EditPanel.tsx) in this one's place. */
   onEdit: (tracks: Track[]) => void;
   /** A Trip just made of the toolbar's target with Add to trip's "New trip…"
    *  (AddToTripMenu.tsx) — MapView opens it on the Trips tab. */

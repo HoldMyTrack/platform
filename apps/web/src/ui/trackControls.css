@@ -715,7 +715,7 @@
   background: rgb(var(--fm-accent-rgb) / 12%);
 }
 
-/* TrackInfoWindow.tsx: the Edit window's look (.edit-route), on a line of its own under the map's
+/* TrackInfoWindow.tsx: the Private location editor's look (.edit-route), on a line of its own under the map's
    toggles (MapControls.tsx), which stay in use: Satellite changes the bands' colors. */
 .track-info-line {
   flex-basis: 100%;

@@ -65,7 +65,7 @@ HoldMyTrack keeps the outdoor tracks a user chooses to bring in and draws them a
 | Server logs with account ids, no routes or emails | System | Server, then Grafana Cloud (US) | Rotated on the server; 14 days at Grafana |
 | Daily service statistics: counts, sums, percentiles and maximums across all accounts, none naming an account; country groups under 5 accounts folded into one, itself of at least 5 or left out | System | Database; the newest day's largest per-account track count and original bytes, without the account, also at Grafana Cloud (US) | Indefinitely; 14 days at Grafana |
 | The text of each map search and, when it shows 50 km or less each way, the map's view, rounded to about 1 km, with the answer | User | API process memory, not the account | Up to a day, emptied by each deploy |
-| The two points of each leg drawn along paths, and the path between them | User | Memory of the API and the path server on the same server, not logged | Until answered; the path server keeps its latest points, without the account, until newer ones replace them or it restarts |
+| The two points of each leg drawn, or section bridged, along paths, and the path between them | User | Memory of the API and the path server on the same server, not logged | Until answered; the path server keeps its latest points, without the account, until newer ones replace them or it restarts |
 | Unsaved drawings, one per browser tab: their points, paths, date, type and name | User | The browser's local storage, under the account's id | Each until saved or discarded, the account is deleted in that browser, or the browser's data is cleared; signing out leaves it |
 | A web visitor's hash of address and browser under a random daily salt, for the unique-visitor count | System | Database | Deleted with the salt once that day's statistics are taken, within 2 days |
 | Nightly backups: database dump, originals, photos, avatars | System | Cloudflare R2 | Up to 8 weeks after deletion; newest 3 dumps also on the server |
@@ -114,7 +114,7 @@ Users exercise most rights in the product, and the rest by email to hello@holdmy
 | --- | --- |
 | Information (Art. 13) | Privacy policy at `/privacy`, linked from the site, the apps and the Health Connect and Apple Health rationales |
 | Access and portability (Art. 15, 20) | Settings › Download your data: originals, GPX routes, photos and `account.json` |
-| Rectification (Art. 16) | Settings and the Edit window; anything else by email |
+| Rectification (Art. 16) | Settings and editing a track; anything else by email |
 | Erasure (Art. 17) | Settings › Delete account on the web and in the app, gone within minutes; by email if the user cannot sign in. Backups hold it for up to 8 weeks. |
 | Restriction and objection (Art. 18, 21) | By email |
 | Withdrawing consent (Art. 7(3)) | The phone's settings, Health Connect or the Health app; data already sent stays until the user deletes it |

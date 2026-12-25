@@ -45,17 +45,17 @@ export function fieldWrites(
   });
 }
 
-/** Why Save can't go ahead yet: the message, its values, and the tab that shows the problem. */
+/** Why Save can't go ahead yet: the message, its values, and the section that shows the problem. */
 interface SaveProblem {
   key: MessageKey;
   vars?: { max: number };
-  tab: 'track' | 'photos';
+  section: 'track' | 'photos';
 }
 
 /**
- * The first reason Save refuses, before anything is written, or null: the Route tab's fields
+ * The first reason Save refuses, before anything is written, or null: the Track section's fields
  * first (a type, unless a group keeps its mixed types, and every field within the server's
- * limit), then the Photos tab's draft (every new photo placed, every caption within its limit).
+ * limit), then the photos' draft (every new photo placed, every caption within its limit).
  * Lengths are of the trimmed text, as the server counts them, except the description's, which
  * is sent as typed.
  */
@@ -67,20 +67,20 @@ export function saveProblem(form: {
   photoDraft: PhotoDraft;
 }): SaveProblem | null {
   const type = form.trackType.trim();
-  if (!type && !form.mixedTypes) return { key: 'edit.type_required', tab: 'track' };
-  if (type.length > MAX_TRACK_TYPE_LEN) return { key: 'edit.type_too_long', vars: { max: MAX_TRACK_TYPE_LEN }, tab: 'track' };
-  if (form.name.trim().length > MAX_TRACK_NAME_LEN) return { key: 'edit.name_too_long', vars: { max: MAX_TRACK_NAME_LEN }, tab: 'track' };
+  if (!type && !form.mixedTypes) return { key: 'edit.type_required', section: 'track' };
+  if (type.length > MAX_TRACK_TYPE_LEN) return { key: 'edit.type_too_long', vars: { max: MAX_TRACK_TYPE_LEN }, section: 'track' };
+  if (form.name.trim().length > MAX_TRACK_NAME_LEN) return { key: 'edit.name_too_long', vars: { max: MAX_TRACK_NAME_LEN }, section: 'track' };
   if (form.description.length > MAX_TRACK_DESCRIPTION_LEN) {
-    return { key: 'edit.description_too_long', vars: { max: MAX_TRACK_DESCRIPTION_LEN }, tab: 'track' };
+    return { key: 'edit.description_too_long', vars: { max: MAX_TRACK_DESCRIPTION_LEN }, section: 'track' };
   }
   const draft = form.photoDraft;
-  if (waitingPhotos(draft).length > 0) return { key: 'photos.place_first', tab: 'photos' };
+  if (waitingPhotos(draft).length > 0) return { key: 'photos.place_first', section: 'photos' };
   const captions = [
     ...draft.added.map((p) => p.caption),
     ...Object.values(draft.changed).flatMap((c) => (c.caption === undefined ? [] : [c.caption])),
   ];
   if (captions.some((c) => c.trim().length > MAX_PHOTO_CAPTION_LEN)) {
-    return { key: 'photos.caption_too_long', vars: { max: MAX_PHOTO_CAPTION_LEN }, tab: 'photos' };
+    return { key: 'photos.caption_too_long', vars: { max: MAX_PHOTO_CAPTION_LEN }, section: 'photos' };
   }
   return null;
 }

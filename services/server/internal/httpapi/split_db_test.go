@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strconv"
 	"testing"
 	"time"
 
@@ -135,6 +136,59 @@ func TestSplit(t *testing.T) {
 		t.Errorf("re-upload after a split: %q", resp.Status)
 	}
 
+}
+
+// The web splits anywhere on the line by adding a point there first. A track of two points has no
+// recorded one to share, so each part keeps a line only if the added point is an end of both, and
+// stays one when either part's own edits are taken off.
+func TestSplitBetweenTwoPoints(t *testing.T) {
+	d := newDBTestWithS3(t, newMemS3())
+	me := d.newAccount(false)
+	const gpx = `<?xml version="1.0"?>
+<gpx><trk><trkseg>
+<trkpt lat="50.0000" lon="10.0000"><time>2026-05-01T10:00:00Z</time></trkpt>
+<trkpt lat="50.0100" lon="10.0000"><time>2026-05-01T10:10:00Z</time></trkpt>
+</trkseg></trk></gpx>`
+	if resp := d.uploadFile(me, "leg.gpx", []byte(gpx)); resp.Status != "enqueued" {
+		t.Fatalf("upload: %q", resp.Status)
+	}
+	if res, err := ingest.Process(context.Background(), d.pool, d.srv.store, d.latestIngestJob(me)); err != nil || !res.Persisted {
+		t.Fatalf("ingest: %+v, %v", res, err)
+	}
+	at := time.Date(2026, 5, 1, 10, 4, 0, 0, time.UTC).UnixMilli()
+	edit := map[string]any{"add": map[string]any{strconv.FormatInt(at, 10): []float64{10, 50.004}}}
+	path := "/v2/tracks/" + d.listTracks(me)[0].ID + "/route-edit"
+	if rec := d.do(me, "POST", path, map[string]any{"edit": edit, "split_at": at}); rec.Code != http.StatusAccepted {
+		t.Fatalf("split: %d %s", rec.Code, rec.Body.String())
+	}
+	d.runEditJob(me)
+
+	check := func(when string) {
+		t.Helper()
+		list := d.listTracks(me)
+		if len(list) != 2 {
+			t.Fatalf("%s: %d tracks, want two parts", when, len(list))
+		}
+		for i, want := range []int32{360, 240} { // newest first
+			if list[i].Pending || list[i].DurationSeconds == nil || *list[i].DurationSeconds != want {
+				t.Errorf("%s: part %d is %+v, want %ds", when, i, list[i], want)
+			}
+			var pts routePointsResponse
+			d.decode(d.do(me, "GET", "/v2/tracks/"+list[i].ID+"/route-points", nil), http.StatusOK, &pts)
+			if len(pts.Points) != 2 {
+				t.Errorf("%s: part %d opens on %v, want two points", when, i, pts.Points)
+			}
+		}
+	}
+	check("split")
+
+	for _, row := range d.listTracks(me) {
+		if rec := d.do(me, "POST", "/v2/tracks/"+row.ID+"/route-edit", map[string]any{"edit": nil}); rec.Code != http.StatusAccepted {
+			t.Fatalf("reset: %d %s", rec.Code, rec.Body.String())
+		}
+		d.runEditJob(me)
+	}
+	check("reset")
 }
 
 // A walk ending inside a Private location with a stray fix outside it as its last point, the

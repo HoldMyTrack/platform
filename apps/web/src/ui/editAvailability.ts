@@ -1,4 +1,4 @@
-/** Why the Edit window's Track or Photos tab can't be used for its tracks, as a message key,
+/** Why the editing panel's route tools or photos can't be used for its tracks, as a message key,
  *  or null. Whether one track allows it is the server's answer (`GET /v2/tracks/{id}`'s
  *  `route_edit` and `photos`); the client adds only the rule that depends on the selection. */
 import type { TrackDetail } from '../api.ts';
@@ -11,7 +11,7 @@ const TRACK_EDIT_MESSAGES: Record<NonNullable<TrackDetail['routeEdit']>, Message
   bad_times: 'tracks.edit_route_bad_times',
 };
 
-/** The Route tab edits one track the server allows (FR-5.7). */
+/** The route tools edit one track the server allows (FR-5.7). */
 export function editRouteBlocker(tracks: readonly TrackDetail[] | null): MessageKey | null {
   if (tracks === null || tracks.length !== 1) return 'tracks.edit_route_check_one';
   const reason = tracks[0]!.routeEdit;

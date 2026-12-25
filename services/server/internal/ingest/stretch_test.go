@@ -176,7 +176,7 @@ func TestRouteEditForPiece(t *testing.T) {
 		want int64
 	}{{SplitRange{To: &at}, early}, {SplitRange{From: &at}, late}} {
 		own := c.side.Apply(points, nil)
-		kept := edit.ForPiece(c.side).Apply(own)
+		kept := edit.ForPiece(c.side, own).Apply(own)
 		if len(kept) != len(own)+1 {
 			t.Fatalf("piece %+v kept %d points, want its %d and its own added one", c.side, len(kept), len(own))
 		}

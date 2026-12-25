@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useReducer, useState, type Dispatch, type SetStateAction } from 'react';
 import { isPlainClick } from '../ui/tour/tourRules.ts';
-import { leaveForSignIn, saveDrawnTrack, sessionEnded } from '../api.ts';
+import { useLeaveWarning } from '../ui/useLeaveWarning.ts';
+import { leaveForSignIn, saveDrawnTrack } from '../api.ts';
 import { claimDraft, dropDraft, storeDraft } from './draftStore.ts';
 import { DELETED_ACCOUNT_KEY, DEMO_ACCOUNT, EMPTY_FORM, type DrawForm } from './drafts.ts';
 import { drawReducer, initialDrawState, type DrawAction, type DrawState } from './drawing.ts';
@@ -118,16 +119,7 @@ export function useDraw({ requested, blocked, isDemo }: { requested: boolean; bl
 
   // Not in the demo: its draft waits for the account signed up next, which Sign up to save leaves for.
   const hasPoints = state.drawing.points.length > 0;
-  const warnOnLeave = hasPoints && account !== DEMO_ACCOUNT;
-  useEffect(() => {
-    if (!open || !warnOnLeave) return;
-    // On the way to sign-in there is nothing to stay for: no request is answered, and the draft waits.
-    const onLeave = (event: BeforeUnloadEvent) => {
-      if (!sessionEnded()) event.preventDefault();
-    };
-    window.addEventListener('beforeunload', onLeave);
-    return () => window.removeEventListener('beforeunload', onLeave);
-  }, [open, warnOnLeave]);
+  useLeaveWarning(open && hasPoints && account !== DEMO_ACCOUNT);
 
   const save = () => {
     if (saving.stage === 'sending') return;
@@ -144,6 +136,10 @@ export function useDraw({ requested, blocked, isDemo }: { requested: boolean; bl
       (err: unknown) => setSaving({ stage: 'failed', message: err instanceof Error ? err.message : String(err) }),
     );
   };
+  // Cleared, a drawing brought back is gone: the next one is new.
+  useEffect(() => {
+    if (!hasPoints) setRestored(false);
+  }, [hasPoints]);
   // A message about the last Save goes once the drawing it was about has changed.
   useEffect(() => {
     if (hasPoints) setSaving((s) => (s.stage === 'saved' ? IDLE : s));

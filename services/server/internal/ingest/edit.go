@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"sort"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -25,7 +26,8 @@ import (
 //
 // Add puts a point at each of its timestamps, at that entry's [lon, lat] — Add point, for a
 // sparse track whose line cuts corners — among the recorded ones in time order. Its elevation
-// is its neighbours' at its time, when both have one.
+// is that of the recorded points around it at its time, when both have one, passing over those
+// Remove and Drop take out: a stretch replaced because its fixes were wrong has wrong elevations.
 //
 // A point then survives when it lies inside Keep (inclusive; nil keeps everything), outside
 // every Remove range (inclusive), strictly outside every Break range, and its timestamp isn't
@@ -134,8 +136,7 @@ func (e RouteEdit) Apply(points []parse.Point) []parse.Point {
 }
 
 // withAdded is points with Add's points among them in time order, after any recorded at the
-// same moment. An added point's elevation is its neighbours' at its time when both have one,
-// and it starts no stretch.
+// same moment. It starts no stretch.
 func (e RouteEdit) withAdded(points []parse.Point) []parse.Point {
 	if len(e.Add) == 0 {
 		return points
@@ -146,6 +147,7 @@ func (e RouteEdit) withAdded(points []parse.Point) []parse.Point {
 	}
 	slices.Sort(times)
 	out := make([]parse.Point, 0, len(points)+len(times))
+	left := e.notTakenOut(points)
 	i := 0
 	for _, t := range times {
 		for i < len(points) && points[i].Time.UnixMilli() <= t {
@@ -154,12 +156,39 @@ func (e RouteEdit) withAdded(points []parse.Point) []parse.Point {
 		}
 		c := e.Add[t]
 		p := parse.Point{Lon: c[0], Lat: c[1], Time: time.UnixMilli(t).UTC()}
-		if i > 0 && i < len(points) {
-			p.Elevation = elevationAt(points[i-1], points[i], p.Time)
-		}
+		p.Elevation = elevationAmong(left, p.Time)
 		out = append(out, p)
 	}
 	return append(out, points[i:]...)
+}
+
+// notTakenOut is points without those Remove or Drop names, which a new point's elevation
+// can't come from. What Keep and Break leave out was recorded well, so it stays.
+func (e RouteEdit) notTakenOut(points []parse.Point) []parse.Point {
+	if len(e.Remove) == 0 && len(e.Drop) == 0 {
+		return points
+	}
+	drop := make(map[int64]struct{}, len(e.Drop))
+	for _, t := range e.Drop {
+		drop[t] = struct{}{}
+	}
+	return slices.DeleteFunc(slices.Clone(points), func(p parse.Point) bool {
+		t := p.Time.UnixMilli()
+		if _, ok := drop[t]; ok {
+			return true
+		}
+		return slices.ContainsFunc(e.Remove, func(r [2]int64) bool { return t >= r[0] && t <= r[1] })
+	})
+}
+
+// elevationAmong is the elevation at t between the points of points, in time order, on either
+// side of it; nil past their ends.
+func elevationAmong(points []parse.Point, t time.Time) *float32 {
+	i := sort.Search(len(points), func(i int) bool { return points[i].Time.UnixMilli() > t.UnixMilli() })
+	if i == 0 || i == len(points) {
+		return nil
+	}
+	return elevationAt(points[i-1], points[i], t)
 }
 
 // elevationAt is the elevation between a and b at t, linear in time; nil unless both have one.
@@ -337,7 +366,7 @@ func DisplayedTrack(ctx context.Context, pool *pgxpool.Pool, store *storage.Stor
 	if editPending {
 		return Displayed{}, ErrEditPending
 	}
-	act, points, zones, err := loadPiecePoints(ctx, pool, store, userID, sourceDetail, *rawKey, rng)
+	act, points, zones, err := loadClippedPoints(ctx, pool, store, userID, sourceDetail, *rawKey)
 	if err != nil {
 		return Displayed{}, err
 	}
@@ -347,7 +376,12 @@ func DisplayedTrack(ctx context.Context, pool *pgxpool.Pool, store *storage.Stor
 		if err := json.Unmarshal(storedEdit, edit); err != nil {
 			return Displayed{RawPoints: len(act.Points)}, fmt.Errorf("stored track edit unreadable: %w", err)
 		}
-		points = edit.ApplyClipped(points, zones)
+	}
+	if points = rng.applyUnder(edit, points, zones); len(points) < 2 {
+		points, edit = nil, nil // this piece lies entirely inside Private locations
+	}
+	if edit != nil {
+		points = edit.ForPiece(rng, points).ApplyClipped(points, zones)
 	}
 	if leftHidden(rng.Apply(act.Points, nil), points) {
 		points = nil
@@ -430,8 +464,8 @@ func prepareReprocess(ctx context.Context, pool *pgxpool.Pool, store *storage.St
 		}
 	}
 	if edit != nil {
-		piece := edit.ForPiece(rng)
-		edit = &piece
+		own := edit.within(rng)
+		edit = &own
 	}
 
 	// Clipped with the account's current Private locations — the same points the editor's own
@@ -445,10 +479,13 @@ func prepareReprocess(ctx context.Context, pool *pgxpool.Pool, store *storage.St
 		// leaving less than a line is the user's mistake, while one whose remaining points all
 		// lie inside Private locations just hides the track, as those locations would on their
 		// own — including a split piece that starts inside one (§4.7.8).
-		if userEdit && edit != nil && !edit.IsEmpty() && !parse.HasLine(edit.Apply(rng.Apply(points, nil))) {
-			return nil, errFewPointsAfterEdit
+		if userEdit && edit != nil && !edit.IsEmpty() {
+			own := rng.applyUnder(edit, points, nil)
+			if !parse.HasLine(edit.ForPiece(rng, own).Apply(own)) {
+				return nil, errFewPointsAfterEdit
+			}
 		}
-		if points = rng.Apply(points, zones); len(points) < 2 {
+		if points = rng.applyUnder(edit, points, zones); len(points) < 2 {
 			points = nil // this piece lies entirely inside Private locations
 		}
 	}
@@ -457,7 +494,7 @@ func prepareReprocess(ctx context.Context, pool *pgxpool.Pool, store *storage.St
 	var editJSON []byte
 	if edit != nil && !edit.IsEmpty() {
 		if points != nil {
-			points = edit.ApplyClipped(points, zones)
+			points = edit.ForPiece(rng, points).ApplyClipped(points, zones)
 		}
 		if editJSON, err = json.Marshal(edit); err != nil {
 			return nil, err

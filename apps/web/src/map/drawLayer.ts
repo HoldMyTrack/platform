@@ -1,6 +1,8 @@
 import type { GeoJSONSource, Map as MapLibreMap, PointLike } from 'maplibre-gl';
 import { styleReady } from './styleReady.ts';
 import { CROSS_IMAGE, DELETED, ensureCrossImage } from './crossImage.ts';
+import { RING_OUTLINE_PAINT, RING_PAINT } from './ring.ts';
+import type { Reach } from './reachLabel.ts';
 import { circleAround } from '../geo.ts';
 import { legLine, type Drawing, type Leg, type LngLat } from '../draw/drawing.ts';
 
@@ -20,12 +22,12 @@ const POINTS_LAYER_ID = 'draw-points';
 const BEFORE_CASING_LAYER_ID = 'draw-before-casing';
 const BEFORE_LAYER_ID = 'draw-before';
 const CROSS_LAYER_ID = 'draw-cross';
+const RING_OUTLINE_LAYER_ID = 'draw-ring-outline';
 const RING_LAYER_ID = 'draw-ring';
 const REACH_LAYER_ID = 'draw-reach';
 
 const ACCENT = '#b07e2e'; // the tracks' own line, tracksGroup.ts
 const ACCENT_STRONG = '#8f661e';
-const INK = '#202b25';
 
 type Role = 'paths' | 'freehand' | 'waiting' | 'point' | 'before' | 'ring' | 'cross' | 'reach';
 
@@ -66,11 +68,18 @@ export function ensureDrawLayer(map: MapLibreMap): void {
     },
   });
   add({
+    id: RING_OUTLINE_LAYER_ID,
+    type: 'circle',
+    source: SOURCE_ID,
+    filter: role('ring'),
+    paint: RING_OUTLINE_PAINT,
+  });
+  add({
     id: RING_LAYER_ID,
     type: 'circle',
     source: SOURCE_ID,
     filter: role('ring'),
-    paint: { 'circle-radius': 9, 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-color': INK, 'circle-stroke-width': 3 },
+    paint: RING_PAINT,
   });
   add({ id: CROSS_LAYER_ID, type: 'symbol', source: SOURCE_ID, filter: role('cross'), layout: { 'icon-image': CROSS_IMAGE, 'icon-allow-overlap': true, 'icon-ignore-placement': true } });
 }
@@ -83,8 +92,7 @@ export interface DrawLayerData {
   ring: LngLat | null;
   /** The point a click would delete. */
   deleted: LngLat | null;
-  /** How far the next leg can follow paths: a dotted circle around where it starts. */
-  reach: { from: LngLat; meters: number } | null;
+  reach: Reach | null;
 }
 
 const legFeatures = (drawing: Drawing, before: boolean): Feature[] =>
@@ -134,7 +142,7 @@ export function drawPointAt(map: MapLibreMap, x: number, y: number, touch = fals
 
 export function removeDrawLayer(map: MapLibreMap): void {
   if (!styleReady(map)) return;
-  for (const id of [CROSS_LAYER_ID, RING_LAYER_ID, POINTS_LAYER_ID, WAITING_LAYER_ID, FREEHAND_LAYER_ID, PATHS_LAYER_ID, CASING_LAYER_ID, BEFORE_LAYER_ID, BEFORE_CASING_LAYER_ID, REACH_LAYER_ID]) {
+  for (const id of [CROSS_LAYER_ID, RING_LAYER_ID, RING_OUTLINE_LAYER_ID, POINTS_LAYER_ID, WAITING_LAYER_ID, FREEHAND_LAYER_ID, PATHS_LAYER_ID, CASING_LAYER_ID, BEFORE_LAYER_ID, BEFORE_CASING_LAYER_ID, REACH_LAYER_ID]) {
     if (map.getLayer(id)) map.removeLayer(id);
   }
   if (map.getSource(SOURCE_ID)) map.removeSource(SOURCE_ID);

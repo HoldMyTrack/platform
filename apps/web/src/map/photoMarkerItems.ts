@@ -14,7 +14,7 @@ const GROUP_SPREAD_M = 15;
 /** The zoom a separable group fits to at most, where GROUP_SPREAD_M is wider than a marker. */
 export const GROUP_MAX_ZOOM = 19;
 
-/** Whose photos show, in Normal mode only: the Edit window's single track (none for a group),
+/** Whose photos show, in Normal mode only: the editing panel's single track (none for a group),
  *  else the focused track, else the open Trip. */
 export function photoScopeFor(mode: MapMode, editWindowIds: readonly string[] | null, focused: string | null, tripId: string | null): PhotoScope {
   if (mode !== 'normal') return null;
@@ -24,17 +24,17 @@ export function photoScopeFor(mode: MapMode, editWindowIds: readonly string[] | 
   return null;
 }
 
-/** The markers: the scope's located photos on their routes, not while the Route tab has the map
- *  or the route is hidden. The Photos tab's unsaved moves and new photos are overlaid. */
+/** The markers: the scope's located photos on their routes, not while a route tool has the map
+ *  or the route is hidden. The editing panel's unsaved moves and new photos are overlaid. */
 export function photoMarkerItems(
   scope: PhotoScope,
-  routeTabShown: boolean,
+  mapTaken: boolean,
   mapHidden: ReadonlySet<string>,
   photos: readonly Photo[],
   overlay: PhotoMarkerOverlay | null,
   thumbBase: string,
 ): PhotoMarkerItem[] {
-  if (scope === null || routeTabShown) return [];
+  if (scope === null || mapTaken) return [];
   if ('track' in scope && mapHidden.has(scope.track)) return [];
   const items: PhotoMarkerItem[] = photos
     .filter((p) => p.lon !== null && p.lat !== null && !mapHidden.has(p.trackId))

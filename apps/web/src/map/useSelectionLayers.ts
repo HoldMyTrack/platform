@@ -7,7 +7,7 @@ interface SelectionLayerInputs {
   boldIds: readonly string[];
   hoveredId: string | null;
   mapHiddenIds: ReadonlySet<string>;
-  /** The Edit window is open: its group and focus must stay, and a track session's clicks aim at points. */
+  /** The editing panel is open: its group and focus must stay, and a track session's clicks aim at points. */
   editOpen: boolean;
   onFocus: (id: string) => void;
   onHover: (id: string | null) => void;
@@ -18,7 +18,7 @@ interface SelectionLayerInputs {
  * The selection on the tracks layer: the checked and focused tracks are bold, the hovered one is
  * previewed, and hidden, filtered and Pending tracks aren't drawn. A click on a
  * track focuses it as a row click does; a click away clears the focus and keeps the checked group.
- * While the Edit window is open the handlers go quiet.
+ * While the editing panel is open the handlers go quiet.
  */
 export function useSelectionLayers(map: MapLibreMap | null, inputs: SelectionLayerInputs): void {
   const { boldIds, hoveredId, mapHiddenIds, editOpen, onFocus, onHover, onClickAway } = inputs;

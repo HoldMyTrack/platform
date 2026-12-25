@@ -1,4 +1,5 @@
-/* Draw (DrawPanel.tsx in place of the Tracks panel, DrawMap.tsx over the map). */
+/* Draw (DrawPanel.tsx in place of the Tracks panel, DrawMap.tsx over the map), and editing saved
+   tracks in the same panel (EditPanel.tsx, EditRouteMap.tsx). */
 
 .draw-panel {
   flex: none;
@@ -49,11 +50,8 @@
   overflow-y: auto;
 }
 
-.draw-panel__intro {
-  margin: 0;
-  color: var(--fm-ink-secondary);
-  font-size: var(--fm-text-md);
-  line-height: 1.45;
+.draw-panel__body[hidden] {
+  display: none;
 }
 
 .draw-panel__stats {
@@ -144,7 +142,8 @@
 
 .draw-steps {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
   gap: var(--fm-space-4);
   padding: var(--fm-space-8) var(--fm-space-16) 0;
   border-top: 1px solid rgb(var(--fm-ink-rgb) / 8%);
@@ -233,6 +232,36 @@
   font-size: var(--fm-text-sm);
   white-space: nowrap;
   pointer-events: none;
+}
+
+/* On the map beside its dotted circle (map/reachLabel.ts), quieter than the places' names. */
+.draw-reach-label {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.draw-reach-label path {
+  fill: none;
+}
+
+.draw-reach-label text {
+  fill: #8f661e;
+  stroke: rgb(var(--fm-surface-rgb) / 60%);
+  stroke-width: 2px;
+  paint-order: stroke;
+  font-size: 9px;
+  letter-spacing: 0.02em;
+  text-anchor: middle;
+}
+
+@media (prefers-color-scheme: dark) {
+  .draw-reach-label text {
+    fill: #b07e2e;
+  }
 }
 
 /* Draw, Edit and Track: the tools (DrawTools.tsx), then the drawing's details. */
@@ -357,4 +386,76 @@
 .draw-tools__segmented button[aria-checked='true'] {
   background: var(--fm-ink);
   color: var(--fm-on-accent);
+}
+
+/* EditPanel.tsx: the track's name under the title. */
+.edit-panel__heading {
+  flex: 1;
+  min-width: 0;
+}
+
+.edit-panel__subtitle {
+  display: block;
+  overflow: hidden;
+  color: var(--fm-ink-secondary);
+  font-size: var(--fm-text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Outweighs the input's height, whose class it shares. */
+.draw-field__input.edit-panel__description {
+  height: auto;
+  min-height: 4.5em;
+  padding: var(--fm-space-10);
+  resize: vertical;
+}
+
+/* Name and Description with several tracks checked: they look off, not only act so. */
+.draw-field__input:disabled {
+  background: var(--fm-surface-tint);
+  color: var(--fm-ink-faint);
+  cursor: not-allowed;
+}
+
+/* Phones have no Draw, but they edit: the panel is a sheet, and the map ends above it. */
+@media (max-width: 768px) {
+  /* Both classes, to outweigh the hidden Tracks panel's own rule (index.css). */
+  .app-body:has(.draw-panel.edit-panel) {
+    padding-bottom: 55dvh;
+  }
+
+  .edit-panel {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 4;
+    width: auto;
+    height: 55dvh;
+    border-top: 1px solid rgb(var(--fm-ink-rgb) / 10%);
+    border-right: 0;
+    box-shadow: 0 -2px 10px rgb(var(--fm-shadow-rgb) / 18%);
+  }
+
+  /* Held sideways, its heading and Save leave the scrolling part no height: it all scrolls. */
+  @media (max-height: 480px) {
+    .edit-panel {
+      overflow-y: auto;
+    }
+
+    .edit-panel .draw-panel__body {
+      flex: none;
+      overflow-y: visible;
+    }
+  }
+
+  /* Clear of Layers, which wraps to a line of its own here. */
+  .draw-hint {
+    top: auto;
+    bottom: 34px;
+    width: max-content;
+    max-width: calc(100% - 20px);
+    box-sizing: border-box;
+    text-align: center;
+    white-space: normal;
+  }
 }

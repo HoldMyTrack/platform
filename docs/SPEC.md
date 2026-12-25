@@ -263,7 +263,7 @@ A past journey no device recorded can be saved as a drawing, which becomes a tra
 Draw makes a drawn track (FR-3.8) on the web map, on a screen wider than 768 px.
 
 - Each click adds a point at the end, joined along paths (FR-5.13) or by a straight line. A leg along paths puts the points placed for it onto the path. One with no path is straight, and a pop-up says why. A circle around the last point shows how far a leg can follow paths (FR-5.13).
-- Add point, Move point and Delete point (FR-5.7) work on the points placed and act at once, Delete point showing what would go while the pointer is on a point. What changes a section or splits the track waits for Edit route, once it is saved.
+- Add point, Move point and Delete point (FR-5.7) work on the points placed and act at once, Delete point showing what would go while the pointer is on a point. What changes a section or splits the track waits until it is saved. The same tools then edit it, as they do any track (FR-5.7), and Draw adds nothing past its ends.
 - It asks for a date, a type and an optional name, and no times.
 - The kind of path a leg follows (FR-5.13) is picked apart from the track's type and holds for the legs drawn from then on. Every change can be undone. A change of type leaves the route as it is.
 - A saved drawing is processed like an upload (FR-3.2), and a notification says when it's ready (FR-9.7). The next one starts on the same day and type.
@@ -430,8 +430,9 @@ Lists the types present among the tracks FR-5.1 starts from; types are free text
 Between two points: Chop (keep the part between them), Bridge (remove it and join its ends) and Break (remove it and leave a gap). At a point: Split (FR-5.9), Add point, Move point and Delete point. The original is never changed, so Reset returns the route as recorded.
 
 - Needs a real account and one non-Pending track with a stored original and a route whose timestamps exist and run forward. The track list says which of these a track lacks, and whether photos can be added (FR-15.1).
+- On the web, Bridge can join its ends along paths (FR-5.13) as well as by a straight line, and the path's points are timed between the two ends by their share of the way. The path keeps its shape to within 2 meters. It can't close a gap that way.
 - The editor gets the points already clipped against Private locations, so hidden ends never reach the client.
-- A moved point keeps its time and elevation. An added point goes between two neighbours, with a time between theirs and its elevation from theirs, or none when either lacks one. An edit leaving no stretch of at least 1 meter is refused.
+- A moved point keeps its time and elevation. An added point goes between two neighbours, with a time between theirs. Its elevation is from the nearest recorded points the edit leaves on either side, or none when either lacks one. An edit leaving no stretch of at least 1 meter, or of more than 10,000 changes, is refused; each point of a path counts as one.
 - A Bridge counts its join like any other part of the route, the same as deleting each point inside it. A Break leaves one track of two stretches: across the gap only elapsed time counts, not distance, moving time, elevation gain, pace, coverage or the places it clears, and nothing is drawn there.
 - Saving reprocesses the track from its original: distance, duration, moving time, elevation gain, start time, route, coverage, the places it clears (FR-4.2).
 - The result is clipped against Private locations again, so an edit can't uncover an end inside one; the editor's preview doesn't show that clip.
@@ -474,7 +475,7 @@ stateDiagram-v2
 
 ### FR-5.9 Split a track
 
-A track is split in two at a point on its route. Each part is a full track, and the original is never changed.
+A track is split in two at a point on its route, which on the web can lie anywhere along the line and is added there. Each part is a full track, and the original is never changed.
 
 - A split needs what Edit route needs (FR-5.7). The split point belongs to both parts, each needing a stretch of at least 1 meter. One split per edit session, whose edit applies to both.
 - The track keeps the part before the point. A new track gets the rest with the same type, name, description and edit, joins the original's Trips, and takes the photos after the point.
@@ -493,7 +494,7 @@ A track is split in two at a point on its route. Each part is a full track, and 
 The list holds every track whose route crosses the visible map, of all time unless the Dates filter (FR-5.12) narrows it, and the map draws the same set.
 
 - A track with no route (FR-7.1) is in it while the circle of the Private location holding its first hidden point reaches the visible map, and focusing its row frames that circle.
-- From zoom 4, where routes are drawn (FR-4.1), the list follows the map each time it settles after a move; further out it lists nothing. The camera moving onto a track or a Trip leaves the list as it is.
+- From zoom 4, where routes are drawn (FR-4.1), the list follows the map each time it settles after a move; further out it lists nothing. The camera moving onto a track or a Trip leaves the list as it is, and so does a panel or sheet opening over the map or closing, unless that uncovers map the list wasn't read for.
 - At most the newest 1,000. Past that the map draws only the listed routes and says how many the area holds, and only zooming in or Dates bring the rest in.
 - A reload keeps Focused, Checked and Hidden on tracks still listed, and every filter as set.
 
@@ -812,7 +813,7 @@ The service spends up to `R2_DAILY_BUDGET_USD` a day ($2 by default) on object-s
 
 - **At 70%**, Fog stops being redrawn: new and edited tracks reach the routes, and their coverage follows after midnight UTC, the map saying it's updating.
 - **At 85%**, everything that adds to storage is refused: uploads, phone syncs, photos, avatars, accepting a Trip copy and asking for a data download. A download already asked for is built after midnight. Refusals carry `Retry-After` until midnight UTC and say nothing stored is affected; the Android app keeps what it didn't send.
-- **At 100%**, reads of stored files are refused the same way: Fog tiles, photos, avatars, download archives and the route editor's points. Routes, lists, Trips, totals, Spots and pages keep working.
+- **At 100%**, reads of stored files are refused the same way: Fog tiles, photos, avatars, download archives and an edited route's points. Routes, lists, Trips, totals, Spots and pages keep working.
 - The stages lift at midnight UTC, or when the budget is raised past the day's spend. A stage can start up to a minute after the spend that crosses it.
 
 ## 19. FR-17 — Library
