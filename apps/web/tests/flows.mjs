@@ -1881,6 +1881,8 @@ describe('map flows', () => {
       await row(id).locator('.tracks-panel__text').click();
       await page.locator('.tracks-panel__edit').click();
       await panel.getByTestId('edit-route-tool-move').click();
+      // Until the points are in, a click on the map does nothing.
+      await readout.waitFor({ timeout: 10_000 });
       await page.waitForFunction(() => !window.__holdmytrack.isMoving(), undefined, { timeout: 10_000 });
 
       // The last point, past 180°, then the second of the two sharing a moment.
