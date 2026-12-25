@@ -42,7 +42,7 @@ import type { Track } from '../api.ts';
 import { useAuth } from '../auth/AuthContext.tsx';
 import { TracksPanel, type PanelTab } from '../ui/TracksPanel.tsx';
 import { TrackInfoWindow } from '../ui/TrackInfoWindow.tsx';
-import type { EditResult } from '../ui/EditPanel.tsx';
+import type { EditResult, LeaveEditor } from '../ui/EditPanel.tsx';
 import { MapControls } from '../ui/MapControls.tsx';
 import { OverlaysMenu } from '../ui/OverlaysMenu.tsx';
 import { BasemapToggle } from '../ui/BasemapToggle.tsx';
@@ -168,8 +168,18 @@ export function MapView({ initialPrivateLocationsOpen = false, initialTripsOpen 
   const listedTrackIds = useMemo(() => tracks.map((a) => a.id), [tracks]);
   const edit = useEditWindow(tracks);
   const editOpen = edit.open;
+  // The editing panel's own way out, which may ask first; before it has loaded there is nothing to ask about.
+  const askToLeave = useRef<LeaveEditor | null>(null);
+  const leaveEditor = useCallback<LeaveEditor>(
+    (then) => {
+      if (askToLeave.current) return askToLeave.current(then);
+      edit.close();
+      then();
+    },
+    [edit.close],
+  );
   // Draw takes the panel's place and the map's taps; Normal mode, so the panel is there to replace.
-  const draw = useDraw({ requested: initialDraw, blocked: editOpen, isDemo });
+  const draw = useDraw({ requested: initialDraw, leaveEditor: editOpen ? leaveEditor : null, isDemo });
   // A row a fresh list no longer has (deleted elsewhere, left the Trip or the area) leaves the
   // selection, except the editing panel's while it's open; only a list read for the query shown says
   // so. Read through a ref: closing the window is not a new list.
@@ -490,6 +500,7 @@ export function MapView({ initialPrivateLocationsOpen = false, initialTripsOpen 
               setShowTracks={draw.setShowTracks}
               satellite={satelliteShown}
               onToolInHand={edit.setToolInHand}
+              askToLeave={askToLeave}
               onClose={closeEditWindow}
             />
           </Suspense>

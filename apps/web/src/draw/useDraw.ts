@@ -39,11 +39,12 @@ const SHOW_TRACKS_KEY = 'hmt_draw_show_tracks';
 /**
  * Whether Draw is open, the drawing and its form. It opens from the header's Draw link
  * (`[data-draw-start]`, templates/header.html): a plain click on the map page opens it in place,
- * and every other page follows the link to `/?draw` (`requested`). While open, the link is marked
+ * and every other page follows the link to `/?draw` (`requested`). Over the editing panel it goes through
+ * `leaveEditor`, which opens it once the panel has closed. While open, the link is marked
  * as the page, the drawing is kept as this tab's draft (drafts.ts) and leaving the page with points asks
  * first, except in the demo.
  */
-export function useDraw({ requested, blocked, isDemo }: { requested: boolean; blocked: boolean; isDemo: boolean }): DrawSession {
+export function useDraw({ requested, leaveEditor, isDemo }: { requested: boolean; leaveEditor: ((then: () => void) => void) | null; isDemo: boolean }): DrawSession {
   // Whose draft it is.
   const [account] = useState(() => (isDemo ? DEMO_ACCOUNT : (document.querySelector('[data-draw-account]')?.getAttribute('data-draw-account') ?? '')));
   const [open, setOpen] = useState(() => requested && !onPhone());
@@ -66,11 +67,13 @@ export function useDraw({ requested, blocked, isDemo }: { requested: boolean; bl
       const link = (event.target as Element | null)?.closest?.('[data-draw-start]');
       if (!link || !isPlainClick(event)) return;
       event.preventDefault();
-      if (!blocked && !onPhone()) setOpen(true);
+      if (onPhone()) return;
+      if (leaveEditor) leaveEditor(() => setOpen(true));
+      else setOpen(true);
     };
     document.addEventListener('click', onClick);
     return () => document.removeEventListener('click', onClick);
-  }, [blocked]);
+  }, [leaveEditor]);
 
   useEffect(() => {
     const link = document.querySelector('[data-draw-start]');

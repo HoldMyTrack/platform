@@ -718,6 +718,11 @@ body:has(.header-menu[open]) > .toasts {
   height: 18px;
 }
 
+.header-link[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: default;
+}
+
 .header-link:hover,
 .header-link[aria-current='page'] {
   color: var(--fm-ink);
