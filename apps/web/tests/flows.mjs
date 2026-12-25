@@ -1465,12 +1465,12 @@ describe('map flows', () => {
     const before = (await call('GET', '/tracks')).tracks.map((a) => a.id);
     const added = async () => (await call('GET', '/tracks')).tracks.filter((a) => !before.includes(a.id));
     const asked = [];
-    let answer;
-    const held = new Promise((resolve) => (answer = resolve));
+    const answer = {};
+    const held = Object.fromEntries(['trails', 'bike'].map((kind) => [kind, new Promise((resolve) => (answer[kind] = resolve))]));
     await page.route('**/v2/path-legs', async (route) => {
       const { from, to, kind } = route.request().postDataJSON();
       asked.push(kind);
-      await held;
+      await held[kind];
       const path = [[from.lon, from.lat], [(from.lon + to.lon) / 2, from.lat + 0.01], [to.lon, to.lat]];
       return route.fulfill({ json: { result: 'found', path } });
     });
@@ -1545,9 +1545,22 @@ describe('map flows', () => {
       assert.equal(await page.locator('.draw-waiting--shown .draw-waiting__leg').count(), 1);
       assert.equal(await apply.isDisabled(), true);
       await page.screenshot({ path: new URL('./screenshots/flows-bridge-finding.png', import.meta.url).pathname });
-      answer();
+      // Another kind picked meanwhile waits behind the first, and the wait shows without a break.
+      await panel.getByRole('radio', { name: 'Bike paths' }).click();
+      await page.waitForTimeout(600);
+      await page.evaluate(() => {
+        window.__gaps = 0;
+        window.__gapWatch = new MutationObserver(() => {
+          if (!document.querySelector('.draw-waiting--shown .draw-waiting__leg') || !document.querySelector('.path-status__spinner')) window.__gaps++;
+        });
+        window.__gapWatch.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+      });
+      answer.trails();
+      await page.waitForTimeout(1200);
+      assert.deepEqual(asked, ['trails', 'bike']);
+      assert.equal(await page.evaluate(() => (window.__gapWatch.disconnect(), window.__gaps)), 0);
+      answer.bike();
       await page.waitForFunction(() => !document.querySelector('[data-testid="edit-route-apply"]').disabled, undefined, { timeout: 10_000 });
-      assert.deepEqual(asked, ['trails']);
       // A quick lookup shows no wait.
       await page.evaluate(() => {
         window.__waits = 0;
@@ -1556,10 +1569,10 @@ describe('map flows', () => {
         });
         window.__waitWatch.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
       });
-      await panel.getByRole('radio', { name: 'Bike paths' }).click();
+      await panel.getByRole('radio', { name: 'Roads' }).click();
       await page.waitForFunction(() => document.querySelector('[data-testid="edit-route-apply"]').disabled);
       await page.waitForFunction(() => !document.querySelector('[data-testid="edit-route-apply"]').disabled, undefined, { timeout: 10_000 });
-      assert.deepEqual(asked, ['trails', 'bike']);
+      assert.deepEqual(asked, ['trails', 'bike', 'roads']);
       assert.equal(await page.evaluate(() => (window.__waitWatch.disconnect(), window.__waits)), 0);
       await panel.getByRole('radio', { name: 'Trails' }).click();
       await apply.click();

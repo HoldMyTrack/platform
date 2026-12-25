@@ -166,11 +166,9 @@ export function useRouteSession(track: Track | null, loaded: Loaded | null, tool
     tool === 'bridge' && join === 'paths' && splitAt === null && from && to && hi > lo && !route.starts.some((s) => s > lo && s <= hi)
       ? { from: placeOf(from), to: placeOf(to), kind }
       : null;
-  const { path, asked, retry } = useBridgePath(ask, () => snapMeters.current());
+  const { path, looking, asked, retry } = useBridgePath(ask, () => snapMeters.current());
   const waiting = path === null ? ask : null;
-  // From when the server is asked: the knobs' rest before that is no wait.
-  const lookup = waiting && asked;
-  const finding = useFinding(1, lookup, lookup);
+  const finding = useFinding(1, looking ? 'bridge' : null, looking ? asked : null);
 
   const outcome = useMemo(
     () => (tool === null || isPointTool(tool) || !hasRoute(route) ? null : sectionOutcome(route, { tool, lo, hi, at, active: activeKnob, splitAt, join, path })),
