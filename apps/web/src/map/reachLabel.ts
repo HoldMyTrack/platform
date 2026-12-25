@@ -26,6 +26,9 @@ export function addReachLabel(map: MapLibreMap): { set: (reach: Reach | null) =>
   const along = text.appendChild(document.createElementNS(SVG, 'textPath'));
   along.setAttribute('href', `#${PATH_ID}`);
   along.setAttribute('startOffset', '50%');
+  // On a path, a text's length counts only the letters that fit, so a straight copy is measured.
+  const straight = svg.appendChild(document.createElementNS(SVG, 'text'));
+  straight.style.visibility = 'hidden';
   // Under the map's markers and popups, which come after the canvas.
   map.getCanvas().after(svg);
 
@@ -38,9 +41,8 @@ export function addReachLabel(map: MapLibreMap): { set: (reach: Reach | null) =>
     const turn = 360 * Math.round((map.getCenter().lng - from.lng) / 360);
     const points = arcNorthwest(from.lng + turn, from.lat, meters).map((at) => map.project(at));
     arc.setAttribute('d', `M${points.map((p) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('L')}`);
-    if (along.textContent !== label) along.textContent = label;
-    text.style.display = '';
-    if (text.getComputedTextLength() > arc.getTotalLength()) text.style.display = 'none';
+    if (along.textContent !== label) along.textContent = straight.textContent = label;
+    text.style.display = straight.getComputedTextLength() > arc.getTotalLength() ? 'none' : '';
   };
   map.on('move', place);
   map.on('resize', place);

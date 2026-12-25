@@ -1312,7 +1312,7 @@ describe('map flows', () => {
       assert.equal(await panel.getByText('Your unsaved drawing is back.').count(), 0);
       await panel.getByRole('button', { name: 'Follow paths' }).click();
       // The circle says what it is at any zoom, on the circle's northwest, and as it moves.
-      const label = page.locator('.draw-reach-label text');
+      const label = page.locator('.draw-reach-label text').first();
       for (let zoom = 8.4; zoom < 10.4; zoom += 0.13) {
         const shown = await page.evaluate((z) => {
           const map = window.__holdmytrack;
@@ -1330,9 +1330,16 @@ describe('map flows', () => {
         await page.screenshot({ path: new URL(`./screenshots/flows-draw-reach-${colorScheme}.png`, import.meta.url).pathname });
       }
       await page.emulateMedia({ colorScheme: null });
-      // Zoomed out until it wouldn't fit, or with another tool, it is gone.
-      await page.evaluate(() => window.__holdmytrack.jumpTo({ center: [-81.95, 41.64], zoom: 6 }));
-      assert.equal(await label.isVisible(), false);
+      // Zoomed out it is whole until it wouldn't fit, then gone.
+      const lengths = await page.evaluate(() => {
+        const text = document.querySelector('.draw-reach-label text');
+        return Array.from({ length: 25 }, (_, i) => {
+          window.__holdmytrack.jumpTo({ center: [-81.95, 41.64], zoom: 9 - i * 0.125 });
+          return text.style.display === 'none' ? 0 : Math.round(text.getComputedTextLength());
+        });
+      });
+      const gone = lengths.indexOf(0);
+      assert.ok(gone > 0 && lengths.every((l, i) => (i < gone ? Math.abs(l - lengths[0]) <= 1 : l === 0)), String(lengths));
       await panel.getByRole('button', { name: 'Freehand' }).click();
       await page.evaluate(() => window.__holdmytrack.jumpTo({ center: [-81.7, 41.45], zoom: 12 }));
 
