@@ -4,11 +4,14 @@
    library.css carry it; narrow-screen tweaks for the panel stay
    in index.css. */
 
-/* ModalDialog.tsx's shell, sized for a short title and message; TripDialog and SendCopyDialog
+/* ModalDialog.tsx's shell, as wide as its text within bounds; TripDialog and SendCopyDialog
    widen it with .trip-dialog. The red confirm button is ConfirmDialog's, tuned for its Delete
    (§4.7.5). */
 .confirm-dialog {
-  width: min(24rem, calc(100vw - 40px));
+  box-sizing: border-box;
+  width: fit-content;
+  min-width: min(20rem, calc(100vw - 40px));
+  max-width: min(26.5rem, calc(100vw - 40px));
   margin: auto;
   padding: var(--fm-space-20);
   border: 1px solid rgb(var(--fm-ink-rgb) / 10%);

@@ -152,7 +152,8 @@ body {
 
 /* TripDialog.tsx — ConfirmDialog's card, a little wider for its two fields. */
 .trip-dialog {
-  width: min(28rem, calc(100vw - 40px));
+  width: min(30.5rem, calc(100vw - 40px));
+  max-width: none;
 }
 
 .trip-dialog .settings-page__section {
