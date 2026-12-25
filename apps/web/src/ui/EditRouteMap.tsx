@@ -18,6 +18,7 @@ import {
   setRouteTouch,
   setTouchAfterRedraw,
 } from '../map/routeEdit.ts';
+import { addWaitingLegs } from '../map/waitingLegs.ts';
 import { along, nearestKnob } from './routeTools.ts';
 import { popUp } from './popUp.ts';
 import { TEXT_FIELDS, undoKey } from './undoKeys.ts';
@@ -71,6 +72,17 @@ export function EditRouteMap({ map, session, locked, showTracks, satellite }: Ed
     map.on('styledata', draw);
     return () => void map.off('styledata', draw);
   }, [map, preview]);
+
+  const waitingLegs = useRef<ReturnType<typeof addWaitingLegs> | null>(null);
+  useEffect(() => {
+    const legs = addWaitingLegs(map);
+    waitingLegs.current = legs;
+    return () => legs.remove();
+  }, [map]);
+  useEffect(() => {
+    const { waiting, finding } = session;
+    waitingLegs.current?.set(waiting ? [[waiting.from, waiting.to]] : [], finding !== null);
+  });
 
   // With nothing under the pointer, a tool shows what Apply would do at its knob, or the point Move point has picked.
   const { at } = session;

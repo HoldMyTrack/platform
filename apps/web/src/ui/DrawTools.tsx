@@ -3,7 +3,7 @@ import { ArrowLeftRight, Bike, MapPinPlus, MapPinX, Move, Redo2, Road, Route, Sp
 import { DRAW_TOOLS, isDrawTool, POINT_TOOLS, type DrawTool } from '../draw/drawTools.ts';
 import { PATH_KINDS } from '../draw/pathKinds.ts';
 import type { ToolSession } from '../draw/useDrawTool.ts';
-import { pathAsks, type DrawAction, type DrawState } from '../draw/drawing.ts';
+import type { DrawAction, DrawState } from '../draw/drawing.ts';
 import type { MessageKey } from '../i18n/en.ts';
 import { t } from '../i18n/index.ts';
 
@@ -44,13 +44,11 @@ export function DrawTools({ state, dispatch, tools }: DrawToolsProps) {
   const { tool } = tools;
   const n = drawing.points.length;
   const { about } = TOOL[tool];
-  const finding = pathAsks(drawing).length > 0;
   const row = (list: readonly DrawTool[]) => (
     <>
       <ToolList tools={list} looks={TOOL} value={tool} onPick={tools.pick} disabled={(id) => n === 0 && !isDrawTool(id)} />
       {tool === 'paths' && list.includes(tool) && <PathKinds value={state.nextKind} onChange={(kind) => dispatch({ type: 'kind', kind })} />}
       {list.includes(tool) && about && <p className="draw-group__about">{t(about)}</p>}
-      {list.includes(tool) && finding && <p className="draw-group__about" role="status">{t('draw.finding_paths')}</p>}
     </>
   );
 

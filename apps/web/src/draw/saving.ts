@@ -12,10 +12,11 @@ export const FIRST_DAY = '1970-01-01';
 /** Why Save can't send the drawing yet, or null. `today` is the account's. */
 export function saveBlocker(d: Drawing, form: DrawForm, today: string): MessageKey | null {
   if (d.points.length < 2) return 'draw.save_needs_line';
-  if (pathAsks(d).length > 0) return 'draw.finding_paths';
   if (form.date === '') return 'draw.save_needs_date';
   // A typed date gets past the field's own min and max.
   if (form.date < FIRST_DAY || form.date > today) return 'draw.save_date_range';
+  // Last: it passes by itself, and what the person has to do stays said meanwhile.
+  if (pathAsks(d).length > 0) return 'draw.finding_paths';
   return null;
 }
 

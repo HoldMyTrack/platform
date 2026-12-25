@@ -3,11 +3,12 @@ import type { Map as MapLibreMap, MapMouseEvent, MapTouchEvent } from 'maplibre-
 import { isDrawTool, nearestOnLine, type DrawTool } from '../draw/drawTools.ts';
 import { draftReadable } from '../draw/draftView.ts';
 import type { ToolSession } from '../draw/useDrawTool.ts';
-import { pointAt, shortWay, type DrawAction, type Drawing, type DrawState, type LngLat } from '../draw/drawing.ts';
+import { pathAsks, pointAt, shortWay, type DrawAction, type Drawing, type DrawState, type LngLat } from '../draw/drawing.ts';
 import { PATH_KINDS } from '../draw/pathKinds.ts';
 import { removeDrawTracks, showDrawTracks } from '../map/drawTracks.ts';
 import { drawPointAt, ensureDrawLayer, removeDrawLayer, setDrawData, type DrawLayerData } from '../map/drawLayer.ts';
 import { addReachLabel } from '../map/reachLabel.ts';
+import { addWaitingLegs } from '../map/waitingLegs.ts';
 import { APP_FLIGHT, flyToBBox, unionBBox } from '../map/bbox.ts';
 import { pixelsToMeters } from '../geo.ts';
 import { TEXT_FIELDS, undoKey } from './undoKeys.ts';
@@ -89,9 +90,17 @@ export function DrawMap({ map, state, dispatch, tools, isDemo, restored, locked,
     return () => label.remove();
   }, [map]);
 
+  const waitingLegs = useRef<ReturnType<typeof addWaitingLegs> | null>(null);
+  useEffect(() => {
+    const legs = addWaitingLegs(map);
+    waitingLegs.current = legs;
+    return () => legs.remove();
+  }, [map]);
+
   useEffect(() => {
     setDrawData(map, data);
     reachLabel.current?.set(data.reach);
+    waitingLegs.current?.set(pathAsks(data.drawing).map(({ from, to }) => [from, to]), tools.finding !== null);
     if (tool !== 'move') map.getCanvas().style.cursor = tool === 'delete' && touched ? 'pointer' : 'crosshair';
   });
 

@@ -1,6 +1,7 @@
 import { useRef, useState, type Dispatch, type RefObject } from 'react';
 import { isDrawTool, type DrawTool } from './drawTools.ts';
-import { drawReducer, type DrawAction, type DrawState, type LngLat, type Snaps } from './drawing.ts';
+import { askKey, drawReducer, pathAsks, type DrawAction, type DrawState, type LngLat, type Snaps } from './drawing.ts';
+import { useFinding, type Finding } from './finding.ts';
 import { useLegPaths } from './useLegPaths.ts';
 
 export interface ToolSession {
@@ -17,6 +18,8 @@ export interface ToolSession {
   snaps: RefObject<Snaps>;
   /** Asks again for the paths that couldn't be looked up. */
   retryPaths: () => void;
+  /** The drawing's own paths being looked up; a preview's come and go with the pointer. */
+  finding: Finding | null;
 }
 
 /** The place along the line for Add point, else the index of the point that would be deleted or is
@@ -50,13 +53,16 @@ export function useDrawTool(state: DrawState, dispatch: Dispatch<DrawAction>): T
   const snapMeters = useRef(() => 0);
   const { preview, retry, snaps } = useLegPaths(state, dispatch, action && drawReducer(state, action).drawing, snapMeters);
 
+  const asks = pathAsks(state.drawing);
+  const finding = useFinding(asks.length, asks[0] ? 'drawing' : null, asks[0] ? askKey(asks[0]) : null);
+
   const pick = (next: DrawTool) => {
     setTool(next);
     if (isDrawTool(next)) dispatch({ type: 'mode', mode: next });
     touch(null);
   };
 
-  return { tool: current, touched, preview, pick, touch, snapMeters, snaps, retryPaths: retry };
+  return { tool: current, touched, preview, pick, touch, snapMeters, snaps, retryPaths: retry, finding };
 }
 
 /** What a click or letting go would do, for the map to show first. Add point changes no line. */

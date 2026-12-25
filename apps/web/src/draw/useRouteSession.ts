@@ -21,6 +21,7 @@ import {
   type Preview,
   type TouchedPoint,
 } from './editing.ts';
+import { useFinding, type Finding } from './finding.ts';
 import { PATH_KINDS } from './pathKinds.ts';
 import { useBridgePath } from './useBridgePath.ts';
 
@@ -69,6 +70,9 @@ export interface RouteSession {
   setKind: (kind: string) => void;
   /** Asks again for a path that couldn't be looked up; null when that wouldn't help. */
   retryPath: (() => void) | null;
+  /** The path being looked up between Bridge's knobs, and what to show of the wait. */
+  waiting: PathAsk | null;
+  finding: Finding | null;
   /** How far off a road a knob may be, which EditRouteMap sets from the map's zoom. */
   snapMeters: RefObject<() => number>;
 
@@ -162,7 +166,9 @@ export function useRouteSession(track: Track | null, loaded: Loaded | null, tool
     tool === 'bridge' && join === 'paths' && splitAt === null && from && to && hi > lo && !route.starts.some((s) => s > lo && s <= hi)
       ? { from: placeOf(from), to: placeOf(to), kind }
       : null;
-  const { path, retry } = useBridgePath(ask, () => snapMeters.current());
+  const { path, looking, asked, retry } = useBridgePath(ask, () => snapMeters.current());
+  const waiting = path === null ? ask : null;
+  const finding = useFinding(1, looking ? 'bridge' : null, looking ? asked : null);
 
   const outcome = useMemo(
     () => (tool === null || isPointTool(tool) || !hasRoute(route) ? null : sectionOutcome(route, { tool, lo, hi, at, active: activeKnob, splitAt, join, path })),
@@ -235,6 +241,8 @@ export function useRouteSession(track: Track | null, loaded: Loaded | null, tool
     kind,
     setKind,
     retryPath: path && 'miss' in path && transient(path.miss) ? retry : null,
+    waiting,
+    finding,
     snapMeters,
     preview,
     reason: toApply && 'reason' in toApply ? toApply.reason : null,

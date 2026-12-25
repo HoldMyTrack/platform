@@ -7,6 +7,7 @@ import { missText } from '../draw/missText.ts';
 import { FIRST_DAY, saveBlocker } from '../draw/saving.ts';
 import { MAX_TRACK_NAME_LEN, MAX_TRACK_TYPE_LEN } from '../limits.ts';
 import { ConfirmDialog } from './ConfirmDialog.tsx';
+import { PathStatus } from './PathStatus.tsx';
 import { DrawSteps, DrawTools } from './DrawTools.tsx';
 import { TrackTypePicker } from './TrackTypePicker.tsx';
 import { useAccountTypes } from './useAccountTypes.ts';
@@ -47,12 +48,16 @@ export function DrawPanel({ session, today, isDemo }: DrawPanelProps) {
       ? saving.message
       : saving.stage === 'saved' && drawing.points.length === 0
         ? t('draw.saved')
-        : blocker && t(blocker);
+        : // PathStatus says it, once it has taken a moment.
+          blocker && blocker !== 'draw.finding_paths' && t(blocker);
 
   return (
     <aside className="draw-panel" aria-labelledby="draw-panel-title">
       <div className="draw-panel__head">
-        <h2 id="draw-panel-title" className="draw-panel__title">{t('draw.title')}</h2>
+        <div className="draw-panel__heading">
+          <h2 id="draw-panel-title" className="draw-panel__title">{t('draw.title')}</h2>
+          <PathStatus finding={session.tools.finding} />
+        </div>
         <button type="button" className="draw-panel__close" aria-label={t('draw.close')} title={t('draw.close')} disabled={sending} onClick={close}>
           <X size={18} aria-hidden="true" />
         </button>

@@ -8,7 +8,7 @@ import { legLine, type Drawing, type Leg, type LngLat } from '../draw/drawing.ts
 
 /**
  * The track being drawn (DrawMap.tsx), on one GeoJSON source over everything else: each leg, a
- * Follow paths leg solid, one drawn straight dashed and one waiting for its path faint, its
+ * Follow paths leg solid, one drawn straight dashed, one waiting for its path left to waitingLegs.ts, its
  * points with the first filled, and a ring where a point is added or dragged. While a point is dragged or
  * about to be deleted, the drawing as it is lies in red under the one it would leave, so what shows of it is what goes. Idempotent like routeEdit.ts's layers, since a theme swap's
  * setStyle discards custom layers.
@@ -17,7 +17,6 @@ const SOURCE_ID = 'draw';
 const CASING_LAYER_ID = 'draw-casing';
 const PATHS_LAYER_ID = 'draw-paths';
 const FREEHAND_LAYER_ID = 'draw-freehand';
-const WAITING_LAYER_ID = 'draw-waiting';
 const POINTS_LAYER_ID = 'draw-points';
 const BEFORE_CASING_LAYER_ID = 'draw-before-casing';
 const BEFORE_LAYER_ID = 'draw-before';
@@ -29,7 +28,7 @@ const REACH_LAYER_ID = 'draw-reach';
 const ACCENT = '#b07e2e'; // the tracks' own line, tracksGroup.ts
 const ACCENT_STRONG = '#8f661e';
 
-type Role = 'paths' | 'freehand' | 'waiting' | 'point' | 'before' | 'ring' | 'cross' | 'reach';
+type Role = 'paths' | 'freehand' | 'point' | 'before' | 'ring' | 'cross' | 'reach';
 
 interface Feature {
   type: 'Feature';
@@ -54,7 +53,6 @@ export function ensureDrawLayer(map: MapLibreMap): void {
   add({ id: CASING_LAYER_ID, type: 'line', source: SOURCE_ID, filter: ['any', role('paths'), role('freehand')] as never, layout: ROUND, paint: { 'line-color': '#fff', 'line-width': 8 } });
   add({ id: PATHS_LAYER_ID, type: 'line', source: SOURCE_ID, filter: role('paths'), layout: ROUND, paint: { 'line-color': ACCENT, 'line-width': 4.5 } });
   add({ id: FREEHAND_LAYER_ID, type: 'line', source: SOURCE_ID, filter: role('freehand'), layout: ROUND, paint: { 'line-color': ACCENT, 'line-width': 4.5, 'line-dasharray': [2, 1.5] } });
-  add({ id: WAITING_LAYER_ID, type: 'line', source: SOURCE_ID, filter: role('waiting'), layout: ROUND, paint: { 'line-color': ACCENT, 'line-width': 3, 'line-opacity': 0.55, 'line-dasharray': [0.1, 2] } });
   add({
     id: POINTS_LAYER_ID,
     type: 'circle',
@@ -96,11 +94,14 @@ export interface DrawLayerData {
 }
 
 const legFeatures = (drawing: Drawing, before: boolean): Feature[] =>
-  drawing.legs.map((leg, i) => ({ type: 'Feature', properties: { role: before ? 'before' : legRole(leg) }, geometry: { type: 'LineString', coordinates: legLine(drawing, i).map(at) } }));
+  drawing.legs.flatMap((leg, i): Feature[] => {
+    const role = before ? 'before' : legRole(leg);
+    return role ? [{ type: 'Feature', properties: { role }, geometry: { type: 'LineString', coordinates: legLine(drawing, i).map(at) } }] : [];
+  });
 
-function legRole(leg: Leg): Role {
+function legRole(leg: Leg): Role | null {
   if (leg.mode !== 'paths' || leg.miss) return 'freehand';
-  return leg.path ? 'paths' : 'waiting';
+  return leg.path ? 'paths' : null;
 }
 
 export function setDrawData(map: MapLibreMap, { drawing, before, ring, deleted, reach }: DrawLayerData): void {
@@ -142,7 +143,7 @@ export function drawPointAt(map: MapLibreMap, x: number, y: number, touch = fals
 
 export function removeDrawLayer(map: MapLibreMap): void {
   if (!styleReady(map)) return;
-  for (const id of [CROSS_LAYER_ID, RING_LAYER_ID, RING_OUTLINE_LAYER_ID, POINTS_LAYER_ID, WAITING_LAYER_ID, FREEHAND_LAYER_ID, PATHS_LAYER_ID, CASING_LAYER_ID, BEFORE_LAYER_ID, BEFORE_CASING_LAYER_ID, REACH_LAYER_ID]) {
+  for (const id of [CROSS_LAYER_ID, RING_LAYER_ID, RING_OUTLINE_LAYER_ID, POINTS_LAYER_ID, FREEHAND_LAYER_ID, PATHS_LAYER_ID, CASING_LAYER_ID, BEFORE_LAYER_ID, BEFORE_CASING_LAYER_ID, REACH_LAYER_ID]) {
     if (map.getLayer(id)) map.removeLayer(id);
   }
   if (map.getSource(SOURCE_ID)) map.removeSource(SOURCE_ID);
