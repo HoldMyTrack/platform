@@ -1,6 +1,7 @@
 package dev.holdmytrack.android.shots
 
 import android.content.Context
+import androidx.core.content.edit
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -22,7 +23,9 @@ import dev.holdmytrack.android.flows.keyboardShown
 import dev.holdmytrack.android.flows.signIn
 import dev.holdmytrack.android.flows.waitUntil
 import dev.holdmytrack.android.net.Session
+import dev.holdmytrack.android.settings.AppTheme
 import dev.holdmytrack.android.tour.TourStore
+import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -46,6 +49,9 @@ import java.time.temporal.ChronoUnit
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
 class UiShotsTest {
 
+    /** The phone's night mode before the test, or null when the test was skipped. */
+    private var night: Boolean? = null
+
     @Before
     fun setUp() {
         assumeTrue("ui-compare only", InstrumentationRegistry.getArguments().getString("uiShots") == "true")
@@ -54,6 +60,16 @@ class UiShotsTest {
         device.executeShellCommand("wm dismiss-keyguard")
         device.executeShellCommand("settings put system font_scale 1.0")
         device.setOrientationNatural()
+        night = "yes" in device.executeShellCommand("cmd uimode night")
+        device.executeShellCommand("cmd uimode night no")
+        // What an earlier run or a person picked, back to a new install's: iOS's shots start there too.
+        CHOICES.forEach { context.getSharedPreferences(it, Context.MODE_PRIVATE).edit(commit = true) { clear() } }
+        instrumentation.runOnMainSync { AppTheme.applySaved(context) }
+    }
+
+    @After
+    fun restoreNight() {
+        night?.let { device.executeShellCommand("cmd uimode night ${if (it) "yes" else "no"}") }
     }
 
     @Test
@@ -218,9 +234,12 @@ class UiShotsTest {
             comeBack()
             need(id("pop_up_text"))
             goHome()
-            account.add("west-side.gpx", account.sample("west-side.gpx"))
+            account.addNotified("west-side.gpx", account.sample("west-side.gpx"))
             comeBack()
             check(waitUntil(SHORT_MS) { device.findObjects(id("pop_up_text")).size == 2 }) { "two pop-ups" }
+            // The first track moved the camera from the whole world: its streets take a moment to
+            // load, and the pop-ups stay 6 s.
+            settle(2_000)
             shot("notification-pop-ups")
             tab("nav_you")
             shot("you-notifications")
@@ -383,6 +402,8 @@ class UiShotsTest {
         const val SHORT_MS = 5_000L
         /** One more than a Library page holds. */
         const val PAGED_TRACKS = 101
+        /** The preference files of the theme, the Layers and Places menus and the export window. */
+        val CHOICES = listOf("app_theme", "map_roads", "map_layers", "map_paths", "map_spots", "map_satellite", "export")
         val instrumentation get() = InstrumentationRegistry.getInstrumentation()
         val context: Context get() = instrumentation.targetContext
         val device: UiDevice get() = UiDevice.getInstance(instrumentation)

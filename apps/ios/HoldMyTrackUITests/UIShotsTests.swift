@@ -5,13 +5,26 @@ import XCTest
 /// attached under its id for `make ui-compare` to put beside Android's. Runs only when asked
 /// (`TEST_RUNNER_HMT_UI_SHOTS=1`), so `make e2e-ios` skips it.
 final class UIShotsTests: XCTestCase {
+    /// The theme, the Layers and Places menus and the export window as a new install has them,
+    /// whatever an earlier run or a person picked: Android's shots start there too.
+    private static let choices = [
+        "-theme", "system", "-map.satellite", "NO", "-map.roads", "<true/>", "-map.showLayers", "<true/>",
+        "-map.showPlaces", "<true/>", "-map.toggles", "{}", "-map.spots", "()", "-export.showStats", "NO"
+    ]
+
+    /// The simulator's appearance before the test, or nil when the test was skipped.
+    private var appearance: XCUIDevice.Appearance?
+
     override func setUpWithError() throws {
         continueAfterFailure = true
         guard ProcessInfo.processInfo.environment["HMT_UI_SHOTS"] == "1" else { throw XCTSkip("ui-compare only") }
+        appearance = XCUIDevice.shared.appearance
+        XCUIDevice.shared.appearance = .light
     }
 
     override func tearDown() {
         XCUIDevice.shared.orientation = .portrait
+        if let appearance { XCUIDevice.shared.appearance = appearance }
     }
 
     @MainActor
@@ -251,7 +264,7 @@ final class UIShotsTests: XCTestCase {
         try LaunchTests.requireDevStack(self)
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
-        app.launchArguments = ["-hmtSignedOut", "-hmtTourSeen"] + extra
+        app.launchArguments = ["-hmtSignedOut", "-hmtTourSeen"] + Self.choices + extra
         app.launch()
         _ = app.buttons["demo"].waitForExistence(timeout: 20)
         settle()
