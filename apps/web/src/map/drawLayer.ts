@@ -1,10 +1,10 @@
-import type { GeoJSONSource, Map as MapLibreMap, PointLike } from 'maplibre-gl';
+import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
 import { styleReady } from './styleReady.ts';
 import { CROSS_IMAGE, DELETED, ensureCrossImage } from './crossImage.ts';
 import { RING_OUTLINE_PAINT, RING_PAINT } from './ring.ts';
 import type { Reach } from './reachLabel.ts';
-import { circleAround } from '../geo.ts';
-import { legLine, type Drawing, type Leg, type LngLat } from '../draw/drawing.ts';
+import { circleAround, haversineM } from '../geo.ts';
+import { legLine, shortWay, type Drawing, type Leg, type LngLat } from '../draw/drawing.ts';
 
 /**
  * The track being drawn (DrawMap.tsx), on one GeoJSON source over everything else: each leg, a
@@ -112,33 +112,36 @@ export function setDrawData(map: MapLibreMap, { drawing, before, ring, deleted, 
   if (reach) features.push({ type: 'Feature', properties: { role: 'reach' }, geometry: { type: 'LineString', coordinates: circleAround(reach.from.lng, reach.from.lat, reach.meters) } });
   if (deleted) features.push({ type: 'Feature', properties: { role: 'cross' }, geometry: { type: 'Point', coordinates: at(deleted) } });
   if (ring) features.push({ type: 'Feature', properties: { role: 'ring' }, geometry: { type: 'Point', coordinates: at(ring) } });
-  // With one to be deleted the points stay as they are, so the pointer still finds it by its index.
+  // With one to be deleted the points stay as they are, under its cross.
   const { points } = deleted && before ? before : drawing;
   points.forEach((p, index) => features.push({ type: 'Feature', properties: { role: 'point', index, first: index === 0 }, geometry: { type: 'Point', coordinates: at(p) } }));
   source.setData({ type: 'FeatureCollection', features } as never);
 }
 
-const HIT_PX = 8;
-const TOUCH_HIT_PX = 18;
+/** How far from a point's middle a press still takes it: a drawn point is about 9 px in radius. */
+const HIT_PX = 17;
+const TOUCH_HIT_PX = 27;
 
-/** The index of the drawn point nearest a screen position, within a few pixels, or null: of two that
- *  touch, the renderer lists the one drawn on top first. */
-export function drawPointAt(map: MapLibreMap, x: number, y: number, touch = false): number | null {
-  if (!map.getLayer(POINTS_LAYER_ID)) return null;
-  const reach = touch ? TOUCH_HIT_PX : HIT_PX;
-  const box: [PointLike, PointLike] = [
-    [x - reach, y - reach],
-    [x + reach, y + reach],
-  ];
+/** The index of the drawing's point nearest the pointer, within a few pixels, or null; of two in one place, the
+ *  one drawn on top. Found in the drawing, not among the rendered features: the map renders a
+ *  change a moment after it is made, later on a slow computer, and a press before that would miss. */
+export function drawPointAt(map: MapLibreMap, points: readonly LngLat[], { point, lngLat }: { point: { x: number; y: number }; lngLat: LngLat }, touch = false): number | null {
   let best: { index: number; d: number } | null = null;
-  for (const { properties, geometry } of map.queryRenderedFeatures(box, { layers: [POINTS_LAYER_ID] })) {
-    const index: unknown = properties?.index;
-    if (typeof index !== 'number' || geometry.type !== 'Point') continue;
-    const p = map.project(geometry.coordinates as [number, number]);
-    const d = (p.x - x) ** 2 + (p.y - y) ** 2;
-    if (!best || d < best.d) best = { index, d };
+  for (let index = points.length - 1; index >= 0; index--) {
+    const p = points[index]!;
+    // On the copy of the world the pointer is over.
+    const place: [number, number] = [lngLat.lng + shortWay(p.lng - lngLat.lng), p.lat];
+    const on = map.project(place);
+    const d = Math.hypot(on.x - point.x, on.y - point.y);
+    if (d <= (touch ? TOUCH_HIT_PX : HIT_PX) && (!best || d < best.d) && facing(map, place, on)) best = { index, d };
   }
   return best?.index ?? null;
+}
+
+/** Whether a place is on the globe's near side: one behind it is projected too, onto a spot that is another place. */
+function facing(map: MapLibreMap, [lng, lat]: [number, number], on: { x: number; y: number }): boolean {
+  const seen = map.unproject([on.x, on.y]);
+  return haversineM(lat, lng, seen.lat, seen.lng) < 1_000_000;
 }
 
 export function removeDrawLayer(map: MapLibreMap): void {

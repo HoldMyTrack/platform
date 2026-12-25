@@ -136,7 +136,7 @@ export function DrawMap({ map, state, dispatch, tools, isDemo, restored, locked,
     };
     /** What a point's tool would take where the pointer is. */
     const under = (tool: DrawTool, drawing: Drawing, e: MapMouseEvent): number | null => {
-      const point = drawPointAt(map, e.point.x, e.point.y);
+      const point = drawPointAt(map, drawing.points, e);
       if (tool === 'delete') return point;
       return tool === 'add' && point === null ? linePlaceAt(map, drawing, e) : null;
     };
@@ -144,9 +144,9 @@ export function DrawMap({ map, state, dispatch, tools, isDemo, restored, locked,
     const onDown = (e: MapMouseEvent | MapTouchEvent) => {
       // A second finger ends the drag: the map gives the place between the two.
       if ('points' in e && e.points.length !== 1) return endDrag(false);
-      const { tool, locked, step } = latest.current;
+      const { tool, drawing, locked, step } = latest.current;
       if (tool !== 'move' || locked) return;
-      const at = drawPointAt(map, e.point.x, e.point.y, 'points' in e);
+      const at = drawPointAt(map, drawing.points, e, 'points' in e);
       if (at === null) return;
       e.preventDefault();
       map.dragPan.disable();
@@ -159,7 +159,7 @@ export function DrawMap({ map, state, dispatch, tools, isDemo, restored, locked,
         drag.to = lngLat(e);
         tools.touch({ at: drag.at, to: drag.to });
       } else if (tool === 'move') {
-        map.getCanvas().style.cursor = drawPointAt(map, e.point.x, e.point.y) === null ? '' : 'grab';
+        map.getCanvas().style.cursor = drawPointAt(map, drawing.points, e) === null ? '' : 'grab';
       } else if (!('points' in e) && !locked) {
         const at = under(tool, drawing, e);
         if (at !== (tools.touched?.at ?? null)) tools.touch(at === null ? null : { at });

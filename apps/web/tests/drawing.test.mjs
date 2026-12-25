@@ -319,10 +319,18 @@ test('a leg too long names the circle only where a click has just added it', () 
   assert.equal(missText('no_path', true), 'draw.miss.no_path');
 });
 
-test('of two points under the pointer, the nearer one is meant, whichever is drawn on top', () => {
-  const hit = (index, x) => ({ properties: { index }, geometry: { type: 'Point', coordinates: [x, 0] } });
-  const map = { getLayer: () => ({}), project: ([x, y]) => ({ x, y }), queryRenderedFeatures: () => [hit(3, 14), hit(2, 0)] };
-  assert.equal(drawPointAt(map, 1, 0), 2);
-  assert.equal(drawPointAt(map, 13, 0), 3);
-  assert.equal(drawPointAt({ ...map, queryRenderedFeatures: () => [] }, 0, 0), null);
+test('a point is found where the drawing has it, before the map has rendered it', () => {
+  // A flat map of 10 px a degree, which renders nothing.
+  const map = { project: ([lng, lat]) => ({ x: lng * 10, y: -lat * 10 }), unproject: ([x, y]) => ({ lng: x / 10, lat: -y / 10 }), queryRenderedFeatures: () => [] };
+  const at = (lng, lat) => ({ point: { x: lng * 10, y: -lat * 10 }, lngLat: { lng, lat } });
+  const points = [{ lng: 0, lat: 0 }, { lng: 2, lat: 0 }, { lng: 40, lat: 0 }, { lng: 40, lat: 0 }, { lng: 179.9, lat: 0 }];
+  assert.equal(drawPointAt(map, points, at(0.8, 0)), 0, 'the nearer of two in reach');
+  assert.equal(drawPointAt(map, points, at(1.2, 0)), 1);
+  assert.equal(drawPointAt(map, points, at(40, 0)), 3, 'of two in one place, the one on top');
+  assert.equal(drawPointAt(map, points, at(42, 0)), null);
+  assert.equal(drawPointAt(map, points, at(42, 0), true), 3, 'a finger reaches further');
+  assert.equal(drawPointAt(map, points, at(-179.9, 0)), 4, 'across the antimeridian');
+  // A place behind the globe is projected onto one in front of it.
+  assert.equal(drawPointAt({ ...map, unproject: () => ({ lng: 100, lat: 0 }) }, points, at(0, 0)), null);
+  assert.equal(drawPointAt(map, [], at(0, 0)), null);
 });
