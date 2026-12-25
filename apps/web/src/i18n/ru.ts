@@ -582,7 +582,7 @@ export const ru: Record<MessageKey, string> & Record<string, string> = {
   'edit_route.range_end': 'Конец диапазона',
   'edit_route.range_start': 'Начало диапазона',
   'edit_route.reason.already_gap': 'Здесь уже есть разрыв.',
-  'edit_route.reason.bridge_gap': 'В этой части есть разрыв, и «Соединить» его не закроет. Выберите часть без разрыва.',
+  'edit_route.reason.bridge_gap': 'На выбранном участке есть разрыв, и «Соединить» его не закроет. Выберите участок без разрыва.',
   'edit_route.reason.gap': 'Здесь разрыв. Передвиньте ручку на линию.',
   'edit_route.reason.knobs_together': 'Раздвиньте ручки, чтобы выбрать часть.',
   'edit_route.reason.move_drag': 'Перетащите точку на карте туда, где она должна быть.',
