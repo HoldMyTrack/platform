@@ -95,7 +95,8 @@ public enum EditOp: Equatable, Sendable {
 /// Every op addresses points by time, as the server's edit does, so the fold is collecting them.
 public enum EditRouteOps {
     /// Folds base and the op stack into one edit; an unedited track folds to an empty one. Moving
-    /// or deleting an added point changes its add entry.
+    /// or deleting an added point changes its add entry, and adding one takes its moment out of the
+    /// ranges removed before it, or it would be removed too.
     public static func fold(_ base: RouteEdit?, _ ops: [EditOp]) -> RouteEdit {
         var edit = base ?? RouteEdit()
         for op in ops {
@@ -110,11 +111,19 @@ public enum EditRouteOps {
             // A point dragged twice ends where it was dropped last.
             case .move(let t, let lon, let lat):
                 if edit.add[t] != nil { edit.add[t] = [lon, lat] } else { edit.move[t] = [lon, lat] }
-            case .add(let t, let lon, let lat): edit.add[t] = [lon, lat]
+            case .add(let t, let lon, let lat):
+                edit.remove = edit.remove.flatMap { without($0, t) }
+                edit.add[t] = [lon, lat]
             case .split: break
             }
         }
         return edit
+    }
+
+    /// What is left of range without the moment t.
+    private static func without(_ range: TimeSpan, _ t: Int) -> [TimeSpan] {
+        if t < range.from || t > range.to { return [range] }
+        return [TimeSpan(range.from, t - 1), TimeSpan(t + 1, range.to)].filter { $0.from <= $0.to }
     }
 
     /// The points that survive edit, in order, moved where it moves them: the same as the
@@ -229,15 +238,18 @@ public enum EditRouteOps {
     }
 
     /// The op Add point commits on the segment from a to b: a point at lon and lat, rounded to
-    /// 1e-6° as a move is, at a time between theirs in proportion to its distance from each. nil
-    /// when the two have no millisecond free between them.
-    public static func addBetween(_ a: RoutePoint, _ b: RoutePoint, lon: Double, lat: Double) -> EditOp? {
+    /// 1e-6° as a move is, at a time between theirs in proportion to its distance from each, or the
+    /// nearest after it, else before it, that isn't in recorded: at a removed point's own moment it
+    /// would bring that point back. nil when the two have no millisecond free between them.
+    public static func addBetween(_ a: RoutePoint, _ b: RoutePoint, lon: Double, lat: Double, recorded: Set<Int> = []) -> EditOp? {
         if b.t - a.t < 2 { return nil }
         let at = RoutePoint(lon: round6(lon), lat: round6(lat), t: 0)
         let da = haversine(a, at)
         let db = haversine(at, b)
         let f = da + db > 0 ? da / (da + db) : 0.5
-        let t = min(b.t - 1, max(a.t + 1, Int((Double(a.t) + f * Double(b.t - a.t) + 0.5).rounded(.down))))
+        let share = min(b.t - 1, max(a.t + 1, Int((Double(a.t) + f * Double(b.t - a.t) + 0.5).rounded(.down))))
+        guard let t = (share..<b.t).first(where: { !recorded.contains($0) })
+            ?? ((a.t + 1)...share).last(where: { !recorded.contains($0) }) else { return nil }
         return .add(t: t, lon: at.lon, lat: at.lat)
     }
 

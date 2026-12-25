@@ -54,6 +54,8 @@ data class ToolState(
     /** The point the session already splits at: one split a session, and the other edits wait
      *  for it to be undone, since they would apply to both parts. */
     val splitAt: Long? = null,
+    /** Add point: the time of every point recorded, removed or not, none of which it takes. */
+    val recorded: Set<Long> = emptySet(),
 )
 
 /** A point tool's knob by the time of the point at or before it and the fraction past that point,
@@ -180,7 +182,7 @@ object RouteTools {
                 // A knob on a recorded point would stack the new point on it.
                 if (s.place == null && (f <= 0 || f >= 1)) return ToolOutcome.Reason(ToolReason.ON_POINT)
                 val (lon, lat) = s.place ?: along(a, b, f)
-                out(EditRouteOps.addBetween(a, b, lon, lat), ToolReason.NO_ROOM)
+                out(EditRouteOps.addBetween(a, b, lon, lat, s.recorded), ToolReason.NO_ROOM)
             }
         }
     }

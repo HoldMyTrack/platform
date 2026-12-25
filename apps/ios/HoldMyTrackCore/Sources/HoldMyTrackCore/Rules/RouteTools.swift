@@ -44,9 +44,11 @@ public struct ToolState: Sendable {
     /// The point the session already splits at: one split a session, and the other edits wait
     /// for it to be undone, since they would apply to both parts.
     public var splitAt: Int?
+    /// Add point: the time of every point recorded, removed or not, none of which it takes.
+    public var recorded: Set<Int>
 
     public init(tool: RouteTool, visible: [RoutePoint], starts: [Int] = [0], lo: Int = 0, hi: Int = 0, at: Double = 0,
-                place: [Double]? = nil, moveTo: [Double]? = nil, splitAt: Int? = nil) {
+                place: [Double]? = nil, moveTo: [Double]? = nil, splitAt: Int? = nil, recorded: Set<Int> = []) {
         self.tool = tool
         self.visible = visible
         self.starts = starts
@@ -56,6 +58,7 @@ public struct ToolState: Sendable {
         self.place = place
         self.moveTo = moveTo
         self.splitAt = splitAt
+        self.recorded = recorded
     }
 }
 
@@ -180,7 +183,7 @@ public enum RouteTools {
             // A knob on a recorded point would stack the new point on it.
             if s.place == nil && (f <= 0 || f >= 1) { return .reason(.onPoint) }
             let at = s.place ?? along(a, b, f)
-            return out(EditRouteOps.addBetween(a, b, lon: at[0], lat: at[1]), .noRoom)
+            return out(EditRouteOps.addBetween(a, b, lon: at[0], lat: at[1], recorded: s.recorded), .noRoom)
         }
     }
 

@@ -114,6 +114,8 @@ export interface ToolState {
   tool: RouteTool;
   visible: readonly RoutePoint[];
   starts: readonly number[];
+  /** Add point: the time of every point recorded, removed or not, none of which it takes. */
+  recorded?: readonly number[];
   /** The two knobs of a range tool, as indices into `visible`, `lo` <= `hi`. */
   lo: number;
   hi: number;
@@ -165,7 +167,7 @@ export function toolOutcome(s: ToolState): ToolOutcome {
       // A knob on a recorded point would stack the new point on it.
       if (!s.place && (f <= 0 || f >= 1)) return { reason: 'on_point' };
       const [lon, lat] = s.place ?? along(a, b, f);
-      return out(addBetween(a, b, lon, lat), 'no_room');
+      return out(addBetween(a, b, lon, lat, s.recorded), 'no_room');
     }
   }
 }

@@ -524,7 +524,8 @@ let rules: [String: @Sendable (RuleJSON) throws -> RuleJSON] = [
             tool: RouteTool(rawValue: input["tool"].string!)!, visible: points(input["visible"]), starts: stretchesOrStart(input),
             lo: input["lo"].double.map { Int($0) } ?? 0, hi: input["hi"].double.map { Int($0) } ?? 0, at: input["at"].double ?? 0,
             place: input["place"].list?.compactMap(\.double), moveTo: input["moveTo"].list?.compactMap(\.double),
-            splitAt: input["splitAt"].double.map { Int($0) }
+            splitAt: input["splitAt"].double.map { Int($0) },
+            recorded: Set((input["recorded"].list ?? []).compactMap(\.double).map { Int($0) })
         )
         switch RouteTools.outcome(state) {
         case .op(let op): return ["op": opJSON(op)]
