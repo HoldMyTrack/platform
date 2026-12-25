@@ -262,7 +262,7 @@ A past journey no device recorded can be saved as a drawing, which becomes a tra
 
 Draw makes a drawn track (FR-3.8) on the web map, on a screen wider than 768 px.
 
-- Each click adds a point at the end, joined along paths (FR-5.13) or by a straight line. A leg along paths puts the points placed for it onto the path. One with no path is straight, and a pop-up says why. A circle around the last point shows how far a leg can follow paths (FR-5.13).
+- Each click adds a point at the end, joined along paths (FR-5.13) or by a straight line. A leg along paths puts the points placed for it onto the path. One with no path is straight, and a pop-up says why. A circle around the last point shows how far a leg can follow the kind of path picked (FR-5.13).
 - Add point, Move point and Delete point (FR-5.7) work on the points placed and act at once, Delete point showing what would go while the pointer is on a point. What changes a section or splits the track waits until it is saved. The same tools then edit it, as they do any track (FR-5.7), and Draw adds nothing past its ends.
 - It asks for a date, a type and an optional name, and no times.
 - The kind of path a leg follows (FR-5.13) is picked apart from the track's type and holds for the legs drawn from then on. Every change can be undone. A change of type leaves the route as it is.
@@ -508,7 +508,7 @@ The list holds every track whose route crosses the visible map, of all time unle
 
 - `POST /v2/path-legs` finds the way between two points along the paths OpenStreetMap has, of the kind asked for: the paths open on foot, a bike's ways, or the roads open to a car. The kind needn't match a track's type.
 - Where no mapped path joins the points, or none passes near each (within 250 m, and up to 1.5 km where the map is zoomed out), the answer says so instead of leading elsewhere. It also says when paths can't be looked up at the moment.
-- The points are at most 30 km apart in a straight line. An account's paths, or a demo visitor's, are looked up one at a time. The path has no elevation.
+- The points are at most 200 km apart in a straight line along roads, and 30 km along the other kinds. An account's paths, or a demo visitor's, are looked up one at a time. The path has no elevation.
 - The points stay on our own server, in memory only, without the account, and are never logged.
 - An account may ask for 1,000 an hour, as may a demo session's address.
 

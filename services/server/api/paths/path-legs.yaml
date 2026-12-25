@@ -13,7 +13,7 @@ path-legs:
             type: object
             additionalProperties: false
             required: [from, to, kind]
-            description: The points may be at most 30 km apart in a straight line; past that the answer is path_leg_too_long.
+            description: The points may be at most 200 km apart in a straight line along roads and 30 km along the other kinds; past that the answer is path_leg_too_long.
             properties:
               from: { $ref: "#/point" }
               to: { $ref: "#/point" }

@@ -24,10 +24,9 @@ import (
 )
 
 const (
-	// MaxLegKm is the longest leg in a straight line. BRouter's time grows with it and with how
-	// dense the city is: with two at once on one CPU, 30 km across Tokyo took up to 4 s and 49 km
-	// ran into its 10 s limit.
-	MaxLegKm = 30
+	// longLegKm is the straight line past which a leg takes the long slot: BRouter's time grows
+	// with it, and two long drives at once would hold every slot for as long as they take.
+	longLegKm = 30
 	// minSnapM and maxSnapM bound how far from a point asked for its path may start or end; the
 	// caller says how far in between, since a click on a map of a whole county is a few pixels,
 	// and hundreds of meters, off the road meant. BRouter looks for the nearest way up to 60 km
@@ -40,9 +39,9 @@ const (
 	slots = 2
 	// slotWait is how long a leg waits for its turn.
 	slotWait = 5 * time.Second
-	// requestTimeout is over BRouter's own maxRunningTime (10 s), so a leg that takes too long
+	// requestTimeout is over BRouter's own maxRunningTime (20 s), so a leg that takes too long
 	// ends there and its slot isn't handed on while its thread still runs.
-	requestTimeout = 12 * time.Second
+	requestTimeout = 22 * time.Second
 )
 
 // Point is a position in degrees.
@@ -71,6 +70,8 @@ type Service struct {
 	// demoSlots keeps the demo's visitors together to one slot: they are told apart by address,
 	// and a script can hold many.
 	demoSlots chan struct{}
+	// longSlot is the one that legs over longLegKm take turns at, leaving the other to short ones.
+	longSlot chan struct{}
 	// turns holds each caller to one leg at a time, so none takes every slot.
 	turns    callerTurns
 	slotWait time.Duration
@@ -91,6 +92,7 @@ func New(baseURL string, log *slog.Logger) *Service {
 		log:       log,
 		slots:     make(chan struct{}, slots),
 		demoSlots: make(chan struct{}, 1),
+		longSlot:  make(chan struct{}, 1),
 		turns:     callerTurns{turns: map[string]*turn{}},
 		slotWait:  slotWait,
 	}
@@ -101,6 +103,10 @@ func New(baseURL string, log *slog.Logger) *Service {
 type Kind struct {
 	// ID is what a client sends; its name is the message "path_kind.<ID>".
 	ID string
+	// MaxLegKm is the longest leg in a straight line. A drive keeps to main roads, which BRouter
+	// finds fast from afar: on one laptop CPU 225 km took about 1 s and 495 km 4 s, while 60 km
+	// on foot or by bike took over 2.
+	MaxLegKm int
 	// profile is the BRouter profile that looks for it.
 	profile string
 }
@@ -108,9 +114,9 @@ type Kind struct {
 // Kinds are the kinds on offer, the one Draw starts with first. Of BRouter's bike profiles
 // "trekking" keeps most to bike paths: "gravel" and "fastbike" leave them for shorter roads.
 var Kinds = []Kind{
-	{ID: "trails", profile: "hiking-mountain"},
-	{ID: "bike", profile: "trekking"},
-	{ID: "roads", profile: "car-vario"},
+	{ID: "trails", MaxLegKm: 30, profile: "hiking-mountain"},
+	{ID: "bike", MaxLegKm: 30, profile: "trekking"},
+	{ID: "roads", MaxLegKm: 200, profile: "car-vario"},
 }
 
 // KindByID is the kind a client named, and false for none.
@@ -122,9 +128,9 @@ func KindByID(id string) (Kind, bool) {
 	return Kinds[i], true
 }
 
-// TooLong reports whether the leg is over MaxLegKm.
-func TooLong(from, to Point) bool {
-	return meters(from, to) > MaxLegKm*1000
+// TooLong reports whether the leg is over the kind's MaxLegKm.
+func (k Kind) TooLong(from, to Point) bool {
+	return meters(from, to) > float64(k.MaxLegKm)*1000
 }
 
 // Leg is the path from one point to the other of kind for caller, as [lon, lat] pairs, empty
@@ -137,7 +143,7 @@ func (s *Service) Leg(ctx context.Context, caller Caller, from, to Point, kind K
 	if math.Abs(from.Lon-to.Lon) > 180 {
 		return nil, NoPath
 	}
-	release, ok := s.acquire(ctx, caller)
+	release, ok := s.acquire(ctx, caller, meters(from, to) > longLegKm*1000)
 	if !ok {
 		return nil, Unavailable
 	}
@@ -161,19 +167,23 @@ func (s *Service) Leg(ctx context.Context, caller Caller, from, to Point, kind K
 	return path, Found
 }
 
-// acquire takes caller's turn, the demo's slot for a demo visitor, and then a slot, waiting up to
-// slotWait for all of them.
-func (s *Service) acquire(ctx context.Context, caller Caller) (release func(), ok bool) {
+// acquire takes caller's turn, the demo's slot for a demo visitor, the long slot for a long leg, and
+// then a slot, waiting up to slotWait for all of them.
+func (s *Service) acquire(ctx context.Context, caller Caller, long bool) (release func(), ok bool) {
 	ctx, cancel := context.WithTimeout(ctx, s.slotWait)
 	defer cancel()
 	release, ok = s.turns.take(ctx, caller.Key)
 	if !ok {
 		return nil, false
 	}
-	queues := []chan struct{}{s.slots}
+	var queues []chan struct{}
 	if caller.Demo {
-		queues = []chan struct{}{s.demoSlots, s.slots}
+		queues = append(queues, s.demoSlots)
 	}
+	if long {
+		queues = append(queues, s.longSlot)
+	}
+	queues = append(queues, s.slots)
 	for _, q := range queues {
 		before := release
 		select {
@@ -228,7 +238,7 @@ func (a *callerTurns) take(ctx context.Context, key string) (done func(), ok boo
 // errNoPath is BRouter finding no way between the points.
 var errNoPath = errors.New("no path")
 
-// errTooSlow is BRouter reaching its maxRunningTime. Within MaxLegKm that is mostly two places no
+// errTooSlow is BRouter reaching its maxRunningTime. Within a kind's MaxLegKm that is mostly two places no
 // road joins, such as an island with a network of its own, which it searches in full: asking again
 // would only take another slot for as long.
 var errTooSlow = errors.New("search ran out of time")

@@ -4,6 +4,7 @@ import { isDrawTool, nearestOnLine, type DrawTool } from '../draw/drawTools.ts';
 import { draftReadable } from '../draw/draftView.ts';
 import type { ToolSession } from '../draw/useDrawTool.ts';
 import { pointAt, shortWay, type DrawAction, type Drawing, type DrawState, type LngLat } from '../draw/drawing.ts';
+import { PATH_KINDS } from '../draw/pathKinds.ts';
 import { removeDrawTracks, showDrawTracks } from '../map/drawTracks.ts';
 import { drawPointAt, ensureDrawLayer, removeDrawLayer, setDrawData, type DrawLayerData } from '../map/drawLayer.ts';
 import { addReachLabel } from '../map/reachLabel.ts';
@@ -38,9 +39,6 @@ const HINT: Record<DrawTool, MessageKey> = {
   delete: 'draw.hint.delete',
 };
 
-/** The longest leg that can follow paths, which the server sets (web.AppPage's PathLegMaxKm). */
-const MAX_LEG_M = Number(document.querySelector<HTMLMetaElement>('meta[name="path-leg-max-km"]')?.content ?? 0) * 1000;
-
 /** How far from a road a click still means it, on screen. The server keeps it within its bounds. */
 const SNAP_PX = 24;
 
@@ -60,7 +58,8 @@ export function DrawMap({ map, state, dispatch, tools, isDemo, restored, locked,
   const ring = tool === 'add' && touched ? pointAt(drawing, touched.at) : tool === 'move' && touched?.to ? touched.to : null;
   const deleted = tool === 'delete' && touched ? (drawing.points[touched.at] ?? null) : null;
   const end = drawing.points[drawing.points.length - 1];
-  const data: DrawLayerData = { drawing: preview ?? drawing, before: preview ? drawing : null, ring, deleted, reach: tool === 'paths' && end && MAX_LEG_M > 0 ? { from: end, meters: MAX_LEG_M, label: t('draw.reach') } : null };
+  const reachKm = PATH_KINDS.find((k) => k.id === state.nextKind)?.max_km;
+  const data: DrawLayerData = { drawing: preview ?? drawing, before: preview ? drawing : null, ring, deleted, reach: tool === 'paths' && end && reachKm ? { from: end, meters: reachKm * 1000, label: t('draw.reach') } : null };
 
   const step = state.past.length;
   // The handlers read the latest values here, so a drag survives the re-renders it causes.

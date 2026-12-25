@@ -56,8 +56,8 @@ func (s *Server) handlePathLeg(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, "unknown kind of path", http.StatusBadRequest)
 		return
 	}
-	if pathserver.TooLong(from, to) {
-		httpErrorT(w, r, http.StatusBadRequest, "error.path_leg_too_long", "km", pathserver.MaxLegKm, "miles", pathserver.MaxLegKm*1000/1609)
+	if kind.TooLong(from, to) {
+		httpErrorT(w, r, http.StatusBadRequest, "error.path_leg_too_long", "km", kind.MaxLegKm, "miles", kind.MaxLegKm*1000/1609)
 		return
 	}
 	if limited(w, r, s.pathLegLimiter, "error.path_leg_rate_limit") {

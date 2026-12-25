@@ -53,6 +53,9 @@ func TestPathLegs(t *testing.T) {
 		}
 	}
 
+	// The same leg along roads isn't, so it is asked for.
+	d.decode(d.do(me, http.MethodPost, "/v2/path-legs", m{"from": from, "to": at(42.5, -81.6), "kind": "roads"}), http.StatusOK, &res)
+
 	d.srv.pathLegLimiter = newFixedWindowLimiter(1, time.Hour)
 	d.decode(d.do(me, http.MethodPost, "/v2/path-legs", ask), http.StatusOK, &res)
 	if rec := d.do(me, http.MethodPost, "/v2/path-legs", ask); rec.Code != http.StatusTooManyRequests {

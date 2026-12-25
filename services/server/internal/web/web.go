@@ -155,11 +155,8 @@ type AppPage struct {
 	// TileVersion is the account's tile cache key (httpapi's setTileCacheControl), read by the
 	// map from <meta name="tile-version"> — empty when it couldn't be read.
 	TileVersion string
-	// PathLegMaxKm is the longest leg that can follow paths (pathserver.MaxLegKm), which Draw
-	// shows as a circle, read from <meta name="path-leg-max-km">.
-	PathLegMaxKm int
-	// PathKinds are the kinds of path a leg can follow (pathserver.Kinds), as JSON objects of id
-	// and label, read from <meta name="path-kinds">.
+	// PathKinds are the kinds of path a leg can follow (pathserver.Kinds), as JSON objects of id,
+	// label and max_km, the longest leg along it, which Draw shows as a circle, read from <meta name="path-kinds">.
 	PathKinds string
 }
 
