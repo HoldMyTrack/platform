@@ -10,7 +10,7 @@
  * Needs the API and the worker running: uploads are parsed by a job.
  */
 import { spawn } from 'node:child_process';
-import { after, before, beforeEach, describe, it } from 'node:test';
+import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { signUpAndIn } from './signUp.mjs';
@@ -218,6 +218,19 @@ after(async () => {
 
 describe('map flows', () => {
   let ids;
+
+  // A failed flow leaves a screenshot, which CI uploads, and no drawing: Draw would bring it back in
+  // the flows after it, and they would fail too.
+  afterEach(async (t) => {
+    if (t.passed) return;
+    const name = t.name.replace(/[^a-z0-9]+/gi, '-').slice(0, 60);
+    await page.screenshot({ path: new URL(`./screenshots/flows-failed-${name}.png`, import.meta.url).pathname }).catch((err) => console.error('no screenshot of the failure', err));
+    // Off the map first, or Draw still open would store the drawing again.
+    await page.goto(`${BASE}/help`);
+    await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('hmt_draw_draft:')).forEach((k) => localStorage.removeItem(k)));
+    await page.goto(`${BASE}/#map=12.00/41.45/-81.70&theme=light`);
+    await page.waitForFunction(() => Boolean(window.__holdmytrack), undefined, { timeout: 60_000 });
+  });
 
   it('1. an empty account picks up its first upload in the area in view', async () => {
     assert.equal(await rows().count(), 0);
