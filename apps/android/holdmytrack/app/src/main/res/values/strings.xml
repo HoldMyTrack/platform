@@ -564,6 +564,7 @@
     <string name="edit_route_reason_split_made">Undo the split to make other edits.</string>
     <string name="edit_route_reason_split_end">A part needs at least two points. Move the knob inward.</string>
     <string name="edit_route_reason_gap">There is a gap here. Move the knob onto the line.</string>
+    <string name="edit_route_reason_bridge_gap">There\'s a gap in this section, and Bridge can\'t close it. Pick a section without one.</string>
     <string name="edit_route_reason_on_point">The knob is on a point. Move it between two points.</string>
     <string name="edit_route_reason_no_room">There is no room for a point here. Move the knob to another segment.</string>
     <string name="edit_route_reason_move_drag">Drag the point on the map to where it belongs.</string>

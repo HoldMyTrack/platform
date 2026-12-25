@@ -106,6 +106,7 @@ export type ToolReason =
   | 'split_made'
   | 'split_end'
   | 'gap'
+  | 'bridge_gap'
   | 'on_point'
   | 'no_room'
   | 'move_drag';
@@ -144,6 +145,8 @@ export function toolOutcome(s: ToolState): ToolOutcome {
       if (hi <= lo) return { reason: 'knobs_together' };
       return out(chopOp(visible, lo, hi), 'whole_track');
     case 'bridge':
+      // A removed point's gap moves to the next point kept, so the ends would stay apart.
+      if (starts.some((st) => st > lo && st <= hi)) return { reason: 'bridge_gap' };
       return out(bridgeOp(visible, lo, hi), 'knobs_together');
     case 'break':
       if (hi <= lo) return { reason: 'knobs_together' };
@@ -223,8 +226,7 @@ export function toolDrawing(s: ToolState, outcome: ToolOutcome, active: 'lo' | '
       } else {
         if (hi - lo >= 2) d.removed.push([lo + 1, hi - 1]);
         else d.dimmed.push(lo);
-        // Bridge joins the knob points, unless a gap already lies between them.
-        if (s.tool === 'bridge' && !starts.some((st) => st > lo && st <= hi)) d.added.push([lonLat(lo), lonLat(hi)]);
+        if (s.tool === 'bridge') d.added.push([lonLat(lo), lonLat(hi)]);
       }
       break;
     case 'split':

@@ -369,6 +369,7 @@ class RouteEditor(
         ToolReason.SPLIT_MADE -> R.string.edit_route_reason_split_made
         ToolReason.SPLIT_END -> R.string.edit_route_reason_split_end
         ToolReason.GAP -> R.string.edit_route_reason_gap
+        ToolReason.BRIDGE_GAP -> R.string.edit_route_reason_bridge_gap
         ToolReason.ON_POINT -> R.string.edit_route_reason_on_point
         ToolReason.NO_ROOM -> R.string.edit_route_reason_no_room
         ToolReason.MOVE_DRAG -> R.string.edit_route_reason_move_drag
