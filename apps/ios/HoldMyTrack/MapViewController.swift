@@ -274,6 +274,8 @@ final class MapViewController: UIViewController, @preconcurrency MLNMapViewDeleg
         layersMenu.place()
         placesMenu.place()
         fogLevelMenu.place()
+        // Its head's height is read from its own layout, which otherwise comes after this one.
+        sheet.layoutIfNeeded()
         placeAttribution()
         layoutExport()
     }
@@ -741,6 +743,9 @@ final class MapViewController: UIViewController, @preconcurrency MLNMapViewDeleg
             sheet.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             sheet.bottomAnchor.constraint(equalTo: guide.bottomAnchor),
         ])
+        // The head can grow after this view's own layout, as Tracks' line arrives.
+        sheet.onChange = { [weak self] in self?.placeAttribution() }
+        sheet.leastContent = { [weak self] in self.map { $0.panelTab == .tracks ? $0.tracksPanel.leastHeight : 0 } ?? 0 }
     }
 
     /// What the map shows before the documents arrive: the background alone.

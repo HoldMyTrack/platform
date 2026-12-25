@@ -168,7 +168,7 @@ final class TrackRowCell: UITableViewCell {
         config.cornerStyle = .capsule
         config.titleLineBreakMode = .byTruncatingTail
         config.contentInsets = .init(top: 2, leading: 6, bottom: 2, trailing: 6)
-        config.baseBackgroundColor = accent ? UIColor(resource: .surfaceTintStrong) : UIColor(resource: .surfaceTint)
+        config.baseBackgroundColor = accent ? UIColor(resource: .accent).withAlphaComponent(0.12) : UIColor(resource: .surfaceTint)
         config.baseForegroundColor = accent ? UIColor(resource: .accentStrong) : UIColor(resource: .inkSecondary)
         config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
             var attributes = attributes

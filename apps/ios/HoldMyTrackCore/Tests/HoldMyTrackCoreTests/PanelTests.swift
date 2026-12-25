@@ -101,6 +101,10 @@ struct PanelTests {
     @Test func theSheetsHeightsKeepItsHeadAndOpenToTheTop() {
         let h = SheetRules.heights(container: 800, head: 150)
         #expect(h == [.collapsed: 150, .half: 400, .expanded: 800])
+        // Half a landscape phone is too short for the filters and a row.
+        #expect(SheetRules.heights(container: 300, head: 45, least: 150)[.half] == 195)
+        #expect(SheetRules.heights(container: 800, head: 45, least: 150)[.half] == 400)
+        #expect(SheetRules.heights(container: 180, head: 45, least: 150)[.half] == 180)
         let short = SheetRules.heights(container: 300, head: 180)
         #expect(short[.expanded] == 300 && short[.half] == 180)
     }

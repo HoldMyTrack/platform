@@ -267,6 +267,8 @@ final class YouViewController: UITableViewController {
         face.heightAnchor.constraint(equalToConstant: 56).isActive = true
         let name = Controls.label(account.displayName.isEmpty ? account.email : account.displayName,
                                   font: Typeface.serif(DesignTokens.Text.xxl), color: UIColor(resource: .ink))
+        // One line, cut at its end, as Android's.
+        name.numberOfLines = 1
         name.accessibilityIdentifier = "account"
         var lines: [UIView] = [name]
         if AccountCard.showsEmail(displayName: account.displayName, email: account.email, demo: account.isDemo) { lines.append(Controls.body(account.email)) }
@@ -328,10 +330,10 @@ final class YouViewController: UITableViewController {
         numbers.spacing = stacked ? DesignTokens.Space.s12 : DesignTokens.Space.s8
         numbers.accessibilityIdentifier = "youNumbers"
         let link = Controls.label(String(localized: "you.graphLink", defaultValue: "Track graph & trends", comment: "The You tab: the link to the track graph."),
-                                  font: Typeface.sans(DesignTokens.Text.md, weight: DesignTokens.Weight.semibold, relativeTo: .body), color: UIColor(resource: .accent))
+                                  font: Typeface.sans(DesignTokens.Text.md, weight: DesignTokens.Weight.semibold, relativeTo: .body), color: UIColor(resource: .accentStrong))
         // With a ›, as Android's.
         let chevron = UIImageView(image: Controls.icon(UIImage(resource: .chevronRight), size: 16))
-        chevron.tintColor = UIColor(resource: .accent)
+        chevron.tintColor = UIColor(resource: .accentStrong)
         chevron.setContentHuggingPriority(.required, for: .horizontal)
         // With large text the row runs out of room: the › and the weeks keep their size, so the
         // words are what gives way, wrapping flush against the › as Android's.

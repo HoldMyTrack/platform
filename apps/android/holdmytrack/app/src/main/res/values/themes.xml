@@ -593,7 +593,7 @@
     </style>
 
     <!-- A row's Pending / Hidden badge, the web's .tracks-panel__hidden-badge: 10sp
-         semibold uppercase at ink 55% on an ink 8% tint. -->
+         semibold uppercase in the secondary ink on an ink 6% tint. -->
     <style name="Widget.HoldMyTrack.PanelStatusBadge" parent="">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
@@ -610,10 +610,10 @@
         <item name="android:maxLines">1</item>
     </style>
 
-    <!-- A row's Trip badge (.tracks-panel__trip-badge): the accent on the accent at 12%. -->
+    <!-- A row's Trip badge (.tracks-panel__trip-badge): the strong accent on the accent at 12%. -->
     <style name="Widget.HoldMyTrack.PanelStatusBadge.Trip">
         <item name="android:background">@drawable/bg_panel_trip_badge</item>
-        <item name="android:textColor">@color/hmt_accent</item>
+        <item name="android:textColor">@color/hmt_accent_strong</item>
     </style>
 
     <!-- A Route tab action (Chop, Cut, Delete point, Undo, Reset), the web's .edit-route__btn: a

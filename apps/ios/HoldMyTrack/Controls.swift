@@ -59,7 +59,7 @@ enum Controls {
 
     static func field(_ placeholder: String, id: String) -> UITextField {
         let field = UITextField()
-        field.placeholder = placeholder
+        hint(field, placeholder)
         field.font = Typeface.sans(DesignTokens.Text.xl)
         field.adjustsFontForContentSizeCategory = true
         field.textColor = UIColor(resource: .ink)
@@ -70,6 +70,11 @@ enum Controls {
         field.accessibilityIdentifier = id
         field.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
         return field
+    }
+
+    /// field's placeholder in the secondary ink: the system's grey is under 2:1 on the surface.
+    static func hint(_ field: UITextField, _ text: String) {
+        field.attributedPlaceholder = NSAttributedString(string: text, attributes: [.foregroundColor: UIColor(resource: .inkSecondary)])
     }
 
     static func title(_ text: String) -> UILabel {

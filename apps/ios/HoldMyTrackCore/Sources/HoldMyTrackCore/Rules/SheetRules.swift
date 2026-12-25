@@ -7,10 +7,11 @@ public enum SheetDetent: Int, Equatable, Sendable, CaseIterable {
 public enum SheetRules {
     /// The sheet's height at each detent, in a container height tall, with a head of head: never
     /// shorter than its head; open all the way, the whole container, over the map's top row as on
-    /// Android; half in between.
-    public static func heights(container: Double, head: Double) -> [SheetDetent: Double] {
+    /// Android; half in between, or as tall as its head and least of its content where half a
+    /// landscape phone is too short for them.
+    public static func heights(container: Double, head: Double, least: Double = 0) -> [SheetDetent: Double] {
         let expanded = max(head, container)
-        let half = min(expanded, max(head, container / 2))
+        let half = min(expanded, max(head + least, container / 2))
         return [.collapsed: head, .half: half, .expanded: expanded]
     }
 

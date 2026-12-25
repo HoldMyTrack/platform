@@ -150,7 +150,7 @@ final class LibraryPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
         addButton.setContentCompressionResistancePriority(.required, for: .horizontal)
         addButton.addAction(UIAction { [weak self] _ in self?.onEvent?(.sync) }, for: .primaryActionTriggered)
         setSyncWaiting(0)
-        search.placeholder = String(localized: "library.search", defaultValue: "Search names and descriptions", comment: "Library: the search field's hint.")
+        Controls.hint(search, String(localized: "library.search", defaultValue: "Search names and descriptions", comment: "Library: the search field's hint."))
         search.accessibilityIdentifier = "librarySearch"
         search.returnKeyType = .search
         search.addAction(UIAction { [weak self] _ in self?.searchChanged() }, for: .editingChanged)

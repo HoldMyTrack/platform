@@ -57,6 +57,7 @@ final class TracksPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
     /// How many bands the map draws it in: none for a drawn track.
     private(set) var bandCount = 0
 
+    private var filterRow = UIStackView()
     private var rows: [TrackRowCell.Row] = []
     private var format: PanelFormat
     private var state = PanelState()
@@ -69,6 +70,13 @@ final class TracksPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
         super.init()
         buildContent()
         buildActions()
+    }
+
+    /// The filters, the first row and the footer: what the sheet shows at least, half open.
+    var leastHeight: CGFloat {
+        let row = rows.isEmpty ? 0 : table.rectForRow(at: IndexPath(row: 0, section: 0)).height
+        let around = [filterRow, footer].map { $0.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).height }.reduce(0, +)
+        return around + max(row, table.estimatedRowHeight) + DesignTokens.Space.s2 + DesignTokens.Space.s4 + DesignTokens.Space.s8 + 1
     }
 
     // MARK: Building
@@ -104,6 +112,7 @@ final class TracksPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
         filters.setCustomSpacing(0, after: checkAllButton)
         filters.alignment = .center
         filters.translatesAutoresizingMaskIntoConstraints = false
+        filterRow = filters
         let scroll = UIScrollView()
         scroll.showsHorizontalScrollIndicator = false
         scroll.alwaysBounceHorizontal = false
