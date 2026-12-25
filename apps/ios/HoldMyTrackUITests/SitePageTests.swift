@@ -70,9 +70,10 @@ final class SitePageTests: XCTestCase {
             for id in ["youSettings", "youProfile", "youAbout"] {
                 let when = "\(id), \(run.language), \(run.theme)"
                 let opener = id == "youAbout" ? app.buttons[id] : app.cells[id]
+                // About's tile sits under the rows, below the fold on a small screen or in Russian,
+                // where iOS may not report it until it's scrolled to.
+                if !opener.waitForExistence(timeout: 3) || !opener.isHittable { app.swipeUp() }
                 XCTAssertTrue(opener.waitForExistence(timeout: 10), when)
-                // About's tile sits under the rows, below the fold on a small screen or in Russian.
-                if !opener.isHittable { app.swipeUp() }
                 opener.tap()
                 let page = app.webViews["webPage"]
                 XCTAssertTrue(page.waitForExistence(timeout: 10), when)
