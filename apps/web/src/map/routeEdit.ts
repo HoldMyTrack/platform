@@ -6,6 +6,7 @@ import type { TouchDrawing } from '../draw/editing.ts';
 import type { Drawing } from '../ui/routeTools.ts';
 import { CROSS_IMAGE, DELETED, ensureCrossImage } from './crossImage.ts';
 import { overlayInPlace } from './overlayOrder.ts';
+import { RING_OUTLINE_PAINT, RING_PAINT } from './ring.ts';
 
 /**
  * The route being edited (EditRouteMap.tsx, IMPLEMENTATION.md §4.7.7), drawn client-side from its
@@ -24,12 +25,12 @@ const KNOBS_LAYER_ID = 'route-edit-knobs';
 const TOUCH_SOURCE_ID = 'route-edit-touch';
 const TOUCH_REMOVED_LAYER_ID = 'route-edit-touch-removed';
 const TOUCH_ADDED_LAYER_ID = 'route-edit-touch-added';
+const TOUCH_POINT_OUTLINE_LAYER_ID = 'route-edit-touch-point-outline';
 const TOUCH_POINT_LAYER_ID = 'route-edit-touch-point';
 const TOUCH_CROSS_LAYER_ID = 'route-edit-touch-cross';
 
 const ACCENT = '#b07e2e'; // the tracks' own line, tracksGroup.ts
 const SECOND = '#2b6cb0';
-const INK = '#202b25';
 
 // A little wider than tracks.ts's CLICK_TOLERANCE_PX — a 3px dot is a smaller target than a line.
 const CLICK_TOLERANCE_PX = 5;
@@ -109,11 +110,18 @@ export function ensureRouteEditLayer(map: MapLibreMap, beforeId: string | undefi
   add({ id: TOUCH_REMOVED_LAYER_ID, type: 'line', source: TOUCH_SOURCE_ID, filter: role('removed'), layout: ROUND, paint: removedPaint });
   add({ id: TOUCH_ADDED_LAYER_ID, type: 'line', source: TOUCH_SOURCE_ID, filter: role('added'), layout: ROUND, paint: { 'line-color': ACCENT, 'line-width': 4 } });
   add({
+    id: TOUCH_POINT_OUTLINE_LAYER_ID,
+    type: 'circle',
+    source: TOUCH_SOURCE_ID,
+    filter: role('point'),
+    paint: RING_OUTLINE_PAINT,
+  });
+  add({
     id: TOUCH_POINT_LAYER_ID,
     type: 'circle',
     source: TOUCH_SOURCE_ID,
     filter: role('point'),
-    paint: { 'circle-radius': 9, 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-color': INK, 'circle-stroke-width': 3 },
+    paint: RING_PAINT,
   });
   add({
     id: TOUCH_CROSS_LAYER_ID,
@@ -131,6 +139,7 @@ export function ensureRouteEditLayer(map: MapLibreMap, beforeId: string | undefi
     KNOBS_LAYER_ID,
     TOUCH_REMOVED_LAYER_ID,
     TOUCH_ADDED_LAYER_ID,
+    TOUCH_POINT_OUTLINE_LAYER_ID,
     TOUCH_POINT_LAYER_ID,
     TOUCH_CROSS_LAYER_ID,
   ];

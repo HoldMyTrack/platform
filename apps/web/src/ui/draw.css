@@ -234,6 +234,36 @@
   pointer-events: none;
 }
 
+/* On the map beside its dotted circle (map/reachLabel.ts), quieter than the places' names. */
+.draw-reach-label {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.draw-reach-label path {
+  fill: none;
+}
+
+.draw-reach-label text {
+  fill: #8f661e;
+  stroke: rgb(var(--fm-surface-rgb) / 60%);
+  stroke-width: 2px;
+  paint-order: stroke;
+  font-size: 9px;
+  letter-spacing: 0.02em;
+  text-anchor: middle;
+}
+
+@media (prefers-color-scheme: dark) {
+  .draw-reach-label text {
+    fill: #b07e2e;
+  }
+}
+
 /* Draw, Edit and Track: the tools (DrawTools.tsx), then the drawing's details. */
 .draw-group {
   display: flex;

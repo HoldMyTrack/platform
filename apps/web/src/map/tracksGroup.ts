@@ -19,7 +19,7 @@ export const TRACK_HOVER_SOURCE = 'track-hover';
 /** Must match ST_AsMVT(t, 'tracks', ...) in internal/httpapi's tracks query. */
 export const TRACKS_SOURCE_LAYER = 'tracks';
 
-const TRACK_COLOR = '#b07e2e'; // --fm-accent
+export const TRACK_COLOR = '#b07e2e'; // --fm-accent
 // A line's own darker gold, not --fm-accent-strong: that token is set for text on the page, and
 // the map's styles (services/server/internal/mapstyle/layers) carry this value.
 const HOVER_COLOR = '#93691f';
@@ -30,7 +30,7 @@ const DARK_CASING = '#a39e93';
 const casingColor = (dark: boolean) => (dark ? DARK_CASING : LIGHT_CASING);
 // Imagery can be any color, and the accent nearly vanishes on sand: a bright core reads on dark
 // ground, and a dark outline around every track on pale ground.
-const SATELLITE_TRACK_COLOR = '#ffc533';
+export const SATELLITE_TRACK_COLOR = '#ffc533';
 const SATELLITE_HOVER_COLOR = '#ffe08a';
 const SATELLITE_EDGE_COLOR = '#14140e';
 const TRACK_OPACITY = 0.9;

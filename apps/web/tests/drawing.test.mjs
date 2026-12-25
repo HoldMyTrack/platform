@@ -288,16 +288,13 @@ test('the circle around a point is as far everywhere, over the antimeridian too'
   }
 });
 
-test("the label's arc is on the circle, its middle in the northwest, and left out where it won't fit", () => {
+test("the label's arc is the circle's northwest quarter, left to right", () => {
   const [lng, lat] = [12.5, 41.9];
-  const arc = arcNorthwest(lng, lat, 30_000, 10_000);
+  const arc = arcNorthwest(lng, lat, 30_000);
   for (const [x, y] of arc) assert.ok(Math.abs(haversineM(lat, lng, y, x) - 30_000) < 1);
-  const long = arc.slice(1).reduce((sum, [x, y], i) => sum + haversineM(arc[i][1], arc[i][0], y, x), 0);
-  assert.ok(Math.abs(long - 10_000) < 10);
-  const [x, y] = arc[16];
-  assert.ok(Math.abs((lng - x) * Math.cos((lat * Math.PI) / 180) - (y - lat)) < 0.002);
-  assert.ok(arc[0][0] < arc.at(-1)[0], 'left to right');
-  assert.equal(arcNorthwest(lng, lat, 30_000, 48_000), null);
+  const [west, north] = [arc[0], arc.at(-1)];
+  assert.ok(west[0] < lng && Math.abs(west[1] - lat) < 0.002);
+  assert.ok(north[1] > lat && Math.abs(north[0] - lng) < 1e-9);
 });
 
 test('a pixel covers less ground zoomed in and away from the equator', () => {

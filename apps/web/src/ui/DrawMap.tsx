@@ -5,7 +5,8 @@ import { draftReadable } from '../draw/draftView.ts';
 import type { ToolSession } from '../draw/useDrawTool.ts';
 import { pointAt, shortWay, type DrawAction, type Drawing, type DrawState, type LngLat } from '../draw/drawing.ts';
 import { removeDrawTracks, showDrawTracks } from '../map/drawTracks.ts';
-import { drawPointAt, ensureDrawLayer, removeDrawLayer, setDrawData, setReachLabel, type DrawLayerData } from '../map/drawLayer.ts';
+import { drawPointAt, ensureDrawLayer, removeDrawLayer, setDrawData, type DrawLayerData } from '../map/drawLayer.ts';
+import { addReachLabel } from '../map/reachLabel.ts';
 import { APP_FLIGHT, flyToBBox, unionBBox } from '../map/bbox.ts';
 import { pixelsToMeters } from '../geo.ts';
 import { TEXT_FIELDS, undoKey } from './undoKeys.ts';
@@ -74,19 +75,24 @@ export function DrawMap({ map, state, dispatch, tools, isDemo, restored, locked,
       setDrawData(map, latest.current.data);
     };
     draw();
-    const relabel = () => setReachLabel(map, latest.current.data.reach);
     map.on('styledata', draw);
-    map.on('zoomend', relabel);
     return () => {
       map.off('styledata', draw);
-      map.off('zoomend', relabel);
       removeDrawLayer(map);
       map.getCanvas().style.cursor = '';
     };
   }, [map]);
 
+  const reachLabel = useRef<ReturnType<typeof addReachLabel> | null>(null);
+  useEffect(() => {
+    const label = addReachLabel(map);
+    reachLabel.current = label;
+    return () => label.remove();
+  }, [map]);
+
   useEffect(() => {
     setDrawData(map, data);
+    reachLabel.current?.set(data.reach);
     if (tool !== 'move') map.getCanvas().style.cursor = tool === 'delete' && touched ? 'pointer' : 'crosshair';
   });
 

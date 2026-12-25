@@ -2,7 +2,7 @@ import type { FilterSpecification, Map as MapLibreMap } from 'maplibre-gl';
 import { beneathBasemapLabels, setHiddenGroups } from './applyLayers.ts';
 import { TRACKS_MIN_ZOOM } from './config.ts';
 import { styleReady } from './styleReady.ts';
-import { TRACKS_LAYER_ID, TRACKS_SOURCE_LAYER } from './tracksGroup.ts';
+import { SATELLITE_TRACK_COLOR, TRACK_COLOR, TRACKS_LAYER_ID, TRACKS_SOURCE_LAYER } from './tracksGroup.ts';
 
 /**
  * The account's tracks while one is drawn (DrawMap.tsx) or its route edited (EditRouteMap.tsx):
@@ -15,9 +15,9 @@ import { TRACKS_LAYER_ID, TRACKS_SOURCE_LAYER } from './tracksGroup.ts';
  */
 const LAYER_ID = 'draw-tracks';
 
-/** Faded grey over a map, faded white over imagery. */
+/** The tracks' own color, thinner and faded: a grey reads as one more of the map's roads. */
 function drawTrackPaint(satellite: boolean): Record<string, unknown> {
-  return { 'line-color': satellite ? '#ffffff' : '#647167', 'line-opacity': satellite ? 0.7 : 0.55, 'line-width': 2 };
+  return { 'line-color': satellite ? SATELLITE_TRACK_COLOR : TRACK_COLOR, 'line-opacity': satellite ? 0.75 : 0.65, 'line-width': 2 };
 }
 
 /** Idempotent, and sets only what differs: it runs on every `styledata`. `except` is the track being

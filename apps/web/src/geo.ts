@@ -19,12 +19,9 @@ export function circleAround(lng: number, lat: number, meters: number, sides = 1
   return Array.from({ length: sides + 1 }, (_, i) => placeAt(lng, lat, meters, ((i % sides) / sides) * 2 * Math.PI));
 }
 
-/** The part of that circle `length` meters long with its middle in the northwest, clockwise, for a
- *  label along it; null when that is more than a quarter of the circle. */
-export function arcNorthwest(lng: number, lat: number, meters: number, length: number, sides = 32): [number, number][] | null {
-  const angle = length / meters;
-  if (angle > Math.PI / 2) return null;
-  return Array.from({ length: sides + 1 }, (_, i) => placeAt(lng, lat, meters, -Math.PI / 4 + angle * (i / sides - 0.5)));
+/** That circle's northwest quarter, clockwise, for a label along it. */
+export function arcNorthwest(lng: number, lat: number, meters: number, sides = 32): [number, number][] {
+  return Array.from({ length: sides + 1 }, (_, i) => placeAt(lng, lat, meters, (Math.PI / 2) * (i / sides - 1)));
 }
 
 /** The place `meters` from another, `bearing` radians clockwise from north. */

@@ -1311,12 +1311,29 @@ describe('map flows', () => {
       await page.waitForFunction((t) => document.querySelector('.draw-panel__stats').textContent === t, drawn);
       assert.equal(await panel.getByText('Your unsaved drawing is back.').count(), 0);
       await panel.getByRole('button', { name: 'Follow paths' }).click();
-      // The circle says what it is, once, wherever its tiles are cut.
-      for (const zoom of [8.4, 9, 10.3]) {
-        await page.evaluate((z) => window.__holdmytrack.jumpTo({ center: [-81.95, 41.64], zoom: z }), zoom);
-        await page.waitForFunction(() => window.__holdmytrack.queryRenderedFeatures({ layers: ['draw-reach-label'] }).length === 1, undefined, { timeout: 20_000 });
-        await page.screenshot({ path: new URL(`./screenshots/flows-draw-reach-${zoom}.png`, import.meta.url).pathname });
+      // The circle says what it is at any zoom, on the circle's northwest, and as it moves.
+      const label = page.locator('.draw-reach-label text');
+      for (let zoom = 8.4; zoom < 10.4; zoom += 0.13) {
+        const shown = await page.evaluate((z) => {
+          const map = window.__holdmytrack;
+          map.jumpTo({ center: [-81.95, 41.64], zoom: z });
+          const canvas = map.getCanvas().getBoundingClientRect();
+          const box = document.querySelector('.draw-reach-label text').getBoundingClientRect();
+          return { wide: box.width, inside: box.left < canvas.right && box.right > canvas.left && box.top < canvas.bottom && box.bottom > canvas.top };
+        }, zoom);
+        assert.ok(shown.wide > 40 && shown.inside, `at zoom ${zoom.toFixed(2)}: ${JSON.stringify(shown)}`);
       }
+      await page.evaluate(() => window.__holdmytrack.jumpTo({ center: [-81.95, 41.64], zoom: 9.38 }));
+      for (const colorScheme of ['dark', 'light']) {
+        await page.emulateMedia({ colorScheme });
+        await page.waitForTimeout(500);
+        await page.screenshot({ path: new URL(`./screenshots/flows-draw-reach-${colorScheme}.png`, import.meta.url).pathname });
+      }
+      await page.emulateMedia({ colorScheme: null });
+      // Zoomed out until it wouldn't fit, or with another tool, it is gone.
+      await page.evaluate(() => window.__holdmytrack.jumpTo({ center: [-81.95, 41.64], zoom: 6 }));
+      assert.equal(await label.isVisible(), false);
+      await panel.getByRole('button', { name: 'Freehand' }).click();
       await page.evaluate(() => window.__holdmytrack.jumpTo({ center: [-81.7, 41.45], zoom: 12 }));
 
       // A point's tool acts at once, and Undo takes it back.

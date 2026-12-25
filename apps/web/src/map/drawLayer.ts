@@ -1,7 +1,9 @@
 import type { GeoJSONSource, Map as MapLibreMap, PointLike } from 'maplibre-gl';
 import { styleReady } from './styleReady.ts';
 import { CROSS_IMAGE, DELETED, ensureCrossImage } from './crossImage.ts';
-import { arcNorthwest, circleAround, pixelsToMeters } from '../geo.ts';
+import { RING_OUTLINE_PAINT, RING_PAINT } from './ring.ts';
+import type { Reach } from './reachLabel.ts';
+import { circleAround } from '../geo.ts';
 import { legLine, type Drawing, type Leg, type LngLat } from '../draw/drawing.ts';
 
 /**
@@ -20,17 +22,12 @@ const POINTS_LAYER_ID = 'draw-points';
 const BEFORE_CASING_LAYER_ID = 'draw-before-casing';
 const BEFORE_LAYER_ID = 'draw-before';
 const CROSS_LAYER_ID = 'draw-cross';
+const RING_OUTLINE_LAYER_ID = 'draw-ring-outline';
 const RING_LAYER_ID = 'draw-ring';
 const REACH_LAYER_ID = 'draw-reach';
-const REACH_LABEL_ID = 'draw-reach-label';
-
-const REACH_LABEL_SIZE = 11;
-/** More than a letter takes on average, so the label always fits its arc. */
-const REACH_LETTER_PX = 8;
 
 const ACCENT = '#b07e2e'; // the tracks' own line, tracksGroup.ts
 const ACCENT_STRONG = '#8f661e';
-const INK = '#202b25';
 
 type Role = 'paths' | 'freehand' | 'waiting' | 'point' | 'before' | 'ring' | 'cross' | 'reach';
 
@@ -52,24 +49,6 @@ export function ensureDrawLayer(map: MapLibreMap): void {
     if (!map.getLayer(layer.id)) map.addLayer(layer);
   };
   add({ id: REACH_LAYER_ID, type: 'line', source: SOURCE_ID, filter: role('reach'), layout: ROUND, paint: { 'line-color': ACCENT, 'line-width': 2.5, 'line-dasharray': [0.1, 2.5] } });
-  // A source of its own, whose tiles reach a whole tile past their edges: one cutting the arc in two would drop the label.
-  if (!map.getSource(REACH_LABEL_ID)) map.addSource(REACH_LABEL_ID, { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, buffer: 512, tolerance: 0 });
-  add({
-    id: REACH_LABEL_ID,
-    type: 'symbol',
-    source: REACH_LABEL_ID,
-    layout: {
-      'symbol-placement': 'line-center',
-      'text-field': ['get', 'label'],
-      'text-font': ['Noto Sans Medium'],
-      'text-size': REACH_LABEL_SIZE,
-      'text-offset': [0, -0.9],
-      'text-max-angle': 60,
-      'text-allow-overlap': true,
-      'text-ignore-placement': true,
-    },
-    paint: { 'text-color': ACCENT_STRONG, 'text-halo-color': '#fff', 'text-halo-width': 1.5 },
-  });
   add({ id: BEFORE_CASING_LAYER_ID, type: 'line', source: SOURCE_ID, filter: role('before'), layout: ROUND, paint: { 'line-color': '#fff', 'line-width': 7, 'line-opacity': 0.85 } });
   add({ id: BEFORE_LAYER_ID, type: 'line', source: SOURCE_ID, filter: role('before'), layout: ROUND, paint: { 'line-color': DELETED, 'line-width': 3, 'line-dasharray': [1.5, 2] } });
   add({ id: CASING_LAYER_ID, type: 'line', source: SOURCE_ID, filter: ['any', role('paths'), role('freehand')] as never, layout: ROUND, paint: { 'line-color': '#fff', 'line-width': 8 } });
@@ -89,11 +68,18 @@ export function ensureDrawLayer(map: MapLibreMap): void {
     },
   });
   add({
+    id: RING_OUTLINE_LAYER_ID,
+    type: 'circle',
+    source: SOURCE_ID,
+    filter: role('ring'),
+    paint: RING_OUTLINE_PAINT,
+  });
+  add({
     id: RING_LAYER_ID,
     type: 'circle',
     source: SOURCE_ID,
     filter: role('ring'),
-    paint: { 'circle-radius': 9, 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-color': INK, 'circle-stroke-width': 3 },
+    paint: RING_PAINT,
   });
   add({ id: CROSS_LAYER_ID, type: 'symbol', source: SOURCE_ID, filter: role('cross'), layout: { 'icon-image': CROSS_IMAGE, 'icon-allow-overlap': true, 'icon-ignore-placement': true } });
 }
@@ -107,13 +93,6 @@ export interface DrawLayerData {
   /** The point a click would delete. */
   deleted: LngLat | null;
   reach: Reach | null;
-}
-
-/** How far the next leg can follow paths: a dotted circle around where it starts, and what it says. */
-export interface Reach {
-  from: LngLat;
-  meters: number;
-  label: string;
 }
 
 const legFeatures = (drawing: Drawing, before: boolean): Feature[] =>
@@ -135,18 +114,6 @@ export function setDrawData(map: MapLibreMap, { drawing, before, ring, deleted, 
   // With one to be deleted the points stay as they are, so the pointer still finds it by its index.
   const { points } = deleted && before ? before : drawing;
   points.forEach((p, index) => features.push({ type: 'Feature', properties: { role: 'point', index, first: index === 0 }, geometry: { type: 'Point', coordinates: at(p) } }));
-  source.setData({ type: 'FeatureCollection', features } as never);
-  setReachLabel(map, reach);
-}
-
-/** Puts the circle's label along its northwest, on an arc as long as the label is at this zoom, so
- *  it is there once; not at all while the circle is too small for it. */
-export function setReachLabel(map: MapLibreMap, reach: Reach | null): void {
-  if (!styleReady(map)) return;
-  const source = map.getSource(REACH_LABEL_ID) as GeoJSONSource | undefined;
-  if (!source) return;
-  const arc = reach && arcNorthwest(reach.from.lng, reach.from.lat, reach.meters, pixelsToMeters(reach.label.length * REACH_LETTER_PX, reach.from.lat, map.getZoom()));
-  const features = arc ? [{ type: 'Feature', properties: { label: reach.label }, geometry: { type: 'LineString', coordinates: arc } }] : [];
   source.setData({ type: 'FeatureCollection', features } as never);
 }
 
@@ -175,8 +142,8 @@ export function drawPointAt(map: MapLibreMap, x: number, y: number, touch = fals
 
 export function removeDrawLayer(map: MapLibreMap): void {
   if (!styleReady(map)) return;
-  for (const id of [CROSS_LAYER_ID, RING_LAYER_ID, POINTS_LAYER_ID, WAITING_LAYER_ID, FREEHAND_LAYER_ID, PATHS_LAYER_ID, CASING_LAYER_ID, BEFORE_LAYER_ID, BEFORE_CASING_LAYER_ID, REACH_LABEL_ID, REACH_LAYER_ID]) {
+  for (const id of [CROSS_LAYER_ID, RING_LAYER_ID, RING_OUTLINE_LAYER_ID, POINTS_LAYER_ID, WAITING_LAYER_ID, FREEHAND_LAYER_ID, PATHS_LAYER_ID, CASING_LAYER_ID, BEFORE_LAYER_ID, BEFORE_CASING_LAYER_ID, REACH_LAYER_ID]) {
     if (map.getLayer(id)) map.removeLayer(id);
   }
-  for (const id of [SOURCE_ID, REACH_LABEL_ID]) if (map.getSource(id)) map.removeSource(id);
+  if (map.getSource(SOURCE_ID)) map.removeSource(SOURCE_ID);
 }
