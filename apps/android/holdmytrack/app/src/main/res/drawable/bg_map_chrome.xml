@@ -2,5 +2,8 @@
 <!-- The floating map chrome's panel: the solid surface, as on iOS, with 8px corners. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
     <solid android:color="@color/hmt_surface" />
+    <stroke
+        android:width="1dp"
+        android:color="@color/hmt_map_ring" />
     <corners android:radius="@dimen/hmt_radius_md" />
 </shape>

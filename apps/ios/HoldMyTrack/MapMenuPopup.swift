@@ -122,8 +122,7 @@ final class MapMenuPopup {
         panel.onEscape = { [weak self] in self?.dismiss() }
         panel.backgroundColor = UIColor(resource: .surface)
         panel.layer.cornerRadius = DesignTokens.Radius.lg
-        panel.layer.borderWidth = 1
-        panel.layer.borderColor = UIColor(resource: .borderPanel).resolvedColor(with: host.traitCollection).cgColor
+        panel.outline(MapLook.popupBorder)
         panel.layer.shadowColor = UIColor.black.cgColor
         panel.layer.shadowOpacity = 0.2
         panel.layer.shadowRadius = 8

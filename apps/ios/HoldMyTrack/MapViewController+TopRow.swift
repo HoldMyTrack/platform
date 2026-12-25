@@ -59,6 +59,7 @@ final class RecordingCard: UIView {
         super.init(frame: frame)
         backgroundColor = UIColor(resource: .surface)
         layer.cornerRadius = DesignTokens.Radius.md
+        outline(MapLook.ring)
         layer.shadowColor = UIColor.black.cgColor
         layer.shadowOpacity = 0.15
         layer.shadowRadius = 2

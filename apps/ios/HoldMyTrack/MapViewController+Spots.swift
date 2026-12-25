@@ -246,6 +246,8 @@ final class SpotViews {
         var config = UIButton.Configuration.filled()
         config.baseBackgroundColor = UIColor(resource: .surface)
         config.cornerStyle = .capsule
+        config.background.strokeColor = MapLook.ring
+        config.background.strokeWidth = 1
         config.imagePadding = DesignTokens.Space.s6
         config.contentInsets = .init(top: DesignTokens.Space.s8, leading: DesignTokens.Space.s16, bottom: DesignTokens.Space.s8, trailing: DesignTokens.Space.s16)
         config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { a in

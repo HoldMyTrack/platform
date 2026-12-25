@@ -238,8 +238,8 @@ extension MapViewController {
             finder.statsButton.configuration?.title = nil
             finder.statsButton.configuration?.image = Controls.icon(UIImage(resource: .chart), size: 20)
             finder.statsButton.configuration?.imagePadding = 0
-            finder.statsButton.configuration?.baseBackgroundColor = UIColor(resource: on ? .ink : .surface)
-            finder.statsButton.configuration?.baseForegroundColor = UIColor(resource: on ? .surface : .ink)
+            finder.statsButton.configuration?.baseBackgroundColor = on ? MapLook.toggleOn : UIColor(resource: .surface)
+            finder.statsButton.configuration?.baseForegroundColor = on ? MapLook.onToggleOn : UIColor(resource: .ink)
             finder.statsButton.accessibilityLabel = title
         }
         finder.statsButton.alpha = enabled ? 1 : 0.5

@@ -16,6 +16,7 @@ final class ModeToggle: UIView {
         super.init(frame: frame)
         backgroundColor = UIColor(resource: .surface)
         layer.cornerRadius = DesignTokens.Radius.md
+        outline(MapLook.ring)
         layer.shadowColor = UIColor.black.cgColor
         layer.shadowOpacity = 0.15
         layer.shadowRadius = 2
@@ -81,8 +82,8 @@ final class ModeToggle: UIView {
         self.mode = mode
         for (value, button) in buttons {
             let active = value == mode
-            button.configuration?.baseBackgroundColor = active ? UIColor(resource: .ink) : .clear
-            button.configuration?.baseForegroundColor = UIColor(resource: active ? .surface : .ink)
+            button.configuration?.baseBackgroundColor = active ? MapLook.toggleOn : .clear
+            button.configuration?.baseForegroundColor = active ? MapLook.onToggleOn : UIColor(resource: .ink)
             button.accessibilityTraits = active ? [.button, .selected] : .button
         }
     }

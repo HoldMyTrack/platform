@@ -184,6 +184,7 @@ final class RailItem: UIView {
         super.init(frame: .zero)
         backgroundColor = UIColor(resource: .surface)
         layer.cornerRadius = DesignTokens.Radius.md
+        addRing(radius: DesignTokens.Radius.md)
         layer.shadowColor = UIColor.black.cgColor
         layer.shadowOpacity = 0.15
         layer.shadowRadius = 2
@@ -228,8 +229,8 @@ final class RailItem: UIView {
 
     /// Filled while picks show, the count on its corner, greyed while the switch hides them.
     func render(_ look: MapChrome.RailLook, label: String) {
-        button.configuration?.baseBackgroundColor = UIColor(resource: look.filled ? .ink : .surface)
-        button.configuration?.baseForegroundColor = UIColor(resource: look.filled ? .surface : .ink)
+        button.configuration?.baseBackgroundColor = look.filled ? MapLook.toggleOn : UIColor(resource: .surface)
+        button.configuration?.baseForegroundColor = look.filled ? MapLook.onToggleOn : UIColor(resource: .ink)
         badge.text = " \(look.count) "
         badge.isHidden = !look.badge
         badge.alpha = look.greyed ? 0.55 : 1

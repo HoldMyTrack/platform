@@ -54,6 +54,7 @@ final class PlaceSearchView: UIView, UITextFieldDelegate {
         scroll.translatesAutoresizingMaskIntoConstraints = false
         card.backgroundColor = UIColor(resource: .surface)
         card.layer.cornerRadius = DesignTokens.Radius.lg
+        card.outline(MapLook.ring)
         card.layer.shadowColor = UIColor.black.cgColor
         card.layer.shadowOpacity = 0.15
         card.layer.shadowRadius = 4
@@ -176,6 +177,7 @@ final class PlaceSearchView: UIView, UITextFieldDelegate {
         let panel = UIView()
         panel.backgroundColor = UIColor(resource: .surface)
         panel.layer.cornerRadius = DesignTokens.Radius.md
+        panel.outline(MapLook.ring)
         panel.layer.shadowColor = UIColor.black.cgColor
         panel.layer.shadowOpacity = 0.15
         panel.layer.shadowRadius = 2

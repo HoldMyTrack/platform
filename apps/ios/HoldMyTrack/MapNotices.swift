@@ -76,6 +76,7 @@ final class MapNotices: UIStackView {
         // Opaque, as Android's: it lies over the toggle and the rail.
         box.backgroundColor = UIColor(resource: .surface)
         box.layer.cornerRadius = DesignTokens.Radius.md
+        box.outline(MapLook.ring)
         box.layer.masksToBounds = true
         addArrangedSubview(box)
         if !box.isHidden { UIAccessibility.post(notification: .announcement, argument: text) }

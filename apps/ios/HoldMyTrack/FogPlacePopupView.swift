@@ -19,8 +19,7 @@ final class FogPlacePopupView: UIView {
         super.init(frame: .zero)
         backgroundColor = UIColor(resource: .surface)
         layer.cornerRadius = DesignTokens.Radius.lg
-        layer.borderColor = UIColor(resource: .borderPanel).cgColor
-        layer.borderWidth = 1
+        outline(MapLook.popupBorder)
         layer.shadowColor = UIColor.black.cgColor
         layer.shadowOpacity = 0.15
         layer.shadowRadius = 8

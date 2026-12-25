@@ -295,7 +295,7 @@
     </style>
 
     <!-- A MapIcon button that is also on or off (Layers): checked, it takes the mode buttons'
-         filled look, the panel's ink behind the icon in the panel's own color. -->
+         filled look (hmt_toggle_on). -->
     <style name="Widget.HoldMyTrack.Button.MapIcon.Toggle">
         <item name="backgroundTint">@color/map_mode_bg</item>
         <item name="iconTint">@color/map_mode_text</item>
