@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The Edit window's Route tab (panel/RouteEditor), after the web's RouteEditor.tsx: the seven
      tools in one run, three, two and two to a row, the chosen one checked; a split's note under
-     them; then what it does, the readout, its knob or knobs between ‹ and › over the track's points (by point, not distance,
+     them; then what it does and the readout, Reset beside them, its knob or knobs between ‹ and › over the track's points (by point, not distance,
      so a stretch of standing still gets room to be picked out), the ends and the point count,
-     Apply with the reason it waits, if it does, beside Reset and Undo, and last how a tap on the
+     Apply with the reason it waits, if it does, beside Undo, and last how a tap on the
      map moves a knob: the phone's capped window scrolls what's lowest out of sight.
      Rows of tools aren't baseline-aligned: a label wrapped to two lines would otherwise push its
      button down. While points load, or when they can't be, a line says so instead. -->
@@ -138,23 +138,47 @@
             android:textSize="@dimen/hmt_text_sm"
             android:visibility="gone" />
 
-        <TextView
-            android:id="@+id/edit_route_about"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/hmt_space_12"
-            android:textColor="@color/hmt_ink"
-            android:textSize="@dimen/hmt_text_sm"
-            tools:text="Keep the part between the knobs." />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-        <TextView
-            android:id="@+id/edit_route_readout"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/hmt_space_4"
-            android:textColor="@color/hmt_ink"
-            android:textSize="@dimen/hmt_text_xs"
-            tools:text="0.4 – 7.9 km · 07:02–08:31 · 412 points" />
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/edit_route_about"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/hmt_ink"
+                    android:textSize="@dimen/hmt_text_sm"
+                    tools:text="Keep the part between the knobs." />
+
+                <TextView
+                    android:id="@+id/edit_route_readout"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/hmt_space_4"
+                    android:textColor="@color/hmt_ink"
+                    android:textSize="@dimen/hmt_text_xs"
+                    tools:text="0.4 – 7.9 km · 07:02–08:31 · 412 points" />
+            </LinearLayout>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/edit_route_reset"
+                style="@style/Widget.HoldMyTrack.Button.EditTrack.Quiet"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="-6dp"
+                android:layout_marginBottom="-6dp"
+                android:text="@string/edit_route_reset"
+                android:visibility="gone" />
+        </LinearLayout>
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -259,22 +283,16 @@
                 android:textSize="@dimen/hmt_text_sm"
                 tools:text="Narrow the section to keep a part of it." />
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/edit_route_reset"
-                style="@style/Widget.HoldMyTrack.Button.EditTrack.Quiet"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/edit_route_reset"
-                android:visibility="gone" />
-
+            <!-- An icon alone, leaving the reason its width: under the buttons it would be past
+                 the window's height cap. -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/edit_route_undo"
-                style="@style/Widget.HoldMyTrack.Button.EditTrack.Quiet"
+                style="@style/Widget.HoldMyTrack.Button.RowIcon"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="@string/edit_route_undo"
+                android:contentDescription="@string/edit_route_undo"
                 app:icon="@drawable/ic_undo_2"
-                app:iconSize="18dp" />
+                app:iconTint="@color/edit_route_quiet_text" />
         </LinearLayout>
 
         <TextView
