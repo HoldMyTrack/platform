@@ -99,6 +99,19 @@ async function holdAnswers(p, matching) {
   };
 }
 
+/** Holds every write to a track until `now()`, then refuses it. */
+async function holdSaves() {
+  let now;
+  const held = new Promise((resolve) => (now = resolve));
+  const refuse = async (route) => {
+    if (route.request().method() === 'GET') return route.fallback();
+    await held;
+    return route.fulfill({ status: 500, json: { error: 'internal', message: 'Not now' } });
+  };
+  await page.route('**/v2/tracks/*', refuse);
+  return { now, done: () => page.unroute('**/v2/tracks/*', refuse) };
+}
+
 /** The area list's request, which names the view it's for. */
 const listRequest = (url) => url.pathname.endsWith('/v2/tracks/area') && url.searchParams.has('bbox');
 
@@ -1699,6 +1712,60 @@ describe('map flows', () => {
     }
   });
 
+  it('Draw over the editing panel closes it, asking first when something is unsaved, and waits for a save', async () => {
+    const edit = page.getByTestId('edit-panel');
+    const drawing = page.locator('.draw-panel', { hasText: 'Draw a track' });
+    const start = page.locator('[data-draw-start]');
+    const open = async () => {
+      await row(ids['2026-10-05']).locator('.tracks-panel__text').click();
+      await page.locator('.tracks-panel__edit').click();
+      await edit.waitFor();
+    };
+    const drawn = async () => {
+      await drawing.waitFor();
+      assert.equal(await edit.count(), 0);
+      await drawing.getByRole('button', { name: 'Close without saving' }).click();
+      await drawing.waitFor({ state: 'detached' });
+    };
+    await page.goto(`${BASE}/#map=12.00/41.45/-81.70&theme=light`);
+    await page.reload();
+    await page.waitForFunction(() => Boolean(window.__holdmytrack), undefined, { timeout: 60_000 });
+    const refuse = await holdSaves();
+    try {
+      await viewAll();
+      await open();
+      await start.click();
+      await drawn();
+
+      await open();
+      const name = edit.getByLabel('Name');
+      await name.fill('Not saved');
+      await start.click();
+      await page.getByRole('button', { name: 'Keep editing' }).click();
+      assert.equal(await name.inputValue(), 'Not saved');
+      assert.equal(await drawing.count(), 0);
+
+      // A save under way holds Draw back, and one that failed gives it back.
+      await edit.getByTestId('edit-save').click();
+      await page.locator('[data-draw-start][aria-disabled="true"]').waitFor();
+      await start.click({ force: true });
+      assert.equal(await page.getByRole('dialog').count(), 0);
+      assert.equal(await drawing.count(), 0);
+      refuse.now();
+      await page.locator('[data-draw-start]:not([aria-disabled])').waitFor();
+
+      await start.click();
+      await page.getByRole('button', { name: 'Discard', exact: true }).click();
+      await drawn();
+      await open();
+      assert.notEqual(await name.inputValue(), 'Not saved');
+      await edit.getByRole('button', { name: 'Close without saving' }).click();
+      await edit.waitFor({ state: 'detached' });
+    } finally {
+      await refuse.done();
+    }
+  });
+
   it('a crowded route takes a point by the slider, Escape closes one thing at a time, and an edit that leaves nothing can be reset', async () => {
     // A walk at 1 Hz, its points 1.4 meters apart.
     const start = [-81.7, 41.45];
@@ -1814,6 +1881,8 @@ describe('map flows', () => {
       await row(id).locator('.tracks-panel__text').click();
       await page.locator('.tracks-panel__edit').click();
       await panel.getByTestId('edit-route-tool-move').click();
+      // Until the points are in, a click on the map does nothing.
+      await readout.waitFor({ timeout: 10_000 });
       await page.waitForFunction(() => !window.__holdmytrack.isMoving(), undefined, { timeout: 10_000 });
 
       // The last point, past 180°, then the second of the two sharing a moment.
