@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { X } from 'lucide-react';
@@ -37,7 +37,7 @@ import { t, tn } from '../i18n/index.ts';
  *
  * Save writes the fields, then the photos, then the route, each only if it changed. When one fails
  * after others landed, the panel stays with the error and a retry writes the rest; `onClose` still
- * reports what was written. Closing and Escape ask first when anything isn't saved, and all three
+ * reports what was written. Closing, Escape and the header's Draw ask first when anything isn't saved, and all
  * wait while picked photos are being prepared.
  */
 interface EditPanelProps {
@@ -67,10 +67,14 @@ interface EditPanelProps {
   satellite: boolean;
   /** A route tool was picked or put down: MapView hides the photo markers while one is in hand. */
   onToolInHand: (inHand: boolean) => void;
+  /** Set while the panel is mounted: closes it as its own ✕ does, then runs `then`. */
+  askToLeave: RefObject<LeaveEditor | null>;
   /** `saved`: something was written, so the list reloads. `routeApplied`: a route edit was sent, so the row now reads
    *  Pending until its reprocess lands. */
   onClose: (result: EditResult) => void;
 }
+
+export type LeaveEditor = (then: () => void) => void;
 
 export interface EditResult {
   saved: boolean;
@@ -92,6 +96,7 @@ export function EditPanel({
   setShowTracks,
   satellite,
   onToolInHand,
+  askToLeave,
   onClose,
 }: EditPanelProps) {
   const single = tracks.length === 1 ? tracks[0]! : null;
@@ -100,7 +105,8 @@ export function EditPanel({
   const [resetWanted, setResetWanted] = useState(false);
   const [photoDraft, setPhotoDraft] = useState<PhotoDraft>(EMPTY_DRAFT);
   const [photoProgress, setPhotoProgress] = useState<{ done: number; total: number } | null>(null);
-  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  // The question whether to discard, and what follows closing.
+  const [confirmDiscard, setConfirmDiscard] = useState<{ then?: (() => void) | undefined } | null>(null);
   // Any photo write landed — a later failure or Cancel still has to report it.
   const photosSaved = useRef(false);
   // New photos' local thumbnails are object URLs; whatever's left unsaved goes with the window.
@@ -151,7 +157,26 @@ export function EditPanel({
     !draftIsEmpty(photoDraft) ||
     routePending !== null ||
     fieldWrites(tracks, single !== null, trackType, name, description, written.current, unsure.current).length > 0;
-  const askToClose = () => (unsaved ? setConfirmDiscard(true) : cancel());
+  const askToClose = (then?: () => void) => {
+    if (unsaved) return setConfirmDiscard({ then });
+    cancel();
+    then?.();
+  };
+  const busy = saving || preparing;
+  useEffect(() => {
+    askToLeave.current = (then) => {
+      if (!busy) askToClose(then);
+    };
+    return () => {
+      askToLeave.current = null;
+    };
+  });
+  useEffect(() => {
+    const link = document.querySelector('[data-draw-start]');
+    if (!link || !busy) return;
+    link.setAttribute('aria-disabled', 'true');
+    return () => link.removeAttribute('aria-disabled');
+  }, [busy]);
   const unsavedRef = useRef(unsaved);
   unsavedRef.current = unsaved;
 
@@ -166,7 +191,7 @@ export function EditPanel({
       // it opens — it's the topmost dialog by the time this key's default action runs.
       if (unsavedRef.current) {
         event.preventDefault();
-        setConfirmDiscard(true);
+        setConfirmDiscard({});
       } else cancel();
     };
     document.addEventListener('keydown', onKeyDown);
@@ -309,7 +334,7 @@ export function EditPanel({
               {single ? single.name?.trim() || formatStartedAt(single.startedAt, single.timezone, single.dateOnly) : t('edit.multi_subtitle')}
             </span>
           </div>
-          <button type="button" className="draw-panel__close" aria-label={t('draw.close')} title={t('draw.close')} disabled={saving || preparing} onClick={askToClose}>
+          <button type="button" className="draw-panel__close" aria-label={t('draw.close')} title={t('draw.close')} disabled={saving || preparing} onClick={() => askToClose()}>
             <X size={18} aria-hidden="true" />
           </button>
         </div>
@@ -417,8 +442,11 @@ export function EditPanel({
             message={t('edit.discard_message')}
             confirmLabel={t('edit.discard')}
             cancelLabel={t('edit.keep_editing')}
-            onConfirm={async () => cancel()}
-            onClose={() => setConfirmDiscard(false)}
+            onConfirm={async () => {
+              cancel();
+              confirmDiscard.then?.();
+            }}
+            onClose={() => setConfirmDiscard(null)}
           />
         )}
         {hiddenSplitWarning !== null && single && routePending && (
