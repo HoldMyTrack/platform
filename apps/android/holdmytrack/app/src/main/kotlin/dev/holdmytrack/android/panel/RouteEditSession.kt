@@ -18,6 +18,8 @@ class RouteEditSession(
     val starts: List<Int> = listOf(0),
     val base: RouteEdit?,
 ) {
+    private val recorded = points.mapTo(HashSet()) { it.t }
+
     var ops: List<EditOp> = emptyList()
         private set
     var tool = RouteTool.CHOP
@@ -85,6 +87,7 @@ class RouteEditSession(
             tool, visible, stretched.starts, lo, hi, at, place,
             moveTo = if (movedIndex >= 0) moved?.second else null,
             splitAt = splitAt,
+            recorded = recorded,
         )
     }
 

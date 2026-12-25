@@ -97,6 +97,21 @@ class RouteEditSessionTest {
     }
 
     @Test
+    fun `a point added where a section was bridged stays, and brings no removed point back`() {
+        val bridged = session()
+        bridged.pick(RouteTool.BRIDGE)
+        bridged.setKnobs(0, 4)
+        bridged.apply()
+        for (s in listOf(bridged, session(base = bridged.pending))) {
+            s.pick(RouteTool.ADD)
+            s.tap(10.001, 50.002)
+            s.apply()
+            assertEquals("3000 is a removed point's moment", listOf(1000L, 3001L, 5000L), s.stretched.points.map { it.t })
+            assertEquals(10.001, s.stretched.points[1].lon, 0.0)
+        }
+    }
+
+    @Test
     fun `Move point waits for Apply`() {
         val s = session()
         s.pick(RouteTool.MOVE)

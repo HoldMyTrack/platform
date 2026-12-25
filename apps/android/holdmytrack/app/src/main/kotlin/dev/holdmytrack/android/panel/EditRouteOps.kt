@@ -49,10 +49,11 @@ data class Stretched(val points: List<RoutePoint>, val starts: List<Int>)
  */
 object EditRouteOps {
 
-    /** Moving or deleting an added point changes its [RouteEdit.add] entry. */
+    /** Moving or deleting an added point changes its [RouteEdit.add] entry, and adding one takes its
+     *  moment out of the ranges removed before it, or it would be removed too. */
     fun fold(base: RouteEdit?, ops: List<EditOp>): RouteEdit {
         var keep = base?.keep
-        val remove = base?.remove.orEmpty().toMutableList()
+        var remove = base?.remove.orEmpty()
         val breaks = base?.breaks.orEmpty().toMutableList()
         val drop = base?.drop.orEmpty().toMutableList()
         val move = base?.move.orEmpty().toMutableMap()
@@ -61,7 +62,7 @@ object EditRouteOps {
             when (op) {
                 EditOp.Reset -> {
                     keep = null
-                    remove.clear()
+                    remove = emptyList()
                     breaks.clear()
                     drop.clear()
                     move.clear()
@@ -69,16 +70,26 @@ object EditRouteOps {
                 }
                 // Chop narrows what's already kept, never widens it.
                 is EditOp.Chop -> keep = keep?.let { maxOf(it.first, op.keep.first) to minOf(it.second, op.keep.second) } ?: op.keep
-                is EditOp.Bridge -> remove += op.remove
+                is EditOp.Bridge -> remove = remove + op.remove
                 is EditOp.Break -> breaks += op.ends
                 is EditOp.Drop -> if (add.remove(op.t) == null) drop += op.t
                 // A point moved twice ends where it was let go last.
                 is EditOp.Move -> if (op.t in add) add[op.t] = op.lon to op.lat else move[op.t] = op.lon to op.lat
-                is EditOp.Add -> add[op.t] = op.lon to op.lat
+                is EditOp.Add -> {
+                    remove = remove.flatMap { without(it, op.t) }
+                    add[op.t] = op.lon to op.lat
+                }
                 is EditOp.Split -> Unit
             }
         }
         return RouteEdit(keep, remove, breaks, drop, move, add)
+    }
+
+    /** What is left of [range], both ends inclusive, without the moment [t]. */
+    private fun without(range: Pair<Long, Long>, t: Long): List<Pair<Long, Long>> {
+        val (a, b) = range
+        if (t !in a..b) return listOf(range)
+        return listOf(a to t - 1, t + 1 to b).filter { (from, to) -> from <= to }
     }
 
     fun apply(points: List<RoutePoint>, edit: RouteEdit): List<RoutePoint> = applyStretched(points, listOf(0), edit).points
@@ -181,15 +192,19 @@ object EditRouteOps {
     }
 
     /** The op Add point commits on the segment from [a] to [b]: a point at [lon]/[lat], rounded to
-     *  1e-6° as a move is, at a time between theirs in proportion to its distance from each. Null
-     *  when the two have no millisecond free between them. */
-    fun addBetween(a: RoutePoint, b: RoutePoint, lon: Double, lat: Double): EditOp? {
+     *  1e-6° as a move is, at a time between theirs in proportion to its distance from each, or the
+     *  nearest after it, else before it, that isn't in [recorded]: at a removed point's own moment
+     *  it would bring that point back. Null when the two have no millisecond free between them. */
+    fun addBetween(a: RoutePoint, b: RoutePoint, lon: Double, lat: Double, recorded: Set<Long> = emptySet()): EditOp? {
         if (b.t - a.t < 2) return null
         val at = RoutePoint(round6(lon), round6(lat), 0)
         val da = haversine(a, at)
         val db = haversine(at, b)
         val f = if (da + db > 0) da / (da + db) else 0.5
-        val t = minOf(b.t - 1, maxOf(a.t + 1, Math.round(a.t + f * (b.t - a.t))))
+        val share = minOf(b.t - 1, maxOf(a.t + 1, Math.round(a.t + f * (b.t - a.t))))
+        val t = (share until b.t).firstOrNull { it !in recorded }
+            ?: (share downTo a.t + 1).firstOrNull { it !in recorded }
+            ?: return null
         return EditOp.Add(t, at.lon, at.lat)
     }
 

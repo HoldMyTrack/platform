@@ -52,6 +52,20 @@ struct RouteEditSessionTests {
         #expect(session.active == .lo)
     }
 
+    @Test func aPointAddedWhereASectionWasBridgedStaysAndBringsNoRemovedPointBack() {
+        var bridged = RouteEditSession(points: points, base: nil)
+        bridged.pick(.bridge)
+        bridged.setKnobs(lo: 0, hi: 4)
+        bridged.apply()
+        for var session in [bridged, RouteEditSession(points: points, base: bridged.pending)] {
+            session.pick(.add)
+            session.tap(lon: 10.001, lat: 50.002)
+            session.apply()
+            #expect(session.visible.map(\.t) == [1000, 3001, 5000], "3000 is a removed point's moment")
+            #expect(session.visible[1].lon == 10.001)
+        }
+    }
+
     @Test func aPointToolStartsInTheMiddleAndStaysOnItsPointAfterApply() {
         var session = RouteEditSession(points: points, base: nil)
         session.pick(.delete)

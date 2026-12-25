@@ -28,8 +28,8 @@ export type EditOp =
   /**
    * Put new points, in time order, in place of everything between two neighbours or knobs, whose
    * moments are `between`: the web's Add point, Split between two points and Bridge along paths.
-   * An `add` inside the time an earlier Bridge removed goes with it, so this one writes anew what
-   * is removed there, around the points. `recorded` are the moments recorded between the two.
+   * It writes anew what is removed there, around the points, so nothing of an earlier edit between
+   * the two is left in the spec. `recorded` are the moments recorded between the two.
    */
   | { kind: 'thread'; between: [number, number]; points: RoutePoint[]; recorded: number[] }
   /** Discard every earlier edit, including the one saved before this session. */
@@ -39,7 +39,8 @@ export type EditOp =
   | { kind: 'split'; t: number };
 
 /** Folds `base` and the op stack into one edit. Never returns empty arrays — an unedited
- *  track folds to `{}`. Moving or deleting an added point changes its `add` entry. */
+ *  track folds to `{}`. Moving or deleting an added point changes its `add` entry, and adding one
+ *  takes its moment out of the ranges removed before it, or it would be removed too. */
 export function foldEdit(base: RouteEdit | null, ops: readonly EditOp[]): RouteEdit {
   let keep = base?.keep ? ([...base.keep] as [number, number]) : undefined;
   let remove = base?.remove ? base.remove.map((r) => [...r] as [number, number]) : [];
@@ -76,6 +77,7 @@ export function foldEdit(base: RouteEdit | null, ops: readonly EditOp[]): RouteE
         else move[String(op.t)] = op.to;
         break;
       case 'add':
+        remove = remove.flatMap((r) => rangeWithout(r, op.t));
         add[String(op.t)] = op.at;
         break;
       case 'thread': {
@@ -101,6 +103,12 @@ export function foldEdit(base: RouteEdit | null, ops: readonly EditOp[]): RouteE
     ...(Object.keys(move).length > 0 ? { move } : {}),
     ...(Object.keys(add).length > 0 ? { add } : {}),
   };
+}
+
+/** What is left of a range, both ends inclusive, without the moment `t`. */
+function rangeWithout([a, b]: [number, number], t: number): [number, number][] {
+  if (t < a || t > b) return [[a, b]];
+  return ([[a, t - 1], [t + 1, b]] as [number, number][]).filter(([from, to]) => from <= to);
 }
 
 /** Ranges holding every moment in `recorded` and none in `times`, both ascending: one for each run
@@ -293,18 +301,26 @@ export function hasLine({ points, starts }: Stretched): boolean {
 
 /**
  * The op Add point commits on the segment from `a` to `b`: a point at `lon`/`lat`, rounded to
- * 1e-6° as a move is, at a time between theirs in proportion to its distance from each. Null
- * when the two have no millisecond free between them.
+ * 1e-6° as a move is, at a time between theirs in proportion to its distance from each, or the
+ * nearest after it, else before it, that isn't in `recorded`: at a removed point's own moment it
+ * would bring that point back. Null when the two have no millisecond free between them.
  */
-export function addBetween(a: RoutePoint, b: RoutePoint, lon: number, lat: number): EditOp | null {
+export function addBetween(a: RoutePoint, b: RoutePoint, lon: number, lat: number, recorded: readonly number[] = []): EditOp | null {
   if (b[2] - a[2] < 2) return null;
   const round = (v: number) => Math.round(v * 1e6) / 1e6;
   const at: [number, number] = [round(lon), round(lat)];
   const da = haversineM(a[1], a[0], at[1], at[0]);
   const db = haversineM(at[1], at[0], b[1], b[0]);
   const f = da + db > 0 ? da / (da + db) : 0.5;
-  const t = Math.min(b[2] - 1, Math.max(a[2] + 1, Math.round(a[2] + f * (b[2] - a[2]))));
-  return { kind: 'add', t, at };
+  const share = Math.min(b[2] - 1, Math.max(a[2] + 1, Math.round(a[2] + f * (b[2] - a[2]))));
+  const taken = new Set(recorded);
+  let t = share;
+  while (t < b[2] && taken.has(t)) t++;
+  if (t === b[2]) {
+    t = share;
+    while (t > a[2] && taken.has(t)) t--;
+  }
+  return t > a[2] ? { kind: 'add', t, at } : null;
 }
 
 /** Where on the segment a–b lon/lat is nearest, as a fraction from `a`, and how far, squared:

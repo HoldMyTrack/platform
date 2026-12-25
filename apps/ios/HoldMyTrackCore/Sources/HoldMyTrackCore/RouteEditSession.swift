@@ -43,6 +43,7 @@ public struct RouteEditSession: Equatable, Sendable {
     /// Where each stretch starts in points.
     public let starts: [Int]
     public let base: RouteEdit?
+    private let recorded: Set<Int>
     public private(set) var ops: [EditOp] = []
     public private(set) var tool = RouteTool.chop
     public private(set) var knobLo: Int?
@@ -60,6 +61,7 @@ public struct RouteEditSession: Equatable, Sendable {
         self.points = points
         self.starts = starts
         self.base = base
+        recorded = Set(points.map(\.t))
     }
 
     public static func == (a: Self, b: Self) -> Bool {
@@ -115,7 +117,7 @@ public struct RouteEditSession: Equatable, Sendable {
         let (lo, hi) = knobs(in: stretched.points)
         let moveTo = moved.flatMap { m in stretched.points.contains { $0.t == m.t } ? m.to : nil }
         return ToolState(tool: tool, visible: stretched.points, starts: stretched.starts, lo: lo, hi: hi,
-                         at: at(in: stretched), place: place, moveTo: moveTo, splitAt: splitAt)
+                         at: at(in: stretched), place: place, moveTo: moveTo, splitAt: splitAt, recorded: recorded)
     }
 
     public var outcome: ToolOutcome { RouteTools.outcome(state) }

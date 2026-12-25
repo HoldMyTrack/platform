@@ -730,6 +730,7 @@ class ClientRulesTest {
                 RouteTool.of(input.string("tool")!!), points(input["visible"]), stretchesOrStart(input),
                 input.numberOrNull("lo")?.toInt() ?: 0, input.numberOrNull("hi")?.toInt() ?: 0, input.numberOrNull("at") ?: 0.0,
                 pair("place"), pair("moveTo"), input.numberOrNull("splitAt")?.toLong(),
+                input["recorded"]?.jsonArray.orEmpty().mapTo(HashSet()) { it.jsonPrimitive.long },
             )
             when (val outcome = RouteTools.outcome(state)) {
                 is ToolOutcome.Op -> buildJsonObject { put("op", opJson(outcome.op)) }

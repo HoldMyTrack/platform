@@ -122,7 +122,7 @@ The geometric and numeric rules (`editRoute*`, `photoClusters`, `photoMarkerLayo
 | `editRouteStep` | `visible`, `stretches`, `smooth`, `pos`, `dir` (`-1`, `1`), `min`, `max` | a knob position |
 | `editRouteNearest` | `visible`, `stretches`, `smooth`, `lon`, `lat` | a knob position |
 | `editRouteTapKnob` | `lo`, `hi`, `index` | `"lo"` or `"hi"` |
-| `editRouteTool` | `tool`, `visible`, `stretches`, `lo`, `hi`, `at`, `place`, `moveTo`, `splitAt` | `{ op }` or `{ reason }` |
+| `editRouteTool` | `tool`, `visible`, `stretches`, `recorded` (times), `lo`, `hi`, `at`, `place`, `moveTo`, `splitAt` | `{ op }` or `{ reason }` |
 | `editRouteSplitPoint` | `ops` | a time or `null` |
 | `editRouteMove` | `t`, `lon`, `lat` | a `move` op |
 | `editRouteDistances` | `points`, `stretches` | meters at each point |

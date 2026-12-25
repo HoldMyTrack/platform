@@ -158,8 +158,8 @@ export const rules = {
     stepKnob(visible, stretches ?? [0], smooth, pos, dir, min ?? 0, max ?? visible.length - 1),
   editRouteNearest: ({ visible, stretches, smooth, lon, lat }) => nearestKnob(visible, stretches ?? [0], smooth, lon, lat),
   editRouteTapKnob: ({ lo, hi, index }) => tapKnob(lo, hi, index),
-  editRouteTool: ({ tool, visible, stretches, lo, hi, at, place, moveTo, splitAt }) =>
-    toolOutcome({ tool, visible, starts: stretches ?? [0], lo: lo ?? 0, hi: hi ?? 0, at: at ?? 0, place: place ?? null, moveTo: moveTo ?? null, splitAt: splitAt ?? null }),
+  editRouteTool: ({ tool, visible, stretches, recorded, lo, hi, at, place, moveTo, splitAt }) =>
+    toolOutcome({ tool, visible, starts: stretches ?? [0], recorded: recorded ?? [], lo: lo ?? 0, hi: hi ?? 0, at: at ?? 0, place: place ?? null, moveTo: moveTo ?? null, splitAt: splitAt ?? null }),
   editRouteSplitPoint: ({ ops }) => splitPoint(ops),
   editRouteMove: ({ t, lon, lat }) => moveOp(t, lon, lat),
   editRouteDistances: ({ points, stretches }) => cumulativeDistances(points, stretches ?? [0]),
