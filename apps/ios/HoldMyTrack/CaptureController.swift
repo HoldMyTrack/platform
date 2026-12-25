@@ -319,8 +319,7 @@ final class CaptureBanner: UIView {
         super.init(frame: .zero)
         backgroundColor = UIColor(resource: .surface)
         layer.cornerRadius = DesignTokens.Radius.lg
-        layer.borderColor = UIColor(resource: .borderPanel).cgColor
-        layer.borderWidth = 1
+        outline(MapLook.popupBorder)
         accessibilityIdentifier = "captureBanner"
         isHidden = true
         arrow.tintColor = UIColor(resource: .accent)

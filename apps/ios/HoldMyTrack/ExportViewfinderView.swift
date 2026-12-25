@@ -67,6 +67,7 @@ final class ExportViewfinderView: UIView {
 
         toolbar.backgroundColor = UIColor(resource: .surface)
         toolbar.layer.cornerRadius = DesignTokens.Radius.lg
+        toolbar.outline(MapLook.ring)
         toolbar.layer.shadowColor = UIColor.black.cgColor
         toolbar.layer.shadowOpacity = 0.2
         toolbar.layer.shadowRadius = 8
@@ -101,6 +102,7 @@ final class ExportViewfinderView: UIView {
             label.textAlignment = .center
             label.backgroundColor = UIColor(resource: .surface)
             label.layer.cornerRadius = DesignTokens.Radius.md
+            label.outline(MapLook.ring)
             label.layer.masksToBounds = true
             addSubview(label)
         }

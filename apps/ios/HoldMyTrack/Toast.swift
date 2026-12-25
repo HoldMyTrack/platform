@@ -25,6 +25,7 @@ enum Toast {
         // The notice fill on the surface, so the map doesn't show through it.
         box.backgroundColor = UIColor(resource: .surface)
         box.layer.cornerRadius = DesignTokens.Radius.md
+        box.outline(MapLook.ring)
         let tint = UIView()
         tint.backgroundColor = Controls.noticeFill
         tint.layer.cornerRadius = DesignTokens.Radius.md

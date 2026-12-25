@@ -60,4 +60,11 @@
     <color name="hmt_photo_viewer_ink_secondary">#A8B2A9</color>
     <!-- The outline of a popup over the map (bg_map_popup): the panel border on a light map. -->
     <color name="hmt_map_popup_border">@color/hmt_border_panel</color>
+    <!-- The edge of what floats over the map on a shadow alone, for the dark map, where a shadow
+         doesn't show: the surface's own color here, so none is seen. -->
+    <color name="hmt_map_ring">@color/hmt_surface</color>
+    <!-- The one that is on among the map's buttons: ink here; the dark palette's ink is the
+         brightest color on the screen, so there it takes the accent's tint. -->
+    <color name="hmt_toggle_on">@color/hmt_ink</color>
+    <color name="hmt_on_toggle_on">@color/hmt_surface</color>
 </resources>

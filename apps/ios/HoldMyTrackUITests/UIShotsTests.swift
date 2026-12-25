@@ -51,8 +51,9 @@ final class UIShotsTests: XCTestCase {
         app.buttons["modeFog"].tap()
         settle()
         shot("fog-levels")
-        // A tap on the map could open a Fog place's popup; Fog's button closes its menu.
-        app.buttons["modeFog"].tap()
+        // A tap on the map could open a Fog place's popup, so where Fog's button is, which can't be
+        // tapped by name under the open menu's catcher.
+        app.buttons["modeFog"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         settle()
         app.buttons["modeNormal"].tap()
         settle()

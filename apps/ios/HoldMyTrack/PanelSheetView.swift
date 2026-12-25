@@ -31,6 +31,7 @@ final class PanelSheetView: UIView, UIGestureRecognizerDelegate {
         backgroundColor = UIColor(resource: .surface)
         layer.cornerRadius = DesignTokens.Radius.lg
         layer.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
+        addRing(radius: DesignTokens.Radius.lg, corners: layer.maskedCorners, outset: 1)
         layer.shadowColor = UIColor.black.cgColor
         layer.shadowOpacity = 0.14
         layer.shadowRadius = 8

@@ -53,6 +53,7 @@ final class TourOverlay: UIView {
         }
         card.backgroundColor = UIColor(resource: .surface)
         card.layer.cornerRadius = DesignTokens.Radius.lg
+        card.outline(MapLook.ring)
         card.layer.shadowColor = UIColor.black.cgColor
         card.layer.shadowOpacity = 0.2
         card.layer.shadowRadius = 12

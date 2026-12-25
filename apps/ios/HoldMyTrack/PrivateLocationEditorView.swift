@@ -36,6 +36,7 @@ final class PrivateLocationEditorView: UIView {
         backgroundColor = UIColor(resource: .surface)
         layer.cornerRadius = DesignTokens.Radius.lg
         layer.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
+        addRing(radius: DesignTokens.Radius.lg, corners: layer.maskedCorners, outset: 1)
         layer.shadowColor = UIColor.black.cgColor
         layer.shadowOpacity = 0.15
         layer.shadowRadius = 8
