@@ -1307,7 +1307,7 @@ button.tracks-panel__trip-badge:hover {
   min-width: 1.4em;
   padding: 0 var(--fm-space-4);
   border-radius: var(--fm-radius-pill);
-  background: rgb(var(--fm-surface-rgb) / 25%);
+  background: var(--fm-toggle-on-badge);
   font-size: var(--fm-text-xs);
   font-weight: var(--fm-weight-semibold);
   text-align: center;

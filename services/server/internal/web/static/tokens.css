@@ -62,6 +62,8 @@
      dark palette's ink is the brightest color on the screen, so there it takes the accent's tint. */
   --fm-toggle-on: var(--fm-ink);
   --fm-on-toggle-on: var(--fm-on-accent);
+  /* The count on it. */
+  --fm-toggle-on-badge: rgb(var(--fm-surface-rgb) / 25%);
 
   /* Decoration and large shapes only: as text, or under white text, it reads at 3.3:1, under
      WCAG AA's 4.5. Filled buttons and accent text use --fm-accent-strong. */
@@ -157,6 +159,7 @@
 
   --fm-toggle-on: rgb(var(--fm-accent-rgb) / 14%);
   --fm-on-toggle-on: var(--fm-accent-strong);
+  --fm-toggle-on-badge: rgb(var(--fm-accent-rgb) / 18%);
 
   --fm-accent: #d6a553;
   --fm-accent-rgb: 214 165 83;
@@ -205,6 +208,7 @@
 
     --fm-toggle-on: rgb(var(--fm-accent-rgb) / 14%);
     --fm-on-toggle-on: var(--fm-accent-strong);
+    --fm-toggle-on-badge: rgb(var(--fm-accent-rgb) / 18%);
 
     --fm-accent: #d6a553;
     --fm-accent-rgb: 214 165 83;
