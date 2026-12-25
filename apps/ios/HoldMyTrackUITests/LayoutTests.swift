@@ -20,6 +20,12 @@ final class LayoutTests: XCTestCase {
         account.signIn(app)
         XCTAssertTrue(app.otherElements["map"].waitForExistence(timeout: 15))
 
+        XCTAssertTrue(app.staticTexts["panelSummary"].waitForExistence(timeout: 10))
+        creditShows(app, "as the app opens")
+        // The line empties and comes back as the list reads again.
+        drag(app, toY: 0.98)
+        sleep(2)
+        creditShows(app, "after a drag")
         fits(app, "Tracks", first: app.staticTexts["panelSummary"], last: app.staticTexts["panelFooter"])
         app.tabBars.buttons["tabTrips"].tap()
         fits(app, "Trips", first: app.cells["tripFolder"].firstMatch, last: app.tables["tripsList"])
@@ -27,6 +33,16 @@ final class LayoutTests: XCTestCase {
         fits(app, "Library", first: app.textFields["librarySearch"], last: app.tables["libraryList"])
         app.openSync()
         fits(app, "Sync", first: app.buttons["syncBack"], last: app.tables["sync"])
+
+        // UIKit lifts the bar in landscape.
+        app.tabBars.buttons["tabTracks"].tap()
+        half(app)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        sleep(2)
+        check(app, "Tracks, landscape", first: app.staticTexts["panelSummary"], last: app.staticTexts["panelFooter"])
+        let row = app.tables["trackList"].cells.firstMatch
+        XCTAssertLessThanOrEqual(row.frame.maxY, app.staticTexts["panelFooter"].frame.minY, "Tracks, landscape: its first row is whole")
     }
 
     /// The open tab's sheet at half and then all the way up, back to half after.
@@ -51,6 +67,15 @@ final class LayoutTests: XCTestCase {
         let bar = app.tabBars.firstMatch.frame.minY
         // Half a point for the frames' rounding.
         XCTAssertLessThanOrEqual(last.frame.maxY, bar + 0.5, "\(when): ends above the tab bar")
+    }
+
+    /// The map's credit, above the closed sheet.
+    @MainActor
+    private func creditShows(_ app: XCUIApplication, _ when: String) {
+        let credit = app.buttons["About this map"]
+        XCTAssertTrue(credit.waitForExistence(timeout: 5), "\(when): the map's credit is there")
+        sleep(1)
+        XCTAssertLessThanOrEqual(credit.frame.maxY, app.buttons["panelHandle"].frame.minY + 0.5, "\(when): the map's credit is above the sheet")
     }
 
     /// Half open: closed with a drag, then the grip's tap, which opens it to half.

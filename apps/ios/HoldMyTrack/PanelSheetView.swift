@@ -13,6 +13,8 @@ final class PanelSheetView: UIView, UIGestureRecognizerDelegate {
     let content = UIView()
     /// The sheet came to rest at another detent, or its head changed height.
     var onChange: (() -> Void)?
+    /// The least of the tab's content to show half open.
+    var leastContent: () -> CGFloat = { 0 }
 
     private(set) var detent = SheetDetent.collapsed
     private let handle = UIButton(type: .system)
@@ -144,7 +146,7 @@ final class PanelSheetView: UIView, UIGestureRecognizerDelegate {
     }
 
     private func heights() -> [SheetDetent: Double] {
-        SheetRules.heights(container: Double(container), head: Double(measuredHead()))
+        SheetRules.heights(container: Double(container), head: Double(measuredHead()), least: Double(leastContent()))
     }
 
     private func apply(animated: Bool) {

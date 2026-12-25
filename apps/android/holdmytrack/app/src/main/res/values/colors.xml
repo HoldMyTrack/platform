@@ -15,10 +15,9 @@
     <color name="hmt_ink_secondary">#647167</color>
     <color name="hmt_ink_muted">#6A6F65</color>
     <color name="hmt_ink_faint">#B7AF9A</color>
-    <!-- Ink at 6%, 8% and 10% — the web's fm-ink-rgb hover, badge and hairline
+    <!-- Ink at 6% and 10% — the web's fm-ink-rgb hover, badge and hairline
          tints, which flip to a cream tint in the dark palette. -->
     <color name="hmt_ink_tint_6">#0F202B25</color>
-    <color name="hmt_ink_tint_8">#14202B25</color>
     <color name="hmt_ink_tint_10">#1A202B25</color>
 
     <!-- Text on a filled accent: the web's fm-on-accent token. -->

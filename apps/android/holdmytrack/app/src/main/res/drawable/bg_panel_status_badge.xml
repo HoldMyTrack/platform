@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A row's Pending / Hidden badge: ink at 8%, round ends, as iOS's and the Trip badge. -->
+<!-- A row's Pending / Hidden badge: ink at 6%, light enough for its text's contrast, round ends, as iOS's and the Trip badge. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="@color/hmt_ink_tint_8" />
+    <solid android:color="@color/hmt_ink_tint_6" />
     <corners android:radius="999dp" />
 </shape>

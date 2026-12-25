@@ -8,6 +8,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -66,6 +67,20 @@ class TestAccount private constructor(val email: String, val password: String, p
         upload(name, bytes)
         settle(ids.size + 1)
     }
+
+    /** As [add], and waits until it's a notification. A track lands before its job ends, and the
+     *  app coming back between the two finds none and doesn't read again for a minute. */
+    fun addNotified(name: String, bytes: ByteArray) {
+        val before = unread()
+        add(name, bytes)
+        val deadline = System.currentTimeMillis() + SETTLE_TIMEOUT_MS
+        while (unread() <= before) {
+            check(System.currentTimeMillis() < deadline) { "$name has no notification" }
+            Thread.sleep(500)
+        }
+    }
+
+    private fun unread(): Int = call("GET", "/v2/notifications", null)!!.jsonObject["unread"]!!.jsonPrimitive.int
 
     /** As [add], for many files, waiting once for them all. */
     fun addAll(files: List<Pair<String, ByteArray>>) {

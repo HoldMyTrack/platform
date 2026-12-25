@@ -29,7 +29,7 @@ final class PlaceSearchView: UIView, UITextFieldDelegate {
         veil.cancelsTouchesInView = false
         addGestureRecognizer(veil)
 
-        field.placeholder = String(localized: "placeSearch.placeholder", defaultValue: "Search places", comment: "The map's place search: the field's hint.")
+        Controls.hint(field, String(localized: "placeSearch.placeholder", defaultValue: "Search places", comment: "The map's place search: the field's hint."))
         field.accessibilityLabel = String(localized: "placeSearch.label", defaultValue: "Search for a place or address", comment: "The map's place search: the field, read by VoiceOver.")
         field.accessibilityIdentifier = "placeSearchField"
         field.font = Typeface.sans(DesignTokens.Text.xl)

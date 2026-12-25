@@ -383,9 +383,22 @@ final class MainTabBarController: UITabBarController, UITabBarControllerDelegate
             // Only under a bar in view: hidden, or slid off the screen, it leaves no strip.
             barFloor.isHidden = tabBar.isHidden || edge.minY >= holder.bounds.maxY
         }
+        clearBar(bar)
         let side = RecordButton.side
         recordButton.frame = CGRect(x: bar.midX - side / 2, y: bar.minY + items / 2 - side / 2, width: side, height: side)
         layoutPopUps(above: min(bar.minY, recordButton.frame.minY))
+    }
+
+    /// Ends every tab's safe area at the bar's top: in landscape UIKit lifts the bar over the home
+    /// indicator but leaves the safe area as if it hadn't, and the sheet's last line went under it.
+    private func clearBar(_ bar: CGRect) {
+        guard let shown = selectedViewController, shown.isViewLoaded, shown.view.window != nil else { return }
+        let atBottom = !tabBar.isHidden && bar.minY < view.bounds.maxY && bar.midY > view.bounds.midY
+        let own = shown.view.safeAreaInsets.bottom - shown.additionalSafeAreaInsets.bottom
+        let short = atBottom ? max(0, view.bounds.maxY - bar.minY - own) : 0
+        for tab in viewControllers ?? [] where abs(tab.additionalSafeAreaInsets.bottom - short) > 0.5 {
+            tab.additionalSafeAreaInsets.bottom = short
+        }
     }
 
     private func layoutPopUps(above top: CGFloat) {

@@ -53,7 +53,7 @@ final class TripPickerViewController: UIViewController, UITableViewDataSource, U
         view.backgroundColor = UIColor(resource: .surface)
         view.accessibilityIdentifier = "tripPicker"
         navigationItem.leftBarButtonItem = UIBarButtonItem(systemItem: .close, primaryAction: UIAction { [weak self] _ in self?.dismiss(animated: true) })
-        search.placeholder = String(localized: "tripPicker.search", defaultValue: "Search trips", comment: "Add to trip's search field, once there are many Trips.")
+        Controls.hint(search.searchTextField, String(localized: "tripPicker.search", defaultValue: "Search trips", comment: "Add to trip's search field, once there are many Trips."))
         search.searchBarStyle = .minimal
         search.returnKeyType = .done
         search.delegate = self

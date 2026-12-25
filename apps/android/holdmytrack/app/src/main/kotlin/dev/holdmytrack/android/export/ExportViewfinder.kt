@@ -88,6 +88,10 @@ class ExportViewfinder(
     private lateinit var sizeLine: TextView
     private lateinit var errorLine: TextView
     private lateinit var statsCheck: MaterialButton
+
+    /** The style's own side padding and least width, for Show stats in words. */
+    private var statsWordsPadding = 0
+    private var statsWordsMinWidth = 0
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private val stats = ExportStatsCard(
         fetch = { r, done -> HoldMyTrackApi.statsCard(r.trackIds, r.width, r.height, r.dark, done) },
@@ -120,6 +124,8 @@ class ExportViewfinder(
         sizeLine = view.findViewById(R.id.export_size)
         errorLine = view.findViewById(R.id.export_error)
         statsCheck = view.findViewById(R.id.export_stats)
+        statsWordsPadding = statsCheck.paddingStart
+        statsWordsMinWidth = statsCheck.minimumWidth
         val offered = ExportStatsRules.offered(checked(), tripId())
         statsCheck.isChecked = offered && prefs.getBoolean(KEY_SHOW_STATS, false)
         setStatsEnabled(offered)
@@ -241,6 +247,7 @@ class ExportViewfinder(
             statsCheck.contentDescription = context.getString(R.string.export_show_stats)
             statsCheck.tooltipText = context.getString(R.string.export_show_stats)
         }
+        sizeStatsButton()
         fadeStats()
     }
 
@@ -248,6 +255,15 @@ class ExportViewfinder(
     private fun replaceAfterLayout() {
         toolbar.requestLayout()
         toolbar.doOnNextLayout { if (isOpen) placeAround() }
+    }
+
+    /** Its icon alone is centred in a square, without the room the style keeps for words. */
+    private fun sizeStatsButton() {
+        val side = if (statsInWords) statsWordsPadding else ((STATS_ICON_DP * density).toInt() - statsCheck.iconSize) / 2
+        val width = if (statsInWords) statsWordsMinWidth else 0
+        statsCheck.minWidth = width
+        statsCheck.minimumWidth = width
+        statsCheck.setPaddingRelative(side, statsCheck.paddingTop, side, statsCheck.paddingBottom)
     }
 
     /** Show stats in words where the toolbar with them fits beside the window
@@ -574,6 +590,9 @@ class ExportViewfinder(
         /** The served style's basemap and imagery sources (`apps/web/src/map/style.ts`). */
         private const val BASEMAP_SOURCE_ID = "protomaps"
         private const val SATELLITE_SOURCE_ID = "satellite"
+        /** Show stats' side as its icon alone. */
+        private const val STATS_ICON_DP = 48
+
         /** Show stats, kept on the phone; off until ticked. */
         private const val PREFS = "export"
         private const val KEY_SHOW_STATS = "show_stats"
