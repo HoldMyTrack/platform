@@ -218,7 +218,8 @@ function sectionWork(route: EditedRoute, s: SectionState): SectionOutcome {
   if (s.splitAt === null && s.tool === 'split') return splitOutcome(route, base, nearPoint(visible, s.at));
   const outcome = toolOutcome(base);
   const preview: Preview = { points: visible, starts, drawing: toolDrawing(base, outcome, s.active) };
-  if (s.splitAt === null && s.tool === 'bridge' && s.join === 'paths') return pathOutcome(route, s, preview);
+  const gap = 'reason' in outcome && outcome.reason === 'bridge_gap';
+  if (s.splitAt === null && s.tool === 'bridge' && s.join === 'paths' && !gap) return pathOutcome(route, s, preview);
   return 'op' in outcome ? { preview, ops: [outcome.op] } : { preview, reason: `edit_route.reason.${outcome.reason}` };
 }
 
@@ -253,10 +254,9 @@ export function pathEnds(visible: readonly RoutePoint[], lo: number, hi: number)
   return [from, to];
 }
 
-function pathOutcome({ recorded, visible, starts, taken }: EditedRoute, { lo: loKnob, hi: hiKnob, path }: SectionState, preview: Preview): SectionOutcome {
+function pathOutcome({ recorded, visible, taken }: EditedRoute, { lo: loKnob, hi: hiKnob, path }: SectionState, preview: Preview): SectionOutcome {
   const [lo, hi] = pathEnds(visible, loKnob, hiKnob);
   if (hi <= lo) return { preview, reason: 'edit_route.reason.knobs_together' };
-  if (starts.some((s) => s > lo && s <= hi)) return { preview, reason: 'edit_route.path.gap' };
   const [a, b] = [visible[lo]!, visible[hi]!];
   const drawing: ToolDrawing = { ...preview.drawing, removed: hi - lo >= 2 ? [[lo + 1, hi - 1]] : [], dimmed: hi - lo === 1 ? [lo] : [], added: [] };
   const waiting = { ...preview, drawing };

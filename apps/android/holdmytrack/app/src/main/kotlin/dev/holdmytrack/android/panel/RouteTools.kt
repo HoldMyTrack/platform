@@ -28,7 +28,7 @@ enum class RangeKnob { LO, HI }
 enum class ToolReason(val wire: String) {
     KNOBS_TOGETHER("knobs_together"), WHOLE_TRACK("whole_track"), ALREADY_GAP("already_gap"), NO_LINE("no_line"),
     SPLIT_USED("split_used"), SPLIT_MADE("split_made"), SPLIT_END("split_end"),
-    GAP("gap"), ON_POINT("on_point"), NO_ROOM("no_room"), MOVE_DRAG("move_drag"),
+    GAP("gap"), BRIDGE_GAP("bridge_gap"), ON_POINT("on_point"), NO_ROOM("no_room"), MOVE_DRAG("move_drag"),
 }
 
 /** The op Apply commits, or why it can't. */
@@ -158,7 +158,9 @@ object RouteTools {
         return when (s.tool) {
             RouteTool.CHOP ->
                 if (s.hi <= s.lo) ToolOutcome.Reason(ToolReason.KNOBS_TOGETHER) else out(EditRouteOps.chop(visible, s.lo, s.hi), ToolReason.WHOLE_TRACK)
-            RouteTool.BRIDGE -> out(EditRouteOps.bridge(visible, s.lo, s.hi), ToolReason.KNOBS_TOGETHER)
+            RouteTool.BRIDGE ->
+                // A removed point's gap moves to the next point kept, so the ends would stay apart.
+                if (s.starts.any { it in s.lo + 1..s.hi }) ToolOutcome.Reason(ToolReason.BRIDGE_GAP) else out(EditRouteOps.bridge(visible, s.lo, s.hi), ToolReason.KNOBS_TOGETHER)
             RouteTool.BREAK -> when {
                 s.hi <= s.lo -> ToolOutcome.Reason(ToolReason.KNOBS_TOGETHER)
                 s.hi == s.lo + 1 && s.hi in s.starts -> ToolOutcome.Reason(ToolReason.ALREADY_GAP)
@@ -219,8 +221,7 @@ object RouteTools {
                     else -> ToolDrawing(
                         removed = if (hi - lo >= 2) listOf(lo + 1..hi - 1) else emptyList(),
                         dimmed = if (hi - lo >= 2) emptyList() else listOf(lo),
-                        // Bridge joins the knob points, unless a gap already lies between them.
-                        added = if (s.tool == RouteTool.BRIDGE && starts.none { it in lo + 1..hi }) listOf(listOf(lonLat(lo), lonLat(hi))) else emptyList(),
+                        added = if (s.tool == RouteTool.BRIDGE) listOf(listOf(lonLat(lo), lonLat(hi))) else emptyList(),
                         knobs = knobs,
                     )
                 }

@@ -842,6 +842,17 @@
         }
       }
     },
+    "There's a gap in this section, and Bridge can't close it. Pick a section without one." : {
+      "comment" : "Route editor: why Bridge can't run over a gap.",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "На выбранном участке есть разрыв, и «Соединить» его не закроет. Выберите участок без разрыва."
+          }
+        }
+      }
+    },
     "There is a gap here. Move the knob onto the line." : {
       "comment" : "Route editor: why Add point can't run across a gap.",
       "localizations" : {

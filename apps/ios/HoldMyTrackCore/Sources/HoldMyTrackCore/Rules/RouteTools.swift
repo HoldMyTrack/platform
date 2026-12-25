@@ -18,7 +18,7 @@ public enum RangeKnob: String, Sendable { case lo, hi }
 public enum ToolReason: String, Sendable {
     case knobsTogether = "knobs_together", wholeTrack = "whole_track", alreadyGap = "already_gap", noLine = "no_line"
     case splitUsed = "split_used", splitMade = "split_made", splitEnd = "split_end"
-    case gap, onPoint = "on_point", noRoom = "no_room", moveDrag = "move_drag"
+    case gap, bridgeGap = "bridge_gap", onPoint = "on_point", noRoom = "no_room", moveDrag = "move_drag"
 }
 
 /// The op Apply commits, or why it can't.
@@ -159,6 +159,8 @@ public enum RouteTools {
             if hi <= lo { return .reason(.knobsTogether) }
             return out(EditRouteOps.chop(visible, lo: lo, hi: hi), .wholeTrack)
         case .bridge:
+            // A removed point's gap moves to the next point kept, so the ends would stay apart.
+            if starts.contains(where: { $0 > lo && $0 <= hi }) { return .reason(.bridgeGap) }
             return out(EditRouteOps.bridge(visible, lo: lo, hi: hi), .knobsTogether)
         case .breakAt:
             if hi <= lo { return .reason(.knobsTogether) }
@@ -217,8 +219,7 @@ public enum RouteTools {
                 if hi < last { d.removed.append((hi + 1)...last) }
             } else {
                 if hi - lo >= 2 { d.removed.append((lo + 1)...(hi - 1)) } else { d.dimmed.append(lo) }
-                // Bridge joins the knob points, unless a gap already lies between them.
-                if s.tool == .bridge && !starts.contains(where: { $0 > lo && $0 <= hi }) { d.added.append([lonLat(lo), lonLat(hi)]) }
+                if s.tool == .bridge { d.added.append([lonLat(lo), lonLat(hi)]) }
             }
         case .split:
             d.knobs = [.init(i: i, active: true)]

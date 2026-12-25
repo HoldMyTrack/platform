@@ -331,6 +331,7 @@ final class RouteEditorView: UIView {
         case .splitMade: String(localized: "Undo the split to make other edits.")
         case .splitEnd: String(localized: "A part needs at least two points. Move the knob inward.")
         case .gap: String(localized: "There is a gap here. Move the knob onto the line.")
+        case .bridgeGap: String(localized: "There's a gap in this section, and Bridge can't close it. Pick a section without one.")
         case .onPoint: String(localized: "The knob is on a point. Move it between two points.")
         case .noRoom: String(localized: "There is no room for a point here. Move the knob to another segment.")
         case .moveDrag: String(localized: "Drag the point on the map to where it belongs.")

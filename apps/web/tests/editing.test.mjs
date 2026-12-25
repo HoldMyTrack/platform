@@ -139,7 +139,7 @@ test('Bridge along paths waits for the path, and says why there is none', () => 
   assert.equal(reason({}), 'draw.finding_paths');
   assert.equal(reason({ path: { miss: 'no_path' } }), 'edit_route.path.no_path');
   assert.equal(reason({ hi: 0 }), 'edit_route.reason.knobs_together');
-  assert.equal(reason({ path: path([13, 52.001]) }, routeAfter(P, [], [0, 3])), 'edit_route.path.gap');
+  assert.equal(reason({ path: path([13, 52.001]) }, routeAfter(P, [], [0, 3])), 'edit_route.reason.bridge_gap');
 });
 
 test('Split goes between two points, on a point added there', () => {
