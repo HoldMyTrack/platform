@@ -24,7 +24,7 @@ import dev.holdmytrack.android.ui.LargeText
 
 /**
  * The Plans tab (`apps/docs/SPEC.md` FR-2.15), opened from You: every plan of the account, a row
- * each, and at the sheet's head the focused one's toolbar: Pin or Unpin, Open in…, Edit and Delete.
+ * each, with its actions on it: Pin or Unpin, Open in…, Edit and Delete.
  * [PlansController] has the plans and draws them; this lists them and turns taps into its changes.
  */
 class PlansTab(
@@ -36,11 +36,6 @@ class PlansTab(
 ) {
     private val context = sheet.context
     private val res = context.resources
-    private val actions: View = sheet.findViewById(R.id.plan_actions)
-    private val pin: ImageButton = sheet.findViewById(R.id.plan_pin)
-    private val open: ImageButton = sheet.findViewById(R.id.plan_open)
-    private val edit: ImageButton = sheet.findViewById(R.id.plan_edit)
-    private val delete: ImageButton = sheet.findViewById(R.id.plan_delete)
     private val summary: TextView = sheet.findViewById(R.id.plans_summary)
     private val note: TextView = sheet.findViewById(R.id.plans_note)
     private val list: RecyclerView = sheet.findViewById(R.id.plans_list)
@@ -58,10 +53,6 @@ class PlansTab(
         list.layoutManager = LinearLayoutManager(context)
         list.adapter = adapter
         list.itemAnimator = null
-        pin.setOnClickListener { plans.focused?.let { plans.togglePin(it.id) } }
-        open.setOnClickListener { plans.focused?.let { plan -> OpenPlanSheet.show(context, plan, share).let { dismissOpen = it::dismiss } } }
-        edit.setOnClickListener { plans.focused?.let { plan -> PlanSheet.edit(context, plan, plans::saved).let { dismissOpen = it::dismiss } } }
-        delete.setOnClickListener { plans.focused?.let(::confirmDelete) }
     }
 
     /** The tab came to the front: the plans are read again, since the web may have changed them. */
@@ -85,16 +76,6 @@ class PlansTab(
 
     fun render() {
         val all = plans.plans
-        val focused = plans.focused
-        actions.isVisible = showing && focused != null
-        if (focused != null) {
-            val pinned = focused.id == plans.pinnedId
-            pin.setImageResource(if (pinned) R.drawable.ic_pin_off else R.drawable.ic_pin)
-            describe(pin, if (pinned) R.string.plan_unpin_target else R.string.plan_pin_target, focused)
-            describe(open, R.string.plan_open_target, focused)
-            describe(edit, R.string.plan_edit_target, focused)
-            describe(delete, R.string.plan_delete_target, focused)
-        }
         val any = !all.isNullOrEmpty()
         summary.text = if (any) {
             res.getString(R.string.plans_summary, res.getQuantityString(R.plurals.plans_count, all!!.size, all.size), PanelFormat.totalDistance(res, all.sumOf { it.distanceMeters }))
@@ -111,11 +92,6 @@ class PlansTab(
     fun scrollTo(id: String) {
         val at = plans.plans.orEmpty().indexOfFirst { it.id == id }
         if (at >= 0) list.post { list.scrollToPosition(at) }
-    }
-
-    private fun describe(button: View, text: Int, plan: Plan) {
-        button.contentDescription = res.getString(text, plan.name)
-        TooltipCompat.setTooltipText(button, button.contentDescription)
     }
 
     private fun confirmDelete(plan: Plan) {
@@ -160,6 +136,10 @@ class PlansTab(
         val name: TextView = view.findViewById(R.id.plan_name)
         val meta: TextView = view.findViewById(R.id.plan_meta)
         val pinned: TextView = view.findViewById<TextView>(R.id.plan_pinned).also { LargeText.scaleFully(it, R.dimen.hmt_text_2xs) }
+        val pin: ImageButton = view.findViewById(R.id.plan_pin)
+        val open: ImageButton = view.findViewById(R.id.plan_open)
+        val edit: ImageButton = view.findViewById(R.id.plan_edit)
+        val delete: ImageButton = view.findViewById(R.id.plan_delete)
     }
 
     private inner class Rows : ListAdapter<Row, Holder>(
@@ -178,7 +158,20 @@ class PlansTab(
             holder.name.text = row.name
             holder.meta.text = res.getString(R.string.plan_meta, row.type, PanelFormat.distance(res, row.meters))
             holder.pinned.isVisible = row.pinned
-            holder.itemView.setOnClickListener { plans.plans?.firstOrNull { it.id == row.id }?.let(onFocus) }
+            holder.itemView.setOnClickListener { plans.plan(row.id)?.let(onFocus) }
+            holder.pin.setImageResource(if (row.pinned) R.drawable.ic_pin_off else R.drawable.ic_pin)
+            action(holder.pin, if (row.pinned) R.string.plan_unpin_target else R.string.plan_pin_target, row) { plans.togglePin(it.id) }
+            action(holder.open, R.string.plan_open_target, row) { plan -> OpenPlanSheet.show(context, plan, share).let { dismissOpen = it::dismiss } }
+            action(holder.edit, R.string.plan_edit_target, row) { plan -> PlanSheet.edit(context, plan, plans::saved).let { dismissOpen = it::dismiss } }
+            action(holder.delete, R.string.plan_delete_target, row, ::confirmDelete)
+        }
+
+        private fun action(button: ImageButton, label: Int, row: Row, run: (Plan) -> Unit) {
+            // The row's setSelected reaches every child; TalkBack would call the actions "selected".
+            button.isSelected = false
+            button.contentDescription = res.getString(label, row.name)
+            TooltipCompat.setTooltipText(button, button.contentDescription)
+            button.setOnClickListener { plans.plan(row.id)?.let(run) }
         }
     }
 }

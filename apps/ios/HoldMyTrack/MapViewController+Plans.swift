@@ -69,28 +69,25 @@ extension MapViewController {
             // Before the camera, which frames the plan above where the sheet comes to rest.
             sheet.setDetent(SheetRules.afterRowTap(sheet.detent), animated: true)
             focusPlan(plan)
-        case .pin: if let id = plans.focusedID { plans.togglePin(id) }
-        case .open: openPlanIn()
-        case .edit: editPlan()
-        case .delete: confirmDeletePlan()
+        case .pin(let id): plans.togglePin(id)
+        case .open(let id): if let plan = plans.plan(id) { openPlanIn(plan) }
+        case .edit(let id): if let plan = plans.plan(id) { editPlan(plan) }
+        case .delete(let id): if let plan = plans.plan(id) { confirmDeletePlan(plan) }
         }
     }
 
-    private func openPlanIn() {
-        guard let plan = plans.focused else { return }
+    private func openPlanIn(_ plan: Plan) {
         OpenPlanViewController.present(over: self, plan: plan) { [weak self] in
             guard let self else { return }
             self.downloads.start(plan: plan.id, from: self) { [weak self] in self?.say($0) }
         }
     }
 
-    private func editPlan() {
-        guard let plan = plans.focused else { return }
+    private func editPlan(_ plan: Plan) {
         PlanFormViewController.present(over: self, api: flow.api, plan: plan) { [weak self] in self?.plans.saved($0) }
     }
 
-    private func confirmDeletePlan() {
-        guard let plan = plans.focused else { return }
+    private func confirmDeletePlan(_ plan: Plan) {
         TripDialogs.confirm(over: view, title: String(localized: "plans.deleteTitle", defaultValue: "Delete this plan?", comment: "Plans: Delete's confirmation title."),
                             message: String(localized: "plans.deleteMessage", defaultValue: "“\(plan.name)” will be permanently deleted. This can't be undone.", comment: "Plans: Delete's confirmation."),
                             action: String(localized: "Delete")) { [weak self] in

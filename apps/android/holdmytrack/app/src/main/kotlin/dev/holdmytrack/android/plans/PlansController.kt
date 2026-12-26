@@ -42,9 +42,7 @@ class PlansController(
     private var asked = 0
     private val account = Session.email
 
-    val focused: Plan? get() = focusedId?.let(::plan)
-
-    private fun plan(id: String): Plan? = plans?.firstOrNull { it.id == id }
+    fun plan(id: String): Plan? = plans?.firstOrNull { it.id == id }
 
     /** Reads what's kept, with the focus a recreation carried. */
     fun restore(saved: Bundle?) {

@@ -25,8 +25,6 @@ final class PlansController {
         self.account = account
     }
 
-    var focused: Plan? { focusedID.flatMap(plan) }
-
     func plan(_ id: String) -> Plan? { plans?.first { $0.id == id } }
 
     /// Reads what's kept on the phone. One pinned is on the map before Plans opens, and may have

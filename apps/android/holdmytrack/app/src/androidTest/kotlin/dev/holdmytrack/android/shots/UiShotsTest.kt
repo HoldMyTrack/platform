@@ -304,7 +304,7 @@ class UiShotsTest {
             need(By.text(PLANS.last().first)); settle(4_000)
             shot("plans")
             need(By.text(PLANS.last().first)).click()
-            need(id("plan_actions"))
+            need(id("plan_row").selected(true))
             need(id("plan_pin")).click(); settle(4_000)
             shot("plan-focused")
             need(id("plan_open")).click()

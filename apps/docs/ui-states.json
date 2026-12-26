@@ -101,9 +101,9 @@
        {"what": "iOS has a ‹ and a larger Plans in the sheet's head; Android has no ‹ and a small heading.", "why": "iOS has no system Back."}
      ]},
     {"id": "plans", "setup": "default", "title": "Plans",
-     "expect": "Every plan a thin dashed line in dark ink over the tracks. The summary line counts the plans and their distance; each row has the route tile, the name, and the type and distance under it."},
+     "expect": "Every plan a thin dashed line in dark ink over the tracks. The summary line counts the plans and their distance; each row has the route tile, the name, the type and distance under it, and at its end Pin, Open in…, Edit and Delete in outlined squares, as a Trip's folder has."},
     {"id": "plan-focused", "setup": "default", "title": "Plan focused and pinned",
-     "expect": "The map fits the plan, its line wider with a white casing and a dot at each end. The toolbar takes the title's place: Pin (crossed out while pinned), Open in…, Edit, Delete. The row is tinted, with a PINNED badge at its end."},
+     "expect": "The map fits the plan, its line wider with a white casing and a dot at each end. The row is tinted, with a PINNED badge under its text and its Pin crossed out."},
     {"id": "plan-open-in", "setup": "default", "title": "Open in…",
      "expect": "A sheet titled with the plan's name: Share as GPX… under Follows your route, then the maps apps under Directions, approximately, each with a line on what it does.",
      "differences": [

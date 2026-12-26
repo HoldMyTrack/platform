@@ -8,13 +8,13 @@ final class PlansTests: XCTestCase {
     @MainActor
     func testAPinnedPlanOpensFromTheMapAndBackReturnsThere() throws {
         let (app, _) = try open()
-        XCTAssertFalse(app.buttons["planPin"].exists, "no toolbar before a plan is focused")
+        XCTAssertFalse(focused(app).exists, "no plan focused at first")
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         shot.name = "Plans"
         shot.lifetime = .keepAlways
         add(shot)
         focus(app, Self.shore)
-        app.buttons["planPin"].tap()
+        action(app, "planPin").tap()
         XCTAssertTrue(row(app, "Pinned").waitForExistence(timeout: 5), "the pinned row's badge")
         let grip = app.buttons["panelHandle"]
         grip.tap()
@@ -40,7 +40,7 @@ final class PlansTests: XCTestCase {
     func testARecordingStartedOnPlansFromTheMapLeavesYouItself() throws {
         let (app, _) = try open()
         focus(app, Self.shore)
-        app.buttons["planPin"].tap()
+        action(app, "planPin").tap()
         app.tabBars.buttons["tabTracks"].tap()
         XCTAssertTrue(app.staticTexts["panelSummary"].waitForExistence(timeout: 5))
         tapLine(app)
@@ -60,7 +60,7 @@ final class PlansTests: XCTestCase {
     func testAPlanIsRenamedThenDeleted() throws {
         let (app, account) = try open()
         focus(app, Self.shore)
-        app.buttons["planEdit"].tap()
+        action(app, "planEdit").tap()
         let name = app.textFields["planName"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         name.tap()
@@ -68,10 +68,10 @@ final class PlansTests: XCTestCase {
         app.buttons["planSave"].tap()
         XCTAssertTrue(row(app, "\(Self.shore) 2").waitForExistence(timeout: 10))
         XCTAssertEqual(account.plans(), ["\(Self.shore) 2", "Towpath day"])
-        app.buttons["planDelete"].tap()
+        action(app, "planDelete").tap()
         app.alerts.buttons["Delete"].tap()
         XCTAssertTrue(row(app, Self.shore).waitForNonExistence(timeout: 10))
-        XCTAssertFalse(app.buttons["planPin"].exists, "the toolbar goes with it")
+        XCTAssertFalse(focused(app).exists, "no plan focused")
         XCTAssertEqual(account.plans(), ["Towpath day"])
     }
 
@@ -79,7 +79,7 @@ final class PlansTests: XCTestCase {
     func testAPlanIsSharedAsGPX() throws {
         let (app, _) = try open()
         focus(app, Self.shore)
-        app.buttons["planOpen"].tap()
+        action(app, "planOpen").tap()
         XCTAssertTrue(app.cells["openPlanApple"].waitForExistence(timeout: 5))
         app.cells["openPlanGPX"].tap()
         XCTAssertTrue(app.otherElements["ActivityListView"].waitForExistence(timeout: 20), "the share sheet")
@@ -108,22 +108,33 @@ final class PlansTests: XCTestCase {
     /// doesn't know, until a tap opens it. Slow enough that no two are a double tap.
     @MainActor
     private func tapLine(_ app: XCUIApplication) {
-        for step in 0..<28 where !app.buttons["planPin"].exists {
+        for step in 0..<28 where !focused(app).exists {
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2 + Double(step) * 0.02)).tap()
             Thread.sleep(forTimeInterval: 0.6)
         }
-        XCTAssertTrue(app.buttons["planPin"].waitForExistence(timeout: 5), "a tap on the pinned plan opens Plans with it focused")
+        XCTAssertTrue(focused(app).waitForExistence(timeout: 5), "a tap on the pinned plan opens Plans with it focused")
     }
 
     @MainActor
     private func row(_ app: XCUIApplication, _ text: String) -> XCUIElement {
-        app.cells.matching(identifier: "planRow").matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+        app.descendants(matching: .any).matching(identifier: "planRow").matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+    }
+
+    @MainActor
+    private func focused(_ app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: "planRow").matching(NSPredicate(format: "selected == true")).firstMatch
+    }
+
+    /// One of the actions on Shoreline ride's row, each named for its plan.
+    @MainActor
+    private func action(_ app: XCUIApplication, _ id: String) -> XCUIElement {
+        app.buttons.matching(identifier: id).matching(NSPredicate(format: "label CONTAINS %@", Self.shore)).firstMatch
     }
 
     @MainActor
     private func focus(_ app: XCUIApplication, _ name: String) {
         row(app, name).tap()
-        XCTAssertTrue(app.buttons["planPin"].waitForExistence(timeout: 5), "the focused plan's toolbar")
+        XCTAssertTrue(focused(app).waitForExistence(timeout: 5), "the plan is focused")
     }
 }
 

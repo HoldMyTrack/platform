@@ -78,9 +78,6 @@
 
         <!-- The toolbar, in the summary's place while a track is focused or checked. -->
         <include layout="@layout/include_track_actions" />
-
-        <!-- The focused plan's, on the Plans tab. -->
-        <include layout="@layout/include_plan_actions" />
     </LinearLayout>
 
     <!-- The tabs' contents, one showing at a time. -->

@@ -39,9 +39,9 @@ class PlansFlowsTest {
 
     @Test
     fun aPinnedPlanOpensFromTheMapAndBackReturnsThere() {
-        expect("no toolbar before a plan is focused", !device.hasObject(id("plan_actions")))
+        expect("no plan focused at first", !device.hasObject(focused()))
         focus(SHORE)
-        need(id("plan_pin")).click()
+        action("plan_pin").click()
         expect("the pinned row's badge", device.wait(Until.hasObject(id("plan_pinned")), SHORT_MS))
         leave("you_plans")
         // A type no run has met, so only the server's answer for it says it's on foot.
@@ -54,7 +54,7 @@ class PlansFlowsTest {
         need(id("nav_tracks")).click()
         need(id("panel_summary_head"))
         tapLine()
-        expect("the plan is focused on Plans", device.hasObject(id("plans_list")) || device.hasObject(id("plan_actions")))
+        expect("the plan is focused on Plans", device.hasObject(focused()))
         leave("panel_summary_head")
         expect("Tracks is lit", need(id("nav_tracks")).isSelected)
     }
@@ -62,27 +62,27 @@ class PlansFlowsTest {
     @Test
     fun aPlanIsRenamedThenDeleted() {
         focus(SHORE)
-        need(id("plan_edit")).click()
+        action("plan_edit").click()
         need(id("plan_sheet_name")).text = "Shoreway"
         retrying { still(By.text("Save").enabled(true)).click() }
         need(id("plan_name").text("Shoreway"))
         assertEquals(listOf("Shoreway" to "Cycling", "Towpath day" to "Walking"), account.plans())
-        need(id("plan_delete")).click()
+        action("plan_delete", "Shoreway").click()
         need(By.res("android", "button1")).click()
         expect("one row left", count(id("plan_name"), 1))
-        expect("the toolbar goes with it", !device.hasObject(id("plan_actions")))
+        expect("no plan focused", !device.hasObject(focused()))
         assertEquals(listOf("Towpath day" to "Walking"), account.plans())
     }
 
     @Test
     fun aPlanIsSharedAsGpx() {
         focus(SHORE)
-        need(id("plan_open")).click()
+        action("plan_open").click()
         need(id("open_plan_google"))
         still(id("open_plan_gpx")).click()
         expect("the share sheet names the plan's file", device.wait(Until.hasObject(By.textContains(".gpx")), TIMEOUT_MS))
         device.pressBack()
-        expect("back on Plans", device.wait(Until.hasObject(id("plan_actions")), SHORT_MS))
+        expect("back on Plans", device.wait(Until.hasObject(id("plans_list")), SHORT_MS))
     }
 
     private fun openPlans() {
@@ -92,7 +92,12 @@ class PlansFlowsTest {
     }
 
     /** The sheet slides up with its rows already listed, and takes a tap on one meanwhile as a drag. */
-    private fun focus(name: String) = tapUntil({ still(id("plan_name").text(name)) }) { device.hasObject(id("plan_actions")) }
+    private fun focus(name: String) = tapUntil({ still(id("plan_name").text(name)) }) { device.hasObject(focused()) }
+
+    private fun focused() = id("plan_row").selected(true)
+
+    /** One of the actions on [name]'s row, each named for its plan. */
+    private fun action(button: String, name: String = SHORE) = still(id(button).descContains(name))
 
     /** Back folds an open sheet first, as on every map tab, then leaves Plans for the screen [target] is on. */
     private fun leave(target: String) {
@@ -111,7 +116,7 @@ class PlansFlowsTest {
         for (y in top..device.displayHeight * 3 / 4 step step) {
             device.click(device.displayWidth / 2, y)
             SystemClock.sleep(700)
-            if (device.hasObject(id("plan_actions"))) return
+            if (device.hasObject(focused())) return
         }
         fail("no tap down the map found the pinned plan")
     }

@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- One plan (panel/PlansTab), drawn as a track's row is (item_track_row): the tile of its type's
-     kind, its name over its type and distance, and a badge on the pinned one. The whole row
-     focuses it. -->
+     kind, its name over its type and distance, and a badge under them on the pinned one. The row
+     focuses it, and ends in its actions, always shown, as a Trip's folder does (item_trip_folder). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/plan_row"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="@drawable/bg_panel_row"
@@ -14,7 +15,7 @@
     android:orientation="horizontal"
     android:paddingStart="@dimen/hmt_space_16"
     android:paddingTop="@dimen/hmt_space_10"
-    android:paddingEnd="@dimen/hmt_space_16"
+    android:paddingEnd="@dimen/hmt_space_8"
     android:paddingBottom="@dimen/hmt_space_10">
 
     <ImageView
@@ -39,7 +40,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:ellipsize="end"
-            android:maxLines="1"
+            android:maxLines="2"
             android:textAppearance="@style/TextAppearance.HoldMyTrack.TitleSmall"
             tools:text="Appia Antica ride" />
 
@@ -49,15 +50,39 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/hmt_space_2"
             android:ellipsize="end"
-            android:maxLines="1"
+            android:maxLines="2"
             android:textColor="@color/hmt_ink_meta"
             android:textSize="@dimen/hmt_text_xs"
             tools:text="Cycling · 24.6 km" />
+
+        <TextView
+            android:id="@+id/plan_pinned"
+            style="@style/Widget.HoldMyTrack.PanelStatusBadge"
+            android:layout_marginTop="@dimen/hmt_space_4"
+            android:text="@string/plan_pinned" />
     </LinearLayout>
 
-    <TextView
-        android:id="@+id/plan_pinned"
-        style="@style/Widget.HoldMyTrack.PanelStatusBadge"
-        android:layout_marginStart="@dimen/hmt_space_10"
-        android:text="@string/plan_pinned" />
+    <ImageButton
+        android:id="@+id/plan_pin"
+        style="@style/Widget.HoldMyTrack.FolderAction"
+        android:contentDescription="@string/plan_pin"
+        android:src="@drawable/ic_pin" />
+
+    <ImageButton
+        android:id="@+id/plan_open"
+        style="@style/Widget.HoldMyTrack.FolderAction"
+        android:contentDescription="@string/plan_open"
+        android:src="@drawable/ic_external_link" />
+
+    <ImageButton
+        android:id="@+id/plan_edit"
+        style="@style/Widget.HoldMyTrack.FolderAction"
+        android:contentDescription="@string/plan_edit"
+        android:src="@drawable/ic_pencil" />
+
+    <ImageButton
+        android:id="@+id/plan_delete"
+        style="@style/Widget.HoldMyTrack.FolderAction"
+        android:contentDescription="@string/plan_delete"
+        android:src="@drawable/ic_trash_2" />
 </LinearLayout>

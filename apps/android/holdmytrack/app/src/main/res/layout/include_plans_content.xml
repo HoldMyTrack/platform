@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The Plans tab (panel/PlansTab), opened from You: how many plans there are and how long
-     together, then a row each. The focused one's toolbar is at the sheet's head
-     (include_plan_actions). -->
+     together, then a row each. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/panel_plans_content"

@@ -2,11 +2,11 @@ import HoldMyTrackCore
 import UIKit
 
 /// The sheet's Plans tab (apps/docs/SPEC.md FR-2.15), opened from You: every plan of the account, a
-/// row each, and in the head the way back and the focused plan's toolbar: Pin or Unpin, Open in…,
-/// Edit and Delete. PlansController has the plans; each tap goes out as an Event.
+/// row each with its actions on it, Pin or Unpin, Open in…, Edit and Delete, and in the head the way
+/// back. PlansController has the plans; each tap goes out as an Event.
 @MainActor
 final class PlansPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
-    enum Event { case back, tapRow(String), pin, open, edit, delete }
+    enum Event { case back, tapRow(String), pin(String), open(String), edit(String), delete(String) }
 
     var onEvent: ((Event) -> Void)?
     /// For the sheet's head. Back is in it on every screen, since iOS has no Back of its own.
@@ -16,11 +16,6 @@ final class PlansPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
     private let backButton = Controls.iconButton(UIImage(resource: .chevronLeft), label: String(localized: "plans.back", defaultValue: "Back", comment: "Plans: leaves for You, or the map when its line there opened Plans."), id: "plansBack")
     private let title = Controls.label(String(localized: "plans.title", defaultValue: "Plans", comment: "Plans: the You tab's row and the screen's title."),
                                        font: Typeface.sans(DesignTokens.Text.xl, weight: DesignTokens.Weight.semibold), color: UIColor(resource: .ink))
-    private let actions = UIStackView()
-    private let pinButton = Controls.iconButton(UIImage(resource: .pin), label: "", id: "planPin")
-    private let openButton = Controls.iconButton(UIImage(resource: .externalLink), label: "", id: "planOpen")
-    private let editButton = Controls.iconButton(UIImage(resource: .pencil), label: "", id: "planEdit")
-    private let deleteButton = Controls.iconButton(UIImage(resource: .trash2), label: "", id: "planDelete")
     private let summary = Controls.label("", font: Typeface.sans(DesignTokens.Text.sm, relativeTo: .footnote), color: UIColor(resource: .inkSecondary))
     private let note = Controls.body()
     private let table = UITableView(frame: .zero, style: .plain)
@@ -34,13 +29,8 @@ final class PlansPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
 
     private func buildHead() {
         title.accessibilityTraits = .header
-        for (button, event) in [(backButton, Event.back), (pinButton, .pin), (openButton, .open), (editButton, .edit), (deleteButton, .delete)] {
-            button.addAction(UIAction { [weak self] _ in self?.onEvent?(event) }, for: .primaryActionTriggered)
-        }
-        for v in [pinButton, openButton, editButton, deleteButton] { actions.addArrangedSubview(v) }
-        actions.distribution = .equalSpacing
-        actions.accessibilityIdentifier = "planActions"
-        for v in [backButton, title, actions] { head.addArrangedSubview(v) }
+        backButton.addAction(UIAction { [weak self] _ in self?.onEvent?(.back) }, for: .primaryActionTriggered)
+        for v in [backButton, title] { head.addArrangedSubview(v) }
         head.alignment = .center
         head.spacing = DesignTokens.Space.s16
         head.isHidden = true
@@ -82,19 +72,6 @@ final class PlansPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
     }
 
     func render(_ plans: PlansController, format: PanelFormat) {
-        let focused = plans.focused
-        title.isHidden = focused != nil
-        actions.isHidden = focused == nil
-        if let focused {
-            let pinned = focused.id == plans.pinnedID
-            pinButton.configuration?.image = UIImage(resource: pinned ? .pinOff : .pin)
-            pinButton.accessibilityLabel = pinned
-                ? String(localized: "plans.unpin", defaultValue: "Unpin “\(focused.name)” from the map", comment: "Plans: takes the plan off the main map.")
-                : String(localized: "plans.pin", defaultValue: "Pin “\(focused.name)” to the map", comment: "Plans: keeps the plan drawn on the main map.")
-            openButton.accessibilityLabel = String(localized: "plans.openTarget", defaultValue: "Open “\(focused.name)” in…", comment: "Plans: hands the plan to another app. The placeholder is its name.")
-            editButton.accessibilityLabel = String(localized: "plans.editTarget", defaultValue: "Edit “\(focused.name)”", comment: "Plans: the plan's name and type.")
-            deleteButton.accessibilityLabel = String(localized: "plans.deleteTarget", defaultValue: "Delete “\(focused.name)”", comment: "Plans: deletes the plan.")
-        }
         let all = plans.plans ?? []
         summary.text = all.isEmpty ? " " : String(localized: "plans.summary", defaultValue: "\(all.count) plans", comment: "Plans: how many, before their distance together.")
             + " · " + format.totalDistance(all.map(\.distanceMeters).reduce(0, +))
@@ -118,7 +95,7 @@ final class PlansPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
 
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let cell = tableView.dequeueReusableCell(withIdentifier: PlanRowCell.reuse, for: indexPath)
-        (cell as? PlanRowCell)?.bind(rows[indexPath.row])
+        (cell as? PlanRowCell)?.bind(rows[indexPath.row]) { [weak self] in self?.onEvent?($0) }
         return cell
     }
 
@@ -128,7 +105,8 @@ final class PlansPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
 }
 
 /// One plan, drawn as a track's row is (TrackRowCell): the tile of its type's kind, its name over
-/// its type and distance, and a badge on the pinned one.
+/// its type and distance, a badge under them on the pinned one, and its actions at the end, as a
+/// Trip's folder has.
 final class PlanRowCell: UITableViewCell {
     static let reuse = "plan"
 
@@ -144,6 +122,8 @@ final class PlanRowCell: UITableViewCell {
     private let icon = UIImageView()
     private let title = Controls.label("", font: Typeface.sans(DesignTokens.Text.md, weight: DesignTokens.Weight.semibold), color: UIColor(resource: .ink))
     private let meta = Controls.label("", font: Typeface.sans(DesignTokens.Text.xs, relativeTo: .footnote), color: UIColor(resource: .inkSecondary))
+    private let actions = UIStackView()
+    private var text: UIView?
     private let badge = TrackRowCell.badge(String(localized: "plans.pinned", defaultValue: "Pinned", comment: "Plans: the badge of the plan drawn on the main map."), id: "badgePinned")
 
     override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
@@ -152,8 +132,7 @@ final class PlanRowCell: UITableViewCell {
         selectionStyle = .none
         Controls.rowLine(self)
         for label in [title, meta] {
-            label.numberOfLines = 1
-            label.lineBreakMode = .byTruncatingTail
+            label.numberOfLines = 0
         }
         icon.tintColor = UIColor(resource: .inkSecondary)
         icon.contentMode = .center
@@ -166,8 +145,12 @@ final class PlanRowCell: UITableViewCell {
         }
         icon.widthAnchor.constraint(equalToConstant: 40).isActive = true
         icon.heightAnchor.constraint(equalToConstant: 40).isActive = true
-        let row = UIStackView(arrangedSubviews: [icon, Controls.column([title, meta], spacing: DesignTokens.Space.s2), badge])
+        let text = Controls.column([title, meta, badge], spacing: DesignTokens.Space.s2)
+        text.alignment = .leading
+        let row = UIStackView(arrangedSubviews: [icon, text, actions])
         row.spacing = DesignTokens.Space.s12
+        actions.spacing = DesignTokens.Space.s6
+        actions.setContentCompressionResistancePriority(.required, for: .horizontal)
         row.alignment = .center
         row.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(row)
@@ -177,20 +160,39 @@ final class PlanRowCell: UITableViewCell {
             row.leadingAnchor.constraint(equalTo: contentView.layoutMarginsGuide.leadingAnchor),
             row.trailingAnchor.constraint(equalTo: contentView.layoutMarginsGuide.trailingAnchor),
         ])
-        isAccessibilityElement = true
-        accessibilityIdentifier = "planRow"
+        // The row's text read as one, then each action on its own.
+        text.isAccessibilityElement = true
+        text.accessibilityIdentifier = "planRow"
+        self.text = text
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    func bind(_ row: Row) {
+    func bind(_ row: Row, onEvent: @escaping (PlansPanel.Event) -> Void) {
         icon.image = TrackTypes.icon(row.kind)
         title.text = row.name
         meta.text = row.meta
         badge.isHidden = !row.pinned
         contentView.backgroundColor = row.focused ? UIColor(resource: .surfaceTint) : .clear
-        accessibilityLabel = [row.name, row.meta, row.pinned ? badge.accessibilityLabel : nil].compactMap { $0 }.joined(separator: ". ")
-        accessibilityTraits = row.focused ? [.button, .selected] : .button
+        text?.accessibilityLabel = [row.name, row.meta, row.pinned ? badge.accessibilityLabel : nil].compactMap { $0 }.joined(separator: ". ")
+        text?.accessibilityTraits = row.focused ? [.button, .selected] : .button
+        for v in actions.arrangedSubviews { v.removeFromSuperview() }
+        let pin = row.pinned
+            ? String(localized: "plans.unpin", defaultValue: "Unpin “\(row.name)” from the map", comment: "Plans: takes the plan off the main map.")
+            : String(localized: "plans.pin", defaultValue: "Pin “\(row.name)” to the map", comment: "Plans: keeps the plan drawn on the main map.")
+        let open = String(localized: "plans.openTarget", defaultValue: "Open “\(row.name)” in…", comment: "Plans: hands the plan to another app. The placeholder is its name.")
+        let edit = String(localized: "plans.editTarget", defaultValue: "Edit “\(row.name)”", comment: "Plans: the plan's name and type.")
+        let delete = String(localized: "plans.deleteTarget", defaultValue: "Delete “\(row.name)”", comment: "Plans: deletes the plan.")
+        let buttons: [(UIButton, PlansPanel.Event)] = [
+            (Controls.rowAction(row.pinned ? .pinOff : .pin, pin, id: "planPin"), .pin(row.id)),
+            (Controls.rowAction(.externalLink, open, id: "planOpen"), .open(row.id)),
+            (Controls.rowAction(.pencil, edit, id: "planEdit"), .edit(row.id)),
+            (Controls.rowAction(.trash2, delete, id: "planDelete"), .delete(row.id)),
+        ]
+        for (button, event) in buttons {
+            button.addAction(UIAction { _ in onEvent(event) }, for: .primaryActionTriggered)
+            actions.addArrangedSubview(button)
+        }
     }
 }
