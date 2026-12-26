@@ -164,7 +164,7 @@ func Build(ctx context.Context, pool *pgxpool.Pool, store *storage.Store, userID
 		if err != nil {
 			return nil, fmt.Errorf("plan %s: %w", p.id, err)
 		}
-		p.File = "plans/" + UniqueName(planNames, Slug(p.Name)) + ".json"
+		p.File = "plans/" + UniqueName(planNames, p.CreatedAt.In(accountLoc).Format("2006-01-02")+" "+Slug(p.Name)) + ".json"
 		if err := a.add(p.File, true, func(w io.Writer) error {
 			_, err := w.Write(drawing)
 			return err
@@ -224,13 +224,14 @@ func TrackFileBase(startedAt time.Time, name, trackType string) string {
 	return startedAt.Format("2006-01-02 1504") + " " + Slug(label)
 }
 
-// UniqueName is base, or base 2, base 3… — the first not yet taken.
+// UniqueName is base, or base 2, base 3… — the first not yet taken, in any case: most Macs and
+// Windows keep one file for "Lake" and "lake".
 func UniqueName(taken map[string]bool, base string) string {
 	name := base
-	for n := 2; taken[name]; n++ {
+	for n := 2; taken[strings.ToLower(name)]; n++ {
 		name = fmt.Sprintf("%s %d", base, n)
 	}
-	taken[name] = true
+	taken[strings.ToLower(name)] = true
 	return name
 }
 

@@ -88,3 +88,12 @@ func TestWriteGPXSegmentPerStretch(t *testing.T) {
 		}
 	}
 }
+
+func TestUniqueNameIgnoresCase(t *testing.T) {
+	taken := map[string]bool{}
+	for _, c := range [][2]string{{"Lake loop", "Lake loop"}, {"Lake Loop", "Lake Loop 2"}, {"LAKE LOOP", "LAKE LOOP 3"}, {"Ridge", "Ridge"}} {
+		if got := UniqueName(taken, c[0]); got != c[1] {
+			t.Errorf("UniqueName(%q) = %q, want %q", c[0], got, c[1])
+		}
+	}
+}

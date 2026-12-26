@@ -115,7 +115,7 @@ Users exercise most rights in the product, and the rest by email to hello@holdmy
 | Right | How it is met |
 | --- | --- |
 | Information (Art. 13) | Privacy policy at `/privacy`, linked from the site, the apps and the Health Connect and Apple Health rationales |
-| Access and portability (Art. 15, 20) | Settings › Download your data: originals, GPX routes, photos and `account.json` |
+| Access and portability (Art. 15, 20) | Settings › Download your data: originals, GPX routes, photos, plans and `account.json` |
 | Rectification (Art. 16) | Settings and editing a track; anything else by email |
 | Erasure (Art. 17) | Settings › Delete account on the web and in the app, gone within minutes; by email if the user cannot sign in. Backups hold it for up to 8 weeks. |
 | Restriction and objection (Art. 18, 21) | By email |
