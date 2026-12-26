@@ -201,6 +201,27 @@
   text-decoration: none;
 }
 
+.draw-panel__secondary {
+  height: 40px;
+  padding: 0 var(--fm-space-12);
+  border: 1px solid var(--fm-border-strong);
+  background: var(--fm-surface);
+  color: var(--fm-ink);
+  border-radius: var(--fm-radius-md);
+  font: inherit;
+  font-size: var(--fm-text-md);
+  cursor: pointer;
+}
+
+.draw-panel__secondary:hover:not(:disabled) {
+  background: var(--fm-surface-tint);
+}
+
+.draw-panel__secondary:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
 .draw-panel__footnote {
   margin: 0;
   padding: 0 var(--fm-space-16) var(--fm-space-12);

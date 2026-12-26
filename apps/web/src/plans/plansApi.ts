@@ -36,12 +36,21 @@ export async function getPlan(id: string): Promise<{ plan: Plan; drawing: PlanDr
   return { plan: toPlan(body), drawing: { points: body.points, legs: body.legs } };
 }
 
-/** Saves a drawing as the plan `id`, or as a new one for null; one deleted meanwhile is made anew,
- *  so what was drawn isn't lost. Throws with the server's reason. */
-export async function savePlan(id: string | null, plan: PlanBody): Promise<Plan> {
+/** The saved plan a drawing changes, and the version it was opened at: null to save over any. */
+export interface PlanBase {
+  id: string;
+  savedAt: string | null;
+}
+
+/** Saves a drawing over the plan `base`, or as a new one for null; one deleted meanwhile is made
+ *  anew, so what was drawn isn't lost. Saves nothing and answers 'changed' when the plan was saved
+ *  after `base`. Throws with the server's reason. */
+export async function savePlan(base: PlanBase | null, plan: PlanBody): Promise<Plan | 'changed'> {
   const { external_id, ...change } = plan;
-  if (id !== null) {
-    const res = await send(`/plans/${encodeURIComponent(id)}`, 'PATCH', jsonBody<'/plans/{id}', 'patch'>(change));
+  if (base) {
+    const body = { ...change, ...(base.savedAt !== null && { base_updated_at: base.savedAt }) };
+    const res = await send(`/plans/${encodeURIComponent(base.id)}`, 'PATCH', jsonBody<'/plans/{id}', 'patch'>(body));
+    if (res.status === 412) return 'changed';
     if (res.status !== 404) return planFrom(res);
   }
   return planFrom(await send('/plans', 'POST', jsonBody<'/plans', 'post'>({ external_id, ...change })));

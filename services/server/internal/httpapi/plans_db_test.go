@@ -99,6 +99,28 @@ func TestPlanSavedListedChangedAndDeleted(t *testing.T) {
 }
 
 // The file holds the drawing itself, its paths included, a segment per stretch and no times.
+func TestPlanChangeFromAnOlderVersion(t *testing.T) {
+	d := newDBTest(t)
+	me := d.newAccount(false)
+	opened := d.savePlan(me, "one", "Lake loop")
+	path := "/v2/plans/" + opened.ID
+	change := func(name string, base any) map[string]any {
+		return map[string]any{"name": name, "base_updated_at": base}
+	}
+
+	var saved plan
+	d.decode(d.do(me, http.MethodPatch, path, change("Lake", opened.UpdatedAt)), http.StatusOK, &saved)
+	d.status(me, http.MethodPatch, path, change("Stale", opened.UpdatedAt), http.StatusPreconditionFailed)
+	if got := d.listPlans(me); got[0].Name != "Lake" || !got[0].UpdatedAt.Equal(saved.UpdatedAt) {
+		t.Errorf("after a stale change: %+v", got)
+	}
+	d.status(me, http.MethodPatch, path, change("Ridge", saved.UpdatedAt), http.StatusOK)
+	d.status(me, http.MethodPatch, path, map[string]any{"name": "Without a version"}, http.StatusOK)
+	d.status(me, http.MethodPatch, path, change("Nonsense", "yesterday"), http.StatusBadRequest)
+	d.status(me, http.MethodDelete, path, nil, http.StatusNoContent)
+	d.status(me, http.MethodPatch, path, change("Gone", saved.UpdatedAt), http.StatusNotFound)
+}
+
 func TestPlanGPX(t *testing.T) {
 	d := newDBTest(t)
 	me, other := d.newAccount(false), d.newAccount(false)

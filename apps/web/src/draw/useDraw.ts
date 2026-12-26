@@ -23,12 +23,13 @@ export interface DrawSession {
   setShowTracks: (shown: boolean) => void;
   /** A draft was brought back when Draw opened, from this account or the demo. */
   restored: boolean;
-  /** Where Save stands: the drawing holds still while it's `sending`, and `saved` lasts until the
+  /** Where Save stands: `changed` is a plan saved somewhere else since it was opened, and nothing saved over it. The drawing holds still while it's `sending`, and `saved` lasts until the
    *  next drawing has a point. */
   saving: SaveState;
   /** A saved track leaves Draw open for the next one; a saved plan closes it and goes to
-   *  `onPlanSaved` with the id it was opened by, which a plan deleted meanwhile doesn't keep. */
-  save: (onPlanSaved: OnPlanSaved) => void;
+   *  `onPlanSaved` with the id it was opened by, which a plan deleted meanwhile doesn't keep. After `changed`, `over` says what
+   *  to do with the plan saved meanwhile. */
+  save: (onPlanSaved: OnPlanSaved, over?: 'replace' | 'keep') => void;
   /** Something would be lost by closing: points drawn, or a saved plan changed. */
   unsaved: boolean;
   /** Closes, throwing the drawing and its draft away; DrawPanel asks first when `unsaved`. */
@@ -50,7 +51,7 @@ interface OpenedPlan {
   drawing: Drawing;
 }
 
-export type SaveState = { stage: 'idle' } | { stage: 'sending' } | { stage: 'saved' } | { stage: 'failed'; message: string };
+export type SaveState = { stage: 'idle' } | { stage: 'sending' } | { stage: 'saved' } | { stage: 'failed'; message: string } | { stage: 'changed' };
 
 const IDLE: SaveState = { stage: 'idle' };
 const ANY_DRAFT: DraftWanted = { for: 'any' };
@@ -158,15 +159,17 @@ export function useDraw({ requested, leaveEditor, isDemo }: { requested: boolean
   // Not in the demo: its draft waits for the account signed up next, which Sign up to save leaves for.
   useLeaveWarning(open && unsaved && account !== DEMO_ACCOUNT);
 
-  const save = (onPlanSaved: OnPlanSaved) => {
+  const save = (onPlanSaved: OnPlanSaved, over?: 'replace' | 'keep') => {
     if (saving.stage === 'sending') return;
     setSaving({ stage: 'sending' });
     const failed = (err: unknown) => setSaving({ stage: 'failed', message: err instanceof Error ? err.message : String(err) });
     if (form.saveAs === 'plan') {
-      savePlan(form.planId, planBody(state.drawing, form)).then((plan) => {
+      const base = form.planId === null || over === 'keep' ? null : { id: form.planId, savedAt: over === 'replace' ? null : form.planSavedAt };
+      savePlan(base, planBody(state.drawing, form)).then((plan) => {
+        if (plan === 'changed') return setSaving({ stage: 'changed' });
         close();
         if (form.planId !== null) dropPlanDrafts(account, form.planId);
-        onPlanSaved(plan, form.planId);
+        onPlanSaved(plan, base?.id ?? null);
       }, failed);
       return;
     }

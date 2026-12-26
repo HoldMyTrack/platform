@@ -7,7 +7,7 @@ import { getPlan, type Plan } from '../plans/plansApi.ts';
 import { usePlans } from '../plans/usePlans.ts';
 import { t } from '../i18n/index.ts';
 import type { PanelTab } from '../ui/TracksPanel.tsx';
-import { ASKED_FLIGHT, flyToBBox } from './bbox.ts';
+import { APP_FLIGHT, flyToBBox } from './bbox.ts';
 import { setFocusedPlan, setPlans } from './plansLayer.ts';
 
 /** What the Plans tab needs of the map page (PlansTab.tsx). */
@@ -62,7 +62,7 @@ export function usePlanNav(map: MapLibreMap | null, inputs: PlanNavInputs): { pa
       setFocusedId(id);
       const plan = plans.find((p) => p.id === id);
       const box = plan && planBox(plan);
-      if (map && box) flyToBBox(map, box, { [ASKED_FLIGHT]: true });
+      if (map && box) flyToBBox(map, box, { [APP_FLIGHT]: false });
     },
     [map, plans, clearTrackFocus],
   );

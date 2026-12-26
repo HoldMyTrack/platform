@@ -61,17 +61,20 @@ type createPlanRequest struct {
 	Legs       []drawnLegReq `json:"legs"`
 }
 
-// updatePlanRequest changes what it names. Points and Legs come together.
+// updatePlanRequest changes what it names. Points and Legs come together. BaseUpdatedAt is the
+// updated_at of the plan it was made from: a plan changed since is left as it is.
 type updatePlanRequest struct {
-	Name      *string       `json:"name"`
-	TrackType *string       `json:"track_type"`
-	Points    []pathPoint   `json:"points"`
-	Legs      []drawnLegReq `json:"legs"`
+	Name          *string       `json:"name"`
+	TrackType     *string       `json:"track_type"`
+	Points        []pathPoint   `json:"points"`
+	Legs          []drawnLegReq `json:"legs"`
+	BaseUpdatedAt *time.Time    `json:"base_updated_at"`
 }
 
 var (
 	errPlanNotFound = errors.New("plan not found")
 	errTooManyPlans = accountFailure(http.StatusConflict, "error.plan_limit", "max", maxPlans)
+	errPlanChanged  = accountFailure(http.StatusPreconditionFailed, "error.plan_changed")
 	errPlansTooLong = accountFailure(http.StatusConflict, "error.plan_points_limit")
 )
 
@@ -351,6 +354,15 @@ func (s *Server) updatePlan(ctx context.Context, userID, id string, req updatePl
 			return p, errPlansTooLong
 		}
 	}
+	if req.BaseUpdatedAt != nil {
+		var saved time.Time
+		if err := tx.QueryRow(ctx, `SELECT updated_at FROM plans WHERE id = $1 AND user_id = $2 FOR UPDATE`, id, userID).Scan(&saved); err != nil {
+			return p, err
+		}
+		if !saved.Equal(*req.BaseUpdatedAt) {
+			return p, errPlanChanged
+		}
+	}
 	rows, err := tx.Query(ctx, `UPDATE plans SET `+set+` WHERE id = $1 AND user_id = $2 RETURNING `+planColumns, args...)
 	if err != nil {
 		return p, err
@@ -395,6 +407,8 @@ func (s *Server) writePlanError(w http.ResponseWriter, r *http.Request, err erro
 		writeAPIError(w, errPlanNotFound.Error(), http.StatusNotFound)
 	case errors.Is(err, errTooManyPlans):
 		writeAccountFailure(w, r, errTooManyPlans.(*accountError))
+	case errors.Is(err, errPlanChanged):
+		writeAccountFailure(w, r, errPlanChanged.(*accountError))
 	case errors.Is(err, errPlansTooLong):
 		writeAccountFailure(w, r, errPlansTooLong.(*accountError))
 	case clientGone(w, r):

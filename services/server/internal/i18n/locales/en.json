@@ -437,6 +437,7 @@
   "error.plan_name_required": "Name is required.",
   "error.plan_rate_limit": "Plans were saved too many times in the last hour (at most {max}). Try again later.",
   "error.plan_too_many_points": "This drawing has too many points. Save it as two plans.",
+  "error.plan_changed": "This plan has been changed somewhere else since you opened it.",
   "error.plan_limit": "At most {max} plans. Delete one to save another.",
   "error.plan_points_limit": "Your plans hold too many points together. Delete one to save this.",
   "error.path_leg_too_long": "A leg can follow paths for at most {km} km ({miles} miles) in a straight line. A longer one is drawn straight: use Add point to divide it.",

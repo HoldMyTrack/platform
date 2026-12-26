@@ -1631,6 +1631,49 @@ describe('map flows', () => {
     assert.deepEqual(await drafts(), []);
     await closeDraw();
 
+    // Saved elsewhere while open, it isn't saved over unasked: Replace it does.
+    const elsewhere = async (id, type) => call('PATCH', `/plans/${id}`, { track_type: type });
+    const elsewhereNote = panel.getByText('This plan was saved somewhere else since you opened it.');
+    await plans.getByRole('button', { name: 'Edit' }).click();
+    await panel.getByLabel('Name').fill('Longer river loop');
+    await elsewhere(changed, 'running');
+    await save.click();
+    await elsewhereNote.waitFor();
+    assert.equal((await call('GET', '/plans'))[0].name, 'Long river loop');
+    await shot('changed');
+    await panel.getByRole('button', { name: 'Replace it' }).click();
+    await panel.waitFor({ state: 'detached' });
+    assert.deepEqual((await call('GET', '/plans')).map((p) => [p.id, p.name, p.track_type]), [[changed, 'Longer river loop', 'hiking']]);
+
+    // Nor is an old change the header's Draw brings back, which can become a plan of its own.
+    await plans.getByRole('button', { name: 'Edit' }).click();
+    await panel.getByLabel('Name').fill('Long river loop');
+    await page.waitForFunction(() => Object.keys(localStorage).some((k) => k.startsWith('hmt_draw_draft:')));
+    page.once('dialog', (dialog) => dialog.accept());
+    await page.reload();
+    await page.waitForFunction(() => Boolean(window.__holdmytrack), undefined, { timeout: 60_000 });
+    await elsewhere(changed, 'running');
+    await page.locator('[data-draw-start]').click();
+    await panel.getByText('Your unsaved drawing is back.').waitFor();
+    await save.click();
+    await elsewhereNote.waitFor();
+    await panel.getByRole('button', { name: 'Save as a new plan' }).click();
+    await panel.waitFor({ state: 'detached' });
+    await plans.getByText('Longer river loop').waitFor();
+    assert.deepEqual((await call('GET', '/plans')).map((p) => p.name), ['Long river loop', 'Longer river loop']);
+    await call('DELETE', `/plans/${changed}`);
+    await page.getByTestId('tracks-panel-tab-tracks').click();
+    await page.getByTestId('tracks-panel-tab-plans').click();
+    await mapHas(1);
+
+    // Flying to a plan reloads the tracks' list for where it is, unlike focusing a track.
+    await page.evaluate(() => window.__holdmytrack.jumpTo({ center: [12, 42], zoom: 9 }));
+    await page.waitForTimeout(1500);
+    const area = page.waitForRequest('**/v2/tracks/area*');
+    await plans.getByText('Long river loop').click();
+    await area;
+    await page.waitForFunction(() => !window.__holdmytrack.isMoving());
+
     // A plan read for Edit after its tab was left opens nothing.
     const one = /\/v2\/plans\/[^/]+$/;
     let release;

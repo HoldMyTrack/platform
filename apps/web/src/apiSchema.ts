@@ -3149,6 +3149,11 @@ export interface paths {
                         track_type?: string;
                         points?: components["schemas"]["DrawnPoints"];
                         legs?: components["schemas"]["DrawnLegs"];
+                        /**
+                         * Format: date-time
+                         * @description The updated_at of the plan the change was made from. When the plan has been changed since, nothing is saved and the answer is a 412. Absent, the change is saved over any other.
+                         */
+                        base_updated_at?: string;
                     };
                 };
             };
@@ -3168,6 +3173,15 @@ export interface paths {
                 404: components["responses"]["Error"];
                 /** @description The account's plans would hold over 500,000 positions together */
                 409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The plan has been changed since base_updated_at */
+                412: {
                     headers: {
                         [name: string]: unknown;
                     };

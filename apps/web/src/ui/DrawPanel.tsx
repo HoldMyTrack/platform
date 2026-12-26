@@ -49,12 +49,14 @@ export function DrawPanel({ session, today, isDemo, onPlanSaved }: DrawPanelProp
   const close = () => (session.unsaved ? setConfirmClose(true) : discard());
   const footnote = isDemo
     ? t('draw.demo_note')
-    : saving.stage === 'failed'
-      ? saving.message
-      : saving.stage === 'saved' && drawing.points.length === 0
-        ? t('draw.saved')
-        : // PathStatus says it, once it has taken a moment.
-          blocker && blocker !== 'draw.finding_paths' && t(blocker);
+    : saving.stage === 'changed'
+      ? t('draw.changed')
+      : saving.stage === 'failed'
+        ? saving.message
+        : saving.stage === 'saved' && drawing.points.length === 0
+          ? t('draw.saved')
+          : // PathStatus says it, once it has taken a moment.
+            blocker && blocker !== 'draw.finding_paths' && t(blocker);
 
   return (
     <aside className="draw-panel" aria-labelledby="draw-panel-title">
@@ -145,6 +147,15 @@ export function DrawPanel({ session, today, isDemo, onPlanSaved }: DrawPanelProp
           <a className="draw-panel__primary draw-panel__primary--wide" href="/signup">
             {t('draw.sign_up_to_save')}
           </a>
+        ) : saving.stage === 'changed' ? (
+          <>
+            <button type="button" className="draw-panel__primary draw-panel__primary--wide" disabled={blocker !== null} onClick={() => session.save(onPlanSaved, 'keep')}>
+              {t('draw.save_as_new')}
+            </button>
+            <button type="button" className="draw-panel__secondary" disabled={blocker !== null} onClick={() => session.save(onPlanSaved, 'replace')}>
+              {t('draw.save_over')}
+            </button>
+          </>
         ) : (
           <button type="button" className="draw-panel__primary draw-panel__primary--wide" disabled={blocker !== null || sending} onClick={() => session.save(onPlanSaved)}>
             {t(sending ? 'draw.saving' : 'draw.save')}
