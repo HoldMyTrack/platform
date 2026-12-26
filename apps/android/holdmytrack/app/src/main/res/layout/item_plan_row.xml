@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- One plan (panel/PlansTab), drawn as a track's row is (item_track_row): the tile of its type's
      kind, its name over its type and distance, and a badge under them on the pinned one. The row
-     focuses it, and ends in its actions, always shown, as a Trip's folder does (item_trip_folder). -->
+     focuses it, and ends in its actions, always shown, as a Trip's folder does (item_trip_folder).
+     They leave the text little room on a narrow phone, so it wraps in full. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
@@ -39,8 +40,6 @@
             android:id="@+id/plan_name"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:maxLines="2"
             android:textAppearance="@style/TextAppearance.HoldMyTrack.TitleSmall"
             tools:text="Appia Antica ride" />
 
@@ -49,8 +48,6 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/hmt_space_2"
-            android:ellipsize="end"
-            android:maxLines="2"
             android:textColor="@color/hmt_ink_meta"
             android:textSize="@dimen/hmt_text_xs"
             tools:text="Cycling · 24.6 km" />
