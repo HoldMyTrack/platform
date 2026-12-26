@@ -243,6 +243,7 @@ export function MapView({ initialPrivateLocationsOpen = false, initialTripsOpen 
     tab: panelTab,
     free: mapMode === 'normal' && !draw.open && !editOpen,
     openPlan: draw.openPlan,
+    forgetPlan: draw.forgetPlan,
     openNewPlan: draw.openNewPlan,
     focusedTrackId,
     clearTrackFocus,
@@ -422,8 +423,8 @@ export function MapView({ initialPrivateLocationsOpen = false, initialTripsOpen 
     [trips.changePanelTab, tour.notice],
   );
   const onPlanSaved = useCallback(
-    (plan: Plan) => {
-      showSavedPlan(plan);
+    (plan: Plan, openedId: string | null) => {
+      showSavedPlan(plan, openedId);
       if (panelTab !== 'plans') trips.changePanelTab('plans');
     },
     [showSavedPlan, panelTab, trips.changePanelTab],

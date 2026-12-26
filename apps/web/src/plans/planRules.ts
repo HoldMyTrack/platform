@@ -24,6 +24,13 @@ export function planFeatures(plans: readonly Plan[]): FeatureCollection {
   };
 }
 
+/** The list with a saved plan in its place, or first when it's new. `openedId` is the plan it was
+ *  opened as: one deleted meanwhile was saved as a new plan, and its row goes. */
+export function withSavedPlan(plans: readonly Plan[], saved: Plan, openedId: string | null): readonly Plan[] {
+  const left = plans.filter((p) => p.id === saved.id || p.id !== openedId);
+  return left.some((p) => p.id === saved.id) ? left.map((p) => (p.id === saved.id ? saved : p)) : [saved, ...left];
+}
+
 /** The box around a plan's route, east past 180 across the antimeridian as a track's is. */
 export function planBox(plan: Plan): BBox | null {
   let box: BBox | null = null;

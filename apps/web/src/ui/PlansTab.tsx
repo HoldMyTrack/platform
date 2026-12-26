@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Download, Pencil, Trash2 } from 'lucide-react';
 import { deletePlan, downloadPlanGpx, type Plan } from '../plans/plansApi.ts';
 import type { PlansPanel } from '../map/usePlanNav.ts';
 import { ConfirmDialog } from './ConfirmDialog.tsx';
 import { formatDistance, formatTotalDistance, formatTrackType } from './format.ts';
+import { centredScrollTop } from './listWindow.ts';
 import { saveFile } from './saveFile.ts';
 import { typeIcon } from './trackKindIcon.ts';
 import { useUnitSystem } from './units.ts';
@@ -22,6 +23,17 @@ export function PlansTab({ panel, onFocus }: { panel: PlansPanel; onFocus: (id: 
   const [busy, setBusy] = useState(false);
   // Why the last action couldn't be done, under the plan it was on.
   const [failed, setFailed] = useState<{ id: string; message: string } | null>(null);
+
+  // A plan focused by its line may be out of view. Only the list scrolls, as in useListWindow.ts.
+  const listRef = useRef<HTMLUListElement | null>(null);
+  const listed = plans.some((p) => p.id === focusedId);
+  useEffect(() => {
+    const list = listRef.current;
+    const row = listed ? list?.querySelector<HTMLElement>('.tracks-panel__row--current') : null;
+    if (!list || !row) return;
+    const top = row.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop;
+    list.scrollTo({ top: centredScrollTop(0, top, row.offsetHeight, list.clientHeight), behavior: 'smooth' });
+  }, [focusedId, listed]);
 
   async function run(id: string, action: () => Promise<void>) {
     if (busy) return;
@@ -53,6 +65,7 @@ export function PlansTab({ panel, onFocus }: { panel: PlansPanel; onFocus: (id: 
         </button>
       </div>
       <ul
+        ref={listRef}
         className="tracks-panel__list"
         data-testid="plans-list"
         onClick={(e) => {

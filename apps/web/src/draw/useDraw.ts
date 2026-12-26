@@ -3,7 +3,7 @@ import { isPlainClick } from '../ui/tour/tourRules.ts';
 import { useLeaveWarning } from '../ui/useLeaveWarning.ts';
 import { leaveForSignIn, saveDrawnTrack } from '../api.ts';
 import { savePlan, type Plan } from '../plans/plansApi.ts';
-import { claimDraft, dropDraft, storeDraft } from './draftStore.ts';
+import { claimDraft, dropDraft, dropPlanDrafts, storeDraft } from './draftStore.ts';
 import { DELETED_ACCOUNT_KEY, DEMO_ACCOUNT, EMPTY_FORM, type DrawForm } from './drafts.ts';
 import { drawReducer, initialDrawState, type DrawAction, type Drawing, type DrawState } from './drawing.ts';
 import { drawnTrackBody, planBody } from './saving.ts';
@@ -24,17 +24,22 @@ export interface DrawSession {
   /** Where Save stands: the drawing holds still while it's `sending`, and `saved` lasts until the
    *  next drawing has a point. */
   saving: SaveState;
-  /** A saved track leaves Draw open for the next one; a saved plan closes it and goes to `onPlanSaved`. */
-  save: (onPlanSaved: (plan: Plan) => void) => void;
+  /** A saved track leaves Draw open for the next one; a saved plan closes it and goes to
+   *  `onPlanSaved` with the id it was opened by, which a plan deleted meanwhile doesn't keep. */
+  save: (onPlanSaved: OnPlanSaved) => void;
   /** Something would be lost by closing: points drawn, or a saved plan changed. */
   unsaved: boolean;
   /** Closes, throwing the drawing and its draft away; DrawPanel asks first when `unsaved`. */
   close: () => void;
-  /** Opens a saved plan to change it. */
+  /** Opens a saved plan to change it, with the change left unsaved in it if there is one. */
   openPlan: (plan: OpenedPlan) => void;
+  /** A plan was deleted: its drafts go too. */
+  forgetPlan: (id: string) => void;
   /** Opens as the header's Draw does, for a plan unless a draft comes back. */
   openNewPlan: () => void;
 }
+
+export type OnPlanSaved = (plan: Plan, openedId: string | null) => void;
 
 interface OpenedPlan {
   id: string;
@@ -75,12 +80,12 @@ export function useDraw({ requested, leaveEditor, isDemo }: { requested: boolean
   // The draft this tab holds. Nothing is written until it is in the state, or opening would erase it.
   const [kept, setKept] = useState<string | null>(null);
   const [saving, setSaving] = useState<SaveState>(IDLE);
-  // The saved plan as it was opened; null once a draft of one comes back, which had changes.
+  // The saved plan as it was opened from the Plans tab.
   const [opened, setOpened] = useState<OpenedPlan | null>(null);
-  const openedAfresh = opened !== null;
+  const openedId = opened?.id ?? null;
 
   const hasPoints = state.drawing.points.length > 0;
-  const unsaved = opened ? state.drawing !== opened.drawing || form.name !== opened.name : hasPoints || form.planId !== null;
+  const unsaved = opened && !restored ? state.drawing !== opened.drawing || form.name !== opened.name : hasPoints || form.planId !== null;
 
   useEffect(() => {
     const onClick = (event: MouseEvent) => {
@@ -106,7 +111,7 @@ export function useDraw({ requested, leaveEditor, isDemo }: { requested: boolean
     if (!open) return;
     const closing = new AbortController();
     let release: (() => void) | undefined;
-    void claimDraft(account, closing.signal, openedAfresh).then((claim) => {
+    void claimDraft(account, closing.signal, openedId).then((claim) => {
       if (!claim) return;
       if (closing.signal.aborted) return claim.release();
       release = claim.release;
@@ -122,7 +127,7 @@ export function useDraw({ requested, leaveEditor, isDemo }: { requested: boolean
       release?.();
       setKept(null);
     };
-  }, [open, account, snaps, openedAfresh]);
+  }, [open, account, snaps, openedId]);
 
   useEffect(() => {
     if (!open || !kept) return;
@@ -146,14 +151,15 @@ export function useDraw({ requested, leaveEditor, isDemo }: { requested: boolean
   // Not in the demo: its draft waits for the account signed up next, which Sign up to save leaves for.
   useLeaveWarning(open && unsaved && account !== DEMO_ACCOUNT);
 
-  const save = (onPlanSaved: (plan: Plan) => void) => {
+  const save = (onPlanSaved: OnPlanSaved) => {
     if (saving.stage === 'sending') return;
     setSaving({ stage: 'sending' });
     const failed = (err: unknown) => setSaving({ stage: 'failed', message: err instanceof Error ? err.message : String(err) });
     if (form.saveAs === 'plan') {
       savePlan(form.planId, planBody(state.drawing, form)).then((plan) => {
         close();
-        onPlanSaved(plan);
+        if (form.planId !== null) dropPlanDrafts(account, form.planId);
+        onPlanSaved(plan, form.planId);
       }, failed);
       return;
     }
@@ -199,13 +205,14 @@ export function useDraw({ requested, leaveEditor, isDemo }: { requested: boolean
     setOpened(plan);
     setOpen(true);
   }, []);
+  const forgetPlan = useCallback((id: string) => dropPlanDrafts(account, id), [account]);
   const openNewPlan = useCallback(() => {
     if (openRef.current || onPhone()) return;
     setForm({ ...EMPTY_FORM, saveAs: 'plan' });
     setOpen(true);
   }, []);
 
-  return { open, state, dispatch, tools, form, setForm, showTracks, setShowTracks, restored, saving, save, unsaved, close, openPlan, openNewPlan };
+  return { open, state, dispatch, tools, form, setForm, showTracks, setShowTracks, restored, saving, save, unsaved, close, openPlan, forgetPlan, openNewPlan };
 }
 
 function onPhone(): boolean {

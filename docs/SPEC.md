@@ -856,7 +856,7 @@ A route drawn before the journey, to follow later: a drawing (FR-3.8) with a nam
 - Draw (FR-3.9) asks whether the drawing is a journey made or a route to take. A route to take needs a name and a type, and no date.
 - The Plans tab, between Trips and Privacy, lists the plans, newest first. While it is open, Normal mode draws them all over the tracks, which keep their look; Fog doesn't, and a map image (FR-4.7) never does, since Private locations don't cut them.
 - Focusing a plan, by its row or its line, flies the map to all of it. One thing is Focused at a time, a plan or a track.
-- A plan can be opened again in Draw, downloaded or deleted. Its route changes only on the web, on a screen wider than 768 px, and stays as it was until saved. One with a gap in it can't be opened in Draw.
+- A plan can be opened again in Draw, downloaded or deleted. Its route changes only on the web, on a screen wider than 768 px, and stays as it was until saved. A change left unsaved in that browser comes back when the plan is opened. One with a gap in it can't be opened in Draw.
 
 ## 21. Non-Functional Requirements (summary)
 

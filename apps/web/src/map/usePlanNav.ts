@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Map as MapLibreMap } from 'maplibre-gl';
-import type { DrawSession } from '../draw/useDraw.ts';
+import type { DrawSession, OnPlanSaved } from '../draw/useDraw.ts';
 import { PATH_KINDS } from '../draw/pathKinds.ts';
 import { drawingOf, planBox, planFeatures } from '../plans/planRules.ts';
 import { getPlan, type Plan } from '../plans/plansApi.ts';
@@ -31,6 +31,7 @@ interface PlanNavInputs {
   /** The map is free for them: Normal mode, with neither Draw nor the editing panel open. */
   free: boolean;
   openPlan: DrawSession['openPlan'];
+  forgetPlan: DrawSession['forgetPlan'];
   openNewPlan: DrawSession['openNewPlan'];
   focusedTrackId: string | null;
   clearTrackFocus: () => void;
@@ -38,8 +39,8 @@ interface PlanNavInputs {
 
 /** The Plans tab and its plans on the map, drawn over the tracks while it is the tab in view. One
  *  thing is focused at a time, a plan or a track. */
-export function usePlanNav(map: MapLibreMap | null, inputs: PlanNavInputs): { panel: PlansPanel; saved: (plan: Plan) => void } {
-  const { tab, free, openPlan, openNewPlan, focusedTrackId, clearTrackFocus } = inputs;
+export function usePlanNav(map: MapLibreMap | null, inputs: PlanNavInputs): { panel: PlansPanel; saved: OnPlanSaved } {
+  const { tab, free, openPlan, forgetPlan, openNewPlan, focusedTrackId, clearTrackFocus } = inputs;
   const { plans, ready, error, put, remove } = usePlans(tab === 'plans');
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const shown = tab === 'plans' && free;
@@ -66,9 +67,20 @@ export function usePlanNav(map: MapLibreMap | null, inputs: PlanNavInputs): { pa
     [map, plans, clearTrackFocus],
   );
   const onClearFocus = useCallback(() => setFocusedId(null), []);
+  // Counts the times the plans left view, so a plan read for Edit isn't opened over another tab or
+  // the editing panel, which Draw closes only by asking.
+  const left = useRef(0);
+  useEffect(
+    () => () => {
+      left.current += 1;
+    },
+    [shown],
+  );
   const onEdit = useCallback(
     async (id: string) => {
+      const asked = left.current;
       const { plan, drawing } = await getPlan(id);
+      if (left.current !== asked) return;
       const opened = drawingOf(plan.trackType, drawing, PATH_KINDS[0]?.id ?? 'trails');
       if (!opened) throw new Error(t('plans.has_gap'));
       openPlan({ id, name: plan.name, drawing: opened });
@@ -76,17 +88,25 @@ export function usePlanNav(map: MapLibreMap | null, inputs: PlanNavInputs): { pa
     [openPlan],
   );
   const saved = useCallback(
-    (plan: Plan) => {
-      put(plan);
+    (plan: Plan, openedId: string | null) => {
+      put(plan, openedId);
       clearTrackFocus();
       setFocusedId(plan.id);
     },
     [put, clearTrackFocus],
   );
 
+  const onDeleted = useCallback(
+    (id: string) => {
+      remove(id);
+      forgetPlan(id);
+    },
+    [remove, forgetPlan],
+  );
+
   const panel = useMemo<PlansPanel>(
-    () => ({ plans, ready, error, focusedId, onFocus, onClearFocus, onDraw: openNewPlan, onEdit, onDeleted: remove }),
-    [plans, ready, error, focusedId, onFocus, onClearFocus, openNewPlan, onEdit, remove],
+    () => ({ plans, ready, error, focusedId, onFocus, onClearFocus, onDraw: openNewPlan, onEdit, onDeleted }),
+    [plans, ready, error, focusedId, onFocus, onClearFocus, openNewPlan, onEdit, onDeleted],
   );
   return { panel, saved };
 }

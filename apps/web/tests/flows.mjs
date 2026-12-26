@@ -1575,13 +1575,76 @@ describe('map flows', () => {
     page.once('dialog', (dialog) => dialog.accept());
     await page.reload();
     await page.waitForFunction(() => Boolean(window.__holdmytrack), undefined, { timeout: 60_000 });
-    await page.locator('[data-draw-start]').click();
+    await page.getByTestId('tracks-panel-tab-plans').click();
+    await plans.getByText('River loop').click();
+    await plans.getByRole('button', { name: 'Edit' }).click();
     await panel.getByText('Your unsaved drawing is back.').waitFor();
     await panel.getByRole('heading', { name: 'Edit plan' }).waitFor();
+    assert.equal(await panel.getByLabel('Name').inputValue(), 'Long river loop');
+    // Another draft of it left behind goes once the plan is saved, or it would undo the save later.
+    const drafts = () => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('hmt_draw_draft:')));
+    await page.waitForFunction(() => Object.keys(localStorage).some((k) => k.startsWith('hmt_draw_draft:')));
+    await page.evaluate(([key]) => localStorage.setItem(`${key}x`, localStorage.getItem(key)), await drafts());
     await save.click();
+    await page.waitForFunction(() => !Object.keys(localStorage).some((k) => k.startsWith('hmt_draw_draft:')));
     await plans.getByText('Long river loop').waitFor();
     assert.equal(await plans.count(), 1);
     assert.equal((await call('GET', '/plans')).length, 1);
+
+    // A plan read for Edit after its tab was left opens nothing.
+    const one = /\/v2\/plans\/[^/]+$/;
+    let release;
+    const held = new Promise((resolve) => (release = resolve));
+    const asked = page.waitForRequest(one);
+    await page.route(one, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await plans.getByRole('button', { name: 'Edit' }).click();
+    await asked;
+    await page.getByTestId('tracks-panel-tab-tracks').click();
+    const answered = page.waitForResponse(one);
+    release();
+    await answered;
+    await page.waitForTimeout(300);
+    assert.equal(await panel.count(), 0);
+    await page.unroute(one);
+    await page.getByTestId('tracks-panel-tab-plans').click();
+
+    // Deleted elsewhere while open, it is saved as a new plan in the old one's place.
+    const [{ id: old }] = await call('GET', '/plans');
+    await plans.getByRole('button', { name: 'Edit' }).click();
+    await panel.getByRole('heading', { name: 'Edit plan' }).waitFor();
+    await call('DELETE', `/plans/${old}`);
+    await save.click();
+    await page.waitForFunction((id) => document.querySelectorAll('li[data-plan-id]').length === 1 && !document.querySelector(`li[data-plan-id="${id}"]`), old);
+    await mapHas(1);
+
+    // Its line clicked, the row of a plan far down the list comes into view.
+    for (let i = 0; i < 14; i++) await call('POST', '/plans', { external_id: `far-${i}`, name: `Far ${i}`, track_type: 'walk', points: [{ lat: 10 + i, lon: 10 }, { lat: 10.1 + i, lon: 10 }], legs: [{ mode: 'freehand' }] });
+    await page.getByTestId('tracks-panel-tab-tracks').click();
+    await page.getByTestId('tracks-panel-tab-plans').click();
+    await mapHas(15);
+    const line = await page.evaluate(() => {
+      const map = window.__holdmytrack;
+      const own = map.getSource('plans').serialize().data.features.filter((f) => !f.properties.end).at(-1);
+      const [a, b] = own.geometry.coordinates[0].map((p) => map.project(p));
+      return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    });
+    // Still focused from the save: a click off it first.
+    await page.mouse.click(canvas.x + 60, canvas.y + canvas.height - 150);
+    await page.waitForFunction(() => !document.querySelector('li.tracks-panel__row--current[data-plan-id]'));
+    await page.getByTestId('plans-list').evaluate((list) => list.scrollTo({ top: 0, behavior: 'instant' }));
+    await page.mouse.click(canvas.x + line.x, canvas.y + line.y);
+    await page.waitForFunction(() => {
+      const list = document.querySelector('[data-testid="plans-list"]').getBoundingClientRect();
+      const row = document.querySelector('li.tracks-panel__row--current[data-plan-id]')?.getBoundingClientRect();
+      return row && row.top >= list.top && row.bottom <= list.bottom;
+    });
+    for (const p of await call('GET', '/plans')) if (p.name.startsWith('Far ')) await call('DELETE', `/plans/${p.id}`);
+    await page.getByTestId('tracks-panel-tab-tracks').click();
+    await page.getByTestId('tracks-panel-tab-plans').click();
+    await mapHas(1);
 
     const [file] = await Promise.all([page.waitForEvent('download'), plans.getByRole('button', { name: 'Download' }).click()]);
     assert.equal(file.suggestedFilename(), 'Long river loop.gpx');

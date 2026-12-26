@@ -20,24 +20,28 @@ const TAB_KEY = 'hmt_draw_tab';
 // (React's strict mode opens twice) would find it still held and start empty.
 let turn: Promise<unknown> = Promise.resolve();
 
-/** The draft for a tab opening Draw, held until released; null once `signal` aborts. `fresh` leaves
- *  the stored ones for later: the tab opens on a saved plan. */
-export function claimDraft(account: string, signal: AbortSignal, fresh = false): Promise<DraftClaim | null> {
-  const claim = turn.then(() => (fresh ? (signal.aborted ? null : newDraft(account, null)) : takeDraft(account, signal)));
+/** The draft for a tab opening Draw, held until released; null once `signal` aborts. With
+ *  `planId` the tab opens on that saved plan: only a draft of it is brought back, and the others wait. */
+export function claimDraft(account: string, signal: AbortSignal, planId: string | null = null): Promise<DraftClaim | null> {
+  const claim = turn.then(() => takeDraft(account, signal, planId));
   turn = claim.catch(() => {});
   return claim;
 }
 
-async function takeDraft(account: string, signal: AbortSignal): Promise<DraftClaim | null> {
-  const stored = draftKeys().flatMap((key) => {
+async function takeDraft(account: string, signal: AbortSignal, planId: string | null): Promise<DraftClaim | null> {
+  const wanted = (key: string): Draft | null => {
     const draft = parseDraft(read('localStorage', key));
+    return draft && (planId === null || draft.form.planId === planId) ? draft : null;
+  };
+  const stored = draftKeys().flatMap((key) => {
+    const draft = wanted(key);
     return draft ? [{ key, at: draft.at }] : [];
   });
   for (const key of draftOrder(account, stored, read('sessionStorage', TAB_KEY))) {
     const free = await lock(key);
     if (!free) continue;
     // Read under the lock: the tab that had it may have saved or changed it since.
-    const draft = signal.aborted ? null : parseDraft(read('localStorage', key));
+    const draft = signal.aborted ? null : wanted(key);
     if (draft && (account === DEMO_ACCOUNT || !isDraft(DEMO_ACCOUNT, key))) return claimed(key, draft, free);
     if (draft) {
       const claim = await newDraft(account, draft);
@@ -77,6 +81,21 @@ export function storeDraft(key: string, draft: Draft): void {
 
 export function dropDraft(key: string): void {
   remove(key);
+}
+
+/** Drops every draft of a plan just saved or deleted but one open in another tab: brought back
+ *  later, an older one would be saved over the plan. */
+export function dropPlanDrafts(account: string, planId: string): void {
+  const dropped = turn.then(async () => {
+    for (const key of draftKeys()) {
+      if (!isDraft(account, key) || parseDraft(read('localStorage', key))?.form.planId !== planId) continue;
+      const free = await lock(key);
+      if (!free) continue;
+      remove(key);
+      await free();
+    }
+  });
+  turn = dropped.catch(() => {});
 }
 
 type Free = () => Promise<void>;

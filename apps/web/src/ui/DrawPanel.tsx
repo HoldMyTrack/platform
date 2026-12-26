@@ -1,11 +1,10 @@
 import { useState, type ChangeEvent } from 'react';
 import { Flag, Footprints, Info, X } from 'lucide-react';
-import type { DrawSession } from '../draw/useDraw.ts';
+import type { DrawSession, OnPlanSaved } from '../draw/useDraw.ts';
 import type { DrawForm } from '../draw/drafts.ts';
 import { drawingMeters, straightLegs, triable } from '../draw/drawing.ts';
 import { missText } from '../draw/missText.ts';
 import { FIRST_DAY, saveBlocker } from '../draw/saving.ts';
-import type { Plan } from '../plans/plansApi.ts';
 import { MAX_TRACK_NAME_LEN, MAX_TRACK_TYPE_LEN } from '../limits.ts';
 import { ConfirmDialog } from './ConfirmDialog.tsx';
 import { PathStatus } from './PathStatus.tsx';
@@ -23,7 +22,7 @@ interface DrawPanelProps {
   /** The demo draws but can't save: Sign up to save takes Save's place, and the draft waits for the new account. */
   isDemo: boolean;
   /** A plan was saved and Draw has closed: the page shows it on the Plans tab. */
-  onPlanSaved: (plan: Plan) => void;
+  onPlanSaved: OnPlanSaved;
 }
 
 /**
