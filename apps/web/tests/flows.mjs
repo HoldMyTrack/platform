@@ -1724,6 +1724,20 @@ describe('map flows', () => {
       const row = document.querySelector('li.tracks-panel__row--current[data-plan-id]')?.getBoundingClientRect();
       return row && row.top >= list.top && row.bottom <= list.bottom;
     });
+
+    // Edit on a plan that isn't focused, with only its end in view, focuses it and shows it all.
+    await plans.getByText('Far 3', { exact: true }).click();
+    await page.waitForFunction(() => !window.__holdmytrack.isMoving());
+    await page.evaluate(() => window.__holdmytrack.jumpTo({ center: [10, 15.1], zoom: 14 }));
+    await plans.getByRole('button', { name: 'Edit Far 5' }).click();
+    await panel.getByRole('heading', { name: 'Edit plan' }).waitFor();
+    await page.waitForFunction(() => {
+      const map = window.__holdmytrack;
+      return !map.isMoving() && map.getBounds().getSouth() < 15 && map.getBounds().getNorth() > 15.1;
+    });
+    await panel.getByRole('button', { name: 'Close' }).click();
+    await panel.waitFor({ state: 'detached' });
+    await page.locator('li.tracks-panel__row--current[data-plan-id]').getByText('Far 5', { exact: true }).waitFor();
     for (const p of await call('GET', '/plans')) if (p.name.startsWith('Far ')) await call('DELETE', `/plans/${p.id}`);
     await page.getByTestId('tracks-panel-tab-tracks').click();
     await page.getByTestId('tracks-panel-tab-plans').click();

@@ -21,7 +21,7 @@ export interface PlansPanel {
   onClearFocus: () => void;
   /** Opens Draw on a new plan. */
   onDraw: () => void;
-  /** Opens a plan in Draw; rejects with why it can't be. */
+  /** Opens a plan in Draw, focused; rejects with why it can't be. */
   onEdit: (id: string) => Promise<void>;
   onDeleted: (id: string) => void;
 }
@@ -83,9 +83,11 @@ export function usePlanNav(map: MapLibreMap | null, inputs: PlanNavInputs): { pa
       if (left.current !== asked) return;
       const opened = drawingOf(plan.trackType, drawing, PATH_KINDS[0]?.id ?? 'trails');
       if (!opened) throw new Error(t('plans.has_gap'));
+      // Its row's pencil works unfocused, and Draw moves the map only when none of the line is in view.
+      if (id !== focusedId) onFocus(id);
       openPlan({ id, name: plan.name, savedAt: plan.savedAt, drawing: opened });
     },
-    [openPlan],
+    [openPlan, focusedId, onFocus],
   );
   const saved = useCallback(
     (plan: Plan, openedId: string | null) => {
