@@ -1277,6 +1277,8 @@
     <string name="plan_edit_target">Изменить «%1$s»</string>
     <string name="plan_delete">Удалить план</string>
     <string name="plan_delete_target">Удалить «%1$s»</string>
+    <string name="plan_demo_edit">Недоступно в демо-аккаунте — создайте аккаунт, чтобы изменять планы</string>
+    <string name="plan_demo_delete">Недоступно в демо-аккаунте — создайте аккаунт, чтобы удалять планы</string>
     <string name="plan_delete_title">Удалить этот план?</string>
     <string name="plan_delete_confirm">«%1$s» будет удалён навсегда. Отменить это нельзя.</string>
     <string name="plan_delete_failed">Не удалось удалить план: %1$s</string>

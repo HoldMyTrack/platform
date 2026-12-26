@@ -236,7 +236,7 @@ The account's plans (`docs/SPEC.md` FR-18), opened from the You tab as a list ov
 - A tap on a row, or on a plan's line within 14 points of the screen, focuses that plan and fits the camera to all of it. Where a track lies under the same tap, the track wins and nothing happens.
 - Pin draws a plan on the Tracks map too, a recording under way included, until it is unpinned, deleted or another is pinned. The pin is the phone's, not the account's. A tap on its line there opens the list with it focused, and Back returns to the Tracks map.
 - Open in… shares the plan as the server's GPX file (`docs/SPEC.md` FR-18.1), or opens it in a maps app as directions through its two ends and at most three points between them. The maps app finds its own way, so its route can differ from the plan.
-- Edit changes the name and the type. A plan is drawn, and its route changed, only on the web (`docs/SPEC.md` FR-18.2).
+- Edit changes the name and the type; the demo account can't edit or delete a plan. A plan is drawn, and its route changed, only on the web (`docs/SPEC.md` FR-18.2).
 - The plans, their routes included, are kept on the phone as last read, so they show with no signal. Changing one or sharing its GPX file needs the server.
 - No plan is in an exported image (FR-2.11), since Private locations don't cut them.
 

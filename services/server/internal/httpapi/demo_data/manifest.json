@@ -707,5 +707,43 @@
       "osm_id": 1353959579,
       "captured_at": "2026-10-25T21:22:15.167069Z"
     }
+  ],
+  "plans": [
+    {
+      "file": "National Museum of the U.S. Air Force.json",
+      "name": "National Museum of the U.S. Air Force",
+      "type": "driving",
+      "created_at": "2026-12-26T17:23:10Z"
+    },
+    {
+      "file": "Presque Isle bike ride.json",
+      "name": "Presque Isle bike ride",
+      "type": "cycling",
+      "created_at": "2026-12-26T17:03:38Z"
+    },
+    {
+      "file": "Family trip to Cascade Park.json",
+      "name": "Family trip to Cascade Park",
+      "type": "walking",
+      "created_at": "2026-12-26T16:56:06Z"
+    },
+    {
+      "file": "Meet Akron.json",
+      "name": "Meet Akron",
+      "type": "walking",
+      "created_at": "2026-12-26T16:50:36Z"
+    },
+    {
+      "file": "Old money.json",
+      "name": "Old money",
+      "type": "walking",
+      "created_at": "2026-12-26T16:47:36Z"
+    },
+    {
+      "file": "Night Cleveland.json",
+      "name": "Night Cleveland",
+      "type": "walking",
+      "created_at": "2026-12-26T16:45:17Z"
+    }
   ]
 }

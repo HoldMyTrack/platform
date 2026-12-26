@@ -652,6 +652,8 @@ export const ru: Record<MessageKey, string> & Record<string, string> = {
   'plans.download_title': 'Скачать в GPX',
   'plans.delete_title': 'Удалить этот план?',
   'plans.delete_confirm': '«{name}» будет удалён навсегда. Отменить это нельзя.',
+  'plans.demo_edit': 'Недоступно в демо-аккаунте — создайте аккаунт, чтобы изменять планы',
+  'plans.demo_delete': 'Недоступно в демо-аккаунте — создайте аккаунт, чтобы удалять планы',
   'plans.gone': 'Этот план удалён.',
   'plans.has_gap': 'В маршруте этого плана есть разрыв, а такие «Нарисовать» менять не умеет.',
   'trips.tab': 'Путешествия',

@@ -18,11 +18,12 @@ type demoCopyAccount struct {
 	isDemo       bool
 	verified     bool
 	tracks       int
+	plans        int
 	privacyZones int
 }
 
 // demoCopyRefusal says why an account can't take a copy of the Demo Customer's history, or
-// nil when it can. Only a verified account with no tracks and no Private locations qualifies:
+// nil when it can. Only a verified account with no tracks, plans or Private locations qualifies:
 // the copy must never mix into someone's own data, and an unverified account is deleted
 // within days (worker/unverified_accounts.go).
 func demoCopyRefusal(a demoCopyAccount) error {
@@ -33,6 +34,8 @@ func demoCopyRefusal(a demoCopyAccount) error {
 		return errors.New("the account's email isn't verified yet")
 	case a.tracks > 0:
 		return fmt.Errorf("the account already has %d tracks", a.tracks)
+	case a.plans > 0:
+		return fmt.Errorf("the account already has %d plans", a.plans)
 	case a.privacyZones > 0:
 		return fmt.Errorf("the account already has %d Private locations", a.privacyZones)
 	}
@@ -54,9 +57,10 @@ func SeedDemoCopy(ctx context.Context, pool *pgxpool.Pool, store *storage.Store,
 	err = pool.QueryRow(ctx, `
 		SELECT u.id, u.id = $2, u.email_verified,
 			(SELECT count(*) FROM tracks t WHERE t.user_id = u.id),
+			(SELECT count(*) FROM plans p WHERE p.user_id = u.id),
 			(SELECT count(*) FROM privacy_zones z WHERE z.user_id = u.id)
 		FROM users u WHERE u.email = $1 AND u.deleted_at IS NULL`, email, DemoCustomerUserID,
-	).Scan(&userID, &a.isDemo, &a.verified, &a.tracks, &a.privacyZones)
+	).Scan(&userID, &a.isDemo, &a.verified, &a.tracks, &a.plans, &a.privacyZones)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return fmt.Errorf("seed demo copy: no account with email %q", email)
 	}
