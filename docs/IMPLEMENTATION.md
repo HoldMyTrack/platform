@@ -232,7 +232,7 @@ A drawing (FR-3.8, ADR-0051) is checked and enqueued like an upload, with `parse
 
 #### 4.0.6 Plans aren't ingested
 
-`/v2/plans` (FR-18) checks a drawing as `POST /v2/tracks/drawn` does (`drawingOf`) and stores it in the request: no job, no original in R2 and no Pending state. So its line is simplified in Go, a chunk at a time (`ingest.PlanRoute`): PostGIS's simplification takes minutes over the worst drawing allowed and can't be interrupted. The list carries every plan's `route`, so a client draws and keeps them all from one request, and only opening a plan to edit it reads the drawing.
+`/v2/plans` (FR-18) checks a drawing as `POST /v2/tracks/drawn` does (`drawingOf`) and stores it in the request: no job, no original in R2 and no Pending state. So its line is simplified in Go, a chunk at a time (`ingest.PlanRoute`): PostGIS's simplification takes minutes over the worst drawing allowed and can't be interrupted. The list carries every plan's `route`, so a client draws and keeps them all from one request, and only opening a plan to edit it, or its GPX, reads the drawing.
 
 ### 4.1 Ingestion pipeline
 
@@ -355,7 +355,7 @@ A GeoJSON layer over the routes for the focused track, since a vector tile can't
 
 Client-side (§5.5); Android and iOS follow the same design (`apps/android/docs/IMPLEMENTATION.md` §3.5, `apps/ios/docs/IMPLEMENTATION.md` §3.5). The largest size offered is the smaller of the GPU's render-buffer limit and MapLibre's 4096 px canvas cap (`maxExportSide`), since past either MapLibre silently draws smaller.
 
-**Capture renders a second, hidden map** at the window's CSS size and the live camera, with the resolution from `pixelRatio`, so labels and lines keep their on-screen proportions. It applies the same layers document without Spots, with the live map's hidden and bold ids and bands, so **a change to how the live map attaches layers reaches the export too**. The apps leave the `live` group's source empty there, so a recording under way stays out of the image (`apps/docs/SPEC.md` FR-2.11).
+**Capture renders a second, hidden map** at the window's CSS size and the live camera, with the resolution from `pixelRatio`, so labels and lines keep their on-screen proportions. It applies the same layers document without Spots, with the live map's hidden and bold ids and bands, so **a change to how the live map attaches layers reaches the export too**. The `plans` group's source stays empty there, since plans aren't clipped by Private locations (ADR-0052). The apps leave the `live` group's source empty too, so a recording under way stays out of the image (`apps/docs/SPEC.md` FR-2.11).
 
 **Photo markers are drawn onto the final canvas**, beside attribution (§5.6) and the watermark, by the shared `photoMarkerLayout` cases and the live markers' constants (`photoMarkerLook.ts`, `PhotoMarkerLook`); a symbol layer would put every thumbnail in the style.
 
@@ -757,7 +757,7 @@ flowchart LR
 - The data's format belongs to the BRouter release: a new set may need a new image, and the reverse.
 - The container mounts the directory above `segments4`, since a refresh swaps that by renaming and a mount of it would keep the old one.
 
-### 4.39 Draw (FR-3.9)
+### 4.39 Draw (FR-3.9, FR-18.2)
 
 The web's drawing is a value (`apps/web/src/draw/drawing.ts`) that every change replaces, and Undo keeps the ones before. A leg along paths waits until the server answers for it:
 
@@ -780,6 +780,8 @@ stateDiagram-v2
 - **The line is the server's** (`parse.Drawing`): point, path, point. A path's ends can lie off the points, so a client drawing the path alone would show another length than the saved track's.
 - **`external_id` is a hash of the drawing sent**, so sending it again after a lost answer is the same track, while a drawing changed in between is a new one. A random id kept for the retry would make the server drop the change.
 - **The account's tracks step aside whole**, while drawing and editing, for one faded layer over the same source (`drawTracks.ts`). Restyling their own layers never settles: the layers document puts its look back on every `styledata`, and each change fires another.
+- **A plan opened from the Plans tab takes a draft of its own** and leaves the ones waiting alone. Its draft is stored only once something changed, and names the plan, so one brought back still saves over it.
+- **A saved plan doesn't say which kind of path a leg followed**, so opened again its legs take the first kind, and moving an end of one asks for that kind.
 - **The Upload menu follows a saved drawing** through the `hmt:import-sent` event, since the drawing isn't one of its own transfers.
 - **Draw's pop-ups go through `hmt:pop-up`** to `static/notifications.js`, which shows them in the demo too, where there is no bell.
 

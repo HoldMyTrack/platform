@@ -108,3 +108,23 @@ plans_id:
       "401": { $ref: "../components/responses.yaml#/Unauthenticated" }
       "403": { $ref: "../components/responses.yaml#/Forbidden" }
       "404": { $ref: "../components/responses.yaml#/Error" }
+plans_id_gpx:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      # Not format: uuid — a malformed id is a 404 from the handler, not a request error.
+      schema: { type: string }
+  get:
+    summary: One plan as a GPX file
+    description: A GPX track with a segment per stretch between gaps, every point and path as drawn, and no times or elevation. Counts toward the same hourly limit as GET /tracks/gpx.
+    responses:
+      "200":
+        description: The file, as an attachment
+        content:
+          application/gpx+xml:
+            schema: { type: string, format: binary }
+      "401": { $ref: "../components/responses.yaml#/Unauthenticated" }
+      "403": { $ref: "../components/responses.yaml#/NotVerified" }
+      "404": { $ref: "../components/responses.yaml#/Error" }
+      "429": { $ref: "../components/responses.yaml#/Error" }

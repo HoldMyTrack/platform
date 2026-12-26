@@ -7,7 +7,7 @@ import { unionBBox } from '../src/map/bbox.ts';
 import { arcNorthwest, circleAround, haversineM, pixelsToMeters } from '../src/geo.ts';
 import { drawPointAt } from '../src/map/drawLayer.ts';
 import { draftReadable } from '../src/draw/draftView.ts';
-import { drawnTrackBody, saveBlocker } from '../src/draw/saving.ts';
+import { drawnTrackBody, planBody, saveBlocker } from '../src/draw/saving.ts';
 import { DEMO_ACCOUNT, draftKey, draftOrder, EMPTY_FORM, parseDraft, serializeDraft } from '../src/draw/drafts.ts';
 
 const A = { lng: 12.49, lat: 41.9 };
@@ -146,6 +146,18 @@ test('what Save sends: paths as found, a leg without one as freehand, only the t
   assert.notEqual(drawnTrackBody(d, form({ name: 'Old walk', date: '2010-05-04' })).external_id, external_id);
 });
 
+test('a plan saves without a date, and not without a name', () => {
+  const two = run([freehand, add(A), add(B)]).drawing;
+  const plan = (fields) => form({ saveAs: 'plan', date: '', name: 'Lake loop', ...fields });
+  assert.equal(saveBlocker(two, plan(), TODAY), null);
+  assert.equal(saveBlocker(two, plan({ name: '  ' }), TODAY), 'draw.plan_needs_name');
+  assert.equal(saveBlocker(run([add(A)]).drawing, plan(), TODAY), 'draw.plan_needs_line');
+  assert.equal(saveBlocker(run([add(A), add(B)]).drawing, plan(), TODAY), 'draw.finding_paths');
+  const { external_id, ...body } = planBody(two, plan({ name: ' Lake loop ', date: '2010-05-03' }));
+  assert.deepEqual(body, { name: 'Lake loop', track_type: 'walk', points: [{ lat: A.lat, lon: A.lng }, { lat: B.lat, lon: B.lng }], legs: [{ mode: 'freehand' }] });
+  assert.match(external_id, /^[0-9a-f]+$/);
+});
+
 const draft = (points, legs) => ({ drawing: { points, legs: legs.map((l) => (typeof l === 'string' ? leg(l) : l)), trackType: 'walk' }, nextMode: 'paths', nextKind: 'roads', form: { ...EMPTY_FORM, date: '2010-05-03' }, snaps: withSnaps(new Map(), points, 250), at: 5 });
 
 test('a tab gets its last draft back, then the newest of the account, then the demo one', () => {
@@ -164,6 +176,10 @@ test('a draft reads back as written; anything else reads as none', () => {
   const routed = draft([A, B, C], [leg('paths', [[12.49, 41.9], [12.491, 41.9]]), leg('paths', null, 'no_path')]);
   assert.deepEqual(parseDraft(serializeDraft(routed)), routed);
   assert.equal(parseDraft(serializeDraft(draft([A, B], [leg('paths', [[12.49, 'x']])]))), null);
+  const plan = { ...d, form: { ...d.form, saveAs: 'plan', planId: 'p1', name: 'Lake loop' } };
+  assert.deepEqual(parseDraft(serializeDraft(plan)), plan);
+  assert.deepEqual(parseDraft(serializeDraft({ ...d, form: { date: '2010-05-03', name: '' } })), d, 'one from before plans is a track');
+  assert.equal(parseDraft(serializeDraft({ ...d, form: { ...d.form, saveAs: 'trip' } })), null);
   assert.equal(parseDraft(null), null);
   assert.equal(parseDraft('not json'), null);
   assert.equal(parseDraft(JSON.stringify({ ...d, v: 2 })), null);

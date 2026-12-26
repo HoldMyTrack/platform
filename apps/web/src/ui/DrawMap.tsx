@@ -22,8 +22,10 @@ interface DrawMapProps {
   dispatch: Dispatch<DrawAction>;
   tools: ToolSession;
   isDemo: boolean;
-  /** The drawing is a draft brought back (useDraw.ts). */
+  /** The drawing is a draft brought back, or a saved plan opened (useDraw.ts). */
   restored: boolean;
+  /** A route to take, not a journey made. */
+  plan: boolean;
   /** Save is sending the drawing, which holds still. */
   locked: boolean;
   /** Layers and Satellite, after the search as on the map. */
@@ -52,7 +54,7 @@ const rounded = (degrees: number) => Math.round(degrees * 1e6) / 1e6;
  * on the point to delete, would leave over the drawing as it is. Cmd/Ctrl+Z and Shift+Cmd/Ctrl+Z undo and redo outside the text
  * fields. The place search, Layers and Satellite are where the map has them; the account's tracks lie faded under the drawing (drawTracks.ts).
  */
-export function DrawMap({ map, state, dispatch, tools, isDemo, restored, locked, layers, showTracks, satellite }: DrawMapProps) {
+export function DrawMap({ map, state, dispatch, tools, isDemo, restored, plan, locked, layers, showTracks, satellite }: DrawMapProps) {
   const { drawing } = state;
   const { tool, touched, preview } = tools;
 
@@ -237,7 +239,7 @@ export function DrawMap({ map, state, dispatch, tools, isDemo, restored, locked,
         </div>
       </div>
 
-      <p className="draw-hint">{drawing.points.length === 0 ? t('draw.hint_first') : t(HINT[tool])}</p>
+      <p className="draw-hint">{drawing.points.length === 0 ? t(plan ? 'draw.hint_first_plan' : 'draw.hint_first') : t(HINT[tool])}</p>
     </>
   );
 }

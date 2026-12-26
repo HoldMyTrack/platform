@@ -125,6 +125,8 @@ paths:
     $ref: "paths/plans.yaml#/plans"
   /plans/{id}:
     $ref: "paths/plans.yaml#/plans_id"
+  /plans/{id}/gpx:
+    $ref: "paths/plans.yaml#/plans_id_gpx"
   /trips:
     $ref: "paths/trips.yaml#/trips"
   /trips/{id}:

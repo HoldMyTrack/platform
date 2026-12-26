@@ -201,7 +201,7 @@ body {
   background: rgb(var(--fm-accent-rgb) / 35%);
 }
 
-/* The panel's tab strip (TracksPanel.tsx: Tracks | Trips | Privacy), and on a phone the
+/* The panel's tab strip (TracksPanel.tsx: Tracks | Trips | Plans | Privacy), and on a phone the
    sheet's chevron at its end. Each tab keeps the serif heading look the panel title had before
    there were two; the inactive one is just dimmed, and the active one carries an accent
    underline like the other tab strips here. `flex: none`: the tabs' own `overflow-x` would
@@ -236,6 +236,81 @@ body {
 /* Hidden at desktop width — the phone's bottom sheet alone has anything to expand. */
 .tracks-panel__sheet-toggle {
   display: none;
+}
+
+/* The Plans tab (PlansTab.tsx, FR-18.2): the totals and Draw a plan over the list, and a focused
+   plan's actions under its name. */
+.plans-tab__head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--fm-space-10);
+  padding: 0 var(--fm-space-16) var(--fm-space-8);
+}
+
+.plans-tab__summary {
+  color: var(--fm-ink-secondary);
+  font-size: var(--fm-text-sm);
+}
+
+.plans-tab__plan {
+  border-bottom: 1px solid rgb(var(--fm-ink-rgb) / 6%);
+  padding: var(--fm-space-10) var(--fm-space-16);
+}
+
+.plans-tab__row {
+  display: flex;
+  align-items: center;
+  gap: var(--fm-space-10);
+}
+
+/* Under the name, past the icon. */
+.plans-tab__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--fm-space-6);
+  margin: var(--fm-space-8) 0 0 calc(18px + var(--fm-space-10));
+}
+
+.plans-tab__button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--fm-space-6);
+  padding: var(--fm-space-6) var(--fm-space-10);
+  border: 1px solid var(--fm-border-strong);
+  border-radius: var(--fm-radius-sm);
+  background: var(--fm-surface);
+  color: var(--fm-ink);
+  font: inherit;
+  font-size: var(--fm-text-sm);
+  cursor: pointer;
+}
+
+.plans-tab__button:hover:not(:disabled) {
+  background: var(--fm-surface-tint);
+}
+
+.plans-tab__button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.plans-tab__button--danger {
+  color: var(--fm-danger);
+}
+
+.plans-tab__error {
+  margin: var(--fm-space-8) 0 0 calc(18px + var(--fm-space-10));
+  color: var(--fm-danger);
+  font-size: var(--fm-text-sm);
+}
+
+/* Phones have no Draw (draw/useDraw.ts). */
+@media (max-width: 768px) {
+  .plans-tab__button--draw {
+    display: none;
+  }
 }
 
 /* The Trips tab (TripsTab.tsx, FR-13.6): one scrolling list of folders, one of them open

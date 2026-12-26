@@ -16,6 +16,7 @@ Each feature links to the part of [`docs/SPEC.md`](docs/SPEC.md) that defines it
 - **Somewhere new, close to home.** The fog shows which streets, parks and trails nearby you haven't been to.
 - **Points of interest.** Playgrounds, dog parks, monuments, viewpoints, waterfalls and historic sites from OpenStreetMap, with what OSM knows about each; the Android app captures one when you stand in it for 30 seconds ([FR-14](docs/SPEC.md#16-fr-14--spots)).
 - **Trips.** Hand-picked sets of tracks, such as a multi-day hike, a holiday or a race weekend, each with its own name, map and totals ([FR-13](docs/SPEC.md#15-fr-13--trips)).
+- **Plans.** Routes drawn on the web before the journey, shown over your tracks and downloaded as GPX to follow ([FR-18](docs/SPEC.md#20-fr-18--plans)).
 - **Photos.** Your photos on a track, placed on the route by capture time and adjustable while editing the track, shown on the focused route and across a Trip; kept as a resized copy, never the original ([FR-15](docs/SPEC.md#17-fr-15--track-photos)).
 - **Track graph and trends.** A private, GitHub-style daily grid of your tracks, and weekly or monthly totals of the ground you covered ([FR-6](docs/SPEC.md#8-fr-6--track-graph-profile), [FR-8](docs/SPEC.md#10-fr-8--trends)).
 - **Private by default.** Nobody else sees your map. Private locations hide where routes start and end near home or work, and no heart rate or other health data is read or stored ([FR-7](docs/SPEC.md#9-fr-7--privacy-controls), [ADR-0017](docs/adr/0017-no-health-data.md)).

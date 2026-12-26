@@ -36,9 +36,11 @@ import { useSelectionActions } from './useSelectionActions.ts';
 import { useSelectionLayers } from './useSelectionLayers.ts';
 import { useSpots } from './useSpots.ts';
 import { useTripNav } from './useTripNav.ts';
+import { usePlanNav } from './usePlanNav.ts';
 import { useRouteMetrics } from './useRouteMetrics.ts';
 import { useViewOnMap } from './useViewOnMap.ts';
 import type { Track } from '../api.ts';
+import type { Plan } from '../plans/plansApi.ts';
 import { useAuth } from '../auth/AuthContext.tsx';
 import { TracksPanel, type PanelTab } from '../ui/TracksPanel.tsx';
 import { TrackInfoWindow } from '../ui/TrackInfoWindow.tsx';
@@ -236,7 +238,20 @@ export function MapView({ initialPrivateLocationsOpen = false, initialTripsOpen 
   const setMapMode = useCallback((mode: MapMode) => dispatch({ type: 'modeChanged', mode }), []);
   const select = useSelectionActions(dispatch, tracks, filteredTracks, checkedTrackIds, toolbarTargetIds, mapHiddenIds, dates, fitToSelection);
   const focusTrack = select.focus;
-  const clearFocus = select.clearFocus;
+  const clearTrackFocus = select.clearFocus;
+  const { panel: plansPanel, saved: showSavedPlan } = usePlanNav(map, {
+    tab: panelTab,
+    free: mapMode === 'normal' && !draw.open && !editOpen,
+    openPlan: draw.openPlan,
+    openNewPlan: draw.openNewPlan,
+    focusedTrackId,
+    clearTrackFocus,
+  });
+  const clearPlanFocus = plansPanel.onClearFocus;
+  const clearFocus = useCallback(() => {
+    clearTrackFocus();
+    clearPlanFocus();
+  }, [clearTrackFocus, clearPlanFocus]);
   useViewOnMap(map, initialTrack, { mode: mapMode, tracks, dates, flyRequest: session.flyRequest, focused: focusedTrackId }, dispatch, focusTrack);
   const urlView = initial.hash.view != null;
   useOpeningView(map, dispatch, { keepCamera: urlView || tripId !== null || initialTrack !== null || draw.restored, drawing: draw.open, country: user.country, earliest, historyReady: daysReady });
@@ -300,6 +315,7 @@ export function MapView({ initialPrivateLocationsOpen = false, initialTripsOpen 
     onFocus: focusTrack,
     onHover: setHoveredTrackId,
     onClickAway: clearFocus,
+    onPlan: plansPanel.onFocus,
   });
 
   // Fog is re-rendered by queued jobs, so after an upload or delete this waits for the account's
@@ -405,6 +421,13 @@ export function MapView({ initialPrivateLocationsOpen = false, initialTripsOpen 
     },
     [trips.changePanelTab, tour.notice],
   );
+  const onPlanSaved = useCallback(
+    (plan: Plan) => {
+      showSavedPlan(plan);
+      if (panelTab !== 'plans') trips.changePanelTab('plans');
+    },
+    [showSavedPlan, panelTab, trips.changePanelTab],
+  );
 
   useMapLayers(map, {
     initialFlavor: initial.flavor,
@@ -435,7 +458,7 @@ export function MapView({ initialPrivateLocationsOpen = false, initialTripsOpen 
     <div className="app-shell">
       <DemoBar isDemo={isDemo} />
       <div className="app-body">
-        {draw.open && <DrawPanel session={draw} today={today} isDemo={isDemo} />}
+        {draw.open && <DrawPanel session={draw} today={today} isDemo={isDemo} onPlanSaved={onPlanSaved} />}
         {!draw.open && mapMode === 'normal' && (
           // Inert and out of sight while its tracks are edited: it would change or delete them, and
           // comes back scrolled as it was. display: contents keeps the wrapper out of the layout.
@@ -472,6 +495,7 @@ export function MapView({ initialPrivateLocationsOpen = false, initialTripsOpen 
               onTripCreated={trips.openCreatedTrip}
               onTripAdded={trips.handleTripAdded}
               trips={trips.tripsPanel}
+              plans={plansPanel}
               tab={panelTab}
               onTabChange={changePanelTab}
               tourStep={tour.step}
@@ -524,7 +548,8 @@ export function MapView({ initialPrivateLocationsOpen = false, initialTripsOpen 
               dispatch={draw.dispatch}
               tools={draw.tools}
               isDemo={isDemo}
-              restored={draw.restored}
+              restored={draw.restored || draw.form.planId !== null}
+              plan={draw.form.saveAs === 'plan'}
               locked={draw.saving.stage === 'sending'}
               showTracks={draw.showTracks}
               satellite={satelliteShown}

@@ -89,6 +89,17 @@ func TestWriteGPXSegmentPerStretch(t *testing.T) {
 	}
 }
 
+// A planned route has no times, and a made-up one would say somebody was there.
+func TestWriteGPXWithoutTimes(t *testing.T) {
+	var buf bytes.Buffer
+	if err := WriteGPX(&buf, GPXTrack{Name: "Lake loop", Type: "hiking", Points: []parse.Point{{Lat: 41, Lon: -81}, {Lat: 41.001, Lon: -81}}}); err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(buf.Bytes(), []byte("<time>")) || bytes.Count(buf.Bytes(), []byte("<trkpt ")) != 2 {
+		t.Errorf("wrote:\n%s", buf.String())
+	}
+}
+
 func TestUniqueNameIgnoresCase(t *testing.T) {
 	taken := map[string]bool{}
 	for _, c := range [][2]string{{"Lake loop", "Lake loop"}, {"Lake Loop", "Lake Loop 2"}, {"LAKE LOOP", "LAKE LOOP 3"}, {"Ridge", "Ridge"}} {

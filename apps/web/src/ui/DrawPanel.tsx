@@ -1,14 +1,15 @@
 import { useState, type ChangeEvent } from 'react';
-import { Info, X } from 'lucide-react';
+import { Flag, Footprints, Info, X } from 'lucide-react';
 import type { DrawSession } from '../draw/useDraw.ts';
 import type { DrawForm } from '../draw/drafts.ts';
 import { drawingMeters, straightLegs, triable } from '../draw/drawing.ts';
 import { missText } from '../draw/missText.ts';
 import { FIRST_DAY, saveBlocker } from '../draw/saving.ts';
+import type { Plan } from '../plans/plansApi.ts';
 import { MAX_TRACK_NAME_LEN, MAX_TRACK_TYPE_LEN } from '../limits.ts';
 import { ConfirmDialog } from './ConfirmDialog.tsx';
 import { PathStatus } from './PathStatus.tsx';
-import { DrawSteps, DrawTools } from './DrawTools.tsx';
+import { DrawSteps, DrawTools, KindChoice } from './DrawTools.tsx';
 import { TrackTypePicker } from './TrackTypePicker.tsx';
 import { useAccountTypes } from './useAccountTypes.ts';
 import { formatDistance } from './format.ts';
@@ -21,14 +22,17 @@ interface DrawPanelProps {
   today: string;
   /** The demo draws but can't save: Sign up to save takes Save's place, and the draft waits for the new account. */
   isDemo: boolean;
+  /** A plan was saved and Draw has closed: the page shows it on the Plans tab. */
+  onPlanSaved: (plan: Plan) => void;
 }
 
 /**
- * Draw's panel, in place of the Tracks panel while Draw is open (useDraw.ts): what the track
- * is, which is known before it is drawn, its length, the tools that shape it (DrawTools.tsx), and Save, after which a new
- * drawing starts on the same day and type.
+ * Draw's panel, in place of the Tracks panel while Draw is open (useDraw.ts): whether it is a
+ * journey made or a route to take, what is known of it before it is drawn, its length, the tools
+ * that shape it (DrawTools.tsx), and Save. After a track a new drawing starts on the same day and
+ * type; after a plan Draw closes. A saved plan opened again stays a plan.
  */
-export function DrawPanel({ session, today, isDemo }: DrawPanelProps) {
+export function DrawPanel({ session, today, isDemo, onPlanSaved }: DrawPanelProps) {
   const unitSystem = useUnitSystem();
   const knownTypes = useAccountTypes();
   const { state, dispatch, form, setForm, restored, saving, close: discard } = session;
@@ -36,12 +40,14 @@ export function DrawPanel({ session, today, isDemo }: DrawPanelProps) {
   const [confirmClose, setConfirmClose] = useState(false);
 
   const { drawing } = state;
+  const plan = form.saveAs === 'plan';
+  const editing = form.planId !== null;
   const straight = straightLegs(drawing);
   const missed = triable(drawing);
   const blocker = saveBlocker(drawing, form, today);
   const set = (field: keyof DrawForm) => (e: ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [field]: e.target.value }));
 
-  const close = () => (drawing.points.length > 0 ? setConfirmClose(true) : discard());
+  const close = () => (session.unsaved ? setConfirmClose(true) : discard());
   const footnote = isDemo
     ? t('draw.demo_note')
     : saving.stage === 'failed'
@@ -55,7 +61,7 @@ export function DrawPanel({ session, today, isDemo }: DrawPanelProps) {
     <aside className="draw-panel" aria-labelledby="draw-panel-title">
       <div className="draw-panel__head">
         <div className="draw-panel__heading">
-          <h2 id="draw-panel-title" className="draw-panel__title">{t('draw.title')}</h2>
+          <h2 id="draw-panel-title" className="draw-panel__title">{t(editing ? 'draw.title_edit_plan' : plan ? 'draw.title_plan' : 'draw.title')}</h2>
           <PathStatus finding={session.tools.finding} />
         </div>
         <button type="button" className="draw-panel__close" aria-label={t('draw.close')} title={t('draw.close')} disabled={sending} onClick={close}>
@@ -71,16 +77,28 @@ export function DrawPanel({ session, today, isDemo }: DrawPanelProps) {
           </p>
         )}
 
+        {!editing && (
+          <div className="draw-field">
+            <span className="draw-field__label" id="draw-save-as-label">{t('draw.save_as')}</span>
+            <div className="draw-tools__segmented" role="radiogroup" aria-labelledby="draw-save-as-label">
+              <KindChoice icon={Footprints} label={t('draw.save_as.track')} checked={!plan} onClick={() => setForm((f) => ({ ...f, saveAs: 'track' }))} />
+              <KindChoice icon={Flag} label={t('draw.save_as.plan')} checked={plan} onClick={() => setForm((f) => ({ ...f, saveAs: 'plan' }))} />
+            </div>
+          </div>
+        )}
+
         <fieldset className="draw-group">
-          <legend className="draw-group__title">{t('draw.group.track')}</legend>
+          <legend className="draw-group__title">{t(plan ? 'draw.group.plan' : 'draw.group.track')}</legend>
           <label className="draw-field">
             <span className="draw-field__label">{t('draw.name')}</span>
-            <input className="draw-field__input" value={form.name} maxLength={MAX_TRACK_NAME_LEN} placeholder={t('draw.optional')} onChange={set('name')} />
+            <input className="draw-field__input" value={form.name} maxLength={MAX_TRACK_NAME_LEN} placeholder={plan ? '' : t('draw.optional')} onChange={set('name')} />
           </label>
-          <label className="draw-field">
-            <span className="draw-field__label">{t('draw.date')}</span>
-            <input type="date" className="draw-field__input" value={form.date} min={FIRST_DAY} max={today} onChange={set('date')} />
-          </label>
+          {!plan && (
+            <label className="draw-field">
+              <span className="draw-field__label">{t('draw.date')}</span>
+              <input type="date" className="draw-field__input" value={form.date} min={FIRST_DAY} max={today} onChange={set('date')} />
+            </label>
+          )}
           <div className="draw-field">
             <span className="draw-field__label" id="draw-type-label">{t('draw.type')}</span>
             <TrackTypePicker
@@ -92,7 +110,7 @@ export function DrawPanel({ session, today, isDemo }: DrawPanelProps) {
             />
           </div>
 
-          <p className="draw-group__about">{t('draw.no_pace')}</p>
+          <p className="draw-group__about">{t(plan ? 'draw.about_plan' : 'draw.no_pace')}</p>
         </fieldset>
 
         <div className="draw-panel__stats">
@@ -129,7 +147,7 @@ export function DrawPanel({ session, today, isDemo }: DrawPanelProps) {
             {t('draw.sign_up_to_save')}
           </a>
         ) : (
-          <button type="button" className="draw-panel__primary draw-panel__primary--wide" disabled={blocker !== null || sending} onClick={session.save}>
+          <button type="button" className="draw-panel__primary draw-panel__primary--wide" disabled={blocker !== null || sending} onClick={() => session.save(onPlanSaved)}>
             {t(sending ? 'draw.saving' : 'draw.save')}
           </button>
         )}
@@ -138,8 +156,8 @@ export function DrawPanel({ session, today, isDemo }: DrawPanelProps) {
 
       {confirmClose && (
         <ConfirmDialog
-          title={t('draw.discard_title')}
-          message={t('draw.discard_message')}
+          title={t(editing ? 'draw.discard_changes_title' : 'draw.discard_title')}
+          message={t(editing ? 'draw.discard_changes_message' : 'draw.discard_message')}
           confirmLabel={t('draw.discard')}
           onConfirm={async () => discard()}
           onClose={() => setConfirmClose(false)}

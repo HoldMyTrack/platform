@@ -22,7 +22,7 @@ const API_V2 = '/v2';
 
 /** A shape the API contract (services/server/api/) names, as `apiSchema.ts` generates it from the
  *  contract (`npm run gen:api-types`). */
-type Schema<N extends keyof components['schemas']> = components['schemas'][N];
+export type Schema<N extends keyof components['schemas']> = components['schemas'][N];
 
 /** The JSON a `/v2` operation answers `status` with, as the contract states it — what a response
  *  body is read as, in place of a hand-written copy of its shape. */
@@ -40,7 +40,7 @@ type ResponseJson<P extends keyof paths, M extends 'get' | 'post' | 'patch' | 'd
 type Sendable<T> = { [K in keyof T]: T[K] | (undefined extends T[K] ? undefined : never) };
 
 /** The JSON body a `/v2` operation takes, as the contract states it. */
-type RequestJson<P extends keyof paths, M extends 'post' | 'patch' | 'delete'> =
+export type RequestJson<P extends keyof paths, M extends 'post' | 'patch' | 'delete'> =
   NonNullable<paths[P][M]> extends { requestBody?: infer R }
     ? NonNullable<R> extends { content: { 'application/json': infer B } }
       ? Sendable<B>
@@ -51,14 +51,14 @@ type RequestJson<P extends keyof paths, M extends 'post' | 'patch' | 'delete'> =
  * A request's body for `P`'s `M`, checked against the contract: a field renamed there no longer
  * compiles here, where an untyped literal would go on sending the old name.
  */
-function jsonBody<P extends keyof paths, M extends 'post' | 'patch' | 'delete'>(body: RequestJson<P, M>): string {
+export function jsonBody<P extends keyof paths, M extends 'post' | 'patch' | 'delete'>(body: RequestJson<P, M>): string {
   return JSON.stringify(body);
 }
 
 /** An error response's message, worth putting in front of a person (`parseErrorBody`), for the
  *  `fetch`-based functions below, which all throw through this rather than reading `res.text()`
  *  and constructing an `Error` themselves. One that branches on the code reads the body itself. */
-async function errorMessageFromResponse(res: Response, fallback: string): Promise<string> {
+export async function errorMessageFromResponse(res: Response, fallback: string): Promise<string> {
   const text = await res.text().catch(() => '');
   return parseErrorBody(text, fallback).message;
 }
@@ -279,14 +279,14 @@ export function leaveForSignIn(): void {
  * ended under the open tab: the page goes to sign-in, and the promise never settles, so no caller
  * shows the error or asks again on its way out.
  */
-async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
+export async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
   const res = await fetch(`${API_BASE_URL}${API_V2}${path}`, { ...init, credentials: 'include' });
   if (res.status !== 401) return res;
   leaveForSignIn();
   return new Promise<Response>(() => {});
 }
 
-async function getJson<T>(path: string, signal?: AbortSignal, notFound?: () => Error): Promise<T> {
+export async function getJson<T>(path: string, signal?: AbortSignal, notFound?: () => Error): Promise<T> {
   // A conditional spread: exactOptionalPropertyTypes:true rejects `{ signal: undefined }`.
   const res = await apiFetch(path, signal ? { signal } : {});
   if (res.status === 404 && notFound) throw notFound();
@@ -1043,7 +1043,8 @@ export async function saveDrawnTrack(track: DrawnTrackBody): Promise<void> {
   if (!res.ok) throw new Error(await errorMessageFromResponse(res, t('common.request_failed', { status: res.status })));
 }
 
-const SAVE_TIMEOUT_MS = 60_000;
+/** For a drawing, which can be a few megabytes. */
+export const SAVE_TIMEOUT_MS = 60_000;
 
 /** One place the account has captured with the Android app (FR-14.6). */
 export type SpotCapture = Schema<'SpotCapture'>;

@@ -1,0 +1,120 @@
+import { useState } from 'react';
+import { Download, Pencil, Trash2 } from 'lucide-react';
+import { deletePlan, downloadPlanGpx, type Plan } from '../plans/plansApi.ts';
+import type { PlansPanel } from '../map/usePlanNav.ts';
+import { ConfirmDialog } from './ConfirmDialog.tsx';
+import { formatDistance, formatTotalDistance, formatTrackType } from './format.ts';
+import { saveFile } from './saveFile.ts';
+import { typeIcon } from './trackKindIcon.ts';
+import { useUnitSystem } from './units.ts';
+import { t, tn } from '../i18n/index.ts';
+
+/**
+ * The Tracks panel's Plans tab (`SPEC.md` FR-18.2): the routes drawn before the journey, newest
+ * first, which the map draws over the tracks while the tab is open. A click on a row focuses its
+ * plan, as a click on its line does, and shows what can be done with it under its name. Drawing
+ * and editing are Draw's, which phones don't have, so its buttons are hidden there (index.css).
+ */
+export function PlansTab({ panel, onFocus }: { panel: PlansPanel; onFocus: (id: string) => void }) {
+  const { plans, ready, error, focusedId } = panel;
+  const system = useUnitSystem();
+  const [deleting, setDeleting] = useState<Plan | null>(null);
+  const [busy, setBusy] = useState(false);
+  // Why the last action couldn't be done, under the plan it was on.
+  const [failed, setFailed] = useState<{ id: string; message: string } | null>(null);
+
+  async function run(id: string, action: () => Promise<void>) {
+    if (busy) return;
+    setBusy(true);
+    setFailed(null);
+    try {
+      await action();
+    } catch (err) {
+      setFailed({ id, message: err instanceof Error ? err.message : t('common.something_wrong') });
+    } finally {
+      setBusy(false);
+    }
+  }
+  const download = async (id: string) => {
+    const { blob, name } = await downloadPlanGpx(id);
+    saveFile(blob, name);
+  };
+
+  return (
+    <>
+      <div className="plans-tab__head">
+        <span className="plans-tab__summary" data-testid="plans-summary">
+          {plans.length > 0 &&
+            t('plans.summary', { plans: tn('plans.count', plans.length), distance: formatTotalDistance(plans.reduce((sum, p) => sum + p.distanceMeters, 0), system) })}
+        </span>
+        <button type="button" className="plans-tab__button plans-tab__button--draw" onClick={panel.onDraw}>
+          <Pencil size={14} aria-hidden="true" />
+          {t('plans.draw')}
+        </button>
+      </div>
+      <ul
+        className="tracks-panel__list"
+        data-testid="plans-list"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) panel.onClearFocus();
+        }}
+      >
+        {plans.map((plan) => {
+          const focused = plan.id === focusedId;
+          const TypeIcon = typeIcon(plan.trackType);
+          return (
+            <li key={plan.id} data-plan-id={plan.id} className={`plans-tab__plan${focused ? ' tracks-panel__row--current' : ''}`}>
+              <div className="plans-tab__row">
+                <TypeIcon className="tracks-panel__type-icon" size={18} aria-hidden="true" />
+                <button type="button" className="tracks-panel__text" aria-pressed={focused} title={plan.name} onClick={() => onFocus(plan.id)}>
+                  <span className="tracks-panel__title">{plan.name}</span>
+                  <span className="tracks-panel__meta">
+                    {formatTrackType(plan.trackType)} · {formatDistance(plan.distanceMeters, system)}
+                  </span>
+                </button>
+              </div>
+              {focused && (
+                <div className="plans-tab__actions">
+                  <button type="button" className="plans-tab__button plans-tab__button--draw" disabled={busy} onClick={() => void run(plan.id, () => panel.onEdit(plan.id))}>
+                    <Pencil size={14} aria-hidden="true" />
+                    {t('plans.edit')}
+                  </button>
+                  <button type="button" className="plans-tab__button" disabled={busy} title={t('plans.download_title')} onClick={() => void run(plan.id, () => download(plan.id))}>
+                    <Download size={14} aria-hidden="true" />
+                    {t('plans.download')}
+                  </button>
+                  <button type="button" className="plans-tab__button plans-tab__button--danger" disabled={busy} onClick={() => setDeleting(plan)}>
+                    <Trash2 size={14} aria-hidden="true" />
+                    {t('common.delete')}
+                  </button>
+                </div>
+              )}
+              {focused && failed?.id === plan.id && (
+                <p className="plans-tab__error" role="alert">
+                  {failed.message}
+                </p>
+              )}
+            </li>
+          );
+        })}
+        {!ready && !error && plans.length === 0 && <li className="tracks-panel__note">{t('common.loading')}</li>}
+        {error && <li className="tracks-panel__note tracks-panel__note--error">{error}</li>}
+        {ready && !error && plans.length === 0 && <li className="tracks-panel__note">{t('plans.empty')}</li>}
+      </ul>
+
+      {deleting && (
+        <ConfirmDialog
+          title={t('plans.delete_title')}
+          message={t('plans.delete_confirm', { name: deleting.name })}
+          confirmLabel={t('common.delete')}
+          busyLabel={t('common.deleting')}
+          onConfirm={async () => {
+            await deletePlan(deleting.id);
+            panel.onDeleted(deleting.id);
+          }}
+          onClose={() => setDeleting(null)}
+        />
+      )}
+    </>
+  );
+}

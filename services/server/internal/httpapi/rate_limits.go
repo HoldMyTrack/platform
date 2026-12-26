@@ -55,7 +55,7 @@ const defaultSignupsPerHour = 5
 // editor a few times an hour at most.
 const routePointsPerHour = 120
 
-// gpxDownloadsPerHour bounds `GET /v2/tracks/gpx` per account: each request parses up to
+// gpxDownloadsPerHour bounds `GET /v2/tracks/gpx` and `GET /v2/plans/{id}/gpx` together, per account: each request parses up to
 // maxGPXPoints of originals, and a person downloads a handful of times in a sitting.
 const gpxDownloadsPerHour = 60
 

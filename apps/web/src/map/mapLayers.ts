@@ -4,6 +4,7 @@ import { bikePathsGroup } from './bikePathsGroup.ts';
 import { coverageGroup } from './coverageGroup.ts';
 import { liveGroup } from './liveGroup.ts';
 import { searchedPlaceGroup } from './searchedPlaceGroup.ts';
+import { plansGroup } from './plansGroup.ts';
 import { spotsGroup } from './spotsGroup.ts';
 import { tracksGroup } from './tracksGroup.ts';
 import type { MapMode } from './mapMode.ts';
@@ -157,7 +158,7 @@ interface BuildLayersOptions {
 /** The layers document for `flavor` at `tileVersion`. Satellite imagery reads dark under any
  *  flavor, so its views take the dark ones. */
 export function buildLayers({ flavor, dark, tileVersion, lang, words = { region: '', county: '' }, styleBuild = '' }: BuildLayersOptions): MapLayers {
-  const parts = [coverageGroup(dark, tileVersion, lang, words), bikePathsGroup(flavor, tileVersion), tracksGroup(dark, tileVersion), bandsGroup(), spotsGroup(tileVersion), searchedPlaceGroup(), liveGroup()];
+  const parts = [coverageGroup(dark, tileVersion, lang, words), bikePathsGroup(flavor, tileVersion), tracksGroup(dark, tileVersion), bandsGroup(), plansGroup(), spotsGroup(tileVersion), searchedPlaceGroup(), liveGroup()];
   const views = (base: boolean, satellite: boolean) => Object.fromEntries(MODES.map((mode) => [mode, mergeViews(parts, mode, base, satellite)])) as Record<MapMode, LayerView>;
   return {
     styleBuild,

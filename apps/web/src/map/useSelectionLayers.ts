@@ -12,6 +12,7 @@ interface SelectionLayerInputs {
   onFocus: (id: string) => void;
   onHover: (id: string | null) => void;
   onClickAway: () => void;
+  onPlan: (id: string) => void;
 }
 
 /**
@@ -21,12 +22,12 @@ interface SelectionLayerInputs {
  * While the editing panel is open the handlers go quiet.
  */
 export function useSelectionLayers(map: MapLibreMap | null, inputs: SelectionLayerInputs): void {
-  const { boldIds, hoveredId, mapHiddenIds, editOpen, onFocus, onHover, onClickAway } = inputs;
+  const { boldIds, hoveredId, mapHiddenIds, editOpen, onFocus, onHover, onClickAway, onPlan } = inputs;
   useEffect(() => {
     setTrackInteractivityHandlers(
-      editOpen ? { onSelect: () => {}, onHover: () => {}, onClickAway: () => {} } : { onSelect: onFocus, onHover, onClickAway },
+      editOpen ? { onSelect: () => {}, onHover: () => {}, onClickAway: () => {}, onPlan: () => {} } : { onSelect: onFocus, onHover, onClickAway, onPlan },
     );
-  }, [onFocus, onClickAway, editOpen]);
+  }, [onFocus, onHover, onClickAway, onPlan, editOpen]);
 
   useEffect(() => {
     if (map) setSelectedTracks(map, boldIds);

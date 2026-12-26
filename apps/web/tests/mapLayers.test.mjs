@@ -24,7 +24,7 @@ test('each mode shows only its own layers', () => {
       .filter(([, props]) => props.visibility === 'visible')
       .map(([id]) => id)
       .sort();
-  assert.deepEqual(visible('normal'), ['route-bands-arrows', 'route-bands-line', 'tracks-arrows', 'tracks-casing', 'tracks-focused', 'tracks-hover', 'tracks-line']);
+  assert.deepEqual(visible('normal'), ['plans-casing', 'plans-ends', 'plans-focused', 'plans-focused-casing', 'plans-line', 'route-bands-arrows', 'route-bands-line', 'tracks-arrows', 'tracks-casing', 'tracks-focused', 'tracks-hover', 'tracks-line']);
   assert.deepEqual(visible('fog'), [
     'city-fog-border', 'city-fog-fill', 'city-fog-picked', 'country-fog-border', 'country-fog-fill', 'country-fog-picked',
     'county-fog-border', 'county-fog-fill', 'county-fog-picked', 'fog-edge', 'fog-veil', 'region-fog-border', 'region-fog-fill',
@@ -287,6 +287,21 @@ test("an app's recording goes over everything, the same in every mode, its line 
   const [casing, line] = live.layers;
   assert.ok(casing.paint['line-width'] > line.paint['line-width'], 'the casing shows on each side');
   for (const base of ['plain', 'satellite']) for (const mode of MODES) for (const l of live.layers) assert.equal(doc.views[base][mode].layout[l.id], undefined, `${base} ${mode} ${l.id}`);
+});
+
+test('plans go dashed over the tracks, the focused one wider with its ends, from one source the client fills', () => {
+  const plans = groupOf(doc, 'plans');
+  assert.deepEqual(plans.sources, { plans: { type: 'geojson' } });
+  assert.equal(plans.placement, 'beneath-labels');
+  assert.ok(doc.groups.indexOf(plans) > doc.groups.indexOf(groupOf(doc, 'route-bands')));
+  assert.equal(doc.vars.focusedPlan, null);
+  const layer = (id) => plans.layers.find((l) => l.id === id);
+  assert.ok(layer('plans-focused').paint['line-width'] > layer('plans-line').paint['line-width']);
+  for (const id of ['plans-line', 'plans-focused']) assert.equal(layer(id).paint['line-dasharray'][0], 'literal');
+  for (const id of ['plans-focused-casing', 'plans-focused', 'plans-ends']) assert.deepEqual(layer(id).metadata['holdmytrack:vars'], { filter: ['focusedPlan'] });
+  // Dark dashes on the light map, light ones over imagery.
+  assert.deepEqual([false, true].map((satellite) => viewFor(doc, 'normal', satellite).paint['plans-line']['line-color']), ['#202b25', '#ffffff']);
+  for (const l of plans.layers) assert.equal(viewFor(doc, 'fog', false).layout[l.id].visibility, 'none');
 });
 
 test('a picked place is pinned over every label, in colors the client draws its pin in', () => {

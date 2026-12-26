@@ -3,6 +3,8 @@ import type { TrackQuery } from '../api.ts';
 import { currentLayerState, setLayerVars, updateLayers } from './applyLayers.ts';
 import { mapTapsActive } from './mapTaps.ts';
 import { PHOTO_MARKER_CLASS } from './photos.ts';
+import { PLANS_LINE_LAYER_ID } from './plansGroup.ts';
+import { planAt } from './plansLayer.ts';
 import { spotAt } from './spots.ts';
 import { TRACK_HOVER_SOURCE, TRACKS_LAYER_ID, TRACKS_SOURCE_LAYER } from './tracksGroup.ts';
 
@@ -73,6 +75,9 @@ interface TrackInteractivityHandlers {
    *  Tracks panel). MapView clears its own row-click focus on this; it does not touch
    *  the checkbox group, matching that the two are independent everywhere else. */
   onClickAway: () => void;
+  /** A plan was clicked: they are drawn over the tracks, on the Plans tab alone, so one wins over a
+   *  track under the same click. */
+  onPlan: (planId: string) => void;
 }
 
 let handlers: TrackInteractivityHandlers | null = null;
@@ -111,6 +116,13 @@ export function attachTrackInteractivity(map: MapLibreMap): void {
     }
   });
 
+  map.on('mousemove', PLANS_LINE_LAYER_ID, () => {
+    if (mapTapsActive()) map.getCanvas().style.cursor = 'pointer';
+  });
+  map.on('mouseleave', PLANS_LINE_LAYER_ID, () => {
+    map.getCanvas().style.cursor = '';
+  });
+
   // One plain, map-wide click handler rather than a layer-scoped one — onSelect and
   // onClickAway are two outcomes of the exact same hit-test ("did this click land on a
   // track, or not"), so they share one query instead of running it twice and risking the
@@ -144,6 +156,11 @@ export function attachTrackInteractivity(map: MapLibreMap): void {
       [x - tolerance, y - tolerance],
       [x + tolerance, y + tolerance],
     ];
+    const plan = planAt(map, box);
+    if (plan !== null) {
+      handlers?.onPlan(plan);
+      return;
+    }
     const hits = map.queryRenderedFeatures(box, { layers: [TRACKS_LAYER_ID] });
     const id = hits[0]?.properties?.id as string | undefined;
     if (id) handlers?.onSelect(id);

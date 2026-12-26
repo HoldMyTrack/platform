@@ -24,7 +24,7 @@ type GPXTrack struct {
 // parse.ParseGPX reads back — name, description, type, and each point's position, elevation
 // and time — and nothing else: no creator device, no author metadata. Coordinates and
 // elevation keep their full precision, so a re-ingest derives the same metrics and
-// trajectory. The demo export (httpapi's ExportDemoTracks) and a user's archive (Build) both
+// trajectory. A plan's points have no times (ADR-0052), so none is written. The demo export (httpapi's ExportDemoTracks) and a user's archive (Build) both
 // write their tracks with it.
 func WriteGPX(w io.Writer, t GPXTrack) error {
 	var b strings.Builder
@@ -50,7 +50,9 @@ func WriteGPX(w io.Writer, t GPXTrack) error {
 		if p.Elevation != nil {
 			fmt.Fprintf(&b, "<ele>%s</ele>", strconv.FormatFloat(float64(*p.Elevation), 'f', -1, 32))
 		}
-		fmt.Fprintf(&b, "<time>%s</time>", p.Time.UTC().Format(time.RFC3339Nano))
+		if !p.Time.IsZero() {
+			fmt.Fprintf(&b, "<time>%s</time>", p.Time.UTC().Format(time.RFC3339Nano))
+		}
 		b.WriteString("</trkpt>\n")
 	}
 	b.WriteString("    </trkseg>\n  </trk>\n</gpx>\n")

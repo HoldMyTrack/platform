@@ -9,6 +9,11 @@ import type { Drawing, Leg, LegMode, LngLat, Miss, Snaps } from './drawing.ts';
  */
 
 export interface DrawForm {
+  /** What the drawing is saved as: a journey made, or a route to take (`SPEC.md` FR-18). */
+  saveAs: 'track' | 'plan';
+  /** The saved plan it changes, or null for a new one. */
+  planId: string | null;
+  /** A track's alone, kept while the drawing is to be a plan. */
   date: string;
   name: string;
 }
@@ -24,7 +29,7 @@ export interface Draft {
   at: number;
 }
 
-export const EMPTY_FORM: DrawForm = { date: '', name: '' };
+export const EMPTY_FORM: DrawForm = { saveAs: 'track', planId: null, date: '', name: '' };
 
 const PREFIX = 'hmt_draw_draft:';
 export const DEMO_ACCOUNT = 'demo';
@@ -76,13 +81,15 @@ export function parseDraft(text: string | null): Draft | null {
   if (!Array.isArray(legs) || !legs.every(isLeg) || legs.length !== Math.max(points.length - 1, 0)) return null;
   if (typeof trackType !== 'string' || !isMode(raw.nextMode) || typeof raw.nextKind !== 'string' || typeof raw.at !== 'number') return null;
   if (!Array.isArray(raw.snaps) || !raw.snaps.every(isSnap)) return null;
-  const { date, name } = raw.form;
+  // A draft from before plans has neither saveAs nor planId.
+  const { date, name, saveAs = 'track', planId = null } = raw.form;
   if (![date, name].every((v) => typeof v === 'string')) return null;
+  if ((saveAs !== 'track' && saveAs !== 'plan') || (planId !== null && typeof planId !== 'string')) return null;
   return {
     drawing: { points, legs, trackType },
     nextMode: raw.nextMode,
     nextKind: raw.nextKind,
-    form: { date, name } as DrawForm,
+    form: { saveAs, planId, date, name } as DrawForm,
     snaps: new Map(raw.snaps),
     at: raw.at,
   };

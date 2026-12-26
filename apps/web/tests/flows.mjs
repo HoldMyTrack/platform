@@ -2,7 +2,7 @@
  * End-to-end flows over the map's state rules: an upload reaching an empty account, Dates
  * narrowing the list and keeping the selection, a Trip opened and closed by Back, a route edit's
  * reprocess, a delete, the list following the map from zoom 4, the Dates menu, the editing panel
- * outliving its track's row, the header's menus closing, place search, a drawing saved, a route mended and split, a crowded one edited by its slider, the list kept under the phone's editing sheet, the tour's offer and header link, and the bell.
+ * outliving its track's row, the header's menus closing, place search, a drawing saved, a plan drawn, changed and deleted, a route mended and split, a crowded one edited by its slider, the list kept under the phone's editing sheet, the tour's offer and header link, and the bell.
  * Each run signs up a fresh account, uploads the sample files, and deletes the account at the end.
  *
  *   npm run verify:map
@@ -1483,6 +1483,115 @@ describe('map flows', () => {
     } finally {
       await page.unroute('**/v2/path-legs');
     }
+  });
+
+  it('a plan is drawn, listed over the tracks, changed, downloaded and deleted, and is never a track', async () => {
+    const panel = page.locator('.draw-panel');
+    const save = panel.locator('.draw-panel__actions button');
+    const plans = page.locator('li[data-plan-id]');
+    const onMap = () => page.evaluate(() => window.__holdmytrack.getSource('plans').serialize().data.features.filter((f) => !f.properties.end).length);
+    const mapHas = (n) => page.waitForFunction((n) => window.__holdmytrack.getSource('plans')?.serialize().data.features?.filter((f) => !f.properties.end).length === n, n);
+    const shot = (name) => page.screenshot({ path: new URL(`./screenshots/flows-plans-${name}.png`, import.meta.url).pathname });
+    const before = (await call('GET', '/tracks')).tracks.length;
+    await page.goto(`${BASE}/#map=12.00/41.45/-81.70&theme=light`);
+    await page.reload();
+    await page.waitForFunction(() => Boolean(window.__holdmytrack), undefined, { timeout: 60_000 });
+    const canvas = await page.locator('.maplibregl-canvas').boundingBox();
+    const click = (x, y) => page.mouse.click(canvas.x + canvas.width / 2 + x, canvas.y + canvas.height / 2 + y);
+
+    await page.getByTestId('tracks-panel-tab-plans').click();
+    await page.getByText('No plans yet.').waitFor();
+    await page.getByRole('button', { name: 'Draw a plan' }).click();
+    await panel.getByRole('heading', { name: 'Draw a plan' }).waitFor();
+    assert.equal(await panel.getByRole('radio', { name: 'A route to take' }).getAttribute('aria-checked'), 'true');
+    assert.equal(await panel.getByLabel('Date').count(), 0);
+    // The other choice brings the date, and keeps what is drawn.
+    await panel.getByRole('button', { name: 'Freehand' }).click();
+    await click(-120, 0);
+    await click(0, 60);
+    await panel.getByRole('radio', { name: 'A journey I made' }).click();
+    await panel.getByLabel('Date').waitFor();
+    await panel.getByRole('radio', { name: 'A route to take' }).click();
+    await click(120, -40);
+    await panel.locator('.draw-panel__stats', { hasText: '3 points' }).waitFor();
+    await panel.getByText('To save, name the plan.').waitFor();
+    assert.equal(await save.isDisabled(), true);
+    await panel.getByLabel('Name').fill('River loop');
+    await shot('draw');
+    await save.click();
+
+    // Saved, it is on the Plans tab, focused, and on the map; no track came of it.
+    await panel.waitFor({ state: 'detached' });
+    await plans.getByText('River loop').waitFor();
+    assert.equal(await page.getByTestId('tracks-panel-tab-plans').getAttribute('aria-selected'), 'true');
+    assert.equal(await plans.locator('button[aria-pressed="true"]').count(), 1);
+    await mapHas(1);
+    assert.match(await page.getByTestId('plans-summary').textContent(), /^1 plan · /);
+    for (const colorScheme of ['dark', 'light']) {
+      await page.emulateMedia({ colorScheme });
+      await page.goto(`${page.url().replace(/&theme=\w+/, '')}`);
+      await page.waitForTimeout(700);
+      await mapHas(1); // the theme swap drops the source's content
+      await shot(colorScheme);
+    }
+    await page.emulateMedia({ colorScheme: null });
+    assert.equal((await call('GET', '/tracks')).tracks.length, before);
+
+    // A click off it clears the focus, and one on its line brings it back.
+    const middle = () => page.evaluate(() => {
+      const map = window.__holdmytrack;
+      const [a, b] = map.getSource('plans').serialize().data.features[0].geometry.coordinates[0].map((p) => map.project(p));
+      return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    });
+    await page.getByTestId('plans-list').click({ position: { x: 100, y: 400 } });
+    await page.waitForFunction(() => !document.querySelector('li[data-plan-id] button[aria-pressed="true"]'));
+    const at = await middle();
+    await page.mouse.click(canvas.x + at.x, canvas.y + at.y);
+    await plans.locator('button[aria-pressed="true"]').waitFor();
+    await page.waitForFunction(() => !window.__holdmytrack.isMoving());
+
+    // The other tabs draw no plans.
+    await page.getByTestId('tracks-panel-tab-tracks').click();
+    await mapHas(0);
+    await page.getByTestId('tracks-panel-tab-plans').click();
+    await mapHas(1);
+    await plans.getByText('River loop').click();
+
+    // Opened and left as it was, it closes without asking; changed, it asks.
+    await plans.getByRole('button', { name: 'Edit' }).click();
+    await panel.getByRole('heading', { name: 'Edit plan' }).waitFor();
+    assert.equal(await panel.getByRole('radio', { name: 'A route to take' }).count(), 0);
+    await panel.locator('.draw-panel__stats', { hasText: '3 points' }).waitFor();
+    await panel.getByRole('button', { name: 'Close without saving' }).click();
+    await panel.waitFor({ state: 'detached' });
+    await plans.getByRole('button', { name: 'Edit' }).click();
+    await panel.getByLabel('Name').fill('Long river loop');
+    await panel.getByRole('button', { name: 'Reverse', exact: true }).click();
+    await panel.getByRole('button', { name: 'Close without saving' }).click();
+    await page.getByTestId('confirm-dialog').getByText('Discard your changes?').waitFor();
+    await page.getByTestId('confirm-dialog').getByRole('button', { name: 'Cancel' }).click();
+
+    // A change not saved comes back after a reload, still that plan's.
+    page.once('dialog', (dialog) => dialog.accept());
+    await page.reload();
+    await page.waitForFunction(() => Boolean(window.__holdmytrack), undefined, { timeout: 60_000 });
+    await page.locator('[data-draw-start]').click();
+    await panel.getByText('Your unsaved drawing is back.').waitFor();
+    await panel.getByRole('heading', { name: 'Edit plan' }).waitFor();
+    await save.click();
+    await plans.getByText('Long river loop').waitFor();
+    assert.equal(await plans.count(), 1);
+    assert.equal((await call('GET', '/plans')).length, 1);
+
+    const [file] = await Promise.all([page.waitForEvent('download'), plans.getByRole('button', { name: 'Download' }).click()]);
+    assert.equal(file.suggestedFilename(), 'Long river loop.gpx');
+
+    await plans.getByRole('button', { name: 'Delete' }).click();
+    await page.getByTestId('confirm-dialog').getByRole('button', { name: 'Delete' }).click();
+    await page.getByText('No plans yet.').waitFor();
+    assert.equal(await onMap(), 0);
+    assert.deepEqual(await call('GET', '/plans'), []);
+    await page.getByTestId('tracks-panel-tab-tracks').click();
   });
 
   it("a saved track's route is mended along paths and split between two points, with Draw's tools", async () => {

@@ -20,9 +20,10 @@ const TAB_KEY = 'hmt_draw_tab';
 // (React's strict mode opens twice) would find it still held and start empty.
 let turn: Promise<unknown> = Promise.resolve();
 
-/** The draft for a tab opening Draw, held until released; null once `signal` aborts. */
-export function claimDraft(account: string, signal: AbortSignal): Promise<DraftClaim | null> {
-  const claim = turn.then(() => takeDraft(account, signal));
+/** The draft for a tab opening Draw, held until released; null once `signal` aborts. `fresh` leaves
+ *  the stored ones for later: the tab opens on a saved plan. */
+export function claimDraft(account: string, signal: AbortSignal, fresh = false): Promise<DraftClaim | null> {
+  const claim = turn.then(() => (fresh ? (signal.aborted ? null : newDraft(account, null)) : takeDraft(account, signal)));
   turn = claim.catch(() => {});
   return claim;
 }

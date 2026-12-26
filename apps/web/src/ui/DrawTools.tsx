@@ -113,7 +113,7 @@ export function PathKinds({ value, onChange }: { value: string; onChange: (kind:
   );
 }
 
-function KindChoice({ icon: Icon, label, checked, onClick }: { icon: LucideIcon; label: string; checked: boolean; onClick: () => void }) {
+export function KindChoice({ icon: Icon, label, checked, onClick }: { icon: LucideIcon; label: string; checked: boolean; onClick: () => void }) {
   return (
     <button type="button" role="radio" aria-checked={checked} onClick={onClick}>
       <Icon size={16} aria-hidden="true" />
