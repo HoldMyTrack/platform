@@ -167,7 +167,7 @@ Every account can keep up to 50,000 tracks and 5 GB of originals, the same for e
 - At most 5 demo starts an hour from one address.
 - Every demo session is on the one persistent Demo Customer account, so every visitor sees the same data. A demo session lasts 24 hours.
 - Every write (upload, sync, edit, delete, settings, avatar, Private locations, Trips, photos, captures, plans, data download, account deletion) is refused, whatever the client sends. In the apps a demo session can record on the phone but not sync.
-- It holds a real history from a live deployment: 55 tracks from 2026 around Cleveland, OH and on trips to Niagara Falls, Rome, Tallinn and Vietnam, with photos, Trips, captures and six plans (FR-18); a preset profile (Demo User, United States, America/New_York); three 305 m Private locations where the history starts and ends.
+- It holds a real history from a live deployment: 56 tracks from 2026 around Cleveland, OH and on trips to Florida, the Grand Canyon, Niagara Falls, Rome, Tallinn and Vietnam, with photos, Trips, captures and six plans (FR-18); a preset profile (Demo User, United States, America/New_York); three 305 m Private locations where the history starts and ends.
 
 ### FR-2.2 Demo account seeding and lifetime
 
