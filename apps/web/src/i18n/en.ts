@@ -697,6 +697,7 @@ export const en = {
   'draw.miss.limited': "You've looked up too many paths in the last hour, so some legs are straight.",
   'draw.sign_up_to_save': 'Sign up to save',
   'draw.demo_note': "The demo can't save. Sign up in this browser and your drawing will be waiting.",
+  'draw.outdated': 'Your older unsaved change to this plan was dropped: the plan has been saved since.',
   'draw.restored': 'Your unsaved drawing is back.',
   'draw.hint_first': 'Click the map where the journey started',
   'draw.mode_paths': 'Follow paths',

@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useReducer, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { isPlainClick } from '../ui/tour/tourRules.ts';
+import { popUp } from '../ui/popUp.ts';
+import { t } from '../i18n/index.ts';
 import { useLeaveWarning } from '../ui/useLeaveWarning.ts';
 import { leaveForSignIn, saveDrawnTrack } from '../api.ts';
 import { savePlan, type Plan } from '../plans/plansApi.ts';
 import { claimDraft, dropDraft, dropPlanDrafts, storeDraft } from './draftStore.ts';
-import { DELETED_ACCOUNT_KEY, DEMO_ACCOUNT, EMPTY_FORM, type DrawForm } from './drafts.ts';
-import { drawReducer, initialDrawState, type DrawAction, type Drawing, type DrawState } from './drawing.ts';
+import { DELETED_ACCOUNT_KEY, DEMO_ACCOUNT, EMPTY_FORM, type DraftWanted, type DrawForm } from './drafts.ts';
+import { drawReducer, initialDrawState, withSnaps, type DrawAction, type Drawing, type DrawState } from './drawing.ts';
 import { drawnTrackBody, planBody } from './saving.ts';
 import { useDrawTool, type ToolSession } from './useDrawTool.ts';
 
@@ -35,7 +37,7 @@ export interface DrawSession {
   openPlan: (plan: OpenedPlan) => void;
   /** A plan was deleted: its drafts go too. */
   forgetPlan: (id: string) => void;
-  /** Opens as the header's Draw does, for a plan unless a draft comes back. */
+  /** Opens as the header's Draw does, for a new plan: of the drafts, only one of a new plan comes back. */
   openNewPlan: () => void;
 }
 
@@ -44,12 +46,16 @@ export type OnPlanSaved = (plan: Plan, openedId: string | null) => void;
 interface OpenedPlan {
   id: string;
   name: string;
+  savedAt: string;
   drawing: Drawing;
 }
 
 export type SaveState = { stage: 'idle' } | { stage: 'sending' } | { stage: 'saved' } | { stage: 'failed'; message: string };
 
 const IDLE: SaveState = { stage: 'idle' };
+const ANY_DRAFT: DraftWanted = { for: 'any' };
+/** The least the server takes (path-legs.yaml). */
+const LEAST_SNAP_M = 250;
 
 // The header hides Draw at this width and below (header.css), and `/?draw` opens the plain map there.
 const PHONE_WIDTH = '(max-width: 768px)';
@@ -82,7 +88,7 @@ export function useDraw({ requested, leaveEditor, isDemo }: { requested: boolean
   const [saving, setSaving] = useState<SaveState>(IDLE);
   // The saved plan as it was opened from the Plans tab.
   const [opened, setOpened] = useState<OpenedPlan | null>(null);
-  const openedId = opened?.id ?? null;
+  const [wanted, setWanted] = useState<DraftWanted>(ANY_DRAFT);
 
   const hasPoints = state.drawing.points.length > 0;
   const unsaved = opened && !restored ? state.drawing !== opened.drawing || form.name !== opened.name : hasPoints || form.planId !== null;
@@ -111,11 +117,12 @@ export function useDraw({ requested, leaveEditor, isDemo }: { requested: boolean
     if (!open) return;
     const closing = new AbortController();
     let release: (() => void) | undefined;
-    void claimDraft(account, closing.signal, openedId).then((claim) => {
+    void claimDraft(account, closing.signal, wanted).then((claim) => {
       if (!claim) return;
       if (closing.signal.aborted) return claim.release();
       release = claim.release;
       setKept(claim.key);
+      if (claim.outdated) popUp(t('draw.outdated'));
       if (!claim.draft) return;
       snaps.current = claim.draft.snaps;
       dispatch({ type: 'restore', drawing: claim.draft.drawing, nextMode: claim.draft.nextMode, nextKind: claim.draft.nextKind });
@@ -127,7 +134,7 @@ export function useDraw({ requested, leaveEditor, isDemo }: { requested: boolean
       release?.();
       setKept(null);
     };
-  }, [open, account, snaps, openedId]);
+  }, [open, account, snaps, wanted]);
 
   useEffect(() => {
     if (!open || !kept) return;
@@ -191,6 +198,7 @@ export function useDraw({ requested, leaveEditor, isDemo }: { requested: boolean
     setRestored(false);
     setForm(EMPTY_FORM);
     setOpened(null);
+    setWanted(ANY_DRAFT);
     dispatch({ type: 'reset' });
     setSaving(IDLE);
   }, [kept]);
@@ -200,15 +208,19 @@ export function useDraw({ requested, leaveEditor, isDemo }: { requested: boolean
   const openPlan = useCallback((plan: OpenedPlan) => {
     // Draw can have been opened from the header while the plan was being read.
     if (openRef.current || onPhone()) return;
+    // Not the map's snap: it is still where it was, maybe far out, before Draw flies to the plan.
+    snaps.current = withSnaps(new Map(), plan.drawing.points, LEAST_SNAP_M);
     dispatch({ type: 'restore', drawing: plan.drawing, nextMode: initialDrawState.nextMode, nextKind: initialDrawState.nextKind });
-    setForm({ ...EMPTY_FORM, saveAs: 'plan', planId: plan.id, name: plan.name });
+    setForm({ ...EMPTY_FORM, saveAs: 'plan', planId: plan.id, planSavedAt: plan.savedAt, name: plan.name });
     setOpened(plan);
+    setWanted({ for: 'plan', id: plan.id, savedAt: plan.savedAt });
     setOpen(true);
-  }, []);
+  }, [snaps]);
   const forgetPlan = useCallback((id: string) => dropPlanDrafts(account, id), [account]);
   const openNewPlan = useCallback(() => {
     if (openRef.current || onPhone()) return;
     setForm({ ...EMPTY_FORM, saveAs: 'plan' });
+    setWanted({ for: 'newPlan' });
     setOpen(true);
   }, []);
 

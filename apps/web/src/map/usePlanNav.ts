@@ -83,7 +83,7 @@ export function usePlanNav(map: MapLibreMap | null, inputs: PlanNavInputs): { pa
       if (left.current !== asked) return;
       const opened = drawingOf(plan.trackType, drawing, PATH_KINDS[0]?.id ?? 'trails');
       if (!opened) throw new Error(t('plans.has_gap'));
-      openPlan({ id, name: plan.name, drawing: opened });
+      openPlan({ id, name: plan.name, savedAt: plan.savedAt, drawing: opened });
     },
     [openPlan],
   );

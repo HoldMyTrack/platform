@@ -1591,6 +1591,46 @@ describe('map flows', () => {
     assert.equal(await plans.count(), 1);
     assert.equal((await call('GET', '/plans')).length, 1);
 
+    // An unsaved change stays out of Draw a plan, holds its points to the least snap however far out
+    // the map was, and is dropped once the plan has been saved elsewhere.
+    const reload = async () => {
+      page.once('dialog', (dialog) => dialog.accept());
+      await page.reload();
+      await page.waitForFunction(() => Boolean(window.__holdmytrack), undefined, { timeout: 60_000 });
+      await page.getByTestId('tracks-panel-tab-plans').click();
+      await plans.getByText('Long river loop').click();
+      await page.waitForFunction(() => !window.__holdmytrack.isMoving());
+    };
+    const closeDraw = async () => {
+      await panel.getByRole('button', { name: 'Close without saving' }).click();
+      await panel.waitFor({ state: 'detached' });
+    };
+    await page.evaluate(() => {
+      sessionStorage.setItem('hmt_draw_tab', 'last');
+      window.__holdmytrack.jumpTo({ zoom: 6 });
+    });
+    await plans.getByRole('button', { name: 'Edit' }).click();
+    await panel.getByRole('heading', { name: 'Edit plan' }).waitFor();
+    await page.waitForTimeout(300);
+    assert.equal(await page.evaluate(() => sessionStorage.getItem('hmt_draw_tab')), 'last', "a plan only looked at isn't the tab's last drawing");
+    await panel.getByLabel('Name').fill('Left unsaved');
+    await page.waitForFunction(() => Object.keys(localStorage).some((k) => k.startsWith('hmt_draw_draft:')));
+    const snaps = await page.evaluate(() => JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.startsWith('hmt_draw_draft:')))).snaps);
+    assert.deepEqual(snaps.map(([, meters]) => meters), [250, 250, 250]);
+    await reload();
+    await page.getByRole('button', { name: 'Draw a plan' }).click();
+    await panel.getByRole('heading', { name: 'Draw a plan' }).waitFor();
+    await page.waitForTimeout(300);
+    assert.equal(await panel.getByLabel('Name').inputValue(), '');
+    await closeDraw();
+    const [{ id: changed }] = await call('GET', '/plans');
+    await call('PATCH', `/plans/${changed}`, { track_type: 'hiking' });
+    await plans.getByRole('button', { name: 'Edit' }).click();
+    await page.getByText('Your older unsaved change to this plan was dropped').waitFor();
+    assert.equal(await panel.getByLabel('Name').inputValue(), 'Long river loop');
+    assert.deepEqual(await drafts(), []);
+    await closeDraw();
+
     // A plan read for Edit after its tab was left opens nothing.
     const one = /\/v2\/plans\/[^/]+$/;
     let release;

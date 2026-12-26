@@ -10,6 +10,8 @@ export interface Plan {
   name: string;
   trackType: string;
   distanceMeters: number;
+  /** The server's `updated_at`, only ever compared as it came. */
+  savedAt: string;
   /** The lines to draw, `[lon, lat]` positions per stretch, longitudes running on past ±180. */
   route: readonly (readonly (readonly [number, number])[])[];
 }
@@ -20,7 +22,7 @@ export type PlanDrawing = Pick<Schema<'PlanWithDrawing'>, 'points' | 'legs'>;
 export type PlanBody = RequestJson<'/plans', 'post'>;
 
 function toPlan(b: Schema<'Plan'>): Plan {
-  return { id: b.id, name: b.name, trackType: b.track_type, distanceMeters: b.distance_meters, route: b.route as unknown as Plan['route'] };
+  return { id: b.id, name: b.name, trackType: b.track_type, distanceMeters: b.distance_meters, savedAt: b.updated_at, route: b.route as unknown as Plan['route'] };
 }
 
 /** `GET /v2/plans`, newest first. */

@@ -780,7 +780,7 @@ stateDiagram-v2
 - **The line is the server's** (`parse.Drawing`): point, path, point. A path's ends can lie off the points, so a client drawing the path alone would show another length than the saved track's.
 - **`external_id` is a hash of the drawing sent**, so sending it again after a lost answer is the same track, while a drawing changed in between is a new one. A random id kept for the retry would make the server drop the change.
 - **The account's tracks step aside whole**, while drawing and editing, for one faded layer over the same source (`drawTracks.ts`). Restyling their own layers never settles: the layers document puts its look back on every `styledata`, and each change fires another.
-- **A plan's draft names the plan**, and is stored only once something changed. Opening the plan brings back its own draft and leaves the others waiting. Saving or deleting the plan drops its drafts, since an older one brought back later would be saved over it.
+- **A plan's draft names the plan**, and is stored only once something changed. Opening the plan brings back its own draft and leaves the others waiting. It also holds the plan's `updated_at`, and a draft of an earlier one is dropped, since saving it would undo the later save. Saving or deleting the plan drops its drafts in that browser.
 - **A saved plan doesn't say which kind of path a leg followed**, so opened again its legs take the first kind, and moving an end of one asks for that kind.
 - **The Upload menu follows a saved drawing** through the `hmt:import-sent` event, since the drawing isn't one of its own transfers.
 - **Draw's pop-ups go through `hmt:pop-up`** to `static/notifications.js`, which shows them in the demo too, where there is no bell.
