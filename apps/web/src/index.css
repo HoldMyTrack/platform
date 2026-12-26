@@ -268,6 +268,7 @@ body {
 
 /* The row's own padding already insets it. */
 .trip-menu__panel.plans-tab__open-menu {
+  top: calc(100% + var(--fm-space-4));
   left: 0;
   right: 0;
 }

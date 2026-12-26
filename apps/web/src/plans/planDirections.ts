@@ -12,13 +12,19 @@ export type TravelMode = 'walking' | 'bicycling' | 'driving';
  *  computer's browser, but three in a phone's. */
 const POINTS_BETWEEN = 3;
 
+const meters = (a: Position, b: Position) => haversineM(a[1], a[0], b[1], b[0]);
+
+/** Each stretch's own segments: none over a gap. */
+function segmentsOf(route: Plan['route']) {
+  return route.flatMap((line) => line.slice(1).map((to, i) => ({ from: line[i]!, to, length: meters(line[i]!, to) })));
+}
+
 /** `route`'s start, `between` points evenly along it and its end. */
 export function planWaypoints(route: Plan['route'], between: number): Position[] {
   const first = route[0]?.[0];
   const last = route.at(-1)?.at(-1);
   if (!first || !last) return [];
-  // Each stretch's own segments: none over a gap.
-  const segments = route.flatMap((line) => line.slice(1).map((to, i) => ({ from: line[i]!, to, length: haversineM(line[i]![1], line[i]![0], to[1], to[0]) })));
+  const segments = segmentsOf(route);
   const total = segments.reduce((sum, s) => sum + s.length, 0);
   const at = (target: number): Position => {
     let passed = 0;
@@ -90,12 +96,27 @@ export interface MapsLink {
   through: boolean;
 }
 
+/** A plan whose ends are closer than this share of its length comes back to where it starts. */
+const LOOP_SHARE = 0.1;
+
+function isLoop(route: Plan['route']): boolean {
+  const first = route[0]?.[0];
+  const last = route.at(-1)?.at(-1);
+  if (!first || !last) return false;
+  const length = segmentsOf(route).reduce((sum, s) => sum + s.length, 0);
+  return meters(first, last) < length * LOOP_SHARE;
+}
+
 /** The maps apps a plan of `kind` opens in. In a browser Apple Maps takes points between only by
- *  car: with one, its server refuses directions on foot or by bicycle, and the page shows an error. */
+ *  car: with one, its server refuses directions on foot or by bicycle, and the page shows an error.
+ *  So it is left out for any other loop, whose two ends alone lead nowhere. */
 export function mapsLinks(route: Plan['route'], kind: TrackKind): MapsLink[] {
   const mode = planTravelMode(kind);
-  const appleThrough = mode === null || mode === 'driving';
+  const links: MapsLink[] = [];
   const google = planGoogleUrl(planWaypoints(route, POINTS_BETWEEN), mode);
-  const apple = planAppleUrl(planWaypoints(route, appleThrough ? POINTS_BETWEEN : 0), mode);
-  return [...(google ? [{ app: 'google' as const, url: google, through: true }] : []), ...(apple ? [{ app: 'apple' as const, url: apple, through: appleThrough }] : [])];
+  if (google) links.push({ app: 'google', url: google, through: true });
+  const through = mode === 'driving';
+  const apple = through || !isLoop(route) ? planAppleUrl(planWaypoints(route, through ? POINTS_BETWEEN : 0), mode) : null;
+  if (apple) links.push({ app: 'apple', url: apple, through });
+  return links;
 }

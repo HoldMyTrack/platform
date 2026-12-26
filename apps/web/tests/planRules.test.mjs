@@ -51,13 +51,21 @@ test('Apple Maps gets the points between only by car, or the page it opens shows
   assert.deepEqual([google.app, google.through, apple.app, apple.through], ['google', true, 'apple', true]);
   assert.match(google.url, /&waypoints=41\.250000%2C12\.500000%7C41\.500000%2C12\.500000%7C41\.750000%2C12\.500000&travelmode=driving$/);
   assert.equal(apple.url, 'https://maps.apple.com/directions?source=41.000000,12.500000&waypoint=41.250000,12.500000&waypoint=41.500000,12.500000&waypoint=41.750000,12.500000&destination=42.000000,12.500000&mode=driving');
-  assert.match(mapsLinks(route, 'other')[1].url, /&waypoint=.*&destination=42\.000000,12\.500000$/);
+  assert.equal(mapsLinks(route, 'other')[1].url, 'https://maps.apple.com/directions?source=41.000000,12.500000&destination=42.000000,12.500000');
   for (const [kind, mode] of [['foot', 'walking'], ['wheels', 'cycling']]) {
     const link = mapsLinks(route, kind)[1];
     assert.equal(link.url, `https://maps.apple.com/directions?source=41.000000,12.500000&destination=42.000000,12.500000&mode=${mode}`);
     assert.equal(link.through, false);
   }
   assert.deepEqual(mapsLinks([], 'foot'), []);
+});
+
+test('a loop is left out of Apple Maps where it takes only the two ends', () => {
+  const apps = (route, kind) => mapsLinks(route, kind).map((l) => l.app);
+  const loop = [[[12.5, 41], [12.6, 41.1], [12.501, 41]]];
+  assert.deepEqual(apps(loop, 'foot'), ['google']);
+  assert.deepEqual(apps(loop, 'other'), ['google']);
+  assert.deepEqual(apps(loop, 'motor'), ['google', 'apple']);
 });
 
 test('a type is asked about once, until a response has said its kind', () => {
