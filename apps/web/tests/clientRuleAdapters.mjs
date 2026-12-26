@@ -43,7 +43,7 @@ import { boldTracks, infoShowsBands, invertedChecks, masterCheckboxTap, targetSu
 import { statsCardPlacement, statsOffered } from '../src/map/exportStats.ts';
 import { emptySelection, initialSession, mapSessionReducer } from '../src/map/session.ts';
 import { planBox } from '../src/plans/planRules.ts';
-import { planGoogleUrl, planTravelMode, planWaypoints } from '../src/plans/planDirections.ts';
+import { planGoogleUrl, planStartLinks, planTravelMode, planWaypoints } from '../src/plans/planDirections.ts';
 import { cameraEnd, cameraStep, cardFor, nextStep, stepChanges, tourStart } from '../src/ui/tour/tourRules.ts';
 
 
@@ -58,6 +58,7 @@ export const rules = {
   planWaypoints: ({ route, between }) => planWaypoints(route, between),
   planTravelMode: ({ kind }) => planTravelMode(kind),
   planGoogleUrl: ({ points, mode }) => planGoogleUrl(points, mode ?? null),
+  planStartLinks: ({ route }) => planStartLinks(route),
   areaLoad: ({ zoom, listed, total }) => areaLoad(zoom, listed, total ?? null),
   fogLevelInView: ({ levels, zoom, locked }) => fogLevelInView(levels, zoom, locked ?? null),
   fogLevelPick: ({ levels, zoom, locked, picked }) => fogLevelPick(levels, zoom, locked ?? null, picked),

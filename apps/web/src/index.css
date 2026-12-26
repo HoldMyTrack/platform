@@ -366,7 +366,7 @@ body {
 }
 
 /* A row's own actions, on lists without checkboxes (a Trip folder's pencil, send and trash; a
-   plan's pencil, Open in…, download and trash; a Private location's pencil and trash), show on hover and
+   plan's pencil, Open in… and trash; a Private location's pencil and trash), show on hover and
    for keyboard focus; the `hover: none` query at the end keeps them visible on a touch screen.
    A list with checkboxes acts from its header toolbar instead (TracksToolbar.tsx). */
 .tracks-panel__row-action {
