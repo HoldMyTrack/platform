@@ -9,6 +9,13 @@ import type { Drawing, Leg, LegMode, LngLat, Miss, Snaps } from './drawing.ts';
  */
 
 export interface DrawForm {
+  /** What the drawing is saved as: a journey made, or a route to take (`SPEC.md` FR-18). */
+  saveAs: 'track' | 'plan';
+  /** The saved plan it changes, or null for a new one. */
+  planId: string | null;
+  /** That plan's `updated_at` when it was opened: a later one means it was saved since. */
+  planSavedAt: string | null;
+  /** A track's alone, kept while the drawing is to be a plan. */
   date: string;
   name: string;
 }
@@ -24,7 +31,7 @@ export interface Draft {
   at: number;
 }
 
-export const EMPTY_FORM: DrawForm = { date: '', name: '' };
+export const EMPTY_FORM: DrawForm = { saveAs: 'track', planId: null, planSavedAt: null, date: '', name: '' };
 
 const PREFIX = 'hmt_draw_draft:';
 export const DEMO_ACCOUNT = 'demo';
@@ -57,6 +64,18 @@ export function draftOrder(account: string, stored: readonly { key: string; at: 
     .map(({ key }) => key);
 }
 
+/** What Draw is opened for: from the header anything left unsaved, else a new plan or a saved one. */
+export type DraftWanted = { for: 'any' } | { for: 'newPlan' } | { for: 'plan'; id: string; savedAt: string };
+
+/** Whether a draft is one Draw was opened for. `outdated` is a change to a plan saved again since,
+ *  which saving would undo. */
+export function draftFit({ form }: Draft, wanted: DraftWanted): 'fits' | 'other' | 'outdated' {
+  if (wanted.for === 'any') return 'fits';
+  if (wanted.for === 'newPlan') return form.saveAs === 'plan' && form.planId === null ? 'fits' : 'other';
+  if (form.planId !== wanted.id) return 'other';
+  return form.planSavedAt === wanted.savedAt ? 'fits' : 'outdated';
+}
+
 export function serializeDraft(draft: Draft): string {
   return JSON.stringify({ v: 1, ...draft, snaps: [...draft.snaps] });
 }
@@ -76,13 +95,15 @@ export function parseDraft(text: string | null): Draft | null {
   if (!Array.isArray(legs) || !legs.every(isLeg) || legs.length !== Math.max(points.length - 1, 0)) return null;
   if (typeof trackType !== 'string' || !isMode(raw.nextMode) || typeof raw.nextKind !== 'string' || typeof raw.at !== 'number') return null;
   if (!Array.isArray(raw.snaps) || !raw.snaps.every(isSnap)) return null;
-  const { date, name } = raw.form;
+  // A draft from before plans has only a date and a name.
+  const { date, name, saveAs = 'track', planId = null, planSavedAt = null } = raw.form;
   if (![date, name].every((v) => typeof v === 'string')) return null;
+  if ((saveAs !== 'track' && saveAs !== 'plan') || ![planId, planSavedAt].every((v) => v === null || typeof v === 'string')) return null;
   return {
     drawing: { points, legs, trackType },
     nextMode: raw.nextMode,
     nextKind: raw.nextKind,
-    form: { date, name } as DrawForm,
+    form: { saveAs, planId, planSavedAt, date, name } as DrawForm,
     snaps: new Map(raw.snaps),
     at: raw.at,
   };

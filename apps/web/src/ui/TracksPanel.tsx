@@ -10,6 +10,8 @@ import { targetSummaryKind } from '../map/selection.ts';
 import { useListWindow } from './useListWindow.ts';
 import { FirstRunPanel } from './FirstRunPanel.tsx';
 import { PrivateLocationsPanel } from './PrivateLocationsPanel.tsx';
+import { PlansTab } from './PlansTab.tsx';
+import type { PlansPanel } from '../map/usePlanNav.ts';
 import { TripsTab } from './TripsTab.tsx';
 import type { TripInboxState } from './useTripInbox.ts';
 import { emptyListReason, type DistanceRange, type TypeFacet } from './trackFacets.ts';
@@ -19,9 +21,10 @@ import { lang, t, tn } from '../i18n/index.ts';
 import { onTabListKeyDown } from './tabKeys.ts';
 
 /**
- * The left sidebar, with three tabs, each about what the map shows under it: **Tracks** (the
+ * The left sidebar, with four tabs, each about what the map shows under it: **Tracks** (the
  * list, below), **Trips** (TripsTab.tsx — every Trip as a folder, the open one's
- * tracks inside it, FR-13.6) and **Privacy** (PrivateLocationsPanel.tsx — FR-7.1's list,
+ * tracks inside it, FR-13.6), **Plans** (PlansTab.tsx — FR-18.2, routes drawn before the
+ * journey, over the tracks) and **Privacy** (PrivateLocationsPanel.tsx — FR-7.1's list,
  * whose editor floats over the map). Importing is the header's Upload menu, not a
  * tab here. The tab is MapView's state, so `/?private-locations` can open
  * onto Privacy, `/?trip=` onto Trips, and the tab survives this panel unmounting for Fog.
@@ -128,6 +131,8 @@ interface TracksPanelProps {
   onTripAdded: (trip: Trip) => void;
   /** The Trips tab's list and its open Trip — MapView's. */
   trips: TripsPanel;
+  /** The Plans tab's list — usePlanNav's. */
+  plans: PlansPanel;
   tab: PanelTab;
   onTabChange: (tab: PanelTab) => void;
   /** The tour's step, which says whether a phone's sheet is open while it runs. */
@@ -147,7 +152,7 @@ interface TracksPanelProps {
   firstRun?: boolean;
 }
 
-export type PanelTab = 'tracks' | 'trips' | 'private';
+export type PanelTab = 'tracks' | 'trips' | 'plans' | 'private';
 
 /** How long a list load runs before the progress bar shows. */
 const PROGRESS_DELAY_MS = 300;
@@ -199,6 +204,7 @@ export function TracksPanel({
   onTripCreated,
   onTripAdded,
   trips,
+  plans,
   tab,
   onTabChange: setTab,
   tourStep = null,
@@ -360,6 +366,18 @@ export function TracksPanel({
             type="button"
             role="tab"
             onKeyDown={onTabListKeyDown}
+            aria-selected={tab === 'plans'}
+            tabIndex={tab === 'plans' ? 0 : -1}
+            className="tracks-panel__tab"
+            data-testid="tracks-panel-tab-plans"
+            onClick={() => selectTab('plans')}
+          >
+            <span className="tracks-panel__heading-text">{t('plans.tab')}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            onKeyDown={onTabListKeyDown}
             aria-selected={tab === 'private'}
             tabIndex={tab === 'private' ? 0 : -1}
             className="tracks-panel__tab"
@@ -380,8 +398,8 @@ export function TracksPanel({
           {sheetExpanded ? <ChevronDown size={20} /> : <ChevronUp size={20} />}
         </button>
       </div>
-      {/* The Tracks tab has no subtext: its filters say what's listed. */}
-      {tab !== 'tracks' && (
+      {/* The Tracks tab has no subtext: its filters say what's listed. Nor has Plans: its totals do. */}
+      {(tab === 'trips' || tab === 'private') && (
         <p className="tracks-panel__subtext">{tab === 'private' ? t('private.subtitle') : t('trips.subtext')}</p>
       )}
 
@@ -398,6 +416,15 @@ export function TracksPanel({
         ) : (
           <p className="edit-route__note">{t('common.loading')}</p>
         )
+      ) : tab === 'plans' ? (
+        <PlansTab
+          panel={plans}
+          onFocus={(id) => {
+            // On a phone the expanded sheet would cover the plan flown to, as after a Trip.
+            setSheetExpanded(false);
+            plans.onFocus(id);
+          }}
+        />
       ) : tab === 'trips' ? (
         <TripsTab
           readOnly={readOnly}

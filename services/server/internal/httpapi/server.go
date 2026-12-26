@@ -218,6 +218,7 @@ func New(pool *pgxpool.Pool, store *storage.Store, log *slog.Logger, mailer mail
 	s.mux.HandleFunc(route("GET", "/plans"), s.requireVerified(s.handleListPlans))
 	s.mux.HandleFunc(route("POST", "/plans"), s.requireNotDemo(s.handleCreatePlan))
 	s.mux.HandleFunc(route("GET", "/plans/{id}"), s.requireVerified(s.handleGetPlan))
+	s.mux.HandleFunc(route("GET", "/plans/{id}/gpx"), s.requireVerified(s.handlePlanGPX))
 	s.mux.HandleFunc(route("PATCH", "/plans/{id}"), s.requireNotDemo(s.handleUpdatePlan))
 	s.mux.HandleFunc(route("DELETE", "/plans/{id}"), s.requireNotDemo(s.handleDeletePlan))
 	s.mux.HandleFunc(route("GET", "/trips"), s.requireVerified(s.handleListTrips))

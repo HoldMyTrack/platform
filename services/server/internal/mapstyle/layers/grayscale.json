@@ -1,5 +1,5 @@
 {
-  "styleBuild": "e919cb4bdb64",
+  "styleBuild": "76855f3ce6c7",
   "flavor": "grayscale",
   "tileVersion": "__HOLDMYTRACK_TILE_VERSION__",
   "tiers": [
@@ -72,6 +72,7 @@
     "focused": [],
     "capped": false,
     "listed": [],
+    "focusedPlan": null,
     "spotCategories": [],
     "captured": [],
     "captureTarget": -1
@@ -148,6 +149,21 @@
           },
           "route-bands-outline": {
             "visibility": "none"
+          },
+          "plans-casing": {
+            "visibility": "visible"
+          },
+          "plans-line": {
+            "visibility": "visible"
+          },
+          "plans-focused-casing": {
+            "visibility": "visible"
+          },
+          "plans-focused": {
+            "visibility": "visible"
+          },
+          "plans-ends": {
+            "visibility": "visible"
           }
         },
         "paint": {
@@ -574,6 +590,40 @@
           },
           "route-bands-arrows": {
             "text-color": "#ffffff"
+          },
+          "plans-casing": {
+            "line-color": "#ffffff"
+          },
+          "plans-line": {
+            "line-color": "#202b25"
+          },
+          "plans-focused-casing": {
+            "line-color": "#ffffff"
+          },
+          "plans-focused": {
+            "line-color": "#202b25"
+          },
+          "plans-ends": {
+            "circle-color": [
+              "match",
+              [
+                "get",
+                "end"
+              ],
+              "start",
+              "#202b25",
+              "#ffffff"
+            ],
+            "circle-stroke-color": [
+              "match",
+              [
+                "get",
+                "end"
+              ],
+              "start",
+              "#ffffff",
+              "#202b25"
+            ]
           },
           "spots-in-area-icons": {
             "icon-opacity": 1
@@ -653,6 +703,21 @@
           },
           "route-bands-outline": {
             "visibility": "none"
+          },
+          "plans-casing": {
+            "visibility": "none"
+          },
+          "plans-line": {
+            "visibility": "none"
+          },
+          "plans-focused-casing": {
+            "visibility": "none"
+          },
+          "plans-focused": {
+            "visibility": "none"
+          },
+          "plans-ends": {
+            "visibility": "none"
           }
         },
         "paint": {
@@ -1079,6 +1144,40 @@
           },
           "route-bands-arrows": {
             "text-color": "#ffffff"
+          },
+          "plans-casing": {
+            "line-color": "#ffffff"
+          },
+          "plans-line": {
+            "line-color": "#202b25"
+          },
+          "plans-focused-casing": {
+            "line-color": "#ffffff"
+          },
+          "plans-focused": {
+            "line-color": "#202b25"
+          },
+          "plans-ends": {
+            "circle-color": [
+              "match",
+              [
+                "get",
+                "end"
+              ],
+              "start",
+              "#202b25",
+              "#ffffff"
+            ],
+            "circle-stroke-color": [
+              "match",
+              [
+                "get",
+                "end"
+              ],
+              "start",
+              "#ffffff",
+              "#202b25"
+            ]
           },
           "spots-in-area-icons": {
             "icon-opacity": 1
@@ -1160,6 +1259,21 @@
           },
           "route-bands-outline": {
             "visibility": "visible"
+          },
+          "plans-casing": {
+            "visibility": "visible"
+          },
+          "plans-line": {
+            "visibility": "visible"
+          },
+          "plans-focused-casing": {
+            "visibility": "visible"
+          },
+          "plans-focused": {
+            "visibility": "visible"
+          },
+          "plans-ends": {
+            "visibility": "visible"
           }
         },
         "paint": {
@@ -1586,6 +1700,40 @@
           },
           "route-bands-arrows": {
             "text-color": "#14140e"
+          },
+          "plans-casing": {
+            "line-color": "#202b25"
+          },
+          "plans-line": {
+            "line-color": "#ffffff"
+          },
+          "plans-focused-casing": {
+            "line-color": "#202b25"
+          },
+          "plans-focused": {
+            "line-color": "#ffffff"
+          },
+          "plans-ends": {
+            "circle-color": [
+              "match",
+              [
+                "get",
+                "end"
+              ],
+              "start",
+              "#ffffff",
+              "#202b25"
+            ],
+            "circle-stroke-color": [
+              "match",
+              [
+                "get",
+                "end"
+              ],
+              "start",
+              "#202b25",
+              "#ffffff"
+            ]
           },
           "spots-in-area-icons": {
             "icon-opacity": 1
@@ -1665,6 +1813,21 @@
           },
           "route-bands-outline": {
             "visibility": "none"
+          },
+          "plans-casing": {
+            "visibility": "none"
+          },
+          "plans-line": {
+            "visibility": "none"
+          },
+          "plans-focused-casing": {
+            "visibility": "none"
+          },
+          "plans-focused": {
+            "visibility": "none"
+          },
+          "plans-ends": {
+            "visibility": "none"
           }
         },
         "paint": {
@@ -2091,6 +2254,40 @@
           },
           "route-bands-arrows": {
             "text-color": "#14140e"
+          },
+          "plans-casing": {
+            "line-color": "#202b25"
+          },
+          "plans-line": {
+            "line-color": "#ffffff"
+          },
+          "plans-focused-casing": {
+            "line-color": "#202b25"
+          },
+          "plans-focused": {
+            "line-color": "#ffffff"
+          },
+          "plans-ends": {
+            "circle-color": [
+              "match",
+              [
+                "get",
+                "end"
+              ],
+              "start",
+              "#ffffff",
+              "#202b25"
+            ],
+            "circle-stroke-color": [
+              "match",
+              [
+                "get",
+                "end"
+              ],
+              "start",
+              "#202b25",
+              "#ffffff"
+            ]
           },
           "spots-in-area-icons": {
             "icon-opacity": 1
@@ -3568,6 +3765,183 @@
           "color": "#c53030"
         }
       }
+    },
+    {
+      "id": "plans",
+      "placement": "beneath-labels",
+      "sources": {
+        "plans": {
+          "type": "geojson"
+        }
+      },
+      "layers": [
+        {
+          "id": "plans-casing",
+          "type": "line",
+          "source": "plans",
+          "filter": [
+            "!",
+            [
+              "has",
+              "end"
+            ]
+          ],
+          "layout": {
+            "line-cap": "butt",
+            "line-join": "round"
+          },
+          "paint": {
+            "line-width": 5.5
+          }
+        },
+        {
+          "id": "plans-line",
+          "type": "line",
+          "source": "plans",
+          "filter": [
+            "!",
+            [
+              "has",
+              "end"
+            ]
+          ],
+          "layout": {
+            "line-cap": "butt",
+            "line-join": "round"
+          },
+          "paint": {
+            "line-width": 2.5,
+            "line-dasharray": [
+              "literal",
+              [
+                2.5,
+                1.5
+              ]
+            ]
+          }
+        },
+        {
+          "id": "plans-focused-casing",
+          "type": "line",
+          "source": "plans",
+          "filter": [
+            "all",
+            [
+              "!",
+              [
+                "has",
+                "end"
+              ]
+            ],
+            [
+              "==",
+              [
+                "get",
+                "id"
+              ],
+              [
+                "var",
+                "focusedPlan"
+              ]
+            ]
+          ],
+          "layout": {
+            "line-cap": "butt",
+            "line-join": "round"
+          },
+          "paint": {
+            "line-width": 7.5
+          },
+          "metadata": {
+            "holdmytrack:vars": {
+              "filter": [
+                "focusedPlan"
+              ]
+            }
+          }
+        },
+        {
+          "id": "plans-focused",
+          "type": "line",
+          "source": "plans",
+          "filter": [
+            "all",
+            [
+              "!",
+              [
+                "has",
+                "end"
+              ]
+            ],
+            [
+              "==",
+              [
+                "get",
+                "id"
+              ],
+              [
+                "var",
+                "focusedPlan"
+              ]
+            ]
+          ],
+          "layout": {
+            "line-cap": "butt",
+            "line-join": "round"
+          },
+          "paint": {
+            "line-width": 4.5,
+            "line-dasharray": [
+              "literal",
+              [
+                2.5,
+                1.5
+              ]
+            ]
+          },
+          "metadata": {
+            "holdmytrack:vars": {
+              "filter": [
+                "focusedPlan"
+              ]
+            }
+          }
+        },
+        {
+          "id": "plans-ends",
+          "type": "circle",
+          "source": "plans",
+          "filter": [
+            "all",
+            [
+              "has",
+              "end"
+            ],
+            [
+              "==",
+              [
+                "get",
+                "id"
+              ],
+              [
+                "var",
+                "focusedPlan"
+              ]
+            ]
+          ],
+          "metadata": {
+            "holdmytrack:vars": {
+              "filter": [
+                "focusedPlan"
+              ]
+            }
+          },
+          "paint": {
+            "circle-radius": 6,
+            "circle-stroke-width": 2.5
+          }
+        }
+      ]
     },
     {
       "id": "spots",

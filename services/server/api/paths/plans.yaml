@@ -84,6 +84,7 @@ plans_id:
               track_type: { type: string, minLength: 1, maxLength: 50 }
               points: { $ref: "../components/schemas.yaml#/DrawnPoints" }
               legs: { $ref: "../components/schemas.yaml#/DrawnLegs" }
+              base_updated_at: { type: string, format: date-time, description: "The updated_at of the plan the change was made from. When the plan has been changed since, nothing is saved and the answer is a 412. Absent, the change is saved over any other." }
     responses:
       "200":
         description: The plan as saved
@@ -99,6 +100,11 @@ plans_id:
         content:
           application/json:
             schema: { $ref: "../components/schemas.yaml#/Error" }
+      "412":
+        description: The plan has been changed since base_updated_at
+        content:
+          application/json:
+            schema: { $ref: "../components/schemas.yaml#/Error" }
       "429": { $ref: "../components/responses.yaml#/Error" }
   delete:
     summary: Delete a plan
@@ -108,3 +114,23 @@ plans_id:
       "401": { $ref: "../components/responses.yaml#/Unauthenticated" }
       "403": { $ref: "../components/responses.yaml#/Forbidden" }
       "404": { $ref: "../components/responses.yaml#/Error" }
+plans_id_gpx:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      # Not format: uuid — a malformed id is a 404 from the handler, not a request error.
+      schema: { type: string }
+  get:
+    summary: One plan as a GPX file
+    description: A GPX track with a segment per stretch between gaps, every point and path as drawn, and no times or elevation. Counts toward the same hourly limit as GET /tracks/gpx.
+    responses:
+      "200":
+        description: The file, as an attachment
+        content:
+          application/gpx+xml:
+            schema: { type: string, format: binary }
+      "401": { $ref: "../components/responses.yaml#/Unauthenticated" }
+      "403": { $ref: "../components/responses.yaml#/NotVerified" }
+      "404": { $ref: "../components/responses.yaml#/Error" }
+      "429": { $ref: "../components/responses.yaml#/Error" }

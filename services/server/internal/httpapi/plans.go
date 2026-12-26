@@ -1,9 +1,11 @@
 package httpapi
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"mime"
 	"net/http"
 	"strings"
 	"time"
@@ -11,6 +13,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/HoldMyTrack/platform/services/server/internal/export"
 	"github.com/HoldMyTrack/platform/services/server/internal/ingest"
 	"github.com/HoldMyTrack/platform/services/server/internal/parse"
 )
@@ -58,17 +61,20 @@ type createPlanRequest struct {
 	Legs       []drawnLegReq `json:"legs"`
 }
 
-// updatePlanRequest changes what it names. Points and Legs come together.
+// updatePlanRequest changes what it names. Points and Legs come together. BaseUpdatedAt is the
+// updated_at of the plan it was made from: a plan changed since is left as it is.
 type updatePlanRequest struct {
-	Name      *string       `json:"name"`
-	TrackType *string       `json:"track_type"`
-	Points    []pathPoint   `json:"points"`
-	Legs      []drawnLegReq `json:"legs"`
+	Name          *string       `json:"name"`
+	TrackType     *string       `json:"track_type"`
+	Points        []pathPoint   `json:"points"`
+	Legs          []drawnLegReq `json:"legs"`
+	BaseUpdatedAt *time.Time    `json:"base_updated_at"`
 }
 
 var (
 	errPlanNotFound = errors.New("plan not found")
 	errTooManyPlans = accountFailure(http.StatusConflict, "error.plan_limit", "max", maxPlans)
+	errPlanChanged  = accountFailure(http.StatusPreconditionFailed, "error.plan_changed")
 	errPlansTooLong = accountFailure(http.StatusConflict, "error.plan_points_limit")
 )
 
@@ -164,19 +170,47 @@ func (s *Server) handleGetPlan(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var p planDetail
-	var drawing []byte
-	err := s.pool.QueryRow(r.Context(), `SELECT `+planColumns+`, drawing FROM plans WHERE id = $1 AND user_id = $2`,
-		id, userIDFromContext(r.Context())).
-		Scan(&p.ID, &p.Name, &p.TrackType, &p.DistanceMeters, &p.Route, &p.CreatedAt, &p.UpdatedAt, &drawing)
-	if err == nil {
-		err = json.Unmarshal(drawing, &p.planDrawing)
-	}
+	p, err := s.planWithDrawing(r.Context(), userIDFromContext(r.Context()), id)
 	if s.writePlanError(w, r, err) {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusOK, p)
+}
+
+func (s *Server) planWithDrawing(ctx context.Context, userID, id string) (planDetail, error) {
+	var p planDetail
+	var drawing []byte
+	err := s.pool.QueryRow(ctx, `SELECT `+planColumns+`, drawing FROM plans WHERE id = $1 AND user_id = $2`, id, userID).
+		Scan(&p.ID, &p.Name, &p.TrackType, &p.DistanceMeters, &p.Route, &p.CreatedAt, &p.UpdatedAt, &drawing)
+	if err == nil {
+		err = json.Unmarshal(drawing, &p.planDrawing)
+	}
+	return p, err
+}
+
+// handlePlanGPX serves `GET /v2/plans/{id}/gpx`: the plan as drawn, not the simplified route, as a
+// GPX track. Not a GPX route, which many navigators plot anew between its points.
+func (s *Server) handlePlanGPX(w http.ResponseWriter, r *http.Request) {
+	id, ok := planIDFromPath(w, r)
+	if !ok || limited(w, r, s.gpxLimiter, "error.gpx_rate_limit") {
+		return
+	}
+	p, err := s.planWithDrawing(r.Context(), userIDFromContext(r.Context()), id)
+	if s.writePlanError(w, r, err) {
+		return
+	}
+	var gpx bytes.Buffer
+	points := parse.Drawing{Points: p.Points, Legs: p.Legs}.Route()
+	if s.writePlanError(w, r, export.WriteGPX(&gpx, export.GPXTrack{Name: p.Name, Type: p.TrackType, Points: points})) {
+		return
+	}
+	w.Header().Set("Content-Type", "application/gpx+xml")
+	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": export.Slug(p.Name) + ".gpx"}))
+	w.Header().Set("Cache-Control", "no-store")
+	if _, err := w.Write(gpx.Bytes()); err != nil && !clientGone(w, r) {
+		s.log.Warn("plan gpx send failed", "err", err)
+	}
 }
 
 // handleCreatePlan serves `POST /v2/plans`: 201 with the new plan, or 200 with the one this
@@ -320,6 +354,15 @@ func (s *Server) updatePlan(ctx context.Context, userID, id string, req updatePl
 			return p, errPlansTooLong
 		}
 	}
+	if req.BaseUpdatedAt != nil {
+		var saved time.Time
+		if err := tx.QueryRow(ctx, `SELECT updated_at FROM plans WHERE id = $1 AND user_id = $2 FOR UPDATE`, id, userID).Scan(&saved); err != nil {
+			return p, err
+		}
+		if !saved.Equal(*req.BaseUpdatedAt) {
+			return p, errPlanChanged
+		}
+	}
 	rows, err := tx.Query(ctx, `UPDATE plans SET `+set+` WHERE id = $1 AND user_id = $2 RETURNING `+planColumns, args...)
 	if err != nil {
 		return p, err
@@ -364,6 +407,8 @@ func (s *Server) writePlanError(w http.ResponseWriter, r *http.Request, err erro
 		writeAPIError(w, errPlanNotFound.Error(), http.StatusNotFound)
 	case errors.Is(err, errTooManyPlans):
 		writeAccountFailure(w, r, errTooManyPlans.(*accountError))
+	case errors.Is(err, errPlanChanged):
+		writeAccountFailure(w, r, errPlanChanged.(*accountError))
 	case errors.Is(err, errPlansTooLong):
 		writeAccountFailure(w, r, errPlansTooLong.(*accountError))
 	case clientGone(w, r):

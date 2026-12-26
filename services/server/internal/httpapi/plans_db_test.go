@@ -5,6 +5,7 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
+	"encoding/xml"
 	"fmt"
 	"math"
 	"net/http"
@@ -95,6 +96,69 @@ func TestPlanSavedListedChangedAndDeleted(t *testing.T) {
 	if got := d.listPlans(me); len(got) != 1 || got[0].ID != second.ID {
 		t.Errorf("after the delete: %+v", got)
 	}
+}
+
+// The file holds the drawing itself, its paths included, a segment per stretch and no times.
+func TestPlanChangeFromAnOlderVersion(t *testing.T) {
+	d := newDBTest(t)
+	me := d.newAccount(false)
+	opened := d.savePlan(me, "one", "Lake loop")
+	path := "/v2/plans/" + opened.ID
+	change := func(name string, base any) map[string]any {
+		return map[string]any{"name": name, "base_updated_at": base}
+	}
+
+	var saved plan
+	d.decode(d.do(me, http.MethodPatch, path, change("Lake", opened.UpdatedAt)), http.StatusOK, &saved)
+	d.status(me, http.MethodPatch, path, change("Stale", opened.UpdatedAt), http.StatusPreconditionFailed)
+	if got := d.listPlans(me); got[0].Name != "Lake" || !got[0].UpdatedAt.Equal(saved.UpdatedAt) {
+		t.Errorf("after a stale change: %+v", got)
+	}
+	d.status(me, http.MethodPatch, path, change("Ridge", saved.UpdatedAt), http.StatusOK)
+	d.status(me, http.MethodPatch, path, map[string]any{"name": "Without a version"}, http.StatusOK)
+	d.status(me, http.MethodPatch, path, change("Nonsense", "yesterday"), http.StatusBadRequest)
+	d.status(me, http.MethodDelete, path, nil, http.StatusNoContent)
+	d.status(me, http.MethodPatch, path, change("Gone", saved.UpdatedAt), http.StatusNotFound)
+}
+
+func TestPlanGPX(t *testing.T) {
+	d := newDBTest(t)
+	me, other := d.newAccount(false), d.newAccount(false)
+	d.privateLocation(me, 10, 50, 500)
+	p := d.savePlan(me, "one", "Lake & loop")
+	rec := d.do(me, http.MethodGet, "/v2/plans/"+p.ID+"/gpx", nil)
+	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "application/gpx+xml" {
+		t.Fatalf("%d %v: %s", rec.Code, rec.Header(), rec.Body)
+	}
+	if got := rec.Header().Get("Content-Disposition"); !strings.Contains(got, "Lake loop.gpx") {
+		t.Errorf("named %q", got)
+	}
+	var file struct {
+		Name     string `xml:"trk>name"`
+		Type     string `xml:"trk>type"`
+		Segments []struct {
+			Points []struct {
+				Lat  float64 `xml:"lat,attr"`
+				Lon  float64 `xml:"lon,attr"`
+				Time *string `xml:"time"`
+			} `xml:"trkpt"`
+		} `xml:"trk>trkseg"`
+	}
+	if err := xml.Unmarshal(rec.Body.Bytes(), &file); err != nil {
+		t.Fatal(err)
+	}
+	if file.Name != "Lake & loop" || file.Type != "hiking" || len(file.Segments) != 2 {
+		t.Fatalf("file %+v", file)
+	}
+	if first := file.Segments[0].Points[0]; first.Lat != 50 || first.Lon != 10 || first.Time != nil {
+		t.Errorf("starts with %+v, want the first point drawn, untimed", first)
+	}
+
+	d.status(other, http.MethodGet, "/v2/plans/"+p.ID+"/gpx", nil, http.StatusNotFound)
+	d.status(account{}, http.MethodGet, "/v2/plans/"+p.ID+"/gpx", nil, http.StatusUnauthorized)
+	d.status(me, http.MethodGet, "/v2/plans/nope/gpx", nil, http.StatusNotFound)
+	d.srv.gpxLimiter = newFixedWindowLimiter(0, time.Hour)
+	d.status(me, http.MethodGet, "/v2/plans/"+p.ID+"/gpx", nil, http.StatusTooManyRequests)
 }
 
 // A plan is no track: nothing that reads tracks sees it, and no job is queued for it.

@@ -261,11 +261,11 @@ A past journey no device recorded can be saved as a drawing, which becomes a tra
 
 ### FR-3.9 Drawing on the web
 
-Draw makes a drawn track (FR-3.8) on the web map, on a screen wider than 768 px.
+Draw makes a drawn track (FR-3.8), or a plan (FR-18.2), on the web map, on a screen wider than 768 px.
 
 - Each click adds a point at the end, joined along paths (FR-5.13) or by a straight line. A leg along paths puts the points placed for it onto the path. One with no path is straight, and a pop-up says why. A circle around the last point shows how far a leg can follow the kind of path picked (FR-5.13).
 - Add point, Move point and Delete point (FR-5.7) work on the points placed and act at once, Delete point showing what would go while the pointer is on a point. What changes a section or splits the track waits until it is saved. The same tools then edit it, as they do any track (FR-5.7), and Draw adds nothing past its ends.
-- It asks for a date, a type and an optional name, and no times.
+- For a track it asks for a date, a type and an optional name, and no times.
 - The kind of path a leg follows (FR-5.13) is picked apart from the track's type and holds for the legs drawn from then on. Every change can be undone. A change of type leaves the route as it is.
 - A saved drawing is processed like an upload (FR-3.2), and a notification says when it's ready (FR-9.7). The next one starts on the same day and type.
 - An unsaved drawing is kept by the browser, per account, until it is saved or discarded, or the account is deleted there. Each tab draws its own. Opening Draw brings back the tab's last drawing, else the newest one not open in another tab, so several left behind come back one at a time. The demo can draw but not save: its drawing goes to the next account that opens Draw in that browser with none of its own to bring back.
@@ -316,7 +316,7 @@ A one-shot move to the device's location; nothing about it is recorded or sent t
 
 - Any framed view as a PNG, on the web and in the apps: Custom with a long side of 1920, 2560 or 3840 px, or an Instagram, Facebook or X preset. A size the browser can't draw isn't offered.
 - While the frame is open the map only pans and zooms: a tap selects, opens and clears nothing.
-- The image is what's in the frame at the current zoom, theme and mode: Normal's filters or open Trip with its bold routes, pace bands and photo markers as on screen, Fog's all-time coverage. Spots and Private location circles are never drawn.
+- The image is what's in the frame at the current zoom, theme and mode: Normal's filters or open Trip with its bold routes, pace bands and photo markers as on screen, Fog's all-time coverage. Spots, plans and Private location circles are never drawn.
 - OpenStreetMap's attribution, the imagery credit with Satellite on, and a HoldMyTrack watermark are drawn in and can't be removed: the basemap is an ODbL Produced Work (`IMPLEMENTATION.md` §5.6).
 - On the web and in the apps, a stats card of the Checked tracks (FR-5.8), none with a Trip open: newest first, five at most and a count of the rest, each with type, distance, moving time (FR-5.1) and elevation gain, or type alone inside Private locations; with more than one, their totals.
 
@@ -835,20 +835,28 @@ Every track the account keeps, as one list not tied to the map's area.
 - Up to 100 tracks at once: one as a GPX file, several as a zip of them. A demo session can download.
 - Each file is the track as the map shows it: route edits applied and the ends inside Private locations removed, with the account's Private locations as they are at download (FR-7.1). Positions, elevation, times, the type, the name and the description, nothing else.
 - A request is refused whole, naming the track, when any of them is Pending, entirely inside Private locations, or has no readable original; and when their originals hold more than 2,000,000 points together.
-- At most 60 downloads an hour per account.
+- At most 60 downloads an hour per account, plans (FR-18.1) included.
 
 ## 20. FR-18 — Plans
 
 ### FR-18.1 A plan
 
-A route drawn before the journey, to follow later: a drawing (FR-3.8) with a name and a type, and no date, times or elevation (ADR-0052). Plans are in the API (`/v2/plans`); no client shows them yet.
+A route drawn before the journey, to follow later: a drawing (FR-3.8) with a name and a type, and no date, times or elevation (ADR-0052).
 
 - It isn't a track. It counts in no Fog, places, totals or stats, isn't in the list, the Library or a Trip, and adds nothing to the account limits on tracks and originals (FR-1.14).
 - Private locations don't clip it (FR-7.1): it is saved and shown whole, from the first point drawn.
 - Its distance leaves the drawing's gaps out. The drawing obeys a drawn track's rules on points, legs and the shortest line.
 - The name, the type and the drawing can each be changed. Only its owner sees, changes or deletes it, and nothing deletes it but them and the account's deletion.
 - At most 100 per account, holding 500,000 points together, those of their paths included, and 200 saves an hour, new and changed together. The same save sent again is the same plan.
+- It downloads as a GPX track, every point of the drawing in it and no times, counted with the downloads of FR-17.2.
 - The demo has none and can't save one.
+
+### FR-18.2 Plans on the web
+
+- Draw (FR-3.9) asks whether the drawing is a journey made or a route to take. A route to take needs a name and a type, and no date.
+- The Plans tab, between Trips and Privacy, lists the plans, newest first. While it is open, Normal mode draws them all over the tracks, which keep their look; Fog doesn't, and a map image (FR-4.7) never does, since Private locations don't cut them.
+- Focusing a plan, by its row or its line, flies the map to all of it. One thing is Focused at a time, a plan or a track.
+- A plan can be opened again in Draw, downloaded or deleted. Its route changes only on the web, on a screen wider than 768 px, and stays as it was until saved. A change left unsaved in that browser comes back when the plan is opened, unless the plan was saved again since: the change is then dropped, and a pop-up says so. Draw a plan brings back only an unsaved new plan. A change to a plan saved somewhere else after it was opened isn't saved over it unasked: it can replace that version or become a new plan. One with a gap in it can't be opened in Draw.
 
 ## 21. Non-Functional Requirements (summary)
 
