@@ -825,6 +825,12 @@ describe('map flows', () => {
     const nextTo = async (id) => {
       while ((await step()) !== id) await page.getByTestId('tour-next').click();
     };
+    // Plans opens its tab; Draw and Private locations are pointed at, with Tracks back.
+    await nextTo('plans');
+    assert.equal(await page.getByTestId('tracks-panel-tab-plans').getAttribute('aria-selected'), 'true', 'Plans open');
+    await nextTo('draw');
+    await nextTo('private');
+    assert.equal(await page.getByTestId('private-locations').count(), 0, 'Privacy stays closed');
     // Layers and Places each open their own menu.
     await nextTo('layers');
     assert.ok(await page.getByTestId('map-overlays').locator('.overlays-menu__panel').isVisible(), 'Layers open');
@@ -1244,6 +1250,9 @@ describe('map flows', () => {
       await page.screenshot({ path: new URL('./screenshots/flows-tour-trips.png', import.meta.url).pathname });
       await goTo('back', 'range');
       await goTo('next', 'trips');
+      await goTo('next', 'plans');
+      // No Draw on a phone.
+      await goTo('next', 'private');
       await goTo('next', 'layers');
       await page.locator('[data-testid="map-overlays"] .overlays-menu__panel').waitFor();
       assert.ok((await sheetHeight()) < 100);

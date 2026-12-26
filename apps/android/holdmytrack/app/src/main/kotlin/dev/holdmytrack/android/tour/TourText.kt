@@ -15,12 +15,12 @@ object TourText {
         "tour_fog" to (R.string.tour_fog_title to R.string.tour_fog_body),
         "tour_fog_exact" to (R.string.tour_fog_title to R.string.tour_fog_exact_body),
         "tour_fog_cities" to (R.string.tour_fog_cities_title to R.string.tour_fog_cities_body),
-        "tour_fog_counties" to (R.string.tour_fog_counties_title to R.string.tour_fog_counties_body),
-        "tour_fog_regions" to (R.string.tour_fog_regions_title to R.string.tour_fog_regions_body),
         "tour_fog_countries" to (R.string.tour_fog_countries_title to R.string.tour_fog_countries_body),
         "tour_record" to (R.string.tour_record_title to R.string.tour_record_body),
         "tour_sync" to (R.string.tour_sync_title to R.string.tour_sync_body),
         "tour_sync_demo" to (R.string.tour_sync_title to R.string.tour_sync_demo_body),
+        "tour_you" to (R.string.tour_you_title to R.string.tour_you_body),
+        "tour_you_demo" to (R.string.tour_you_title to R.string.tour_you_demo_body),
         "tour_done" to (R.string.tour_done_title to R.string.tour_done_body),
     )
 

@@ -99,11 +99,14 @@ public enum HealthSync {
     /// What Sync's Apple Health line says.
     public enum Line: Equatable, Sendable {
         case unavailable, off, setup, reading, notRead
+        /// The account can't sync, so the switch isn't offered.
+        case blocked(HealthAccess.Block)
         case failed(String)
         case read(Date)
     }
 
-    public static func line(_ readiness: HealthAccess.Readiness, state: ReadState, checkedAt: Date?) -> Line {
+    public static func line(_ readiness: HealthAccess.Readiness, block: HealthAccess.Block? = nil, state: ReadState, checkedAt: Date?) -> Line {
+        if let block { return .blocked(block) }
         switch readiness {
         case .unavailable: return .unavailable
         case .off: return .off

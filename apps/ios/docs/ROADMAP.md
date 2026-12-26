@@ -146,6 +146,10 @@ Server changes the app depends on, deployed before any iOS build reaches a teste
 
 ## Phase 8 — App Store preparation
 
+App Review rejected 0.46.4 (3312) on 2026-12-26, for two reasons to check before every submission:
+- Guideline 2.5.1: an app that uses HealthKit names it in its interface. Apple Health was named only under Library → Sync, and nowhere for the demo account. The banner and the access screen of `SPEC.md` FR-3.1 are the answer, and stay after approval: every update is reviewed.
+- Guideline 2.1: whether the app has widgets, and how they are added. Its widget extension holds only the recording's Live Activity, which the Review Notes have to say (8.4).
+
 - [ ] **8.1 Accessibility and layout**: VoiceOver labels on every control, 44-point targets, Dynamic Type with rows stacking at large sizes, landscape clear of the notch and home indicator, iPhone SE to Pro Max. Done when: every screen can be used with VoiceOver alone.
 - [ ] **8.2 Privacy declarations**
   - `PrivacyInfo.xcprivacy` with the required-reason APIs the app and its packages use; App Privacy answers in App Store Connect (location, email, name, user ID, photos, user content, health and fitness, and search history not linked to the user; nothing for tracking); `ITSAppUsesNonExemptEncryption` false (HTTPS only).

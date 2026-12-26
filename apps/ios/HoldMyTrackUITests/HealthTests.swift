@@ -1,6 +1,6 @@
 import XCTest
 
-/// Apple Health access (apps/ios/docs/ROADMAP.md 7c.1) on a fresh account.
+/// Apple Health access (apps/ios/docs/ROADMAP.md 7c.1), on a fresh account and on the demo.
 final class HealthTests: XCTestCase {
     /// Sync says Apple Health is off and leads to its access screen, where the switch starts off;
     /// switched on, Health's sheet asks for workouts and routes, and once answered the screen is
@@ -30,6 +30,8 @@ final class HealthTests: XCTestCase {
         XCTAssertTrue(toggle.waitForExistence(timeout: 5))
         XCTAssertEqual(toggle.value as? String, "0", "off at first")
         XCTAssertEqual(app.staticTexts["healthStatusTitle"].label, "Off")
+        XCTAssertTrue(app.staticTexts["healthRationale"].exists, "what is read and why, on the screen")
+        XCTAssertTrue(app.descendants(matching: .any)["healthPolicy"].exists)
         attach(app, "Apple Health off")
 
         toggle.tap()
@@ -58,6 +60,54 @@ final class HealthTests: XCTestCase {
         app.buttons["healthClose"].tap()
         let on = NSPredicate(format: "label BEGINSWITH 'Apple Health · ' OR label == 'Reading Apple Health…'")
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: on, object: line)], timeout: 10), .completed, line.label)
+    }
+
+    /// Once the tour is left, a banner names Apple Health and opens its access screen, for the demo
+    /// account too, and doesn't come back: there it
+    /// says what is read and that syncing needs an account of one's own, with no switch, as Sync does.
+    @MainActor
+    func testABannerNamesAppleHealthOnceAndTheDemoSeesWhyItCantSync() throws {
+        _ = try LaunchTests.requireDevStack(self)
+        let app = XCUIApplication()
+        app.launchArguments = ["-hmtSignedOut", "-hmtTourReset"]
+        app.launch()
+        XCTAssertTrue(app.buttons["demo"].waitForExistence(timeout: 10))
+        app.buttons["demo"].tap()
+        XCTAssertTrue(app.buttons["tourSkip"].waitForExistence(timeout: 20), "the demo's tour comes first")
+        let banner = app.buttons["healthIntroduction"]
+        XCTAssertFalse(banner.exists, "the banner waits for the tour")
+        app.buttons["tourSkip"].tap()
+        XCTAssertTrue(banner.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["notice"].label.contains("Apple Health"))
+        attach(app, "Apple Health banner")
+        banner.tap()
+
+        let notice = app.staticTexts["healthAccountNotice"]
+        XCTAssertTrue(notice.waitForExistence(timeout: 5))
+        XCTAssertTrue(notice.label.contains("account of your own"), notice.label)
+        XCTAssertTrue(app.staticTexts["healthRationale"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["healthPolicy"].exists)
+        XCTAssertFalse(app.switches["healthSwitch"].exists, "nothing to switch on")
+        XCTAssertFalse(app.staticTexts["healthStatusTitle"].exists)
+        attach(app, "Apple Health access, demo")
+        app.buttons["healthClose"].tap()
+        XCTAssertTrue(banner.waitForNonExistence(timeout: 5), "answered, it's gone")
+
+        app.openSync()
+        let line = app.staticTexts["syncHealthLine"]
+        XCTAssertTrue(line.waitForExistence(timeout: 5))
+        XCTAssertTrue(line.label.contains("account of your own"), line.label)
+        XCTAssertFalse(app.buttons["syncHealthRefresh"].exists)
+        attach(app, "Sync, demo")
+        app.buttons["syncHealthAccess"].tap()
+        XCTAssertTrue(notice.waitForExistence(timeout: 5))
+
+        // Launched again as someone who has seen the tour, nothing resets what was answered.
+        app.terminate()
+        app.launchArguments = []
+        app.launch()
+        XCTAssertTrue(app.otherElements["map"].waitForExistence(timeout: 20))
+        XCTAssertFalse(banner.waitForExistence(timeout: 8), "it shows once per phone")
     }
 
     /// With Apple Health on, Sync reads it and lists its workouts with a route beside the

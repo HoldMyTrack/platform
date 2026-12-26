@@ -9,7 +9,7 @@ import type { PanelTab } from '../TracksPanel.tsx';
 /** A first-time card: the feature's own explanation, shown once per browser. */
 export type CardId = 'fog' | 'trips';
 
-type StepId = 'welcome' | 'tracks' | 'range' | 'trips' | 'layers' | 'places' | 'export' | 'fog' | 'fog_cities' | 'fog_counties' | 'fog_regions' | 'fog_countries' | 'add' | 'done';
+type StepId = 'welcome' | 'tracks' | 'range' | 'trips' | 'plans' | 'draw' | 'private' | 'layers' | 'places' | 'export' | 'fog' | 'fog_cities' | 'fog_countries' | 'add' | 'done';
 
 /**
  * Where a step puts the camera: `center` and `zoom`, then a slow turn of the globe through each
@@ -57,28 +57,24 @@ const DEMO_SIGNUP = '[data-demo-bar-start], body:not(:has([data-demo-bar-start])
 
 /**
  * The demo's views, over its fixed history (services/server/internal/httpapi/demo_data): Cleveland,
- * where most of it is; the US, where Fog clears states (zoom 3–6, SPEC.md FR-4.2); and the world,
- * where it clears countries (zoom 0–2). A globe shows one side of the Earth, never the US, Europe
- * (Estonia, Italy) and Vietnam together, so a wide screen gets a flat world with all of them, and a
- * phone, too narrow for a readable flat world, a globe turning from one to the next. Each leg of
- * the turn is under 180°, so it goes east.
+ * where most of it is, and the world, where Fog clears countries (zoom 0–3, SPEC.md FR-4.2). A
+ * globe shows one side of the Earth, never the US, Europe (Estonia, Italy) and Vietnam together, so
+ * a wide screen gets a flat world with all of them, and a phone, too narrow for a readable flat
+ * world, a globe turning from one to the next. Each leg of the turn is under 180°, so it goes east.
  */
 export const DEMO_VIEWS = {
   // Brecksville Reservation, the demo's densest tracks: exact coverage (zoom 11 up).
   exact: { center: [-81.609, 41.315], zoom: 12 },
-  // Cleveland's towns (8 to 11), then northern Ohio's counties (6 to 8).
+  // Cleveland's towns (8 to 11).
   city: { center: [-81.72, 41.42], zoom: 9 },
-  counties: { center: [-81.6, 41.2], zoom: 7 },
-  // East of the middle: a phone's narrow view still holds Ohio, New York and Florida, a desktop's Arizona too.
-  regions: { center: [-82, 36], zoom: 3.6 },
   countries: { center: [-5, 30], zoom: 1.3, flat: true },
   countriesNarrow: { center: [-80, 38], zoom: 1.5, turn: [[15, 45], [106, 25]] },
 } as const satisfies Record<string, TourView>;
 
 /**
  * The tour's steps in order. The Normal-mode steps come first, so the panel is never torn down and
- * rebuilt in the middle. A demo's Fog is a step per level, from exact coverage out to countries,
- * flown to the demo's history; a real account's map stays where it is. Fog's last step opens its
+ * rebuilt in the middle. A demo's Fog is three steps, exact coverage, towns and countries, flown
+ * to the demo's history; a real account's map stays where it is. Fog's last step opens its
  * level menu. `narrow` is a phone's width (NARROW_WIDTH).
  */
 export function stepsFor({ isDemo, narrow = false }: { isDemo: boolean; narrow?: boolean }): TourStep[] {
@@ -97,8 +93,6 @@ export function stepsFor({ isDemo, narrow = false }: { isDemo: boolean; narrow?:
     ? [
         step('fog', MODES, { mode: 'fog', card: 'fog', text: 'tour.fog_exact', view: DEMO_VIEWS.exact }),
         step('fog_cities', MODES, { mode: 'fog', view: DEMO_VIEWS.city }),
-        step('fog_counties', MODES, { mode: 'fog', view: DEMO_VIEWS.counties }),
-        step('fog_regions', MODES, { mode: 'fog', view: DEMO_VIEWS.regions }),
         step('fog_countries', withPanel(MODES), { mode: 'fog', view: narrow ? DEMO_VIEWS.countriesNarrow : DEMO_VIEWS.countries, open: { fogLevel: true } }),
       ]
     : [step('fog', withPanel(MODES), { mode: 'fog', card: 'fog', open: { fogLevel: true } })];
@@ -107,6 +101,11 @@ export function stepsFor({ isDemo, narrow = false }: { isDemo: boolean; narrow?:
     step('tracks', '[data-testid="tracks-panel"]', { open: { sheet: true } }),
     step('range', '[data-testid="dates-filter"]', { open: { sheet: true } }),
     step('trips', '[data-testid="tracks-panel"]', { card: 'trips', tab: 'trips', open: { sheet: true } }),
+    step('plans', '[data-testid="tracks-panel"]', { tab: 'plans', open: { sheet: true } }),
+    // The header has no Draw on a phone.
+    ...(narrow ? [] : [step('draw', '[data-draw-start]')]),
+    // The tab's button, not the tab: opening Privacy flies the map to a location.
+    step('private', '[data-testid="tracks-panel-tab-private"]', { open: { sheet: true } }),
     step('layers', withPanel('[data-testid="map-overlays"]'), { open: { layers: true } }),
     step('places', withPanel('[data-testid="map-places"]'), { open: { places: true } }),
     step('export', '[data-testid="export-button"]'),

@@ -13404,6 +13404,57 @@
           }
         }
       }
+    },    "tour.you.body" : {
+      "comment" : "The tour: the You tab's Notifications, Plans and Privacy rows.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications say when an import is done. Plans are routes to take, drawn on the website. Under Privacy, mark a place like home, and every route that starts or ends there has that part hidden."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Уведомления сообщают, когда импорт завершён. Планы — это будущие маршруты, нарисованные на сайте. В разделе приватности отметьте место, например дом, и у маршрутов, которые там начинаются или заканчиваются, эта часть будет скрыта."
+          }
+        }
+      }
+    },    "tour.you.title" : {
+      "comment" : "The tour: the You tab.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вы"
+          }
+        }
+      }
+    },    "tour.you_demo.body" : {
+      "comment" : "The demo's tour: the You tab's Plans and Privacy rows; the demo has no notifications.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plans are routes to take, drawn on the website. Under Privacy, mark a place like home, and every route that starts or ends there has that part hidden."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Планы — это будущие маршруты, нарисованные на сайте. В разделе приватности отметьте место, например дом, и у маршрутов, которые там начинаются или заканчиваются, эта часть будет скрыта."
+          }
+        }
+      }
     },
     "tour.export.body" : {
       "comment" : "The tour: the map image export.",
@@ -13495,42 +13546,8 @@
         }
       }
     },
-    "tour.fog_counties.body" : {
-      "comment" : "The demo's tour: Fog's county level.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Further out, a whole county clears."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ещё дальше открывается целый округ."
-          }
-        }
-      }
-    },
-    "tour.fog_counties.title" : {
-      "comment" : "The demo's tour: Fog's county level.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fog of War: counties"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Туман: округа"
-          }
-        }
-      }
-    },
+
+
     "tour.fog_countries.body" : {
       "comment" : "The demo's tour: Fog's country level.",
       "extractionState" : "manual",
@@ -13538,13 +13555,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "And a whole country. Auto follows the zoom, as you just saw. Pick a level to keep it at every zoom, or Exact to clear the fog only along your routes."
+            "value" : "Further out, whole counties clear, then states, then countries. Auto follows the zoom, as you just saw. Pick a level to keep it at every zoom, or Exact to clear the fog only along your routes."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "И целая страна. «Авто» следует за масштабом, как вы только что видели. Выберите уровень, чтобы оставить его на любом масштабе, или «Точно», чтобы туман рассеивался только вдоль маршрутов."
+            "value" : "Ещё дальше открываются целые округа, затем штаты, затем страны. «Авто» следует за масштабом, как вы только что видели. Выберите уровень, чтобы оставить его на любом масштабе, или «Точно», чтобы туман рассеивался только вдоль маршрутов."
           }
         }
       }
@@ -13585,42 +13602,8 @@
         }
       }
     },
-    "tour.fog_regions.body" : {
-      "comment" : "The demo's tour: Fog's region level.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Then a whole state or region. Every fogged one is a place you haven't been yet."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Затем целый штат или регион. Каждый затуманенный — место, где вы ещё не были."
-          }
-        }
-      }
-    },
-    "tour.fog_regions.title" : {
-      "comment" : "The demo's tour: Fog's region level.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fog of War: states and regions"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Туман: штаты и регионы"
-          }
-        }
-      }
-    },
+
+
     "tour.fog.body" : {
       "comment" : "The tour and Fog's first-time card.",
       "extractionState" : "manual",
@@ -13952,13 +13935,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "In your own account, your files and recordings come in here. The demo can't send: sign out and create an account to start yours."
+            "value" : "In your own account, your files, your recordings and workouts from Apple Health come in here. The demo can't send: sign out and create an account to start yours."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "В своём аккаунте сюда приходят ваши файлы и записи. Демо не может отправлять: выйдите и создайте аккаунт, чтобы начать свой."
+            "value" : "В своём аккаунте сюда приходят ваши файлы, записи и тренировки из «Здоровья». Демо не может отправлять: выйдите и создайте аккаунт, чтобы начать свой."
           }
         }
       }
@@ -13970,13 +13953,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Upload files here. Recordings not on your map yet are listed until they land on it."
+            "value" : "Upload files here, or bring in workouts from Apple Health: only the ones you tick are sent. Recordings are sent on their own, and are listed until they land on your map."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Здесь загружаются файлы. Записи, которых ещё нет на карте, остаются в списке, пока не попадут на неё."
+            "value" : "Загружайте сюда файлы или добавляйте тренировки из «Здоровья»: отправляются только те, что вы отметите. Записи отправляются сами и остаются в списке, пока не попадут на карту."
           }
         }
       }
@@ -15150,24 +15133,6 @@
         }
       }
     },
-    "health.about" : {
-      "comment" : "Apple Health access: the ⓘ that explains what is read.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "About Apple Health sync"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "О синхронизации со «Здоровьем»"
-          }
-        }
-      }
-    },
     "health.access" : {
       "comment" : "Sync: the screen where Apple Health is switched on, and the link to it.",
       "extractionState" : "manual",
@@ -15205,24 +15170,41 @@
       }
     },
     "health.demo" : {
-      "comment" : "Apple Health access, for the demo account.",
+      "comment" : "Apple Health access and Sync, for the demo account.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The demo account is read-only — it can't add, edit, or delete tracks. Create an account to sync your own data."
+            "value" : "Syncing from Apple Health needs an account of your own."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Демо-аккаунт только для просмотра — в нём нельзя добавлять, изменять и удалять треки. Создайте аккаунт, чтобы синхронизировать свои данные."
+            "value" : "Для синхронизации со «Здоровьем» нужен собственный аккаунт."
           }
         }
       }
     },
-    "health.listed" : {
+    "health.introduction" : {
+      "comment" : "The map's banner that introduces Apple Health, once per phone.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your outdoor workouts from Apple Health can be on your map. You choose which ones."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ваши тренировки на улице из «Здоровья» могут быть на карте. Вы выбираете, какие."
+          }
+        }
+      }
+    },    "health.listed" : {
       "comment" : "Apple Health access: what can be read once Health's sheet was answered.",
       "extractionState" : "manual",
       "localizations" : {
@@ -15331,37 +15313,19 @@
       }
     },
     "health.rationale" : {
-      "comment" : "Apple Health access: what is read and why, behind ⓘ.",
+      "comment" : "Apple Health access: what is read and why.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "HoldMyTrack reads your workouts and their GPS routes from Apple Health, and adds the outdoor ones to your map. It reads nothing else — no heart rate, no weight, no sleep — and it never writes anything back. Workouts recorded indoors have no route, so they are skipped."
+            "value" : "HoldMyTrack reads your workouts and their GPS routes from Apple Health and lists them under + in Library, where you choose which to add to your map. It reads nothing else — no heart rate, no weight, no sleep — and it never writes anything back. Workouts recorded indoors have no route, so they are skipped."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "HoldMyTrack читает из «Здоровья» ваши тренировки и их GPS-маршруты и добавляет тренировки на улице на вашу карту. Больше он ничего не читает — ни пульс, ни вес, ни сон — и никогда ничего не записывает обратно. У тренировок в помещении нет маршрута, поэтому они пропускаются."
-          }
-        }
-      }
-    },
-    "health.reads" : {
-      "comment" : "Apple Health access: what is read.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Workouts and their routes only — never heart rate or any other health data."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Только тренировки и их маршруты — никогда не пульс и никакие другие данные о здоровье."
+            "value" : "HoldMyTrack читает из «Здоровья» ваши тренировки и их GPS-маршруты и показывает их в Библиотеке под кнопкой +, где вы выбираете, какие добавить на карту. Больше он ничего не читает — ни пульс, ни вес, ни сон — и никогда ничего не записывает обратно. У тренировок в помещении нет маршрута, поэтому они пропускаются."
           }
         }
       }
@@ -15421,7 +15385,7 @@
       }
     },
     "health.unavailableStatus" : {
-      "comment" : "Apple Health access: no Health on this device, such as an iPad.",
+      "comment" : "Apple Health access: no Health on this device.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -15439,19 +15403,19 @@
       }
     },
     "health.unverified" : {
-      "comment" : "Apple Health access, for an account whose email isn't confirmed.",
+      "comment" : "Apple Health access and Sync, for an account whose email isn't confirmed.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Confirm your email address first — open HoldMyTrack if you need a new code."
+            "value" : "Syncing from Apple Health needs a confirmed email address."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Сначала подтвердите адрес почты — если нужен новый код, откройте HoldMyTrack."
+            "value" : "Для синхронизации со «Здоровьем» нужен подтверждённый адрес почты."
           }
         }
       }

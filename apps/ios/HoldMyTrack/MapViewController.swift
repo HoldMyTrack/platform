@@ -73,6 +73,8 @@ final class MapViewController: UIViewController, @preconcurrency MLNMapViewDeleg
     /// The account's plans, and the ones last drawn (MapViewController+Plans).
     lazy var plans = PlansController(api: flow.api, account: accountKey)
     var plansDrawn: [Plan] = []
+    /// The Apple Health banner's button was tapped (HealthIntroduction).
+    var onHealthAccess: (() -> Void)?
     /// The pinned plan's line was tapped: Plans opens over You, to come back to the map from.
     var onOpenPlans: (() -> Void)?
     /// Back on Plans.
@@ -652,7 +654,7 @@ final class MapViewController: UIViewController, @preconcurrency MLNMapViewDeleg
 
     // MARK: Notices
 
-    enum Notice: Int { case mapFailed, basemap, satellite, coverage, empty, capped, capture }
+    enum Notice: Int { case mapFailed, basemap, satellite, coverage, empty, capped, capture, health }
 
     /// Shows kind's notice over the top row, or changes its words (MapNotices.show).
     func notice(_ kind: Notice, _ text: String, detail: String? = nil, action: (title: String, run: () -> Void)? = nil, onClose: (() -> Void)? = nil) {

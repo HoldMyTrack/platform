@@ -5,6 +5,14 @@ import HoldMyTrackCore
 
 /// HealthKit's switch and readiness (apps/ios/docs/ROADMAP.md 7c.1).
 struct HealthAccessTests {
+    @Test func theBannerShowsOnceAfterTheTourAndNotOnceSwitchedOn() {
+        #expect(HealthAccess.introduced(seen: false, available: true, on: false, tourUp: false))
+        #expect(!HealthAccess.introduced(seen: true, available: true, on: false, tourUp: false))
+        #expect(!HealthAccess.introduced(seen: false, available: false, on: false, tourUp: false))
+        #expect(!HealthAccess.introduced(seen: false, available: true, on: true, tourUp: false))
+        #expect(!HealthAccess.introduced(seen: false, available: true, on: false, tourUp: true))
+    }
+
     @Test func noHealthOnTheDeviceIsUnavailableWhateverTheSwitch() {
         #expect(HealthAccess.readiness(available: false, on: true, asked: true) == .unavailable)
         #expect(HealthAccess.readiness(available: false, on: false, asked: false) == .unavailable)

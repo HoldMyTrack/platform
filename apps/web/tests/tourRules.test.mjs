@@ -56,12 +56,12 @@ test('the steps keep Normal together before Fog, and the demo gets its own Add t
   assert.equal(stepsFor({ isDemo: true }).find((s) => s.id === 'add').text, 'tour.add_demo');
 });
 
-test("a demo's Fog is a step per level, each in its level's band, and only the demo moves the camera", () => {
+test("a demo's Fog is exact, towns and countries, each in its level's band, and only the demo moves the camera", () => {
   const demo = stepsFor({ isDemo: true });
   const fog = demo.filter((s) => s.mode === 'fog');
-  assert.deepEqual(fog.map((s) => s.id), ['fog', 'fog_cities', 'fog_counties', 'fog_regions', 'fog_countries']);
-  // Exact from zoom 11, cities 8–11, counties 6–8, regions 3–6, countries 0–3 (SPEC.md FR-4.2).
-  const bands = [[11, 24], [8, 11], [6, 8], [3, 6], [0, 3]];
+  assert.deepEqual(fog.map((s) => s.id), ['fog', 'fog_cities', 'fog_countries']);
+  // Exact from zoom 11, cities 8–11, countries 0–3 (SPEC.md FR-4.2).
+  const bands = [[11, 24], [8, 11], [0, 3]];
   fog.forEach((step, i) => assert.ok(step.view.zoom >= bands[i][0] && step.view.zoom < bands[i][1], step.id));
   // The fog card goes with the first Fog step only.
   assert.deepEqual(demo.filter((s) => s.card === 'fog').map((s) => s.id), ['fog']);
@@ -83,7 +83,7 @@ test("the demo's steps fly through its views and back; a real account's never mo
   const at = (id) => moves[demo.findIndex((s) => s.id === id)];
   assert.equal(at('welcome'), null);
   assert.equal(at('fog'), DEMO_VIEWS.exact);
-  assert.equal(at('fog_counties'), DEMO_VIEWS.counties);
+  assert.equal(at('fog_cities'), DEMO_VIEWS.city);
   assert.equal(at('fog_countries'), DEMO_VIEWS.countries);
   // The step after Fog goes back to the view before the tour's first move, the Trips tab's.
   assert.deepEqual(at('add'), current);
@@ -91,7 +91,7 @@ test("the demo's steps fly through its views and back; a real account's never mo
   const real = stepsFor({ isDemo: false });
   const realMoves = walk(real);
   assert.equal(realMoves[real.findIndex((s) => s.id === 'trips')], null);
-  assert.deepEqual(realMoves[real.findIndex((s) => s.id === 'layers')], current);
+  assert.deepEqual(realMoves[real.findIndex((s) => s.id === 'plans')], current);
   for (const move of realMoves.filter((m) => m !== null)) assert.deepEqual(move, current);
 });
 
@@ -125,13 +125,17 @@ test("a step opens what it explains: the Trips tab, the sheet, Layers, Places, F
   assert.deepEqual(Object.values(demo).filter((s) => s.open.fogLevel).map((s) => s.id), ['fog_countries']);
   assert.ok(real.add.open.upload);
   assert.equal(steps(true).add.open.upload, undefined);
-  // Every other step is on the Tracks tab, which the tour leaves for the Trips step alone.
-  assert.ok(Object.values(real).filter((s) => s.id !== 'trips').every((s) => s.tab === 'tracks'));
+  assert.equal(real.plans.tab, 'plans');
+  assert.ok(real.plans.open.sheet && real.private.open.sheet);
+  // Every other step is on the Tracks tab; Privacy's own tab would fly the map to a location.
+  assert.ok(Object.values(real).filter((s) => s.id !== 'trips' && s.id !== 'plans').every((s) => s.tab === 'tracks'));
+  // A phone's header has no Draw.
+  assert.ok(real.draw && !stepsFor({ isDemo: false, narrow: true }).some((s) => s.id === 'draw'));
 });
 
 test('nextStep skips steps off screen and stops at either end', () => {
   const steps = stepsFor({ isDemo: false });
-  const hidden = new Set(['range', 'trips']);
+  const hidden = new Set(['range', 'trips', 'plans', 'draw', 'private']);
   const shown = (s) => !hidden.has(s.id);
   const at = (id) => steps.findIndex((s) => s.id === id);
   assert.equal(nextStep(steps, at('tracks'), 1, shown), at('layers'));
@@ -193,6 +197,6 @@ test("a phone's panel is open for the steps about it alone, and as the user left
   for (const asLeft of [true, false]) {
     assert.equal(sheetShown(null, asLeft), asLeft);
     const open = stepsFor({ isDemo: false, narrow: true }).filter((s) => sheetShown(s, asLeft));
-    assert.deepEqual(open.map((s) => s.id), ['tracks', 'range', 'trips']);
+    assert.deepEqual(open.map((s) => s.id), ['tracks', 'range', 'trips', 'plans', 'private']);
   }
 });

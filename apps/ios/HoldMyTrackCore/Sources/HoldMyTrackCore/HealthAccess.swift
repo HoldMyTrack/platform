@@ -7,7 +7,7 @@ import Foundation
 public enum HealthAccess {
     /// What the access screen shows and whether the Sync tab reads HealthKit.
     public enum Readiness: Equatable, Sendable {
-        /// No Health on this device, such as an iPad: the switch can't turn on.
+        /// No Health on this device: the switch can't turn on.
         case unavailable
         /// The account's switch is off: nothing is read.
         case off
@@ -27,6 +27,12 @@ public enum HealthAccess {
 
     /// Whether the Sync tab reads HealthKit.
     public static func readable(_ readiness: Readiness) -> Bool { readiness == .asked }
+
+    /// Whether the map's banner introduces Apple Health: once per phone, after the tour, and not
+    /// to an account that has switched it on.
+    public static func introduced(seen: Bool, available: Bool, on: Bool, tourUp: Bool) -> Bool {
+        !seen && available && !on && !tourUp
+    }
 
     /// Why an account can't sync, shown in place of the switch; nil when it can.
     public enum Block: Equatable, Sendable {

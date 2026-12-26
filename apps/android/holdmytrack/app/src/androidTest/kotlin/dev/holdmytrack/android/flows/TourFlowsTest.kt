@@ -26,6 +26,7 @@ class TourFlowsTest {
         expect("starts at its first step", progress() == 1)
         val sync = context.getString(R.string.tour_sync_title)
         var sawSync = false
+        var sawYou = false
         for (step in 2..steps) {
             next(step)
             if (title() == sync) {
@@ -33,8 +34,15 @@ class TourFlowsTest {
                 expect("Sync's step is on the Library tab", need(id("nav_library")).isSelected)
                 expect("with its sheet open", device.hasObject(id("sync_list")))
             }
+            if (title() == context.getString(R.string.tour_you_title)) {
+                sawYou = true
+                expect("the You step shows Plans", device.wait(Until.hasObject(id("you_plans")), SHORT_MS))
+                expect("and Privacy", device.hasObject(id("you_privacy")))
+                expect("and no Notifications for the demo", !device.hasObject(id("you_notifications")))
+            }
         }
         expect("a step for Sync", sawSync)
+        expect("a step for the You tab's rows", sawYou)
         expect("the last step is on the You tab", device.hasObject(id("you_tour")))
         retrying { still(id("tour_next")).click() }
         expect("the tour ends", device.wait(Until.gone(id("tour_progress")), SHORT_MS))

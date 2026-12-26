@@ -84,6 +84,12 @@ final class MapNotices: UIStackView {
 
     func shown(_ id: Int) -> Bool { box(id) != nil }
 
+    /// Only a notice takes touches: with none showing, the stack keeps the size it last had, over
+    /// the toggle and the rail.
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        arrangedSubviews.contains { !$0.isHidden && $0.frame.contains(point) }
+    }
+
     /// Notices kept but stepping aside, shown again once they leave the set.
     var aside: Set<Int> = [] {
         didSet { for view in arrangedSubviews { view.isHidden = aside.contains(view.tag - 1) } }

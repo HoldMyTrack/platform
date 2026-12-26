@@ -315,7 +315,7 @@ extension MapViewController {
         plansPanel.head.isHidden = panelTab != .plans
         plansPanel.content.isHidden = panelTab != .plans
         if panelTab == .plans { renderPlans() }
-        notices.aside = MapChrome.areaNoticesShown(panelTab) ? [] : [Notice.empty.rawValue, Notice.capped.rawValue]
+        notices.aside = MapChrome.areaNoticesShown(panelTab) ? [] : [Notice.empty.rawValue, Notice.capped.rawValue, Notice.health.rawValue]
         // Normal mode only (apps/docs/SPEC.md FR-2.7).
         sheet.isHidden = !MapChrome.sheetShown(normal: state.mode == .normal, editing: editWindow != nil || privateLocations.open)
         sheet.setNeedsLayout()

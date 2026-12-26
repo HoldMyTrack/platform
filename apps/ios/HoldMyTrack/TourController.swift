@@ -61,6 +61,10 @@ final class TourController {
     private var decided = false
 
     var touring: Bool { running != nil }
+    /// The tour or its offer is up, or about to be.
+    var up: Bool { touring || offering || pendingStart }
+    /// The tour was decided on, started, declined or ended: up may have changed.
+    var onChange: (() -> Void)?
 
     init(host: TourHost) {
         self.host = host
@@ -92,6 +96,7 @@ final class TourController {
 
     /// Starts the tour, or holds the start while an editor has the map.
     private func begin() {
+        defer { onChange?() }
         if host.map.tourBlocked {
             pendingStart = true
             return
@@ -109,6 +114,7 @@ final class TourController {
         }
         decided = true
         requested = false
+        onChange?()
     }
 
     private func save(_ next: TourSeen) {
@@ -155,7 +161,7 @@ final class TourController {
         let changes = TourRules.changes(mode: host.map.pickedMode, tab: host.tourTab, step: step, restoreMode: run.mode, restoreTab: run.tab)
         // The You and Sync steps need their tab's first page, Sync's being its map with the sheet,
         // even with the tab showing already; the end leaves the user's pages as they were.
-        let needsRoot = step?.target == .youTour || step?.tab == .sync
+        let needsRoot = step?.tab == .you || step?.tab == .sync
         if let tab = changes.tab ?? (needsRoot ? step?.tab : nil) { host.showTourTab(tab, root: needsRoot) }
         if let mode = changes.mode { host.map.showTourMode(mode) }
         host.map.setTourSheet(TourSteps.sheet(step, restore: run.sheet))
@@ -167,6 +173,7 @@ final class TourController {
             overlay?.removeFromSuperview()
             overlay = nil
             running = nil
+            onChange?()
             return
         }
         run.index = index
@@ -207,6 +214,7 @@ final class TourController {
                 guard let self else { return }
                 self.save(TourSeen(tour: true, cards: self.seen.cards))
                 self.tip()
+                self.onChange?()
             }),
             primary: (String(localized: "tour.offer.take", defaultValue: "Take the tour", comment: "The tour's offer: start it."), { [weak self] in self?.begin() }),
             closesOutside: false)
