@@ -775,6 +775,24 @@
         }
       }
     },
+    "plans.demo" : {
+      "comment" : "Plans: why Edit and Delete are off for the demo account.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not available for demo accounts — create an account to change plans"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Недоступно в демо-аккаунте — создайте аккаунт, чтобы изменять планы"
+          }
+        }
+      }
+    },
     "plans.deleteTitle" : {
       "comment" : "Plans: Delete's confirmation title.",
       "extractionState" : "manual",

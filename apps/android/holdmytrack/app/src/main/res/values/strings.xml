@@ -1124,6 +1124,8 @@
     <string name="plan_edit_target">Edit “%1$s”</string>
     <string name="plan_delete">Delete plan</string>
     <string name="plan_delete_target">Delete “%1$s”</string>
+    <string name="plan_demo_edit">Not available for demo accounts — create an account to edit plans</string>
+    <string name="plan_demo_delete">Not available for demo accounts — create an account to delete plans</string>
     <string name="plan_delete_title">Delete this plan?</string>
     <string name="plan_delete_confirm">“%1$s” will be permanently deleted. This can\'t be undone.</string>
     <string name="plan_delete_failed">Could not delete the plan: %1$s</string>

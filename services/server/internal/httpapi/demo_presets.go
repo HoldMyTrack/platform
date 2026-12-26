@@ -37,16 +37,17 @@ const DemoCustomerUserID = "22222222-2222-2222-2222-222222222222"
 var demoData embed.FS
 
 // demoManifestFile is demo_data/'s one non-track file: what the raw files can't carry
-// themselves — per-file overrides (not every file needs one), the account's Trips and its
-// Spots captures.
+// themselves — per-file overrides (not every file needs one), the account's Trips, its
+// Spots captures and its plans.
 const demoManifestFile = "manifest.json"
 
 // demoManifest is manifest.json: Tracks keyed by filename, Trips naming their
-// tracks by filename too, and SpotCaptures.
+// tracks by filename too, SpotCaptures, and Plans (demo_plans.go).
 type demoManifest struct {
 	Tracks       map[string]demoManifestEntry `json:"tracks"`
 	Trips        []demoManifestTrip           `json:"trips,omitempty"`
 	SpotCaptures []demoManifestCapture        `json:"spot_captures,omitempty"`
+	Plans        []demoManifestPlan           `json:"plans,omitempty"`
 }
 
 // demoManifestCapture is one place the account has captured (§4.25). A capture belongs to the
@@ -119,7 +120,8 @@ func demoPhotoContentType(file string) string {
 // alike — since that's a typo or a file deleted without its entry, and would otherwise pass
 // silently. So does a Trip the API itself would refuse: no name, a name or description over
 // the limit, two Trips with one name (a re-run couldn't tell them apart), or no tracks;
-// and a capture with no place or time, or two of one place (the table keeps one per place).
+// and a capture with no place or time, or two of one place (the table keeps one per place);
+// and a plan checkDemoPlans refuses.
 func loadDemoManifest(fsys fs.FS, files []string) (demoManifest, error) {
 	manifest := demoManifest{Tracks: map[string]demoManifestEntry{}}
 	b, err := fs.ReadFile(fsys, demoManifestFile)
@@ -203,6 +205,9 @@ func loadDemoManifest(fsys fs.FS, files []string) (demoManifest, error) {
 		}
 		captured[key] = true
 	}
+	if err := checkDemoPlans(fsys, manifest.Plans); err != nil {
+		return demoManifest{}, fmt.Errorf("%s: %w", demoManifestFile, err)
+	}
 	return manifest, nil
 }
 
@@ -266,7 +271,7 @@ func SeedDemoCustomer(ctx context.Context, pool *pgxpool.Pool, store *storage.St
 }
 
 // seedDemoAccount ingests demo_data/'s files into userID with the manifest's names, photos,
-// Trips and captures: the Demo Customer's history, or a copy of it (SeedDemoCopy).
+// Trips, captures and plans: the Demo Customer's history, or a copy of it (SeedDemoCopy).
 func seedDemoAccount(ctx context.Context, pool *pgxpool.Pool, store *storage.Store, log *slog.Logger, fsys fs.FS, names []string, manifest demoManifest, userID string) error {
 	var ingested, skipped, failed int
 	// Each file's track, for the Trips below.
@@ -343,8 +348,12 @@ func seedDemoAccount(ctx context.Context, pool *pgxpool.Pool, store *storage.Sto
 		log.Warn("demo customer seed: captured place not loaded here, skipped", "osm_type", c.OSMType, "osm_id", c.OSMID, "name", c.Name)
 	}
 
+	if err := seedDemoPlans(ctx, pool, fsys, userID, manifest.Plans); err != nil {
+		return err
+	}
+
 	log.Info("demo customer seed: done", "user_id", userID, "ingested", ingested, "already_present", skipped, "failed", failed, "total", len(names), "trips", len(manifest.Trips),
-		"captures", len(manifest.SpotCaptures)-len(missing))
+		"captures", len(manifest.SpotCaptures)-len(missing), "plans", len(manifest.Plans))
 	if failed > 0 {
 		return fmt.Errorf("%d of %d files failed", failed, len(names))
 	}
@@ -536,6 +545,7 @@ func resetDemoCustomer(ctx context.Context, pool *pgxpool.Pool, store *storage.S
 		`DELETE FROM trips WHERE user_id = $1`,
 		// And its captures, which belong to the account rather than to a track.
 		`DELETE FROM spot_captures WHERE user_id = $1`,
+		`DELETE FROM plans WHERE user_id = $1`,
 		`DELETE FROM fog_tiles WHERE user_id = $1`,
 		// Its tiles are about to be rendered from scratch; nothing cached before this is its.
 		`UPDATE users SET map_version = map_version + 1 WHERE id = $1`,

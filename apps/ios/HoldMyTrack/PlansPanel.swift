@@ -20,8 +20,10 @@ final class PlansPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
     private let note = Controls.body()
     private let table = UITableView(frame: .zero, style: .plain)
     private var rows: [PlanRowCell.Row] = []
+    private let demo: Bool
 
-    override init() {
+    init(demo: Bool) {
+        self.demo = demo
         super.init()
         buildHead()
         buildContent()
@@ -95,7 +97,7 @@ final class PlansPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
 
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let cell = tableView.dequeueReusableCell(withIdentifier: PlanRowCell.reuse, for: indexPath)
-        (cell as? PlanRowCell)?.bind(rows[indexPath.row]) { [weak self] in self?.onEvent?($0) }
+        (cell as? PlanRowCell)?.bind(rows[indexPath.row], demo: demo) { [weak self] in self?.onEvent?($0) }
         return cell
     }
 
@@ -169,7 +171,8 @@ final class PlanRowCell: UITableViewCell {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    func bind(_ row: Row, onEvent: @escaping (PlansPanel.Event) -> Void) {
+    /// demo: Edit and Delete are off, saying why, as on a Trip's folder.
+    func bind(_ row: Row, demo: Bool, onEvent: @escaping (PlansPanel.Event) -> Void) {
         icon.image = TrackTypes.icon(row.kind)
         title.text = row.name
         meta.text = row.meta
@@ -182,8 +185,9 @@ final class PlanRowCell: UITableViewCell {
             ? String(localized: "plans.unpin", defaultValue: "Unpin “\(row.name)” from the map", comment: "Plans: takes the plan off the main map.")
             : String(localized: "plans.pin", defaultValue: "Pin “\(row.name)” to the map", comment: "Plans: keeps the plan drawn on the main map.")
         let open = String(localized: "plans.openTarget", defaultValue: "Open “\(row.name)” in…", comment: "Plans: hands the plan to another app. The placeholder is its name.")
-        let edit = String(localized: "plans.editTarget", defaultValue: "Edit “\(row.name)”", comment: "Plans: the plan's name and type.")
-        let delete = String(localized: "plans.deleteTarget", defaultValue: "Delete “\(row.name)”", comment: "Plans: deletes the plan.")
+        let off = String(localized: "plans.demo", defaultValue: "Not available for demo accounts — create an account to change plans", comment: "Plans: why Edit and Delete are off for the demo account.")
+        let edit = demo ? off : String(localized: "plans.editTarget", defaultValue: "Edit “\(row.name)”", comment: "Plans: the plan's name and type.")
+        let delete = demo ? off : String(localized: "plans.deleteTarget", defaultValue: "Delete “\(row.name)”", comment: "Plans: deletes the plan.")
         let buttons: [(UIButton, PlansPanel.Event)] = [
             (Controls.rowAction(row.pinned ? .pinOff : .pin, pin, id: "planPin"), .pin(row.id)),
             (Controls.rowAction(.externalLink, open, id: "planOpen"), .open(row.id)),
@@ -194,5 +198,6 @@ final class PlanRowCell: UITableViewCell {
             button.addAction(UIAction { _ in onEvent(event) }, for: .primaryActionTriggered)
             actions.addArrangedSubview(button)
         }
+        for (button, _) in buttons.suffix(2) { button.isEnabled = !demo }
     }
 }

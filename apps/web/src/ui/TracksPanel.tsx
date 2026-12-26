@@ -419,6 +419,7 @@ export function TracksPanel({
       ) : tab === 'plans' ? (
         <PlansTab
           panel={plans}
+          readOnly={readOnly}
           onFocus={(id) => {
             // On a phone the expanded sheet would cover the plan flown to, as after a Trip.
             setSheetExpanded(false);

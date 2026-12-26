@@ -6,7 +6,7 @@ import UIKit
 /// the pinned one on the Tracks tab, drawn by the layers document's `plans` group (PlanLines).
 extension MapViewController {
     func buildPlans() {
-        plansPanel = PlansPanel()
+        plansPanel = PlansPanel(demo: account.isDemo)
         plansPanel.onEvent = { [weak self] in self?.handle($0) }
         plans.onChange = { [weak self] in
             guard let self else { return }

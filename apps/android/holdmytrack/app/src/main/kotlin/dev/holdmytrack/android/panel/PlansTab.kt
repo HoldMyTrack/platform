@@ -18,6 +18,7 @@ import dev.holdmytrack.android.R
 import dev.holdmytrack.android.net.FailureText
 import dev.holdmytrack.android.net.HoldMyTrackApi
 import dev.holdmytrack.android.net.Plan
+import dev.holdmytrack.android.net.Session
 import dev.holdmytrack.android.plans.PlanShare
 import dev.holdmytrack.android.plans.PlansController
 import dev.holdmytrack.android.ui.LargeText
@@ -164,11 +165,24 @@ class PlansTab(
             action(holder.open, R.string.plan_open_target, row) { plan -> OpenPlanSheet.show(context, plan, share).let { dismissOpen = it::dismiss } }
             action(holder.edit, R.string.plan_edit_target, row) { plan -> PlanSheet.edit(context, plan, plans::saved).let { dismissOpen = it::dismiss } }
             action(holder.delete, R.string.plan_delete_target, row, ::confirmDelete)
+            // The demo account sees both, disabled, saying why, as on a Trip's folder.
+            if (Session.isDemo) {
+                off(holder.edit, R.string.plan_demo_edit, row)
+                off(holder.delete, R.string.plan_demo_delete, row)
+            }
+        }
+
+        private fun off(button: ImageButton, reason: Int, row: Row) {
+            button.isEnabled = false
+            val text = res.getString(reason)
+            button.contentDescription = "$text: ${row.name}"
+            TooltipCompat.setTooltipText(button, text)
         }
 
         private fun action(button: ImageButton, label: Int, row: Row, run: (Plan) -> Unit) {
             // The row's setSelected reaches every child; TalkBack would call the actions "selected".
             button.isSelected = false
+            button.isEnabled = true
             button.contentDescription = res.getString(label, row.name)
             TooltipCompat.setTooltipText(button, button.contentDescription)
             button.setOnClickListener { plans.plan(row.id)?.let(run) }

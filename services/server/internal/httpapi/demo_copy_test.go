@@ -13,6 +13,7 @@ func TestDemoCopyRefusal(t *testing.T) {
 		{"the Demo Customer", demoCopyAccount{isDemo: true, verified: true}, true},
 		{"unverified", demoCopyAccount{}, true},
 		{"has tracks", demoCopyAccount{verified: true, tracks: 1}, true},
+		{"has plans", demoCopyAccount{verified: true, plans: 1}, true},
 		{"has Private locations", demoCopyAccount{verified: true, privacyZones: 2}, true},
 	}
 	for _, c := range cases {

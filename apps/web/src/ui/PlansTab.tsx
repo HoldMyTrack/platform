@@ -16,8 +16,9 @@ import { t, tn } from '../i18n/index.ts';
  * first, which the map draws over the tracks while the tab is open. A click on a row focuses its
  * plan, as a click on its line does; its actions are at its end, as on Trips and Privacy. Drawing
  * and editing are Draw's, which phones don't have, so its buttons are hidden there (index.css).
+ * The demo account's Edit and Delete are off (`readOnly`), saying why.
  */
-export function PlansTab({ panel, onFocus }: { panel: PlansPanel; onFocus: (id: string) => void }) {
+export function PlansTab({ panel, readOnly, onFocus }: { panel: PlansPanel; readOnly: boolean; onFocus: (id: string) => void }) {
   const { plans, ready, error, focusedId } = panel;
   const system = useUnitSystem();
   const [deleting, setDeleting] = useState<Plan | null>(null);
@@ -88,9 +89,9 @@ export function PlansTab({ panel, onFocus }: { panel: PlansPanel; onFocus: (id: 
                 <button
                   type="button"
                   className="tracks-panel__edit tracks-panel__row-action plans-tab__draw"
-                  disabled={busy}
+                  disabled={busy || readOnly}
                   aria-label={t('plans.edit_label', { name: plan.name })}
-                  title={t('plans.edit_title')}
+                  title={readOnly ? t('plans.demo_edit') : t('plans.edit_title')}
                   onClick={() => void run(plan.id, () => panel.onEdit(plan.id))}
                 >
                   <Pencil size={14} />
@@ -109,9 +110,9 @@ export function PlansTab({ panel, onFocus }: { panel: PlansPanel; onFocus: (id: 
                 <button
                   type="button"
                   className="tracks-panel__delete tracks-panel__row-action"
-                  disabled={busy}
+                  disabled={busy || readOnly}
                   aria-label={t('plans.delete_label', { name: plan.name })}
-                  title={t('common.delete')}
+                  title={readOnly ? t('plans.demo_delete') : t('common.delete')}
                   onClick={() => setDeleting(plan)}
                 >
                   <Trash2 size={14} />

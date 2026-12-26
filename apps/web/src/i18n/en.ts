@@ -530,6 +530,8 @@ export const en = {
   'plans.download_title': 'Download as GPX',
   'plans.delete_title': 'Delete this plan?',
   'plans.delete_confirm': "“{name}” will be permanently deleted. This can't be undone.",
+  'plans.demo_edit': 'Not available for demo accounts — create an account to edit plans',
+  'plans.demo_delete': 'Not available for demo accounts — create an account to delete plans',
   'plans.gone': 'This plan was deleted.',
   'plans.has_gap': "This plan has a gap in its route, which Draw can't edit.",
   'trips.tab': 'Trips',

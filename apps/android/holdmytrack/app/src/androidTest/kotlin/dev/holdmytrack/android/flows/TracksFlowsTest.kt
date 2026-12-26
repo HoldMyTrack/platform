@@ -52,6 +52,13 @@ class TracksFlowsTest {
         openTrips()
         need(id("trip_name"))
         expect("the demo can't change a Trip", !need(id("trip_edit")).isEnabled)
+
+        openYou()
+        need(id("you_plans")).click()
+        need(id("plan_name"))
+        expect("the demo can't edit a plan", !need(id("plan_edit")).isEnabled)
+        expect("nor delete one", !need(id("plan_delete")).isEnabled)
+        expect("but can pin one", need(id("plan_pin")).isEnabled)
     }
 
     /** Edit renames one track and gives it a new type; two checked grey out Name and say why on

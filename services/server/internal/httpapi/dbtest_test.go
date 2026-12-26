@@ -101,6 +101,7 @@ func (d *dbTest) newAccount(demo bool) account {
 			for _, q := range []string{
 				`DELETE FROM trips WHERE user_id = $1`,
 				`DELETE FROM tracks WHERE user_id = $1`,
+				`DELETE FROM plans WHERE user_id = $1`,
 				`DELETE FROM sessions WHERE user_id = $1`,
 			} {
 				if _, err := d.pool.Exec(context.Background(), q, a.id); err != nil {

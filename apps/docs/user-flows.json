@@ -75,7 +75,7 @@
      ]},
     {"id": "tracks", "title": "View and edit tracks", "spec": "FR-2.7",
      "flows": [
-       {"id": "demo-cant-change", "title": "The demo lists its tracks, focuses one and can't change it", "states": ["tracks-half", "track-focused"],
+       {"id": "demo-cant-change", "title": "The demo lists its tracks, focuses one and can't change it, a Trip or a plan", "states": ["tracks-half", "track-focused", "plans"],
         "android": ["TracksFlowsTest.theDemoListsItsTracksAndCantChangeThem"], "ios": ["PanelTests.testTheDemoListsItsTracksAndCantChangeThem"]},
        {"id": "panel-after-rotation", "title": "The focused track, the checked group and hidden tracks stay after a rotation or a theme change", "states": ["track-focused"],
         "android": null, "ios": null},

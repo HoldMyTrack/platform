@@ -56,6 +56,14 @@ final class PanelTests: XCTestCase {
         XCTAssertTrue(app.cells["tripFolder"].firstMatch.waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["newTrip"].exists, "no +: a Trip is made with Add to trip")
         XCTAssertFalse(app.buttons["tripEdit"].firstMatch.isEnabled, "the demo can't change a Trip")
+
+        app.tabBars.buttons["tabYou"].tap()
+        XCTAssertTrue(app.cells["youPlans"].waitForExistence(timeout: 10))
+        app.cells["youPlans"].tap()
+        XCTAssertTrue(app.buttons["planEdit"].firstMatch.waitForExistence(timeout: 10), "the demo's plans")
+        XCTAssertFalse(app.buttons["planEdit"].firstMatch.isEnabled, "the demo can't edit a plan")
+        XCTAssertFalse(app.buttons["planDelete"].firstMatch.isEnabled)
+        XCTAssertTrue(app.buttons["planPin"].firstMatch.isEnabled)
     }
 
     @MainActor

@@ -166,13 +166,13 @@ Every account can keep up to 50,000 tracks and 5 GB of originals, the same for e
 
 - At most 5 demo starts an hour from one address.
 - Every demo session is on the one persistent Demo Customer account, so every visitor sees the same data. A demo session lasts 24 hours.
-- Every write (upload, sync, edit, delete, settings, avatar, Private locations, Trips, photos, captures, data download, account deletion) is refused, whatever the client sends. In the apps a demo session can record on the phone but not sync.
-- It holds a real history from a live deployment: 55 tracks from 2026 around Cleveland, OH and on trips to Niagara Falls, Rome, Tallinn and Vietnam, with photos, Trips and captures; a preset profile (Demo User, United States, America/New_York); three 305 m Private locations where the history starts and ends.
+- Every write (upload, sync, edit, delete, settings, avatar, Private locations, Trips, photos, captures, plans, data download, account deletion) is refused, whatever the client sends. In the apps a demo session can record on the phone but not sync.
+- It holds a real history from a live deployment: 55 tracks from 2026 around Cleveland, OH and on trips to Niagara Falls, Rome, Tallinn and Vietnam, with photos, Trips, captures and six plans (FR-18); a preset profile (Demo User, United States, America/New_York); three 305 m Private locations where the history starts and ends.
 
 ### FR-2.2 Demo account seeding and lifetime
 
-- Seeded by the operator, never by a request. Seeding again fills in what's missing and holds the Trips to the manifest; a reset deletes its tracks (with tiles, photos and files), Trips and captures and seeds again to match the shipped history exactly.
-- The shipped history is GPX files and a manifest in the repository: each route as its owner sees it after Private locations and edits, never the original; photos as stored; names, types, descriptions, Trips, and captures between the first and last exported point except places reaching into a Private location.
+- Seeded by the operator, never by a request. Seeding again fills in what's missing and holds the Trips and plans to the manifest; a reset deletes its tracks (with tiles, photos and files), Trips, captures and plans and seeds again to match the shipped history exactly.
+- The shipped history is GPX files and a manifest in the repository: each route as its owner sees it after Private locations and edits, never the original; photos as stored; names, types, descriptions, Trips, and captures between the first and last exported point except places reaching into a Private location; and plans, whole, none of them reaching into one.
 - The account is recognized by its fixed id, which keeps it read-only, and is never deleted.
 
 ### FR-2.3 Create a registered account from a demo session
@@ -849,7 +849,7 @@ A route drawn before the journey, to follow later: a drawing (FR-3.8) with a nam
 - The name, the type and the drawing can each be changed. Only its owner sees, changes or deletes it, and nothing deletes it but them and the account's deletion.
 - At most 100 per account, holding 500,000 points together, those of their paths included, and 200 saves an hour, new and changed together. The same save sent again is the same plan.
 - It downloads as a GPX track, every point of the drawing in it and no times, counted with the downloads of FR-17.2.
-- The demo has none and can't save one.
+- The demo has its own, which it can't change or delete, and can't save one.
 
 ### FR-18.2 Plans on the web
 

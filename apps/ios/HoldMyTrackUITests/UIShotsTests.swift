@@ -257,7 +257,7 @@ final class UIShotsTests: XCTestCase {
             + "<trk><type>walking</type><trkseg>\(points)</trkseg></trk></gpx>").utf8)
     }
 
-    /// Plans, which the demo has none of: a throwaway account with the plans Android's UiShotsTest
+    /// Plans, which the demo can't edit: a throwaway account with the plans Android's UiShotsTest
     /// makes, listed, then one focused and pinned, its Open in…, its Edit, and the map it's on.
     @MainActor
     func testG_Plans() throws {
