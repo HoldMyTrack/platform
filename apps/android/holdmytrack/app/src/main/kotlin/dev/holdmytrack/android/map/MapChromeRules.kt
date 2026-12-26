@@ -10,15 +10,16 @@ enum class MapNotice { MAP_FAILED, UNREACHABLE, BASEMAP_UNREACHABLE, SATELLITE_F
  * `sessionReady` is the session confirmed and the mode toggle shown once (`syncSession`).
  */
 object MapChromeRules {
-    /** Normal mode, session ready: when the sheet and its editors have the map. */
-    fun normalMode(sessionReady: Boolean, mode: MapMode): Boolean =
-        sessionReady && mode == MapMode.NORMAL
+    /** Normal mode, session ready: when the sheet and its editors have the map. Plans doesn't wait
+     *  for the session, since its list is kept on the phone to open without signal. */
+    fun normalMode(sessionReady: Boolean, mode: MapMode, tab: PanelTab): Boolean =
+        (sessionReady || tab == PanelTab.PLANS) && mode == MapMode.NORMAL
 
     /** The mode toggle: the Tracks tab's, hidden while editing. */
     fun modeBarShown(editOpen: Boolean, tab: PanelTab): Boolean =
         tab == PanelTab.TRACKS && !editOpen
 
-    /** The mode the map shows: the one picked on the Tracks tab there, Normal on Trips and Sync,
+    /** The mode the map shows: the one picked on the Tracks tab there, Normal on the others,
      *  whose sheet and tracks are Normal mode's; back on Tracks, the pick comes back. */
     fun tabMode(picked: MapMode, tab: PanelTab): MapMode = if (tab == PanelTab.TRACKS) picked else MapMode.NORMAL
 
@@ -69,16 +70,28 @@ object MapChromeRules {
     fun emptyNoticeShown(empty: Boolean, demo: Boolean, closed: Boolean): Boolean = empty && !demo && !closed
 
     /** Whether the map draws the routes through the Tracks tab's filters on [tab]: not on
-     *  Library or its Sync, where it shows every track (`testdata/client-rules/map-tracks-filters.json`). */
-    fun tracksFiltersApply(tab: PanelTab): Boolean = tab != PanelTab.LIBRARY && tab != PanelTab.SYNC
+     *  Library, its Sync or Plans, where it shows every track (`testdata/client-rules/map-tracks-filters.json`). */
+    fun tracksFiltersApply(tab: PanelTab): Boolean = tab == PanelTab.TRACKS || tab == PanelTab.TRIPS
+
+    /** Whether the map draws the Focused and Checked tracks bold on [tab]: not on Plans, where
+     *  the tracks keep their usual look under the plans. */
+    fun tracksBold(tab: PanelTab): Boolean = tab != PanelTab.PLANS
+
+    /** Whether the map draws the Focused track's pace bands on [tab]: not on Sync, whose picked
+     *  recording has its own, nor on Plans. */
+    fun bandsShown(tab: PanelTab): Boolean = tab != PanelTab.SYNC && tab != PanelTab.PLANS
 
     /** Whether a tap on the map focuses or checks tracks on [tab], and clears the focus off
-     *  them: not on Library, where it would change the Tracks tab's unseen, nor on Sync, whose
-     *  taps pick recordings (`testdata/client-rules/map-tap-focuses-track.json`). */
+     *  them: not on Library, where it would change the Tracks tab's unseen, nor on Sync or
+     *  Plans, whose taps pick recordings and plans (`testdata/client-rules/map-tap-focuses-track.json`). */
     fun tapFocusesTrack(tab: PanelTab): Boolean = tab == PanelTab.TRACKS || tab == PanelTab.TRIPS
 
-    /** The empty and capped notices step aside on the Sync tab, whose list isn't the area's;
-     *  failures stay up. */
-    fun noticeShown(kind: MapNotice?, onSync: Boolean): Boolean =
-        kind != null && !((kind == MapNotice.EMPTY || kind == MapNotice.CAPPED) && onSync)
+    /** The track whose photos the map shows on [tab], of the Focused one: none on Plans, where no
+     *  track is Focused. */
+    fun photosFocus(tab: PanelTab, focused: String?): String? = focused.takeIf { tracksBold(tab) }
+
+    /** The empty and capped notices step aside on Library, Sync and Plans, whose lists aren't the
+     *  area's; failures stay up. */
+    fun noticeShown(kind: MapNotice?, tab: PanelTab): Boolean =
+        kind != null && ((kind != MapNotice.EMPTY && kind != MapNotice.CAPPED) || tab == PanelTab.TRACKS || tab == PanelTab.TRIPS)
 }

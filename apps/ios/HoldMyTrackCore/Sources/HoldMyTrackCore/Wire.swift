@@ -655,6 +655,33 @@ struct TripsJSON: Codable, Sendable, Equatable {
     let trips: [TripJSON]
 }
 
+/// A plan (root docs/SPEC.md FR-18.1) without its drawing: route is a line of `[lon, lat]` points
+/// per stretch.
+struct PlanJSON: Codable, Sendable, Equatable {
+    let id: String
+    let name: String
+    let trackType: String
+    let distanceMeters: Double
+    let route: [[[Double]]]
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, route
+        case trackType = "track_type"
+        case distanceMeters = "distance_meters"
+    }
+}
+
+/// A plan's Edit: what is nil stays as it is.
+struct PlanPatchJSON: Codable, Sendable, Equatable {
+    let name: String?
+    let trackType: String?
+
+    enum CodingKeys: String, CodingKey {
+        case name
+        case trackType = "track_type"
+    }
+}
+
 /// A new Trip, with its first trackIDs.
 struct TripCreateJSON: Codable, Sendable, Equatable {
     let name: String

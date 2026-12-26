@@ -233,6 +233,46 @@
                 android:contentDescription="@null" />
         </LinearLayout>
 
+        <!-- Plans: the map with its sheet on them (panel/PlansTab). -->
+        <LinearLayout
+            android:id="@+id/you_plans"
+            style="@style/Widget.HoldMyTrack.CardRow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_section_card"
+            android:foreground="?attr/selectableItemBackground"
+            android:minHeight="68dp">
+
+            <ImageView
+                style="@style/Widget.HoldMyTrack.RowLeadIcon"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_route" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/plans_title"
+                    android:textAppearance="@style/TextAppearance.HoldMyTrack.CardRowTitle" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/hmt_space_2"
+                    android:text="@string/plans_sub"
+                    android:textAppearance="@style/TextAppearance.HoldMyTrack.CardRowSub" />
+            </LinearLayout>
+
+            <ImageView
+                style="@style/Widget.HoldMyTrack.RowChevron"
+                android:contentDescription="@null" />
+        </LinearLayout>
+
         <!-- Privacy: a page of the tab (privacy/PrivacyFragment). -->
         <LinearLayout
             android:id="@+id/you_privacy"

@@ -1,0 +1,11 @@
+{
+  "rule": "planGoogleUrl",
+  "clients": ["android", "ios"],
+  "description": "The link that opens directions through a plan's points ([lon, lat], planWaypoints) in Google Maps, latitude first, to six decimals. The way of travel (planTravelMode) and the points between are left out when there are none. Null with fewer than two points.",
+  "cases": [
+    { "name": "through points between", "input": {"points": [[12.51, 41.857], [12.55, 41.81], [-0.5, -41.8], [12.61, 41.7445]], "mode": "bicycling"}, "expected": "https://www.google.com/maps/dir/?api=1&origin=41.857000%2C12.510000&destination=41.744500%2C12.610000&waypoints=41.810000%2C12.550000%7C-41.800000%2C-0.500000&travelmode=bicycling" },
+    { "name": "start to end", "input": {"points": [[12.51, 41.857], [12.61, 41.7445]], "mode": "walking"}, "expected": "https://www.google.com/maps/dir/?api=1&origin=41.857000%2C12.510000&destination=41.744500%2C12.610000&travelmode=walking" },
+    { "name": "no way of travel", "input": {"points": [[12.51, 41.857], [12.61, 41.7445]], "mode": null}, "expected": "https://www.google.com/maps/dir/?api=1&origin=41.857000%2C12.510000&destination=41.744500%2C12.610000" },
+    { "name": "one point", "input": {"points": [[12.51, 41.857]], "mode": null}, "expected": null }
+  ]
+}

@@ -149,6 +149,18 @@ final class TestAccount {
         try call("POST", "/v2/trips", ["name": name, "description": "", "track_ids": tracks ?? ids])
     }
 
+    /// A plan named name along straight lines through points, each `[lon, lat]`.
+    func plan(_ name: String, type: String, points: [[Double]]) throws {
+        try call("POST", "/v2/plans", ["external_id": UUID().uuidString, "name": name, "track_type": type,
+                                       "points": points.map { ["lon": $0[0], "lat": $0[1]] },
+                                       "legs": Array(repeating: ["mode": "freehand"], count: points.count - 1)])
+    }
+
+    /// The account's plans' names, newest first.
+    func plans() -> [String] {
+        ((try? call("GET", "/v2/plans", nil)) as? [[String: Any]] ?? []).compactMap { $0["name"] as? String }
+    }
+
     /// Each Trip's tracks, by its name.
     func trips() -> [String: [String]] {
         let json = (try? call("GET", "/v2/trips", nil)) as? [String: Any]

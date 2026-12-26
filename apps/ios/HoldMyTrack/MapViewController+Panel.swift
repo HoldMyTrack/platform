@@ -2,11 +2,6 @@ import HoldMyTrackCore
 import MapLibre
 import UIKit
 
-/// The sheet's tabs: the tab bar's Tracks shows Tracks, its Trips the Trips tab, its Sync the
-/// Sync tab.
-/// The sheet's tabs. Library and Sync share the tab bar's Library: Sync opens from Library's +.
-enum PanelTab { case tracks, trips, library, sync }
-
 /// The sheet over the map (apps/docs/SPEC.md FR-2.7): the list for the range or the open
 /// Trip, the selection bound into the map's `focused` and `hidden` vars, Pending watched, and the
 /// toolbar's Edit, Delete and Add to trip. How it fits together is
@@ -22,9 +17,11 @@ extension MapViewController {
         libraryPanel.onEvent = { [weak self] in self?.handle($0) }
         libraryPanel.setSyncWaiting(syncWaiting)
 
-        for v in [tracksPanel.actions, tracksPanel.summary, tripsPanel.head] as [UIView] { sheet.head.addArrangedSubview(v) }
+        buildPlans()
+
+        for v in [tracksPanel.actions, tracksPanel.summary, tripsPanel.head, plansPanel.head] as [UIView] { sheet.head.addArrangedSubview(v) }
         for v in [libraryPanel.head, syncPanel?.head].compactMap({ $0 }) as [UIView] { sheet.dragsSheet(v) }
-        for v in [tracksPanel.content, tripsPanel.content, libraryPanel.content, syncPanel?.content].compactMap({ $0 }) {
+        for v in [tracksPanel.content, tripsPanel.content, libraryPanel.content, plansPanel.content, syncPanel?.content].compactMap({ $0 }) {
             v.translatesAutoresizingMaskIntoConstraints = false
             sheet.content.addSubview(v)
             NSLayoutConstraint.activate([
@@ -66,6 +63,11 @@ extension MapViewController {
                 if fresh { syncPanel?.start() } else { syncPanel?.render() }
             }
             if next == .library, fresh { libraryPanel.start() }
+            if next == .plans, fresh {
+                // Opened from You again with no other tab between, it may have been left folded.
+                sheet.setDetent(.half, animated: false)
+                plans.refresh()
+            }
             return
         }
         closePlaceSearch(returnsFocus: false)
@@ -78,7 +80,7 @@ extension MapViewController {
             tripsPanel.start()
             sheet.setDetent(.half, animated: false)
             if let trip { open(trip) }
-        case .tracks, .library, .sync:
+        case .tracks, .library, .sync, .plans:
             tripsPanel.stop()
             if session.tripID != nil {
                 session.exitTrip()
@@ -97,6 +99,7 @@ extension MapViewController {
         // Once the sheet is up at half height, so the first framing clears it.
         if next == .sync { syncPanel?.start() }
         if next == .library { libraryPanel.start() }
+        if next == .plans { plans.refresh() }
         // Following is the Tracks tab's: back there the camera returns to the recording.
         followTabChanged()
     }
@@ -275,9 +278,10 @@ extension MapViewController {
     /// The selection changed: the map's bold and hidden tracks, and the sheet.
     func panelChanged() {
         let panel = session.panel
-        state.vars["focused"] = .array(panel.highlighted.sorted().map { .string($0) })
+        state.vars["focused"] = .array(MapChrome.tracksBold(panelTab) ? panel.highlighted.sorted().map { .string($0) } : [])
         state.vars["hidden"] = .array(hiddenTracks.map { .string($0) })
         updateBands()
+        bindPlans()
         render()
         renderPanel()
         refreshPhotos(force: false)
@@ -308,8 +312,10 @@ extension MapViewController {
         tripsPanel.content.isHidden = panelTab != .trips
         libraryPanel.content.isHidden = panelTab != .library
         syncPanel?.content.isHidden = panelTab != .sync
-        let onLibrary = panelTab == .library || panelTab == .sync
-        notices.aside = MapChrome.areaNoticesShown(onLibrary: onLibrary) ? [] : [Notice.empty.rawValue, Notice.capped.rawValue]
+        plansPanel.head.isHidden = panelTab != .plans
+        plansPanel.content.isHidden = panelTab != .plans
+        if panelTab == .plans { renderPlans() }
+        notices.aside = MapChrome.areaNoticesShown(panelTab) ? [] : [Notice.empty.rawValue, Notice.capped.rawValue]
         // Normal mode only (apps/docs/SPEC.md FR-2.7).
         sheet.isHidden = !MapChrome.sheetShown(normal: state.mode == .normal, editing: editWindow != nil || privateLocations.open)
         sheet.setNeedsLayout()
@@ -452,7 +458,8 @@ extension MapViewController {
     }
 
     /// On Tracks and Trips, a track within TrackTap.radius of the finger is checked while
-    /// selecting, else focused, without opening the sheet, and empty map clears the focus.
+    /// selecting, else focused, without opening the sheet, and empty map clears the focus. A plan's
+    /// line is asked about where no track is (tapPlan).
     @objc private func tappedMap(_ tap: UITapGestureRecognizer) {
         // The Edit window's group mustn't change under it; a tap serves only Delete point.
         guard !editOpen else { return routeEditTapped(at: tap.location(in: mapView)) }
@@ -471,14 +478,17 @@ extension MapViewController {
             tapSyncLine(at: tap.location(in: mapView))
             return
         }
-        guard state.mode == .normal, MapChrome.tapFocusesTrack(onLibrary: panelTab == .library || panelTab == .sync),
-              !sheet.isHidden || panelTab == .trips else { return }
+        guard state.mode == .normal, !sheet.isHidden || panelTab == .trips else { return }
         let point = tap.location(in: mapView)
         let r = TrackTap.radius
         let rect = CGRect(x: point.x - r, y: point.y - r, width: 2 * r, height: 2 * r)
         let features = mapView.visibleFeatures(in: rect, styleLayerIdentifiers: trackLayers)
         let listed = Set(session.panel.listed.map(\.id))
-        guard let id = TrackTap.pick(features.map { $0.attribute(forKey: "id") as? String }, listed: listed) else {
+        let track = TrackTap.pick(features.map { $0.attribute(forKey: "id") as? String }, listed: listed)
+        if tapPlan(at: point, track: track) { return }
+        if panelTab == .plans { plans.focus(nil) }
+        guard MapChrome.tapFocusesTrack(panelTab) else { return }
+        guard let id = track else {
             if session.panel.focused != nil {
                 session.panel.clearFocus()
                 panelChanged()
@@ -639,8 +649,9 @@ extension MapViewController {
     }
 }
 
-/// The tab bar's Tracks, Trips or Library: all are the one map screen, moved into whichever shows,
-/// so the camera, range and selection are as they were (apps/docs/SPEC.md FR-2.9).
+/// The tab bar's Tracks, Trips or Library, or Plans pushed over You: all are the one map screen,
+/// moved into whichever shows, so the camera, range and selection are as they were
+/// (apps/docs/SPEC.md FR-2.9).
 /// Library's host shows Library or, opened from its head, Sync, and keeps which across a screen
 /// pushed over it.
 final class MapHostViewController: UIViewController {
@@ -648,6 +659,8 @@ final class MapHostViewController: UIViewController {
     private(set) var panelTab: PanelTab
     /// A Trip to open when this host next shows.
     var pendingTrip: String?
+    /// Plans was opened by the pinned plan's line on the map, where leaving it goes back to.
+    var fromMap = false
     /// A screen was pushed over this one: its return isn't a fresh showing of the tab.
     private var covered = false
 

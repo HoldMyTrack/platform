@@ -3,8 +3,8 @@ import MapLibre
 import UIKit
 
 /// The map while a restored token waits for the server's word (apps/docs/SPEC.md
-/// FR-1.2): the basemap alone, since the account's layers would be refused tiles were the token
-/// revoked. Which notice shows is SessionCheckNotice's; the unreachable one offers Sign out
+/// FR-1.2): the basemap, and the pinned plan from the phone (FR-2.15); the account's other layers
+/// would be refused tiles were the token revoked. Which notice shows is SessionCheckNotice's; the unreachable one offers Sign out
 /// beside Try again, since the tab bar and its You tab wait for the check. A confirmed account
 /// replaces this screen with the signed-in app.
 final class SessionCheckMapViewController: UIViewController, SessionCheckScreen {
@@ -16,6 +16,8 @@ final class SessionCheckMapViewController: UIViewController, SessionCheckScreen 
     private var slowTimer: Task<Void, Never>?
     private var basemapTask: Task<Void, Never>?
     private var shownStyle: String?
+    /// The pinned plan as the phone keeps it.
+    private var pinned: Plan?
 
     init(flow: AppFlow, stored: StoredSession) {
         self.flow = flow
@@ -52,6 +54,15 @@ final class SessionCheckMapViewController: UIViewController, SessionCheckScreen 
         ])
         registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (self: Self, _) in self.loadBasemap() }
         loadBasemap()
+        PlanFiles.read(account: documents.account) { [weak self] kept in
+            guard let self, let plan = kept?.plans.first(where: { $0.id == kept?.pinned }) else { return }
+            self.pinned = plan
+            self.loadBasemap()
+            guard let box = PlanRules.box(plan.route) else { return }
+            self.mapView.setVisibleCoordinateBounds(
+                MLNCoordinateBounds(sw: CLLocationCoordinate2D(latitude: box[1], longitude: box[0]), ne: CLLocationCoordinate2D(latitude: box[3], longitude: box[2])),
+                edgePadding: UIEdgeInsets(top: 160, left: 48, bottom: 96, right: 48), animated: false, completionHandler: nil)
+        }
     }
 
     /// The kept style, then the server's, with the map's Satellite and Roads applied
@@ -70,7 +81,14 @@ final class SessionCheckMapViewController: UIViewController, SessionCheckScreen 
     private func showStyle(_ style: JSONValue) {
         var state = MapState()
         MapPreferences.restore(into: &state)
-        let composed = MapStyle.basemap(style: style, state: state)
+        let composed: JSONValue
+        if let pinned, let layers = documents.kept(flavor: traitCollection.userInterfaceStyle == .dark ? "dark" : "light", language: AppLanguage.current)?.layers {
+            state.mode = .normal
+            state.geojson[PlanLines.group] = PlanLines.features([pinned])
+            composed = MapStyle.compose(style: style, document: PlanLines.only(in: layers), state: state, apiBase: documents.api.app.apiBaseURL)
+        } else {
+            composed = MapStyle.basemap(style: style, state: state)
+        }
         guard let json = String(data: composed.data, encoding: .utf8), json != shownStyle else { return }
         shownStyle = json
         mapView.styleJSON = json

@@ -287,6 +287,9 @@ public enum ExportStyle {
         var state = live
         state.toggles[Spots.group] = false
         state.vars["fogPlace"] = nil
+        // Private locations don't cut a plan (ADR-0052).
+        state.hiddenGroups.insert(PlanLines.group)
+        state.geojson[PlanLines.group] = nil
         return state
     }
 

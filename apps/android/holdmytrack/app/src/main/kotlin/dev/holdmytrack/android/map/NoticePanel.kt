@@ -5,6 +5,7 @@ import android.widget.Button
 import android.widget.TextView
 import androidx.core.view.isVisible
 import dev.holdmytrack.android.R
+import dev.holdmytrack.android.panel.PanelTab
 
 /**
  * The map's one notice, full width over the top row: a sentence, an optional smaller detail, at
@@ -15,7 +16,7 @@ import dev.holdmytrack.android.R
 class NoticePanel(
     /** The panel itself. */
     val view: View,
-    private val onSync: () -> Boolean,
+    private val tab: () -> PanelTab,
 ) {
     private val text: TextView = view.findViewById(R.id.map_notice_text)
     private val detail: TextView = view.findViewById(R.id.map_notice_detail)
@@ -64,6 +65,6 @@ class NoticePanel(
     }
 
     fun render() {
-        view.isVisible = MapChromeRules.noticeShown(shown, onSync())
+        view.isVisible = MapChromeRules.noticeShown(shown, tab())
     }
 }

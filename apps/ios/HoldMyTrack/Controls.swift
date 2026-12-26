@@ -154,6 +154,24 @@ enum Controls {
         return button
     }
 
+    /// An action on a Trip's folder or a plan's row, in an outlined box, as Android's.
+    static func rowAction(_ icon: ImageResource, _ label: String, id: String) -> UIButton {
+        var config = UIButton.Configuration.bordered()
+        config.image = Controls.icon(UIImage(resource: icon), size: 16)
+        config.cornerStyle = .medium
+        config.baseForegroundColor = UIColor(resource: .ink)
+        config.baseBackgroundColor = UIColor(resource: .surface)
+        config.background.strokeColor = UIColor(resource: .border)
+        config.background.strokeWidth = 1
+        config.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8)
+        let button = UIButton(configuration: config)
+        button.accessibilityLabel = label
+        button.accessibilityIdentifier = id
+        button.widthAnchor.constraint(equalToConstant: 36).isActive = true
+        button.heightAnchor.constraint(equalToConstant: 36).isActive = true
+        return button
+    }
+
     /// A table's section head in small bold capitals, spaced, as Android's section labels (You,
     /// Privacy).
     /// subtitle: a paragraph under the title, as Android's under a section's heading.

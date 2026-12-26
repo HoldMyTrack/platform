@@ -312,5 +312,8 @@
 
         <!-- The Library tab: every track the account keeps (panel/LibraryTab). -->
         <include layout="@layout/include_library_content" />
+
+        <!-- The Plans tab: the routes drawn before the journey (panel/PlansTab). -->
+        <include layout="@layout/include_plans_content" />
     </FrameLayout>
 </LinearLayout>

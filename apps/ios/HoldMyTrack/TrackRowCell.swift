@@ -159,7 +159,7 @@ final class TrackRowCell: UITableViewCell {
         return button
     }
 
-    private static func badge(_ text: String, id: String, icon: UIImage? = nil, accent: Bool = false) -> UIButton {
+    static func badge(_ text: String, id: String, icon: UIImage? = nil, accent: Bool = false) -> UIButton {
         var config = UIButton.Configuration.filled()
         // In capitals, slightly spaced, as Android's.
         config.title = text.localizedUppercase
@@ -168,7 +168,7 @@ final class TrackRowCell: UITableViewCell {
         config.cornerStyle = .capsule
         config.titleLineBreakMode = .byTruncatingTail
         config.contentInsets = .init(top: 2, leading: 6, bottom: 2, trailing: 6)
-        config.baseBackgroundColor = accent ? UIColor(resource: .accent).withAlphaComponent(0.12) : UIColor(resource: .surfaceTint)
+        config.baseBackgroundColor = accent ? UIColor(resource: .accent).withAlphaComponent(0.12) : UIColor(resource: .ink).withAlphaComponent(0.06)
         config.baseForegroundColor = accent ? UIColor(resource: .accentStrong) : UIColor(resource: .inkSecondary)
         config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
             var attributes = attributes

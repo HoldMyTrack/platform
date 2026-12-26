@@ -42,6 +42,7 @@ import { trackTimeZone } from '../src/ui/timeZone.ts';
 import { boldTracks, infoShowsBands, invertedChecks, masterCheckboxTap, targetSummaryKind, toggledVisibility, toolbarTarget } from '../src/map/selection.ts';
 import { statsCardPlacement, statsOffered } from '../src/map/exportStats.ts';
 import { emptySelection, initialSession, mapSessionReducer } from '../src/map/session.ts';
+import { planBox } from '../src/plans/planRules.ts';
 import { cameraEnd, cameraStep, cardFor, nextStep, stepChanges, tourStart } from '../src/ui/tour/tourRules.ts';
 
 
@@ -52,6 +53,7 @@ export const rules = {
   openingView: ({ boxes, viewport }) => openingView(boxes, viewport),
   fitBoxes: ({ tracks }) => fitBoxes(tracks.map(framable)),
   selectionBoxes: ({ tracks }) => selectionBoxes(tracks.map(framable)),
+  planBox: ({ route }) => planBox({ route }),
   areaLoad: ({ zoom, listed, total }) => areaLoad(zoom, listed, total ?? null),
   fogLevelInView: ({ levels, zoom, locked }) => fogLevelInView(levels, zoom, locked ?? null),
   fogLevelPick: ({ levels, zoom, locked, picked }) => fogLevelPick(levels, zoom, locked ?? null, picked),

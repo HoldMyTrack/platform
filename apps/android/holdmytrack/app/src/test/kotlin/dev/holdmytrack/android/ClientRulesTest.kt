@@ -71,7 +71,9 @@ import dev.holdmytrack.android.panel.PanelRules
 import dev.holdmytrack.android.panel.PanelState
 import dev.holdmytrack.android.panel.PanelTab
 import dev.holdmytrack.android.panel.ToolbarRules
+import dev.holdmytrack.android.panel.TrackKind
 import dev.holdmytrack.android.panel.TripPicker
+import dev.holdmytrack.android.plans.PlanRules
 import dev.holdmytrack.android.photos.PhotoClusters
 import dev.holdmytrack.android.photos.PhotoMarkerScope
 import dev.holdmytrack.android.photos.PhotoRoute
@@ -182,6 +184,16 @@ class ClientRulesTest {
 
     private fun ids(values: Collection<String>, sort: Boolean = true): JsonArray =
         buildJsonArray { (if (sort) values.sorted() else values).forEach { add(JsonPrimitive(it)) } }
+
+    /** A case's plan route: each stretch's `[lon, lat]` points. */
+    private fun planRoute(json: JsonElement): List<List<DoubleArray>> = json.jsonArray.map { planPoints(it) }
+
+    private fun planPoints(json: JsonElement): List<DoubleArray> =
+        json.jsonArray.map { p -> p.jsonArray.map { it.jsonPrimitive.double }.toDoubleArray() }
+
+    private fun numbers(values: DoubleArray): JsonArray = JsonArray(values.map(::JsonPrimitive))
+
+    private fun panelTab(input: JsonObject) = PanelTab.valueOf(input.string("tab")!!.uppercase())
 
     /** Each rule, from a case's input to the JSON its expected value is written in. */
     private val rules: Map<String, (JsonObject) -> JsonElement> = mapOf(
@@ -656,6 +668,25 @@ class ClientRulesTest {
                 put("locateIsToggle", FollowRules.locateIsToggle(recording, tab))
             }
         },
+        "planBox" to { input -> PlanRules.box(planRoute(input["route"]!!))?.let(::numbers) ?: JsonNull },
+        "planWaypoints" to { input -> JsonArray(PlanRules.waypoints(planRoute(input["route"]!!), input.int("between")).map(::numbers)) },
+        "planTravelMode" to { input -> JsonPrimitive(PlanRules.travelMode(TrackKind.fromWire(input.string("kind")!!))) },
+        "planGoogleUrl" to { input -> JsonPrimitive(PlanRules.googleUrl(planPoints(input["points"]!!), input.string("mode"))) },
+        "planEdit" to { input ->
+            val plan = input["plan"]!!.jsonObject
+            PlanRules.edit(plan.string("name")!!, plan.string("trackType")!!, input.string("name")!!, input.string("trackType")!!)?.let { edit ->
+                buildJsonObject {
+                    edit.name?.let { put("name", it) }
+                    edit.trackType?.let { put("trackType", it) }
+                }
+            } ?: JsonNull
+        },
+        "plansRead" to { input ->
+            val marks = PlanRules.afterRead(input.strings("listed"), PlanRules.Marks(input.string("focused"), input.string("pinned")))
+            buildJsonObject { put("focused", marks.focused); put("pinned", marks.pinned) }
+        },
+        "plansShown" to { input -> ids(PlanRules.shown(panelTab(input), input.strings("plans"), input.string("pinned")), sort = false) },
+        "planTap" to { input -> JsonPrimitive(PlanRules.tapped(panelTab(input), input.string("track"), input.string("plan"))) },
         "mapTapFocusesTrack" to { input -> JsonPrimitive(MapChromeRules.tapFocusesTrack(PanelTab.valueOf(input.string("tab")!!.uppercase()))) },
         "photoMarkerSize" to { input -> JsonPrimitive(PhotoClusters.markerSize(input.number("zoom")).name.lowercase()) },
         "photoMarkerLayout" to { input ->

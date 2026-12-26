@@ -206,8 +206,8 @@ struct MapStyleTests {
     }
 
     @Test func theAreasNoticesStepAsideOnLibraryAndItsSync() {
-        #expect(MapChrome.areaNoticesShown(onLibrary: false))
-        #expect(!MapChrome.areaNoticesShown(onLibrary: true))
+        #expect(MapChrome.areaNoticesShown(.tracks))
+        for tab in [PanelTab.library, .sync, .plans] { #expect(!MapChrome.areaNoticesShown(tab)) }
     }
 
     @Test func aLockedLevelDrawsAtEveryZoomAndTheOthersAtNone() throws {

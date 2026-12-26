@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One plan (panel/PlansTab), drawn as a track's row is (item_track_row): the tile of its type's
+     kind, its name over its type and distance, and a badge under them on the pinned one. The row
+     focuses it, and ends in its actions, always shown, as a Trip's folder does (item_trip_folder).
+     They leave the text little room on a narrow phone, so it wraps in full. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/plan_row"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_panel_row"
+    android:foreground="?attr/selectableItemBackground"
+    android:gravity="center_vertical"
+    android:minHeight="48dp"
+    android:orientation="horizontal"
+    android:paddingStart="@dimen/hmt_space_16"
+    android:paddingTop="@dimen/hmt_space_10"
+    android:paddingEnd="@dimen/hmt_space_8"
+    android:paddingBottom="@dimen/hmt_space_10">
+
+    <ImageView
+        android:id="@+id/plan_type_icon"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:layout_marginEnd="@dimen/hmt_space_12"
+        android:background="@drawable/bg_type_tile_outline"
+        android:importantForAccessibility="no"
+        android:padding="9dp"
+        app:tint="@color/hmt_ink_secondary"
+        tools:src="@drawable/ic_bike" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/plan_name"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textAppearance="@style/TextAppearance.HoldMyTrack.TitleSmall"
+            tools:text="Appia Antica ride" />
+
+        <TextView
+            android:id="@+id/plan_meta"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/hmt_space_2"
+            android:textColor="@color/hmt_ink_meta"
+            android:textSize="@dimen/hmt_text_xs"
+            tools:text="Cycling · 24.6 km" />
+
+        <TextView
+            android:id="@+id/plan_pinned"
+            style="@style/Widget.HoldMyTrack.PanelStatusBadge"
+            android:layout_marginTop="@dimen/hmt_space_4"
+            android:text="@string/plan_pinned" />
+    </LinearLayout>
+
+    <ImageButton
+        android:id="@+id/plan_pin"
+        style="@style/Widget.HoldMyTrack.FolderAction"
+        android:contentDescription="@string/plan_pin"
+        android:src="@drawable/ic_pin" />
+
+    <ImageButton
+        android:id="@+id/plan_open"
+        style="@style/Widget.HoldMyTrack.FolderAction"
+        android:contentDescription="@string/plan_open"
+        android:src="@drawable/ic_external_link" />
+
+    <ImageButton
+        android:id="@+id/plan_edit"
+        style="@style/Widget.HoldMyTrack.FolderAction"
+        android:contentDescription="@string/plan_edit"
+        android:src="@drawable/ic_pencil" />
+
+    <ImageButton
+        android:id="@+id/plan_delete"
+        style="@style/Widget.HoldMyTrack.FolderAction"
+        android:contentDescription="@string/plan_delete"
+        android:src="@drawable/ic_trash_2" />
+</LinearLayout>

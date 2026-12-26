@@ -104,6 +104,10 @@ class WireContractTest {
         request(TripTracksJson.serializer().descriptor, "/trips/{id}/tracks", "delete")
         response(TripInboxJson.serializer().descriptor, "/trip-sends", "get")
 
+        response(ListSerializer(PlanJson.serializer()).descriptor, "/plans", "get")
+        response(PlanJson.serializer().descriptor, "/plans/{id}", "patch")
+        request(PlanPatchJson.serializer().descriptor, "/plans/{id}", "patch")
+
         response(PhotosJson.serializer().descriptor, "/photos", "get")
         response(PhotoJson.serializer().descriptor, "/photos", "post", 201)
         response(PhotoJson.serializer().descriptor, "/photos/{id}", "patch")
