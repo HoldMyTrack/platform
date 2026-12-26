@@ -644,7 +644,7 @@ export const ru: Record<MessageKey, string> & Record<string, string> = {
   'plans.edit_title': 'Изменить план',
   'plans.open_label': 'Открыть «{name}» в…',
   'plans.open_title': 'Открыть в…',
-  'plans.open_start': 'Как добраться до начала',
+  'plans.open_start': 'Как добраться до старта',
   'plans.open_directions': 'Примерный путь по маршруту',
   'plans.open_through': 'Свой маршрут через ваши начало, конец и несколько точек между ними',
   'plans.open_ends': 'Свой маршрут от вашего начала до конца',
