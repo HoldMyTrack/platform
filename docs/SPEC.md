@@ -148,7 +148,7 @@ Every provider: a provider-only account has no password and can set one through 
 - For a real, verified account. One copy is prepared at a time; a new request ends the earlier one's downloads.
 - Once every 7 days from when the last was ready; a failed copy doesn't count. A refusal says when the next is allowed, in the account's timezone.
 - When ready, an email in the request's language links to Settings, which needs signing in. The web also says when it is ready or has failed (FR-9.7).
-- Archives of about 2 GB, resumable, downloadable only by the account or by a link it makes for one archive, which lasts a day at most. Together: `README.txt`; `originals/`, every original as it arrived, before Private locations; `tracks/`, every track as GPX as the map shows it; `photos/`, the stored copies; `account.json`, the account, settings, track details, Trips, Private locations, captured places and plans.
+- Archives of about 2 GB, resumable, downloadable only by the account or by a link it makes for one archive, which lasts a day at most. Together: `README.txt`; `originals/`, every original as it arrived, before Private locations; `tracks/`, every track as GPX as the map shows it; `photos/`, the stored copies; `plans/`, each plan as it was drawn; `account.json`, the account, settings, track details, Trips, Private locations, captured places and plans.
 - Downloadable for 7 days, then deleted; deleted with the account.
 
 ### FR-1.14 Account limits
@@ -847,7 +847,7 @@ A route drawn before the journey, to follow later: a drawing (FR-3.8) with a nam
 - Private locations don't clip it (FR-7.1): it is saved and shown whole, from the first point drawn.
 - Its distance leaves the drawing's gaps out. The drawing obeys a drawn track's rules on points, legs and the shortest line.
 - The name, the type and the drawing can each be changed. Only its owner sees, changes or deletes it, and nothing deletes it but them and the account's deletion.
-- At most 100 per account, and 200 saves an hour, new and changed together. The same save sent again is the same plan.
+- At most 100 per account, holding 500,000 points together, those of their paths included, and 200 saves an hour, new and changed together. The same save sent again is the same plan.
 - The demo has none and can't save one.
 
 ## 21. Non-Functional Requirements (summary)

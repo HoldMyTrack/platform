@@ -19,8 +19,10 @@ import (
 // request, with no job: nothing is worked out from it but its line and its length.
 
 const (
-	// maxPlans bounds what plans add to the database: a drawing can take a megabyte or two.
 	maxPlans = 100
+	// maxPlanPositions bounds an account's plans together, points and paths, about 10,000 km along
+	// paths: the list carries every plan's route.
+	maxPlanPositions = 500_000
 	// planSavesPerHour bounds `POST /v2/plans` and `PATCH /v2/plans/{id}` together, per account.
 	planSavesPerHour = 200
 )
@@ -67,6 +69,7 @@ type updatePlanRequest struct {
 var (
 	errPlanNotFound = errors.New("plan not found")
 	errTooManyPlans = accountFailure(http.StatusConflict, "error.plan_limit", "max", maxPlans)
+	errPlansTooLong = accountFailure(http.StatusConflict, "error.plan_points_limit")
 )
 
 const planColumns = `id, name, track_type, distance_meters, ST_AsGeoJSON(route, 6)::json->'coordinates', created_at, updated_at`
@@ -119,6 +122,22 @@ func checkPlanDrawing(w http.ResponseWriter, r *http.Request, reqPoints []pathPo
 
 func (d planDrawing) route() (lons, lats []float64, parts []int32, meters float64) {
 	return ingest.PlanRoute(parse.Drawing{Points: d.Points, Legs: d.Legs})
+}
+
+// positions counts what maxPlanPositions bounds.
+func (d planDrawing) positions() int {
+	n := len(d.Points)
+	for _, leg := range d.Legs {
+		n += len(leg.Path)
+	}
+	return n
+}
+
+// lockPlans makes one account's saves take turns until tx ends, so two at once can't both fit
+// under a limit, and a request sent again finds the first one's row.
+func lockPlans(ctx context.Context, tx pgx.Tx, userID string) error {
+	_, err := tx.Exec(ctx, `SELECT 1 FROM users WHERE id = $1 FOR NO KEY UPDATE`, userID)
+	return err
 }
 
 // handleListPlans serves `GET /v2/plans`, newest first, as Trips are listed.
@@ -199,14 +218,13 @@ func (s *Server) createPlan(ctx context.Context, userID string, req createPlanRe
 	if err != nil {
 		return p, false, err
 	}
+	lons, lats, parts, meters := d.route()
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return p, false, err
 	}
 	defer tx.Rollback(ctx) //nolint:errcheck // no-op once committed
-	// Saves of one account take turns, so two at once can't both pass the count, and a request
-	// sent again finds the first one's row.
-	if _, err := tx.Exec(ctx, `SELECT 1 FROM users WHERE id = $1 FOR NO KEY UPDATE`, userID); err != nil {
+	if err := lockPlans(ctx, tx, userID); err != nil {
 		return p, false, err
 	}
 	rows, err := tx.Query(ctx, `SELECT `+planColumns+` FROM plans WHERE user_id = $1 AND external_id = $2`, userID, req.ExternalID)
@@ -217,18 +235,20 @@ func (s *Server) createPlan(ctx context.Context, userID string, req createPlanRe
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return p, false, err
 	}
-	var count int
-	if err := tx.QueryRow(ctx, `SELECT count(*) FROM plans WHERE user_id = $1`, userID).Scan(&count); err != nil {
+	var count, held int
+	if err := tx.QueryRow(ctx, `SELECT count(*), COALESCE(sum(positions), 0) FROM plans WHERE user_id = $1`, userID).Scan(&count, &held); err != nil {
 		return p, false, err
 	}
-	if count >= maxPlans {
+	switch {
+	case count >= maxPlans:
 		return p, false, errTooManyPlans
+	case held+d.positions() > maxPlanPositions:
+		return p, false, errPlansTooLong
 	}
-	lons, lats, parts, meters := d.route()
 	rows, err = tx.Query(ctx, `
-		INSERT INTO plans (user_id, external_id, name, track_type, drawing, distance_meters, route)
-		VALUES ($1, $2, $3, $4, $5, $6, `+ingest.PlanRouteSQL("$7", "$8", "$9")+`)
-		RETURNING `+planColumns, userID, req.ExternalID, req.Name, req.TrackType, drawing, meters, lons, lats, parts)
+		INSERT INTO plans (user_id, external_id, name, track_type, drawing, positions, distance_meters, route)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, `+ingest.PlanRouteSQL("$8", "$9", "$10")+`)
+		RETURNING `+planColumns, userID, req.ExternalID, req.Name, req.TrackType, drawing, d.positions(), meters, lons, lats, parts)
 	if err != nil {
 		return p, false, err
 	}
@@ -255,30 +275,59 @@ func (s *Server) handleUpdatePlan(w http.ResponseWriter, r *http.Request) {
 	if (req.Name != nil && !planName(w, r, req.Name)) || (req.TrackType != nil && !planType(w, r, req.TrackType)) {
 		return
 	}
-	set := `name = COALESCE($3, name), track_type = COALESCE($4, track_type), external_id = NULL, updated_at = now()`
-	args := []any{id, userIDFromContext(r.Context()), req.Name, req.TrackType}
+	var drawing *planDrawing
 	if req.Points != nil || req.Legs != nil {
 		d, ok := checkPlanDrawing(w, r, req.Points, req.Legs)
 		if !ok {
 			return
 		}
-		drawing, err := json.Marshal(d)
-		if s.writePlanError(w, r, err) {
-			return
-		}
-		lons, lats, parts, meters := d.route()
-		set += `, drawing = $5, distance_meters = $6, route = ` + ingest.PlanRouteSQL("$7", "$8", "$9")
-		args = append(args, drawing, meters, lons, lats, parts)
+		drawing = &d
 	}
-	rows, err := s.pool.Query(r.Context(), `UPDATE plans SET `+set+` WHERE id = $1 AND user_id = $2 RETURNING `+planColumns, args...)
-	var p plan
-	if err == nil {
-		p, err = pgx.CollectExactlyOneRow(rows, scanPlan)
-	}
+	p, err := s.updatePlan(r.Context(), userIDFromContext(r.Context()), id, req, drawing)
 	if s.writePlanError(w, r, err) {
 		return
 	}
 	writeJSON(w, http.StatusOK, p)
+}
+
+// updatePlan changes the plan's name and type where req has them, and its drawing unless d is nil.
+func (s *Server) updatePlan(ctx context.Context, userID, id string, req updatePlanRequest, d *planDrawing) (p plan, err error) {
+	set := `name = COALESCE($3, name), track_type = COALESCE($4, track_type), external_id = NULL, updated_at = now()`
+	args := []any{id, userID, req.Name, req.TrackType}
+	if d != nil {
+		drawing, err := json.Marshal(d)
+		if err != nil {
+			return p, err
+		}
+		lons, lats, parts, meters := d.route()
+		set += `, drawing = $5, positions = $6, distance_meters = $7, route = ` + ingest.PlanRouteSQL("$8", "$9", "$10")
+		args = append(args, drawing, d.positions(), meters, lons, lats, parts)
+	}
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return p, err
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck // no-op once committed
+	if d != nil {
+		if err := lockPlans(ctx, tx, userID); err != nil {
+			return p, err
+		}
+		var others int
+		if err := tx.QueryRow(ctx, `SELECT COALESCE(sum(positions), 0) FROM plans WHERE user_id = $1 AND id <> $2`, userID, id).Scan(&others); err != nil {
+			return p, err
+		}
+		if others+d.positions() > maxPlanPositions {
+			return p, errPlansTooLong
+		}
+	}
+	rows, err := tx.Query(ctx, `UPDATE plans SET `+set+` WHERE id = $1 AND user_id = $2 RETURNING `+planColumns, args...)
+	if err != nil {
+		return p, err
+	}
+	if p, err = pgx.CollectExactlyOneRow(rows, scanPlan); err != nil {
+		return p, err
+	}
+	return p, tx.Commit(ctx)
 }
 
 // handleDeletePlan serves `DELETE /v2/plans/{id}`, responding 204.
@@ -315,6 +364,8 @@ func (s *Server) writePlanError(w http.ResponseWriter, r *http.Request, err erro
 		writeAPIError(w, errPlanNotFound.Error(), http.StatusNotFound)
 	case errors.Is(err, errTooManyPlans):
 		writeAccountFailure(w, r, errTooManyPlans.(*accountError))
+	case errors.Is(err, errPlansTooLong):
+		writeAccountFailure(w, r, errPlansTooLong.(*accountError))
 	case clientGone(w, r):
 	default:
 		s.log.Error("plan request failed", "err", err)

@@ -13,7 +13,7 @@ A route drawn before the journey (#1080) is the same drawing as a drawn track (A
 - **A plan is a row of `plans`**, with a name, a type, the drawing and the line it makes. Nothing that reads tracks reads it.
 - **It has no times or elevation**, made up or not.
 - **Private locations don't clip it.** It is shown whole, and only to its owner.
-- **The drawing is in the row**, not in object storage: a plan is read and saved in one request, with no job. A limit of 100 plans per account bounds what that adds to the database and its backups.
+- **The drawing is in the row**, not in object storage: a plan is read and saved in one request, with no job. Limits on an account's plans, in number and in points together (`SPEC.md` FR-18.1), bound what that adds to the database, its backups and the list.
 - **The journey, once recorded, is a track of its own**, with no link to the plan.
 
 ## Alternatives considered

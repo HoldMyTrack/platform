@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/HoldMyTrack/platform/services/server/internal/i18n"
@@ -57,6 +58,7 @@ func FileName(requested time.Time, n, of int) string {
 //   - tracks/: every track as GPX, as the owner's map shows it — clipped, with its track
 //     edit applied (ingest.DisplayedTrack).
 //   - photos/: the stored copy of each photo.
+//   - plans/: each plan's drawing as JSON, read one at a time, since together they can be large.
 //   - account.json: the account, every track's details and which files are its, Trips,
 //     Private locations, captured places and plans. Written last, so it can name every file.
 //
@@ -150,6 +152,28 @@ func Build(ctx context.Context, pool *pgxpool.Pool, store *storage.Store, userID
 			p.File = file
 		}
 	}
+
+	planNames := map[string]bool{}
+	kept := doc.Plans[:0]
+	for _, p := range doc.Plans {
+		var drawing []byte
+		err := pool.QueryRow(ctx, `SELECT drawing FROM plans WHERE id = $1`, p.id).Scan(&drawing)
+		if errors.Is(err, pgx.ErrNoRows) {
+			continue // deleted while the archive was being built
+		}
+		if err != nil {
+			return nil, fmt.Errorf("plan %s: %w", p.id, err)
+		}
+		p.File = "plans/" + UniqueName(planNames, Slug(p.Name)) + ".json"
+		if err := a.add(p.File, true, func(w io.Writer) error {
+			_, err := w.Write(drawing)
+			return err
+		}); err != nil {
+			return nil, fmt.Errorf("plan %s: %w", p.id, err)
+		}
+		kept = append(kept, p)
+	}
+	doc.Plans = kept
 
 	if err := a.add("account.json", true, func(w io.Writer) error {
 		enc := json.NewEncoder(w)
@@ -376,13 +400,14 @@ type capturedPlace struct {
 	CapturedAt time.Time `json:"captured_at"`
 }
 
-// plan is a planned route; Drawing is its points and legs as they were drawn.
+// plan is a planned route; File holds its points and legs as they were drawn.
 type plan struct {
-	Name           string          `json:"name"`
-	Type           string          `json:"type"`
-	DistanceMeters float64         `json:"distance_m"`
-	CreatedAt      time.Time       `json:"created_at"`
-	Drawing        json.RawMessage `json:"drawing"`
+	Name           string    `json:"name"`
+	Type           string    `json:"type"`
+	DistanceMeters float64   `json:"distance_m"`
+	CreatedAt      time.Time `json:"created_at"`
+	File           string    `json:"file"`
+	id             string
 }
 
 // photoExt is a stored photo's file extension, by the content type httpapi checked it as.
@@ -521,14 +546,14 @@ func loadAccount(ctx context.Context, pool *pgxpool.Pool, userID string) (*docum
 	}
 
 	rows, err = pool.Query(ctx, `
-		SELECT name, track_type, distance_meters, created_at, drawing
+		SELECT id, name, track_type, distance_meters, created_at
 		FROM plans WHERE user_id = $1 ORDER BY created_at`, userID)
 	if err != nil {
 		return nil, fmt.Errorf("plans: %w", err)
 	}
 	for rows.Next() {
 		var p plan
-		if err := rows.Scan(&p.Name, &p.Type, &p.DistanceMeters, &p.CreatedAt, &p.Drawing); err != nil {
+		if err := rows.Scan(&p.id, &p.Name, &p.Type, &p.DistanceMeters, &p.CreatedAt); err != nil {
 			rows.Close()
 			return nil, fmt.Errorf("plans: %w", err)
 		}

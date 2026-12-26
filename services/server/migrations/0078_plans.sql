@@ -6,6 +6,7 @@ CREATE TABLE plans (
     name text NOT NULL,
     track_type text NOT NULL,
     drawing json NOT NULL,
+    positions integer NOT NULL,
     route geometry(MultiLineString, 4326) NOT NULL,
     distance_meters double precision NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now(),

@@ -3050,7 +3050,7 @@ export interface paths {
                 400: components["responses"]["Error"];
                 401: components["responses"]["Unauthenticated"];
                 403: components["responses"]["Forbidden"];
-                /** @description The account already has the most plans allowed */
+                /** @description The account already has the most plans allowed, or its plans would hold over 500,000 positions together */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -3166,6 +3166,15 @@ export interface paths {
                 401: components["responses"]["Unauthenticated"];
                 403: components["responses"]["Forbidden"];
                 404: components["responses"]["Error"];
+                /** @description The account's plans would hold over 500,000 positions together */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
                 429: components["responses"]["Error"];
             };
         };

@@ -181,7 +181,7 @@ What an admin announced (FR-11.5), kept for good. `texts` maps each language to 
 
 ### 3.35 `plans`
 
-Planned routes (FR-18, ADR-0052). `drawing` is the points and legs as drawn, read only to open the plan again; `route` is the line shown, simplified like a trajectory (§3.3) but with no M, and with longitudes past ±180. `external_id` names the save that made the plan and is cleared by any change, or the same drawing saved again later would be answered with the changed plan. It is one of the user's rows, so the account's deletion takes it by cascade.
+Planned routes (FR-18, ADR-0052). `drawing` is the points and legs as drawn, read only to open the plan again; `route` is the line shown, simplified to a trajectory's tolerance (§3.3) but with no M, and with longitudes past ±180. `positions` counts the drawing's, for the account's limit. `external_id` names the save that made the plan and is cleared by any change, or the same drawing saved again later would be answered with the changed plan. It is one of the user's rows, so the account's deletion takes it by cascade.
 
 ## 4. Core Technical Workflows
 
@@ -232,7 +232,7 @@ A drawing (FR-3.8, ADR-0051) is checked and enqueued like an upload, with `parse
 
 #### 4.0.6 Plans aren't ingested
 
-`/v2/plans` (FR-18) checks a drawing as `POST /v2/tracks/drawn` does (`drawingOf`) and stores it in the request: no job, no original in R2 and no Pending state. The list carries every plan's `route`, so a client draws and keeps them all from one request, and only opening a plan to edit it reads the drawing.
+`/v2/plans` (FR-18) checks a drawing as `POST /v2/tracks/drawn` does (`drawingOf`) and stores it in the request: no job, no original in R2 and no Pending state. So its line is simplified in Go, a chunk at a time (`ingest.PlanRoute`): PostGIS's simplification takes minutes over the worst drawing allowed and can't be interrupted. The list carries every plan's `route`, so a client draws and keeps them all from one request, and only opening a plan to edit it reads the drawing.
 
 ### 4.1 Ingestion pipeline
 

@@ -46,7 +46,7 @@ plans:
       "401": { $ref: "../components/responses.yaml#/Unauthenticated" }
       "403": { $ref: "../components/responses.yaml#/Forbidden" }
       "409":
-        description: The account already has the most plans allowed
+        description: The account already has the most plans allowed, or its plans would hold over 500,000 positions together
         content:
           application/json:
             schema: { $ref: "../components/schemas.yaml#/Error" }
@@ -94,6 +94,11 @@ plans_id:
       "401": { $ref: "../components/responses.yaml#/Unauthenticated" }
       "403": { $ref: "../components/responses.yaml#/Forbidden" }
       "404": { $ref: "../components/responses.yaml#/Error" }
+      "409":
+        description: The account's plans would hold over 500,000 positions together
+        content:
+          application/json:
+            schema: { $ref: "../components/schemas.yaml#/Error" }
       "429": { $ref: "../components/responses.yaml#/Error" }
   delete:
     summary: Delete a plan

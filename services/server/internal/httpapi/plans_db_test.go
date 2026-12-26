@@ -245,3 +245,26 @@ func TestPlanLimitHoldsUnderConcurrency(t *testing.T) {
 		t.Errorf("%d saved past %d, want 3", created, maxPlans-3)
 	}
 }
+
+// The account's plans are bounded together, saved and redrawn alike.
+func TestPlansBoundedTogether(t *testing.T) {
+	d := newDBTest(t)
+	me := d.newAccount(false)
+	big, small := d.savePlan(me, "big", "Big"), d.savePlan(me, "small", "Small")
+	fill := func(positions int) {
+		t.Helper()
+		if _, err := d.pool.Exec(context.Background(), `UPDATE plans SET positions = $2 WHERE id = $1`, big.ID, positions); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// planBody's drawing is 7 positions: its 4 points and a path of 3.
+	body := planBody("new", "New")
+	redraw := map[string]any{"points": body["points"], "legs": body["legs"]}
+	fill(maxPlanPositions - 7)
+	d.status(me, http.MethodPost, "/v2/plans", body, http.StatusConflict)
+	d.status(me, http.MethodPatch, "/v2/plans/"+small.ID, redraw, http.StatusOK) // its own old drawing doesn't count
+	fill(maxPlanPositions - 6)
+	d.status(me, http.MethodPatch, "/v2/plans/"+small.ID, redraw, http.StatusConflict)
+	d.status(me, http.MethodPatch, "/v2/plans/"+small.ID, map[string]any{"name": "Renamed"}, http.StatusOK)
+	d.status(me, http.MethodPatch, "/v2/plans/"+big.ID, redraw, http.StatusOK)
+}
