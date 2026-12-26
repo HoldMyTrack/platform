@@ -1,0 +1,13 @@
+{
+  "rule": "planTravelMode",
+  "clients": ["android", "ios"],
+  "description": "How directions along a plan are asked to travel, from the kind of its type (docs/SPEC.md FR-5.1): on foot, by bicycle, which an electric scooter's or unicycle's rider follows too, or driving. Null for any other kind leaves the way of travel to the maps app.",
+  "cases": [
+    { "name": "foot", "input": {"kind": "foot"}, "expected": "walking" },
+    { "name": "wheels", "input": {"kind": "wheels"}, "expected": "bicycling" },
+    { "name": "solowheel", "input": {"kind": "solowheel"}, "expected": "bicycling" },
+    { "name": "e_scooter", "input": {"kind": "e_scooter"}, "expected": "bicycling" },
+    { "name": "motor", "input": {"kind": "motor"}, "expected": "driving" },
+    { "name": "other", "input": {"kind": "other"}, "expected": null }
+  ]
+}

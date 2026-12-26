@@ -234,6 +234,20 @@ data class Trip(
     val byType: List<TripTotals>,
 )
 
+/** A route drawn before the journey (`docs/SPEC.md` FR-18.1). [route] is a line of `[lon, lat]`
+ *  points per stretch between gaps, its longitudes past ±180 across the antimeridian. */
+data class Plan(
+    val id: String,
+    val name: String,
+    val trackType: String,
+    val distanceMeters: Double,
+    val route: List<List<DoubleArray>>,
+)
+
+internal fun PlanJson.toPlan() = Plan(id, name, trackType, distanceMeters, route.map { line -> line.map { doubleArrayOf(it[0], it[1]) } })
+
+internal fun Plan.toJson() = PlanJson(id, name, trackType, distanceMeters, route.map { line -> line.map { it.toList() } })
+
 /**
  * One vertex of a track's display route, as `GET /v2/tracks/{id}/route-metrics`
  * measures it: its speed from the vertex before, and its moment ([timeS], epoch seconds) —

@@ -101,6 +101,11 @@ extension APIClient {
         request.url = components.url
         request.setValue("application/gpx+xml, application/zip, application/json", forHTTPHeaderField: "Accept")
         request.timeoutInterval = 600
+        return try await saveAttachment(request)
+    }
+
+    /// request's answer in a temporary file of its own directory, named as the server names it.
+    func saveAttachment(_ request: URLRequest) async throws -> URL {
         let (data, http) = try await performWithResponse(request)
         let name = (AttachmentName.of(http.value(forHTTPHeaderField: "Content-Disposition")) as NSString).lastPathComponent
         let dir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)

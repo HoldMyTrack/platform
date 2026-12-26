@@ -20,6 +20,7 @@ import dev.holdmytrack.android.flows.TestAccount
 import dev.holdmytrack.android.flows.comeBack
 import dev.holdmytrack.android.flows.goHome
 import dev.holdmytrack.android.flows.keyboardShown
+import dev.holdmytrack.android.flows.putKeyboardAway
 import dev.holdmytrack.android.flows.signIn
 import dev.holdmytrack.android.flows.waitUntil
 import dev.holdmytrack.android.net.Session
@@ -41,7 +42,7 @@ import java.time.temporal.ChronoUnit
 
 /**
  * A screenshot of every `apps/docs/ui-states.json` entry this app can reach on the demo account, or
- * on a test account where the demo can't change what a state needs ([d_account], [e_pager], [f_notifications]),
+ * on a test account where the demo can't change what a state needs ([d_account], [e_pager], [f_notifications], [g_plans]),
  * saved as `<id>.png` in the app's files folder (`ui-shots/`), for `make ui-compare` to put beside
  * iOS's. Runs only when asked (`-e uiShots true`), so `make e2e-android` skips it.
  */
@@ -282,6 +283,45 @@ class UiShotsTest {
             "<trk><type>walking</type><trkseg>$points</trkseg></trk></gpx>").toByteArray()
     }
 
+    /** Plans, which the demo has none of: a throwaway account with the plans iOS's UIShotsTests
+     *  makes, listed, then one focused and pinned, its Open in…, its Edit, and the map it's on. */
+    @Test
+    fun g_plans() {
+        assumeTrue("the dev stack answers /healthz", devStack())
+        val account = TestAccount.create(tracks = false)
+        try {
+            account.add("west-side.gpx", account.sample("west-side.gpx"))
+            signedOut()
+            signIn(account)
+            tab("nav_you")
+            need(id("you_plans")).click(); settle(4_000)
+            shot("plans-empty")
+            PLANS.forEach { (name, type, points) -> account.createPlan(name, type, points) }
+            // The first Back folds the sheet.
+            device.pressBack(); settle()
+            device.pressBack(); settle()
+            need(id("you_plans")).click()
+            need(By.text(PLANS.last().first)); settle(4_000)
+            shot("plans")
+            need(By.text(PLANS.last().first)).click()
+            need(id("plan_actions"))
+            need(id("plan_pin")).click(); settle(4_000)
+            shot("plan-focused")
+            need(id("plan_open")).click()
+            need(id("open_plan_gpx")); settle()
+            shot("plan-open-in")
+            need(id("open_plan_cancel")).click(); settle()
+            need(id("plan_edit")).click()
+            need(id("plan_sheet_name")); putKeyboardAway(); settle()
+            shot("plan-edit")
+            device.pressBack(); settle()
+            tab("nav_tracks"); settle(4_000)
+            shot("plan-pinned")
+        } finally {
+            account.delete()
+        }
+    }
+
     private val failed = mutableListOf<String>()
 
     /** Whether the stack the app was built against answers, as iOS's LaunchTests.requireDevStack asks. */
@@ -397,6 +437,12 @@ class UiShotsTest {
     private fun settle(ms: Long = 1_500) = Thread.sleep(ms)
 
     private companion object {
+        /** What [g_plans] draws: name, type and points, lon to lat. */
+        val PLANS = listOf(
+            Triple("Towpath day", "Walking", listOf(-81.612 to 41.372, -81.606 to 41.352, -81.590 to 41.336, -81.583 to 41.318)),
+            Triple("Lakefront ride", "Cycling", listOf(-81.835 to 41.488, -81.790 to 41.492, -81.752 to 41.489, -81.715 to 41.497, -81.690 to 41.512)),
+        )
+
         const val PACKAGE = "dev.holdmytrack.android"
         const val TIMEOUT_MS = 30_000L
         const val SHORT_MS = 5_000L

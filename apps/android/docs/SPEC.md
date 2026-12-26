@@ -73,6 +73,10 @@ Where the Android app differs from what both apps do (`apps/docs/SPEC.md`), and 
 
 - The image is saved to Pictures/HoldMyTrack and offered to Android's share sheet.
 
+### FR-2.15 Plans
+
+- Directions open in Google Maps, or in the browser without it.
+
 ## 5. FR-3 — Sync and Imports
 
 Health Connect's sessions are candidates beside the recordings (`apps/docs/SPEC.md` §1.4), each to tick before it goes.

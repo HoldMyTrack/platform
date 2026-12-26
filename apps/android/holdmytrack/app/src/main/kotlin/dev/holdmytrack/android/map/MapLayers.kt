@@ -2,6 +2,7 @@ package dev.holdmytrack.android.map
 
 import dev.holdmytrack.android.BuildConfig
 import dev.holdmytrack.android.net.Session
+import dev.holdmytrack.android.plans.PlansOverlay
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import org.maplibre.android.maps.Style
@@ -56,8 +57,8 @@ object MapLayers {
     }
 
     /** The vars holding the account's own ids ([MapOverlays.setTrackCap], [MapOverlays.setTrackFilter],
-     *  [MapSpots], [FogPlaces]). */
-    private val ACCOUNT_VARS = setOf("capped", "listed", "hidden", "focused", "captured", "captureTarget", FogPlaces.VAR)
+     *  [MapSpots], [FogPlaces], [PlansOverlay]). */
+    private val ACCOUNT_VARS = setOf("capped", "listed", "hidden", "focused", "captured", "captureTarget", FogPlaces.VAR, PlansOverlay.FOCUSED_VAR)
 
     var state = State()
         private set

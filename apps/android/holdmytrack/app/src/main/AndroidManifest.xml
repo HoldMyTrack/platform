@@ -199,6 +199,17 @@
             android:exported="false"
             android:foregroundServiceType="location" />
 
+        <!-- A plan's GPX, handed to the app picked in Open in… (plans/PlanShare). -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/shared_files" />
+        </provider>
+
         <!-- Where Health Connect's "see how this app used your data" link lands. -->
         <activity-alias
             android:name="ViewPermissionUsageActivity"

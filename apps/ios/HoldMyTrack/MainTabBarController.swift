@@ -94,6 +94,9 @@ final class MainTabBarController: UITabBarController, UITabBarControllerDelegate
             }
         }
         home.onNotifications = { [weak self] in self?.openNotifications(animated: true) }
+        home.onPlans = { [weak self] in self?.openPlans(fromMap: false) }
+        map.onOpenPlans = { [weak self] in self?.openPlans(fromMap: true) }
+        map.onLeavePlans = { [weak self] in self?.leavePlans() }
         home.onTour = { [weak self] in self?.tour.request() }
         home.tileVersion = { [weak map] in map?.pair?.layers.tileVersion ?? "" }
         map.onHistoryKnown = { [weak self] any in self?.tour.historyKnown(any) }
@@ -179,6 +182,40 @@ final class MainTabBarController: UITabBarController, UITabBarControllerDelegate
 
     private func openNotifications(animated: Bool) {
         youNav?.pushViewController(NotificationsViewController(store: notifications) { [weak self] in self?.open($0) }, animated: animated)
+    }
+
+    /// Plans over You; fromMap, by the pinned plan's line, straight there, to go back to the map.
+    private func openPlans(fromMap: Bool) {
+        guard let nav = youNav else { return }
+        let host = MapHostViewController(map: map, tab: .plans)
+        host.fromMap = fromMap
+        if fromMap { nav.popToRootViewController(animated: false) }
+        nav.pushViewController(host, animated: !fromMap)
+        selectedViewController = nav
+    }
+
+    /// A switch made in code; the user's own tap on the bar comes through didSelect instead.
+    override var selectedViewController: UIViewController? {
+        didSet { endPlansFromMap() }
+    }
+
+    /// Plans opened from the map was a look aside from it: another tab ends it, or You would open
+    /// on it next time. A page pushed over it stays.
+    private func endPlansFromMap() {
+        guard let nav = youNav, selectedViewController !== nav else { return }
+        let kept = nav.viewControllers.filter { ($0 as? MapHostViewController)?.fromMap != true }
+        if kept.count != nav.viewControllers.count { nav.setViewControllers(kept, animated: false) }
+    }
+
+    private var plansHost: MapHostViewController? { youNav?.topViewController as? MapHostViewController }
+
+    /// Back on Plans (PlanRules.back). The map moves out before You shows without Plans.
+    private func leavePlans() {
+        guard let nav = youNav, let host = plansHost else { return }
+        switch PlanRules.back(fromMap: host.fromMap) {
+        case .you: nav.popToRootViewController(animated: true)
+        case .map: selectedViewController = viewControllers?.first
+        }
     }
 
     /// Opens what a notification is about.
@@ -501,7 +538,7 @@ final class MainTabBarController: UITabBarController, UITabBarControllerDelegate
     }
 
     /// The You tab's bar shows only over the pages pushed from it, never over the You page, which
-    /// has its own title; Sync's map never shows it, and nothing is pushed over Sync.
+    /// has its own title; the map, Sync's or Plans', never shows it.
     func navigationController(_ navigationController: UINavigationController, willShow viewController: UIViewController, animated: Bool) {
         navigationController.setNavigationBarHidden(viewController is MapHostViewController || viewController is YouViewController, animated: animated)
     }
@@ -527,6 +564,7 @@ final class MainTabBarController: UITabBarController, UITabBarControllerDelegate
 
     /// The user's own pick of a tab, which may earn the Trips card.
     func tabBarController(_ tabBarController: UITabBarController, didSelect viewController: UIViewController) {
+        endPlansFromMap()
         tour.notice(.tab(tourTab))
     }
 

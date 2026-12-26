@@ -80,6 +80,12 @@ private func ruleRecording(_ json: RuleJSON) -> RecordedTrack {
     return RecordedTrack(id: json["id"].string!, startedAt: at, endedAt: at, movingSeconds: 0, meters: 0, type: "walk", points: [], sent: json["sent"].bool!)
 }
 
+/// A case's plan route: each stretch's `[lon, lat]` points.
+private func planPoints(_ json: RuleJSON) -> [[Double]] { json.list!.map { $0.list!.map { $0.double! } } }
+private func planRoute(_ json: RuleJSON) -> [[[Double]]] { json.list!.map(planPoints) }
+private func numbers(_ values: [Double]) -> RuleJSON { .array(values.map { .number($0) }) }
+private func text(_ value: String?) -> RuleJSON { value.map { .string($0) } ?? .null }
+
 /// Each rule, from a case's input to the JSON its expected value is written in.
 let rules: [String: @Sendable (RuleJSON) throws -> RuleJSON] = [
     "pendingChange": { input in
@@ -322,7 +328,7 @@ let rules: [String: @Sendable (RuleJSON) throws -> RuleJSON] = [
         let widths = (input["widths"].list ?? []).compactMap(\.double)
         return .bool(RowStacks.stacks(widths: widths, gap: input.number("gap"), available: input.number("available"), shares: RowShares(rawValue: input["shares"].string ?? "")!))
     },
-    "mapTracksFilters": { input in .bool(MapChrome.tracksFiltersApply(onLibrary: ["library", "sync"].contains(input["tab"].string ?? ""))) },
+    "mapTracksFilters": { input in .bool(MapChrome.tracksFiltersApply(PanelTab(rawValue: input["tab"].string!)!)) },
     "recordingFollow": { input in
         let onTracks = input["tab"].string == "tracks"
         let recording = input["recording"].bool!
@@ -330,7 +336,24 @@ let rules: [String: @Sendable (RuleJSON) throws -> RuleJSON] = [
         return ["following": .bool(following), "follows": .bool(FollowRules.follows(recording: recording, following: following, onTracksTab: onTracks)),
                 "locateIsToggle": .bool(FollowRules.locateIsToggle(recording: recording, onTracksTab: onTracks))]
     },
-    "mapTapFocusesTrack": { input in .bool(MapChrome.tapFocusesTrack(onLibrary: ["library", "sync"].contains(input["tab"].string ?? ""))) },
+    "planBox": { input in PlanRules.box(planRoute(input["route"])).map(numbers) ?? .null },
+    "planWaypoints": { input in .array(PlanRules.waypoints(planRoute(input["route"]), between: input.int("between")).map(numbers)) },
+    "planTravelMode": { input in text(PlanRules.travelMode(TrackKind(wire: input["kind"].string!))) },
+    "planGoogleUrl": { input in text(PlanRules.googleURL(planPoints(input["points"]), mode: input["mode"].string)) },
+    "planEdit": { input in
+        let edit = PlanRules.edit(name: input["plan"]["name"].string!, trackType: input["plan"]["trackType"].string!,
+                                  typedName: input["name"].string!, pickedType: input["trackType"].string!)
+        return edit.map { .object(["name": text($0.name), "trackType": text($0.trackType)]) } ?? .null
+    },
+    "plansRead": { input in
+        let marks = PlanRules.afterRead(listed: input.strings("listed"), marks: .init(focused: input["focused"].string, pinned: input["pinned"].string))
+        return .object(["focused": text(marks.focused), "pinned": text(marks.pinned)])
+    },
+    "plansShown": { input in
+        .array(PlanRules.shown(tab: PanelTab(rawValue: input["tab"].string!)!, plans: input.strings("plans"), pinned: input["pinned"].string).map { .string($0) })
+    },
+    "planTap": { input in text(PlanRules.tapped(tab: PanelTab(rawValue: input["tab"].string!)!, track: input["track"].string, plan: input["plan"].string)) },
+    "mapTapFocusesTrack": { input in .bool(MapChrome.tapFocusesTrack(PanelTab(rawValue: input["tab"].string!)!)) },
     "basemapStatus": { input in
         .string(BasemapStatus.of(loaded: input["loaded"].bool!, failed: input["failed"].bool!, waitedMs: input.int("waitedMs")).rawValue)
     },

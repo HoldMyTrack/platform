@@ -8,7 +8,7 @@ extension MapViewController {
     /// Whose photos show now: the Edit window's track while it edits one, else the focus,
     /// else the open Trip; none in Fog.
     private var photoScope: PhotoScope? {
-        PhotoMarkers.scope(mode: state.mode, editWindowIDs: photos.editIDs, focused: session.panel.focused, tripID: session.tripID)
+        PhotoMarkers.scope(mode: state.mode, editWindowIDs: photos.editIDs, focused: MapChrome.photosFocus(panelTab, focused: session.panel.focused), tripID: session.tripID)
     }
 
     /// The photos for the scope now: read when the scope moves, or with force when they may have

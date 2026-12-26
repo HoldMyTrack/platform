@@ -1,3 +1,7 @@
+/// The sheet's tabs. Library and Sync share the tab bar's Library, Sync opening from Library's +;
+/// Plans opens from You.
+public enum PanelTab: String, Sendable, CaseIterable { case tracks, trips, library, sync, plans }
+
 /// What the controls over the map show, beside the modes (apps/docs/SPEC.md FR-2.2).
 public enum MapChrome {
     /// A rail button with a menu of picks under a show-or-hide switch, Layers or Places: filled
@@ -21,18 +25,26 @@ public enum MapChrome {
         empty && !demo && !closed
     }
 
-    /// Whether the map draws the routes through the Tracks tab's filters: not on Library or its
-    /// Sync, where it shows every track (testdata/client-rules/map-tracks-filters.json).
-    public static func tracksFiltersApply(onLibrary: Bool) -> Bool { !onLibrary }
+    /// Whether the map draws the routes through the Tracks tab's filters: not on Library, its Sync
+    /// or Plans, where it shows every track (testdata/client-rules/map-tracks-filters.json).
+    public static func tracksFiltersApply(_ tab: PanelTab) -> Bool { tab == .tracks || tab == .trips }
 
     /// Whether a tap on the map focuses or checks tracks, and clears the focus off them: not on
-    /// Library, where it would change the Tracks tab's unseen, nor on its Sync, whose taps pick
-    /// recordings (testdata/client-rules/map-tap-focuses-track.json).
-    public static func tapFocusesTrack(onLibrary: Bool) -> Bool { !onLibrary }
+    /// Library, where it would change the Tracks tab's unseen, nor on Sync or Plans, whose taps
+    /// pick recordings and plans (testdata/client-rules/map-tap-focuses-track.json).
+    public static func tapFocusesTrack(_ tab: PanelTab) -> Bool { tab == .tracks || tab == .trips }
 
-    /// Whether the empty and capped notices show: they step aside on Library and its Sync, whose
+    /// Whether the map draws the focused and checked tracks bold, and the focused one's pace bands:
+    /// not on Plans, where the tracks keep their usual look under the plans.
+    public static func tracksBold(_ tab: PanelTab) -> Bool { tab != .plans }
+
+    /// The track whose photos the map shows, of the Focused one: none on Plans, where no track is
+    /// Focused.
+    public static func photosFocus(_ tab: PanelTab, focused: String?) -> String? { tracksBold(tab) ? focused : nil }
+
+    /// Whether the empty and capped notices show: they step aside on Library, Sync and Plans, whose
     /// lists aren't the area's; failures stay up.
-    public static func areaNoticesShown(onLibrary: Bool) -> Bool { !onLibrary }
+    public static func areaNoticesShown(_ tab: PanelTab) -> Bool { tab == .tracks || tab == .trips }
 
     /// The Layers button: Roads and each path picked; places have their own button.
     public static func layers(_ state: MapState) -> RailLook {

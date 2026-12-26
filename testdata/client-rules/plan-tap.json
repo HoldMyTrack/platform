@@ -1,0 +1,13 @@
+{
+  "rule": "planTap",
+  "clients": ["android", "ios"],
+  "description": "The plan a tap on the map focuses, from the track and the plan under it (ids, or null): on Plans the plan, whatever track is under it; on Tracks the pinned plan, which opens Plans on it, unless a track is under the tap too, which wins. Null for none.",
+  "cases": [
+    { "name": "on Plans", "input": {"tab": "plans", "track": null, "plan": "a"}, "expected": "a" },
+    { "name": "on Plans over a track", "input": {"tab": "plans", "track": "t", "plan": "a"}, "expected": "a" },
+    { "name": "on Plans off every plan", "input": {"tab": "plans", "track": "t", "plan": null}, "expected": null },
+    { "name": "the pinned plan on Tracks", "input": {"tab": "tracks", "track": null, "plan": "a"}, "expected": "a" },
+    { "name": "a track wins on Tracks", "input": {"tab": "tracks", "track": "t", "plan": "a"}, "expected": null },
+    { "name": "on Library", "input": {"tab": "library", "track": null, "plan": "a"}, "expected": null }
+  ]
+}

@@ -6,6 +6,7 @@ import dev.holdmytrack.android.net.Session
 import dev.holdmytrack.android.net.TrackMetricPoint
 import dev.holdmytrack.android.net.RouteMetrics
 import dev.holdmytrack.android.panel.EditRouteOps
+import dev.holdmytrack.android.plans.PlansOverlay
 import dev.holdmytrack.android.recording.RecordedPoint
 import dev.holdmytrack.android.sync.Stretches
 import kotlinx.serialization.json.JsonArray
@@ -44,8 +45,8 @@ object MapOverlays {
 
     private const val TRACKS_SOURCE_ID = "tracks"
 
-    /** What the tracks and their bands are, as groups to step aside. */
-    private val TRACK_GROUPS = setOf("tracks", "route-bands")
+    /** The tracks, their bands and the pinned plan, as groups to step aside. */
+    private val TRACK_GROUPS = setOf("tracks", "route-bands", PlansOverlay.GROUP)
 
     /**
      * Tracks draw from z4 inward (the document's tracks layers start there), and so does
@@ -57,7 +58,7 @@ object MapOverlays {
     /** The open Trip the tracks are narrowed to, or null — kept for every new tracks URL. */
     private var trackTrip: String? = null
 
-    /** Whether the routes go through the Tracks tab's Dates and cap: not under Library or its Sync
+    /** Whether the routes go through the Tracks tab's Dates and cap: not under Library, Sync or Plans
      *  (MapChromeRules.tracksFiltersApply), where the map draws every track. Kept here, where the
      *  tracks query and cap are made, so every caller that passes the Dates is answered alike. */
     private var tracksFiltered = true
@@ -94,8 +95,9 @@ object MapOverlays {
     private const val LIVE_SOURCE_ID = "live-recording"
     private const val LIVE_GROUP = "live"
 
-    /** Groups the image export leaves out (`apps/docs/SPEC.md` FR-2.11): Spots, as on the web, and the recording. */
-    val EXPORT_EXCLUDED = setOf("spots", LIVE_GROUP, PlaceSearch.GROUP)
+    /** Groups the image export leaves out (`apps/docs/SPEC.md` FR-2.11): Spots, as on the web, the
+     *  recording, and plans, which Private locations don't cut (ADR-0052). */
+    val EXPORT_EXCLUDED = setOf("spots", LIVE_GROUP, PlaceSearch.GROUP, PlansOverlay.GROUP)
 
     /**
      * Applies [doc] to [style] without the groups [excluded], the tracks narrowed to [range]
@@ -226,10 +228,11 @@ object MapOverlays {
         MapLayers.update(style) { it.copy(mode = mode, hiddenGroups = it.hiddenGroups + ("tracksAside" to if (aside) TRACK_GROUPS else emptySet())) }
     }
 
-    /** [doc]'s `live` group alone on [style], before the session allows the rest: it needs no
-     *  tile, so a recording is drawn with no signal too. [attach] adds the others later. */
+    /** [doc]'s `live` and `plans` groups alone on [style], before the session allows the rest: they
+     *  need no tile, so a recording and the pinned plan are drawn with no signal too. [attach] adds
+     *  the others later. */
     fun attachLive(style: Style, doc: MapLayersDoc.Doc) {
-        MapLayers.attach(style, doc, doc.groups.map { it.id }.toSet() - LIVE_GROUP)
+        MapLayers.attach(style, doc, doc.groups.map { it.id }.toSet() - LIVE_GROUP - PlansOverlay.GROUP)
     }
 
     /** Draws the recording under way from [points], a line per stretch and a point at the

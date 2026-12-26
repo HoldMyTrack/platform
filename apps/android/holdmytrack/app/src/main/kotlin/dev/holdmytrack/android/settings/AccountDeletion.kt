@@ -74,7 +74,7 @@ object AccountDeletion {
      * What this device keeps for the deleted account goes too: its unsynced recordings and any
      * recording left in the journal, the last recording type, the rows it hid on the Sync tab,
      * its Health Connect switch and what Load last read — all keyed by the email, which a new
-     * account can take again — then the session, and on to the sign-in screen, which says the
+     * account can take again — then the session, which takes the kept plans with it, and on to the sign-in screen, which says the
      * account was deleted.
      */
     private fun forget(activity: AppCompatActivity) {

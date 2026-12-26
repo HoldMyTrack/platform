@@ -1,0 +1,13 @@
+{
+  "rule": "planEdit",
+  "clients": ["android", "ios"],
+  "description": "What Edit on a plan saves: only the name and type that changed, trimmed, so one changed somewhere else since is not written over. {} when nothing did, which closes Edit without a request. Null while the name or the type is blank, which can't be saved.",
+  "cases": [
+    { "name": "a new name", "input": {"plan": {"name": "Appia Antica ride", "trackType": "cycling"}, "name": " Via Appia ", "trackType": "cycling"}, "expected": {"name": "Via Appia"} },
+    { "name": "a new type", "input": {"plan": {"name": "Appia Antica ride", "trackType": "cycling"}, "name": "Appia Antica ride", "trackType": "walking"}, "expected": {"trackType": "walking"} },
+    { "name": "both", "input": {"plan": {"name": "Appia Antica ride", "trackType": "cycling"}, "name": "Via Appia", "trackType": "walking"}, "expected": {"name": "Via Appia", "trackType": "walking"} },
+    { "name": "nothing changed", "input": {"plan": {"name": "Appia Antica ride", "trackType": "cycling"}, "name": "Appia Antica ride ", "trackType": "cycling"}, "expected": {} },
+    { "name": "a blank name", "input": {"plan": {"name": "Appia Antica ride", "trackType": "cycling"}, "name": "  ", "trackType": "walking"}, "expected": null },
+    { "name": "a blank type", "input": {"plan": {"name": "Appia Antica ride", "trackType": "cycling"}, "name": "Via Appia", "trackType": ""}, "expected": null }
+  ]
+}

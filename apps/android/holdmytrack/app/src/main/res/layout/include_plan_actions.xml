@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The focused plan's toolbar (panel/PlansTab), at the sheet's head as the tracks' is
+     (include_track_actions), so it stays in view with the sheet collapsed: Pin or Unpin, Open
+     in…, Edit and Delete, spread across it. Each button's label names the plan. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/plan_actions"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="@dimen/hmt_space_16"
+    android:paddingEnd="@dimen/hmt_space_16"
+    android:visibility="gone">
+
+    <ImageButton
+        android:id="@+id/plan_pin"
+        style="@style/Widget.HoldMyTrack.ToolbarAction"
+        android:contentDescription="@string/plan_pin"
+        android:src="@drawable/ic_pin" />
+
+    <Space
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+    <ImageButton
+        android:id="@+id/plan_open"
+        style="@style/Widget.HoldMyTrack.ToolbarAction"
+        android:contentDescription="@string/plan_open"
+        android:src="@drawable/ic_external_link" />
+
+    <Space
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+    <ImageButton
+        android:id="@+id/plan_edit"
+        style="@style/Widget.HoldMyTrack.ToolbarAction"
+        android:contentDescription="@string/plan_edit"
+        android:src="@drawable/ic_pencil" />
+
+    <Space
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+    <ImageButton
+        android:id="@+id/plan_delete"
+        style="@style/Widget.HoldMyTrack.ToolbarAction"
+        android:contentDescription="@string/plan_delete"
+        android:src="@drawable/ic_trash_2" />
+</LinearLayout>

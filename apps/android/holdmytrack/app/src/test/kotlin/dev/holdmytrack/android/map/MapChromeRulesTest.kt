@@ -11,9 +11,12 @@ class MapChromeRulesTest {
 
     @Test
     fun `Normal mode needs the session`() {
-        assertTrue(MapChromeRules.normalMode(sessionReady = true, MapMode.NORMAL))
-        assertFalse(MapChromeRules.normalMode(sessionReady = false, MapMode.NORMAL))
-        assertFalse(MapChromeRules.normalMode(sessionReady = true, MapMode.FOG))
+        assertTrue(MapChromeRules.normalMode(sessionReady = true, MapMode.NORMAL, PanelTab.TRACKS))
+        assertFalse(MapChromeRules.normalMode(sessionReady = false, MapMode.NORMAL, PanelTab.TRACKS))
+        assertFalse(MapChromeRules.normalMode(sessionReady = true, MapMode.FOG, PanelTab.TRACKS))
+        // Plans opens from the phone, before the session is confirmed.
+        assertTrue(MapChromeRules.normalMode(sessionReady = false, MapMode.NORMAL, PanelTab.PLANS))
+        assertFalse(MapChromeRules.normalMode(sessionReady = true, MapMode.FOG, PanelTab.PLANS))
     }
 
     @Test
@@ -84,8 +87,7 @@ class MapChromeRulesTest {
 
     @Test
     fun `the capped notice steps aside where the list isn't the area's`() {
-        assertTrue(MapChromeRules.noticeShown(MapNotice.CAPPED, onSync = false))
-        assertFalse(MapChromeRules.noticeShown(MapNotice.CAPPED, onSync = true))
+        assertEquals(listOf(PanelTab.TRACKS, PanelTab.TRIPS), PanelTab.entries.filter { MapChromeRules.noticeShown(MapNotice.CAPPED, it) })
     }
 
     @Test
@@ -99,11 +101,16 @@ class MapChromeRulesTest {
     }
 
     @Test
-    fun `the empty notice steps aside on Sync, failures stay`() {
-        assertTrue(MapChromeRules.noticeShown(MapNotice.EMPTY, onSync = false))
-        assertFalse(MapChromeRules.noticeShown(MapNotice.EMPTY, onSync = true))
-        assertTrue(MapChromeRules.noticeShown(MapNotice.MAP_FAILED, onSync = true))
-        assertFalse(MapChromeRules.noticeShown(null, onSync = false))
+    fun `the empty notice steps aside there too, failures stay`() {
+        assertEquals(listOf(PanelTab.TRACKS, PanelTab.TRIPS), PanelTab.entries.filter { MapChromeRules.noticeShown(MapNotice.EMPTY, it) })
+        assertTrue(PanelTab.entries.all { MapChromeRules.noticeShown(MapNotice.MAP_FAILED, it) })
+        assertFalse(MapChromeRules.noticeShown(null, PanelTab.TRACKS))
+    }
+
+    @Test
+    fun `a focused track's photos leave the map on Plans alone`() {
+        assertEquals(listOf(PanelTab.PLANS), PanelTab.entries.filter { MapChromeRules.photosFocus(it, "a") == null })
+        assertNull(MapChromeRules.photosFocus(PanelTab.TRACKS, null))
     }
 
     @Test
