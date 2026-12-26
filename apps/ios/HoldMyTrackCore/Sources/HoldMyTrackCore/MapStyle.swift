@@ -76,9 +76,10 @@ public enum TabMode {
     }
 
     /// The groups the Sync tab hides: every track and the focused one's pace bands, the Sync
-    /// tab's own lines (SyncLines) being drawn instead. A route being edited hides the places.
+    /// tab's own lines (SyncLines) being drawn instead. A route being edited hides the places and
+    /// the pinned plan.
     public static func hiddenGroups(syncing: Bool = false, editingRoute: Bool = false) -> Set<String> {
-        Set(syncing ? ["tracks", "route-bands"] : []).union(editingRoute ? [Spots.group] : [])
+        Set(syncing ? ["tracks", "route-bands"] : []).union(editingRoute ? [Spots.group, PlanLines.group] : [])
     }
 }
 

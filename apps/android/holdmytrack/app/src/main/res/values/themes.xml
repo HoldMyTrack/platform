@@ -582,7 +582,7 @@
         <item name="tint">@color/toolbar_action_accent_icon</item>
     </style>
 
-    <!-- A Trip folder's Edit, Send and Delete: a 16dp icon in an outlined square (bg_folder_action). -->
+    <!-- The actions on a Trip's folder or a plan's row: a 16dp icon in an outlined square (bg_folder_action). -->
     <style name="Widget.HoldMyTrack.FolderAction" parent="">
         <item name="android:layout_width">48dp</item>
         <item name="android:layout_height">48dp</item>

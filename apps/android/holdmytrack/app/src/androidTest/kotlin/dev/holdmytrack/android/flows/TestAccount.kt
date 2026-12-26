@@ -49,6 +49,21 @@ class TestAccount private constructor(val email: String, val password: String, p
         })
     }
 
+    /** A plan named [name] along straight lines through [points], each lon to lat. */
+    fun createPlan(name: String, type: String, points: List<Pair<Double, Double>>) {
+        call("POST", "/v2/plans", buildJsonObject {
+            put("external_id", "flows-${System.nanoTime()}")
+            put("name", name)
+            put("track_type", type)
+            put("points", buildJsonArray { points.forEach { (lon, lat) -> add(buildJsonObject { put("lat", lat); put("lon", lon) }) } })
+            put("legs", buildJsonArray { repeat(points.size - 1) { add(buildJsonObject { put("mode", "freehand") }) } })
+        })
+    }
+
+    /** The account's plans, each name with its type, newest first. */
+    fun plans(): List<Pair<String, String>> = call("GET", "/v2/plans", null)!!.jsonArray.map { it.jsonObject }
+        .map { it["name"]!!.jsonPrimitive.content to it["track_type"]!!.jsonPrimitive.content }
+
     /** Each Trip's track ids, by its name. */
     fun trips(): Map<String, List<String>> =
         call("GET", "/v2/trips", null)!!.jsonObject["trips"]!!.jsonArray.map { it.jsonObject }.associate { trip ->

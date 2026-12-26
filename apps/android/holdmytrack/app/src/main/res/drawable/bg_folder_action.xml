@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A Trip folder's Edit, Send or Delete (item_trip_folder): a 36dp outlined square on the
+<!-- An action on a Trip's folder (item_trip_folder) or a plan's row (item_plan_row): a 36dp outlined square on the
      surface, inset in a 48dp touch target, as iOS draws them. Pressed, the tint; off (the demo),
      the square fades with its icon, as iOS fades a disabled button. -->
 <inset xmlns:android="http://schemas.android.com/apk/res/android"

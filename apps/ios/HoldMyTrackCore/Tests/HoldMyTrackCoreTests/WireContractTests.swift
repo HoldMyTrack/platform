@@ -76,6 +76,10 @@ struct WireContractTests {
         try request(PrivateLocationInputJSON.self, "/private-locations", "post")
         try request(PrivateLocationInputJSON.self, "/private-locations/{id}", "patch")
 
+        try response([PlanJSON].self, "/plans", "get")
+        try response(PlanJSON.self, "/plans/{id}", "patch")
+        try request(PlanPatchJSON.self, "/plans/{id}", "patch")
+
         try response(TripsJSON.self, "/trips", "get")
         try response(TripJSON.self, "/trips", "post", 201)
         try response(TripJSON.self, "/trips/{id}", "get")

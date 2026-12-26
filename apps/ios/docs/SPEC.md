@@ -67,6 +67,11 @@ Where the iOS app differs from what both apps do (`apps/docs/SPEC.md`), and what
 - The image is saved to Photos, which the app may only add to, and offered to the share sheet; with Photos refused, only to the share sheet.
 - A basemap or Satellite with a tile that can't be reached is left out of the image whole, and out of its credit, where Android leaves out only the tiles it couldn't load.
 
+### FR-2.15 Plans
+
+- Directions open in Google Maps or Apple Maps. Before iOS 18.4 Apple Maps takes only the plan's two ends.
+- Opened with no signal, the app can't confirm the session (FR-1.2) and shows the map without the tabs: the pinned plan is on it, and the list waits for the server's answer.
+
 ## 5. FR-3 — Sync and Imports
 
 ### FR-3.1 Apple Health access

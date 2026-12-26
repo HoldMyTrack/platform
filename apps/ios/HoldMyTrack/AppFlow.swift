@@ -51,10 +51,12 @@ final class AppFlow {
         tabs.upload(files)
     }
 
-    /// The phone forgets the session, and the uploads it queued go with it.
+    /// The phone forgets the session, and the uploads it queued and the plans it kept go with it.
     private func endSession() {
         if let token = store.stored?.token { Uploads.shared.drop(token: token) }
         store.clear()
+        (window.rootViewController as? MainTabBarController)?.map.plans.stop()
+        PlanFiles.clear()
     }
 
     /// Shows the screen the session's route calls for; a restored token is checked first.

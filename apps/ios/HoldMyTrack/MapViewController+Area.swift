@@ -54,13 +54,15 @@ extension MapViewController {
                 return
             }
             framed = true
+            let flown = flownFirst
+            flownFirst = false
             hasTracks = !newest.tracks.isEmpty
             onHistoryKnown?(!newest.tracks.isEmpty)
             let boxes = FitBoxes.of(newest.tracks)
             if let view = OpeningView.of(boxes, width: mapView.bounds.width, height: mapView.bounds.height) {
                 hideNotice(.empty)
                 switch OpeningView.move(found: true, following: followsRecording, tripOpen: session.tripID != nil,
-                                        flightAsked: session.flyRequest, moved: cameraMoves != movesAsked) {
+                                        flightAsked: session.flyRequest || flown, moved: cameraMoves != movesAsked) {
                 case .move:
                     appFlying = true
                     mapView.setCenter(CLLocationCoordinate2D(latitude: view.lat, longitude: view.lon), zoomLevel: view.zoom, animated: false)

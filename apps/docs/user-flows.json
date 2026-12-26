@@ -111,6 +111,21 @@
        {"id": "totals-after-rotation", "title": "The open Trip's totals stay on screen after a rotation", "states": ["trips-half-landscape"],
         "android": ["MapFlowsTest.h_theOpenTripsTotalsStayOnScreenAfterARotation"], "ios": ["PanelTests.testTheOpenTripsTotalsStayOnScreenAfterARotation"]}
      ]},
+    {"id": "plans", "title": "Plans", "spec": "FR-2.15",
+     "flows": [
+       {"id": "pin-and-open-from-map", "title": "A pinned plan's line on the map opens Plans on it, and Back returns to the map", "states": ["you", "plans", "plan-focused", "plan-pinned"],
+        "android": ["PlansFlowsTest.aPinnedPlanOpensFromTheMapAndBackReturnsThere"], "ios": ["PlansTests.testAPinnedPlanOpensFromTheMapAndBackReturnsThere"]},
+       {"id": "record-from-pinned-plan", "title": "A recording started on Plans opened from the map shows Tracks, and You opens on its own page", "states": ["you", "plan-focused"],
+        "android": "Plans is a tab of the map there, never on You's stack.", "ios": ["PlansTests.testARecordingStartedOnPlansFromTheMapLeavesYouItself"]},
+       {"id": "rename-and-delete", "title": "A plan is renamed, then deleted", "states": ["plan-focused", "plan-edit"],
+        "android": ["PlansFlowsTest.aPlanIsRenamedThenDeleted"], "ios": ["PlansTests.testAPlanIsRenamedThenDeleted"]},
+       {"id": "share-gpx", "title": "A plan is shared as a GPX file", "states": ["plan-focused", "plan-open-in"],
+        "android": ["PlansFlowsTest.aPlanIsSharedAsGpx"], "ios": ["PlansTests.testAPlanIsSharedAsGPX"]},
+       {"id": "directions", "title": "A plan opens as directions in a maps app", "states": ["plan-open-in"],
+        "android": "Leaves for Google Maps or the browser; the link is the plan-google-url client rule's.", "ios": "Leaves for another app; the links are PlanRules', unit-tested."},
+       {"id": "no-signal", "title": "The plans show with no signal", "states": ["plans"],
+        "android": null, "ios": null}
+     ]},
     {"id": "spots", "title": "Spots and Places", "spec": "FR-2.8",
      "flows": [
        {"id": "capture", "title": "Walking into a Spot captures it", "states": ["spot-popup"],

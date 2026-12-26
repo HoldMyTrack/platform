@@ -453,9 +453,9 @@ final class TripsPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
 
         // Each named for its Trip, since VoiceOver reads a folder's buttons on their own.
         func named(_ action: String) -> String { demo ? String(localized: "Not available for demo accounts — create an account to change trips") : "\(action): \(trip.name)" }
-        let edit = Self.chip(.pencil, named(String(localized: "trips.edit", defaultValue: "Edit name and description", comment: "A Trip's folder: rename it.")), id: "tripEdit")
-        let send = Self.chip(.send, named(String(localized: "trips.send", defaultValue: "Send a copy", comment: "A Trip's folder: send someone a copy.")), id: "tripSend")
-        let delete = Self.chip(.trash2, named(String(localized: "trips.delete", defaultValue: "Delete trip", comment: "A Trip's folder: delete it.")), id: "tripDelete")
+        let edit = Controls.rowAction(.pencil, named(String(localized: "trips.edit", defaultValue: "Edit name and description", comment: "A Trip's folder: rename it.")), id: "tripEdit")
+        let send = Controls.rowAction(.send, named(String(localized: "trips.send", defaultValue: "Send a copy", comment: "A Trip's folder: send someone a copy.")), id: "tripSend")
+        let delete = Controls.rowAction(.trash2, named(String(localized: "trips.delete", defaultValue: "Delete trip", comment: "A Trip's folder: delete it.")), id: "tripDelete")
         for b in [edit, send, delete] { b.isEnabled = !demo }
         edit.addAction(UIAction { [weak self] _ in self?.rename(trip) }, for: .primaryActionTriggered)
         send.addAction(UIAction { [weak self] _ in self?.sendCopy(trip) }, for: .primaryActionTriggered)
@@ -480,24 +480,6 @@ final class TripsPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
             }
             UIImage(resource: .playFilled).draw(in: CGRect(x: 0, y: 0, width: size, height: size))
         }.withRenderingMode(.alwaysTemplate)
-    }
-
-    /// A folder's action in an outlined box, as Android's.
-    private static func chip(_ icon: ImageResource, _ label: String, id: String) -> UIButton {
-        var config = UIButton.Configuration.bordered()
-        config.image = Controls.icon(UIImage(resource: icon), size: 16)
-        config.cornerStyle = .medium
-        config.baseForegroundColor = UIColor(resource: .ink)
-        config.baseBackgroundColor = UIColor(resource: .surface)
-        config.background.strokeColor = UIColor(resource: .border)
-        config.background.strokeWidth = 1
-        config.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8)
-        let button = UIButton(configuration: config)
-        button.accessibilityLabel = label
-        button.accessibilityIdentifier = id
-        button.widthAnchor.constraint(equalToConstant: 36).isActive = true
-        button.heightAnchor.constraint(equalToConstant: 36).isActive = true
-        return button
     }
 
     private func inboxCell(_ text: String, send: TripSend?) -> UITableViewCell {

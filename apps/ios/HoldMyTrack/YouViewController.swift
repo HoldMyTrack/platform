@@ -37,7 +37,7 @@ enum Theme: String, CaseIterable {
 
 /// The You tab (apps/docs/SPEC.md FR-2.9), in Android's order: the account (avatar, name,
 /// email, "country · timezone · units") over its all-time numbers and recent weeks, the halves
-/// opening Settings and Track graph & trends; Notifications with the tab's badge; Privacy with its count; App: Theme inline,
+/// opening Settings and Track graph & trends; Notifications with the tab's badge; Plans; Privacy with its count; App: Theme inline,
 /// Language and Take a tour; HoldMyTrack's About, Help and Contacts as tiles; Sign out and
 /// Delete account…; the build. The numbers and the Private locations are read on each showing.
 /// Nothing on it points to payment (ADR-0042).
@@ -48,6 +48,8 @@ final class YouViewController: UITableViewController {
     private let notifications: Notifications
     /// The Notifications row: the list.
     var onNotifications: (() -> Void)?
+    /// The Plans row: the map with its sheet on them.
+    var onPlans: (() -> Void)?
     /// Take a tour (TourController.request).
     var onTour: (() -> Void)?
     /// The account's tile version as the map last read it: a sync, upload, delete or edit moves
@@ -62,9 +64,10 @@ final class YouViewController: UITableViewController {
     private var numbersTask: Task<Void, Never>?
     private var privacyTask: Task<Void, Never>?
 
-    private enum Row { case notifications, settings, profile, privacy, theme, language, tour, web, delete, signOut }
+    private enum Row { case notifications, settings, profile, plans, privacy, theme, language, tour, web, delete, signOut }
     private var sections: [[Row]] {
         [[.settings, .profile]] + (notifications.offered ? [[.notifications]] : []) + [
+            [.plans],
             [.privacy],
             [.theme, .language, .tour],
             [.web],
@@ -443,6 +446,13 @@ final class YouViewController: UITableViewController {
             cell.accessoryType = .none
             cell.accessibilityIdentifier = "youProfile"
             return cell
+        case .plans:
+            config = UIListContentConfiguration.subtitleCell()
+            config.textProperties.font = Typeface.sans(DesignTokens.Text.xl)
+            config.secondaryTextProperties.color = UIColor(resource: .inkSecondary)
+            (config.text, config.image, cell.accessibilityIdentifier) = (String(localized: "plans.title", defaultValue: "Plans", comment: "Plans: the You tab's row and the screen's title."), UIImage(resource: .route), "youPlans")
+            config.secondaryText = String(localized: "you.plansSub", defaultValue: "Routes drawn to follow later", comment: "The You tab's Plans row: what's there.")
+            config.imageProperties.tintColor = UIColor(resource: .inkSecondary)
         case .privacy:
             config = UIListContentConfiguration.subtitleCell()
             config.textProperties.font = Typeface.sans(DesignTokens.Text.xl)
@@ -660,6 +670,7 @@ final class YouViewController: UITableViewController {
         tableView.deselectRow(at: indexPath, animated: true)
         switch sections[indexPath.section][indexPath.row] {
         case .notifications: onNotifications?()
+        case .plans: onPlans?()
         case .settings: navigationController?.pushViewController(WebPageViewController(flow: flow, page: .settings), animated: true)
         case .profile: navigationController?.pushViewController(WebPageViewController(flow: flow, page: .profile), animated: true)
         case .privacy: navigationController?.pushViewController(PrivacyViewController(flow: flow, account: account), animated: true)

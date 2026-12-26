@@ -27,8 +27,8 @@ import dev.holdmytrack.android.net.HoldMyTrackApi
 import dev.holdmytrack.android.net.Session
 import dev.holdmytrack.android.net.Trip
 
-/** The panel's tabs: the web's `PanelTab`, and the bottom bar's Sync. */
-enum class PanelTab { TRACKS, TRIPS, LIBRARY, SYNC }
+/** The panel's tabs: the web's `PanelTab`, Library's Sync, and Plans, opened from You. */
+enum class PanelTab { TRACKS, TRIPS, LIBRARY, SYNC, PLANS }
 
 /**
  * The map's Tracks sheet (`apps/web/src/ui/TracksPanel.tsx`, redrawn for a phone): a
@@ -40,7 +40,8 @@ enum class PanelTab { TRACKS, TRIPS, LIBRARY, SYNC }
  * bottom bar's Trips — has the account's Trips with one open on the map ([TripsTab]); the
  * Library tab — the bottom bar's Library — every track the account keeps, a page at a time
  * ([LibraryTab]); the Sync tab — Library › Sync — what's on this phone waiting to be added
- * ([SyncTab]). Only the Tracks tab has a head: the bar names the others.
+ * ([SyncTab]); the Plans tab — You › Plans — the routes drawn before a journey ([PlansTab]).
+ * Only Tracks and a focused plan have a head: the bar names the others.
  *
  * The rules live in [PanelState]; this draws it and turns taps into state changes.
  * `MapFragment` owns the map and the fetch: it hands over each list ([setTracks]) and
@@ -80,6 +81,8 @@ class TracksPanel(
     val syncTab: SyncTab,
     /** The Library tab, `MapFragment`'s to build: its Download needs the fragment. */
     val libraryTab: LibraryTab,
+    /** The Plans tab, `MapFragment`'s to build: it draws on the map. */
+    val plansTab: PlansTab,
     /** The toolbar's Download, Library's too: its save screen needs the fragment. */
     private val download: TrackDownload,
 ) {
@@ -92,6 +95,7 @@ class TracksPanel(
     private val tripsContent: View = sheet.findViewById(R.id.panel_trips_content)
     private val syncContent: View = sheet.findViewById(R.id.panel_sync_content)
     private val libraryContent: View = sheet.findViewById(R.id.panel_library_content)
+    private val plansContent: View = sheet.findViewById(R.id.panel_plans_content)
     private val tracksContent: View = sheet.findViewById(R.id.panel_tracks_content)
     private val head: View = sheet.findViewById(R.id.panel_head)
     private val datesChip: View = sheet.findViewById(R.id.panel_dates)
@@ -256,6 +260,7 @@ class TracksPanel(
         if (next == PanelTab.TRIPS) tripsTab.start() else tripsTab.stop()
         if (next == PanelTab.SYNC) syncTab.start() else syncTab.stop()
         if (next == PanelTab.LIBRARY) libraryTab.start() else libraryTab.stop()
+        if (next == PanelTab.PLANS) plansTab.start() else plansTab.stop()
         render()
         onTabChanged(next)
     }
@@ -277,6 +282,14 @@ class TracksPanel(
      *  Library › Sync. */
     fun showSync() {
         showTab(PanelTab.SYNC)
+        setExpanded(true)
+    }
+
+    /** Onto the Plans tab, the sheet halfway up so its rows show — You › Plans, or the pinned
+     *  plan's line on the map. Left for You, the panel stays on Plans behind it, so opened
+     *  again the tab doesn't change and is started here. */
+    fun showPlans() {
+        if (tab == PanelTab.PLANS) plansTab.start() else showTab(PanelTab.PLANS)
         setExpanded(true)
     }
 
@@ -546,6 +559,7 @@ class TracksPanel(
         tripsContent.visibility = if (tab == PanelTab.TRIPS) View.VISIBLE else View.GONE
         syncContent.visibility = if (tab == PanelTab.SYNC) View.VISIBLE else View.GONE
         libraryContent.visibility = if (tab == PanelTab.LIBRARY) View.VISIBLE else View.GONE
+        plansContent.visibility = if (tab == PanelTab.PLANS) View.VISIBLE else View.GONE
     }
 
     private fun renderToolbar(listed: List<Track>) {
@@ -666,6 +680,7 @@ class TracksPanel(
     fun dismissDialogs() {
         infoSheet?.dismiss()
         infoSheet = null
+        plansTab.dismissDialogs()
         dismissPopups()
         more.dismiss()
     }
@@ -833,13 +848,18 @@ class TracksPanel(
     /** A row's tap: focused, the sheet where [SheetRules.afterRowTap] puts it, and then the
      *  camera, which frames the track above where the sheet comes to rest. */
     private fun selectRow(id: String) {
+        makeRoomForRow()
+        select(id)
+    }
+
+    /** Brings the open sheet down to where a row's tap leaves it ([SheetRules.afterRowTap]). */
+    fun makeRoomForRow() {
         val now = when (resting) {
             BottomSheetBehavior.STATE_EXPANDED -> SheetRules.Detent.EXPANDED
             BottomSheetBehavior.STATE_HALF_EXPANDED -> SheetRules.Detent.HALF
             else -> SheetRules.Detent.COLLAPSED
         }
         if (SheetRules.afterRowTap(now) == SheetRules.Detent.HALF && now != SheetRules.Detent.HALF) setExpanded(true)
-        select(id)
     }
 
     /** A row's Trip badge: that Trip, on the Trips tab, the sheet down so its tracks show. */

@@ -69,6 +69,14 @@ final class MapViewController: UIViewController, @preconcurrency MLNMapViewDeleg
     var tracksPanel: TracksPanel!
     var tripsPanel: TripsPanel!
     var libraryPanel: LibraryPanel!
+    var plansPanel: PlansPanel!
+    /// The account's plans, and the ones last drawn (MapViewController+Plans).
+    lazy var plans = PlansController(api: flow.api, account: accountKey)
+    var plansDrawn: [Plan] = []
+    /// The pinned plan's line was tapped: Plans opens over You, to come back to the map from.
+    var onOpenPlans: (() -> Void)?
+    /// Back on Plans.
+    var onLeavePlans: (() -> Void)?
     /// The recordings waiting to be sent, beside Library's +; held here, since the tab bar counts
     /// them before the panel is built.
     var syncWaiting = 0 {
@@ -172,6 +180,9 @@ final class MapViewController: UIViewController, @preconcurrency MLNMapViewDeleg
 
     /// The first framing happens once per sign-in, not on every return to the map.
     var framed = false
+    /// The camera flew somewhere before the opening view ran, as to a plan opened without signal:
+    /// that is the view, and openOnce only learns whether the account is empty.
+    var flownFirst = false
     /// The opening view's read is out, and was asked for again meanwhile.
     var opening = false
     var openAgain = false
@@ -263,6 +274,7 @@ final class MapViewController: UIViewController, @preconcurrency MLNMapViewDeleg
         loadList()
         tripsPanel.reloadOpen()
         tripsPanel.refresh()
+        refreshPlans()
     }
 
     override func viewDidLayoutSubviews() {
@@ -435,8 +447,8 @@ final class MapViewController: UIViewController, @preconcurrency MLNMapViewDeleg
         renderLevel()
         // The account's tracks step aside for the Sync tab's own lines, and their photos with them.
         var hidden = TabMode.hiddenGroups(syncing: panelTab == .sync, editingRoute: routeEdit.shape != nil)
-        // The searched place's pin stays out of an exported image.
-        if exportOpen { hidden.insert(PlaceSearch.group) }
+        // The searched place's pin and the pinned plan stay out of an exported image.
+        if exportOpen { hidden.formUnion([PlaceSearch.group, PlanLines.group]) }
         photoViews.markers.isHidden = panelTab == .sync
         if photoViews.markers.isHidden { photoViews.popup.close() }
         let asideChanged = hidden != state.hiddenGroups
@@ -484,6 +496,7 @@ final class MapViewController: UIViewController, @preconcurrency MLNMapViewDeleg
         }
         appFlying = true
         cameraMoves += 1
+        if !framed { flownFirst = true }
         mapView.setVisibleCoordinateBounds(target, edgePadding: padding, animated: animated) { [weak self] in
             DispatchQueue.main.async {
                 self?.appFlying = false

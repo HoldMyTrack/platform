@@ -46,6 +46,10 @@ class CameraFramer(
      *  fight the user for the camera. */
     var framed = false
 
+    /** The camera flew somewhere before the opening view ran, as to a plan opened without signal:
+     *  that is the view, and [open] only learns whether the account is empty. */
+    var flownFirst = false
+
     /** A read for the opening view is out; asked again meanwhile, it reads once more. */
     private var opening = false
     private var askedAgain = false
@@ -105,7 +109,9 @@ class CameraFramer(
                 return@areaTracks again(onOpened)
             }
             askedAgain = false
-            when (OpeningView.move(view != null, following(), tripOpen(), flightAsked = false, moved = moves != asked)) {
+            val flown = flownFirst
+            flownFirst = false
+            when (OpeningView.move(view != null, following(), tripOpen(), flightAsked = flown, moved = moves != asked)) {
                 OpeningView.Move.MOVE -> if (view != null && instance != null) {
                     appFlight = true
                     instance.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(view.lat, view.lon), view.zoom))
@@ -196,6 +202,7 @@ class CameraFramer(
             .build()
         appFlight = true
         moves++
+        if (!framed) flownFirst = true
         instance.animateCamera(CameraUpdateFactory.newCameraPosition(target), DURATION_MS, object : MapLibreMap.CancelableCallback {
             override fun onFinish() {
                 onLanded?.invoke()
