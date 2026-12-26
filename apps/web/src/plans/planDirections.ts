@@ -89,9 +89,23 @@ export function planAppleUrl(points: readonly Position[], mode: TravelMode | nul
   );
 }
 
-export interface MapsLink {
+export interface StartLink {
   app: 'google' | 'apple';
   url: string;
+}
+
+/** Directions to `route`'s start in each maps app. They name no origin, so they set out from where the
+ *  person is, and no way of travel: a ride often starts with a drive to it. */
+export function planStartLinks(route: Plan['route']): StartLink[] {
+  const [start] = planWaypoints(route, 0);
+  if (!start) return [];
+  return [
+    { app: 'google', url: `https://www.google.com/maps/dir/?api=1&destination=${place(start, '%2C')}` },
+    { app: 'apple', url: `https://maps.apple.com/directions?destination=${place(start, ',')}` },
+  ];
+}
+
+export interface MapsLink extends StartLink {
   /** It goes through points between the plan's ends too. */
   through: boolean;
 }
@@ -107,7 +121,7 @@ function isLoop(route: Plan['route']): boolean {
   return meters(first, last) < length * LOOP_SHARE;
 }
 
-/** The maps apps a plan of `kind` opens in. In a browser Apple Maps takes points between only by
+/** The maps apps a plan of `kind` opens in, along its route. In a browser Apple Maps takes points between only by
  *  car: with one, its server refuses directions on foot or by bicycle, and the page shows an error.
  *  So it is left out for any other loop, whose two ends alone lead nowhere. */
 export function mapsLinks(route: Plan['route'], kind: TrackKind): MapsLink[] {

@@ -1566,7 +1566,7 @@ describe('map flows', () => {
     await mapHas(1);
     await plans.getByText('River loop').click();
 
-    // Open in… links to both maps apps, asked to travel as the type does though no track is that type.
+    // Open in… links to both maps apps: to the start from anywhere, and along the route, asked to travel as the type does though no track is that type.
     await call('PATCH', `/plans/${(await call('GET', '/plans'))[0].id}`, { track_type: 'cycling' });
     await page.getByTestId('tracks-panel-tab-tracks').click();
     const described = page.waitForResponse('**/v2/plans');
@@ -1576,6 +1576,9 @@ describe('map flows', () => {
     const menu = page.getByTestId('plan-open-menu');
     await menu.locator('a[href*="travelmode=bicycling"][target="_blank"]', { hasText: 'Google Maps' }).waitFor();
     await menu.locator('a[href^="https://maps.apple.com/"][href$="&mode=cycling"]', { hasText: 'from your start to your end' }).waitFor();
+    const toStart = menu.getByRole('group', { name: 'Directions to the start' });
+    await toStart.locator('a[href^="https://www.google.com/maps/dir/?api=1&destination="][target="_blank"]', { hasText: 'Google Maps' }).waitFor();
+    await toStart.locator('a[href^="https://maps.apple.com/directions?destination="][target="_blank"]', { hasText: 'Apple Maps' }).waitFor();
     await shot('open-in');
     await page.keyboard.press('Escape');
     await menu.waitFor({ state: 'detached' });
@@ -1766,7 +1769,10 @@ describe('map flows', () => {
     await page.getByTestId('tracks-panel-tab-plans').click();
     await mapHas(1);
 
-    const [file] = await Promise.all([page.waitForEvent('download'), plans.getByRole('button', { name: 'Download' }).click()]);
+    // The file is in Open in… too, which closes on it.
+    await plans.getByRole('button', { name: 'Open Long river loop in…' }).click();
+    const [file] = await Promise.all([page.waitForEvent('download'), menu.getByRole('button', { name: 'Download GPX' }).click()]);
+    await menu.waitFor({ state: 'detached' });
     assert.equal(file.suggestedFilename(), 'Long river loop.gpx');
 
     await plans.getByRole('button', { name: 'Delete' }).click();
