@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
+import { describeTypes } from '../api.ts';
+import { undescribedTypes } from '../ui/trackTypes.ts';
 import { withSavedPlan } from './planRules.ts';
 import { listPlans, type Plan } from './plansApi.ts';
 
@@ -20,6 +22,8 @@ export function usePlans(enabled: boolean): PlansState {
   const [ready, setReady] = useState(false);
   const [round, setRound] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  // Only to draw the rows again once their types are described.
+  const [, setDescribed] = useState(0);
 
   useEffect(() => {
     if (!enabled) return;
@@ -30,6 +34,10 @@ export function usePlans(enabled: boolean): PlansState {
         setPlans(list);
         setError(null);
         setReady(true);
+        // A plan's type may be on no track in view, and its kind picks the row's icon and the way of
+        // travel of its directions. Unread, both keep their fallbacks.
+        const missing = undescribedTypes(list.map((p) => p.trackType));
+        if (missing.length > 0) describeTypes(missing, controller.signal).then(() => setDescribed((n) => n + 1), () => {});
       })
       .catch((err: unknown) => {
         if (!controller.signal.aborted) setError(err instanceof Error ? err.message : String(err));

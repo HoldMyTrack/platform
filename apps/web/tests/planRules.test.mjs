@@ -1,7 +1,9 @@
-// Covers docs/SPEC.md FR-18.2: what the map draws of a plan, and a saved one as a drawing.
+// Covers docs/SPEC.md FR-18.2: what the map draws of a plan, its links to maps apps, and a saved one as a drawing.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { drawingOf, planBox, planFeatures, withSavedPlan } from '../src/plans/planRules.ts';
+import { mapsLinks } from '../src/plans/planDirections.ts';
+import { rememberTypeKinds, undescribedTypes } from '../src/ui/trackTypes.ts';
 import { planBody } from '../src/draw/saving.ts';
 import { EMPTY_FORM } from '../src/draw/drafts.ts';
 
@@ -41,4 +43,24 @@ test('a saved plan opens as it was drawn and saves the same again', () => {
 
 test('a plan with a gap has no drawing, which would join it', () => {
   assert.equal(drawingOf('hiking', { points: [{ lat: 0, lon: 0 }, { lat: 1, lon: 0 }], legs: [{ mode: 'gap' }] }, 'trails'), null);
+});
+
+test('Apple Maps gets the points between only by car, or the page it opens shows no route', () => {
+  const route = [[[12.5, 41], [12.5, 42]]];
+  const [google, apple] = mapsLinks(route, 'motor');
+  assert.deepEqual([google.app, google.through, apple.app, apple.through], ['google', true, 'apple', true]);
+  assert.match(google.url, /&waypoints=41\.250000%2C12\.500000%7C41\.500000%2C12\.500000%7C41\.750000%2C12\.500000&travelmode=driving$/);
+  assert.equal(apple.url, 'https://maps.apple.com/directions?source=41.000000,12.500000&waypoint=41.250000,12.500000&waypoint=41.500000,12.500000&waypoint=41.750000,12.500000&destination=42.000000,12.500000&mode=driving');
+  assert.match(mapsLinks(route, 'other')[1].url, /&waypoint=.*&destination=42\.000000,12\.500000$/);
+  for (const [kind, mode] of [['foot', 'walking'], ['wheels', 'cycling']]) {
+    const link = mapsLinks(route, kind)[1];
+    assert.equal(link.url, `https://maps.apple.com/directions?source=41.000000,12.500000&destination=42.000000,12.500000&mode=${mode}`);
+    assert.equal(link.through, false);
+  }
+  assert.deepEqual(mapsLinks([], 'foot'), []);
+});
+
+test('a type is asked about once, until a response has said its kind', () => {
+  rememberTypeKinds([['known', 'foot']]);
+  assert.deepEqual(undescribedTypes(['known', 'new', 'new']), ['new']);
 });

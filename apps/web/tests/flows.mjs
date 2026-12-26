@@ -1557,6 +1557,20 @@ describe('map flows', () => {
     await mapHas(1);
     await plans.getByText('River loop').click();
 
+    // Open in… links to both maps apps, asked to travel as the type does though no track is that type.
+    await call('PATCH', `/plans/${(await call('GET', '/plans'))[0].id}`, { track_type: 'cycling' });
+    await page.getByTestId('tracks-panel-tab-tracks').click();
+    const described = page.waitForResponse('**/v2/plans');
+    await page.getByTestId('tracks-panel-tab-plans').click();
+    await described;
+    await plans.getByRole('button', { name: 'Open River loop in…' }).click();
+    const menu = page.getByTestId('plan-open-menu');
+    await menu.locator('a[href*="travelmode=bicycling"][target="_blank"]', { hasText: 'Google Maps' }).waitFor();
+    await menu.locator('a[href^="https://maps.apple.com/"][href$="&mode=cycling"]', { hasText: 'from your start to your end' }).waitFor();
+    await shot('open-in');
+    await page.keyboard.press('Escape');
+    await menu.waitFor({ state: 'detached' });
+
     // Opened and left as it was, it closes without asking; changed, it asks.
     await plans.getByRole('button', { name: 'Edit' }).click();
     await panel.getByRole('heading', { name: 'Edit plan' }).waitFor();

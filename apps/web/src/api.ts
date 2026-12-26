@@ -407,6 +407,14 @@ export async function listAccountTypes(signal?: AbortSignal): Promise<{ type: st
   return body.used;
 }
 
+/** `GET /v2/track-types`, for what to show for `types` no track list has carried. A type with a
+ *  comma can't be named in it, and keeps its fallbacks (trackTypes.ts). */
+export async function describeTypes(types: readonly string[], signal?: AbortSignal): Promise<void> {
+  const named = types.filter((type) => !type.includes(','));
+  if (named.length === 0) return;
+  rememberTypes((await getJson<ResponseJson<'/track-types', 'get'>>(`/track-types?types=${encodeURIComponent(named.join(','))}`, signal)).types);
+}
+
 /** `GET /v2/tracks/gpx` (`docs/SPEC.md` FR-17.2): the tracks as one GPX file, or a zip of them,
  *  and the name the server gives it. A refusal throws its message, which names the track. */
 export async function downloadTracksGpx(ids: readonly string[]): Promise<{ blob: Blob; name: string }> {

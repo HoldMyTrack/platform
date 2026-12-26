@@ -1,7 +1,6 @@
 {
   "rule": "planWaypoints",
-  "clients": ["android", "ios"],
-  "description": "The points a plan's directions go through (apps/docs/SPEC.md FR-2.15): its start, `between` points at even distances along its route, and its end, each [lon, lat] with the longitude back within -180 to 180. A gap in the drawing adds no distance. A route with no length has only its ends.",
+  "description": "The points a plan's directions go through (docs/SPEC.md FR-18.2, apps/docs/SPEC.md FR-2.15): its start, `between` points at even distances along its route, and its end, each [lon, lat] with the longitude back within -180 to 180. A gap in the drawing adds no distance. A route with no length has only its ends.",
   "tolerance": 1e-6,
   "cases": [
     { "name": "even along one stretch", "input": {"route": [[[10, 0], [10, 1], [10, 4]]], "between": 3}, "expected": [[10, 0], [10, 1], [10, 2], [10, 3], [10, 4]] },

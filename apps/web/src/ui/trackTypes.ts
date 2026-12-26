@@ -21,6 +21,11 @@ export function rememberTypeKinds(described: Iterable<[string, TrackKind]>): voi
   for (const [type, kind] of described) kinds.set(type, kind);
 }
 
+/** Those of `types` whose kind no response has said yet, each once. */
+export function undescribedTypes(types: readonly string[]): string[] {
+  return [...new Set(types)].filter((type) => !kinds.has(type));
+}
+
 /** A type's kind: the server's, else `other` for one no track list has carried yet. */
 export function typeKind(trackType: string): TrackKind {
   return kinds.get(trackType) ?? 'other';

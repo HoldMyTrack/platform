@@ -259,9 +259,30 @@ body {
 }
 
 .plans-tab__row {
+  /* The containing block for Open in…'s menu (PlanOpenMenu.tsx). */
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--fm-space-10);
+}
+
+/* The row's own padding already insets it. */
+.trip-menu__panel.plans-tab__open-menu {
+  left: 0;
+  right: 0;
+}
+
+.plans-tab__open-link {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--fm-space-2);
+  box-sizing: border-box;
+  text-decoration: none;
+}
+
+.plans-tab__open-sub {
+  color: var(--fm-ink-secondary);
+  font-size: var(--fm-text-sm);
 }
 
 /* Under the name, past the icon. */
@@ -344,7 +365,7 @@ body {
 }
 
 /* A row's own actions, on lists without checkboxes (a Trip folder's pencil, send and trash; a
-   plan's pencil, download and trash; a Private location's pencil and trash), show on hover and
+   plan's pencil, Open in…, download and trash; a Private location's pencil and trash), show on hover and
    for keyboard focus; the `hover: none` query at the end keeps them visible on a touch screen.
    A list with checkboxes acts from its header toolbar instead (TracksToolbar.tsx). */
 .tracks-panel__row-action {
@@ -355,6 +376,7 @@ body {
 .trips-tab__folder:focus-within .tracks-panel__row-action,
 .plans-tab__row:hover .tracks-panel__row-action,
 .plans-tab__row:focus-within .tracks-panel__row-action,
+.tracks-panel__row-action[aria-expanded='true'],
 .tracks-panel__row:hover .tracks-panel__row-action,
 .tracks-panel__row:focus-within .tracks-panel__row-action {
   opacity: 1;

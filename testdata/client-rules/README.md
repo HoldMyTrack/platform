@@ -42,9 +42,9 @@ The geometric and numeric rules (`editRoute*`, `photoClusters`, `photoMarkerLayo
 | `mapTracksFilters` (Android and iOS) | `tab` (`tracks`, `trips`, `library`, `sync`, `plans`) | boolean |
 | `mapTapFocusesTrack` (Android and iOS) | `tab` (`tracks`, `trips`, `library`, `sync`, `plans`) | boolean |
 | `planBox` | `route` (each stretch's `[lon, lat]` points) | `[west, south, east, north]` or `null` |
-| `planWaypoints` (Android and iOS) | `route`, `between` (a count) | `[lon, lat]` points |
-| `planTravelMode` (Android and iOS) | `kind` (a track type's) | `"walking"`, `"bicycling"`, `"driving"` or `null` |
-| `planGoogleUrl` (Android and iOS) | `points` (`[lon, lat]`), `mode` (or null) | a link or `null` |
+| `planWaypoints` | `route`, `between` (a count) | `[lon, lat]` points |
+| `planTravelMode` | `kind` (a track type's) | `"walking"`, `"bicycling"`, `"driving"` or `null` |
+| `planGoogleUrl` | `points` (`[lon, lat]`), `mode` (or null) | a link or `null` |
 | `planEdit` (Android and iOS) | `plan` (`{ name, trackType }`), `name`, `trackType` (the form's) | `{ name, trackType }`, each only when changed, or `null` |
 | `plansRead` (Android and iOS) | `listed` (ids), `focused`, `pinned` | `{ focused, pinned }` |
 | `plansShown` (Android and iOS) | `tab`, `plans` (ids), `pinned` | ids, in order |
