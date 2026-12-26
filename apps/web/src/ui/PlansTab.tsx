@@ -13,7 +13,7 @@ import { t, tn } from '../i18n/index.ts';
 /**
  * The Tracks panel's Plans tab (`SPEC.md` FR-18.2): the routes drawn before the journey, newest
  * first, which the map draws over the tracks while the tab is open. A click on a row focuses its
- * plan, as a click on its line does, and shows what can be done with it under its name. Drawing
+ * plan, as a click on its line does; its actions are at its end, as on Trips and Privacy. Drawing
  * and editing are Draw's, which phones don't have, so its buttons are hidden there (index.css).
  */
 export function PlansTab({ panel, onFocus }: { panel: PlansPanel; onFocus: (id: string) => void }) {
@@ -59,8 +59,7 @@ export function PlansTab({ panel, onFocus }: { panel: PlansPanel; onFocus: (id: 
           {plans.length > 0 &&
             t('plans.summary', { plans: tn('plans.count', plans.length), distance: formatTotalDistance(plans.reduce((sum, p) => sum + p.distanceMeters, 0), system) })}
         </span>
-        <button type="button" className="plans-tab__button plans-tab__button--draw" onClick={panel.onDraw}>
-          <Pencil size={14} aria-hidden="true" />
+        <button type="button" className="edit-route__btn edit-route__btn--primary plans-tab__draw" onClick={panel.onDraw}>
           {t('plans.draw')}
         </button>
       </div>
@@ -85,24 +84,38 @@ export function PlansTab({ panel, onFocus }: { panel: PlansPanel; onFocus: (id: 
                     {formatTrackType(plan.trackType)} · {formatDistance(plan.distanceMeters, system)}
                   </span>
                 </button>
+                <button
+                  type="button"
+                  className="tracks-panel__edit tracks-panel__row-action plans-tab__draw"
+                  disabled={busy}
+                  aria-label={t('plans.edit_label', { name: plan.name })}
+                  title={t('plans.edit_title')}
+                  onClick={() => void run(plan.id, () => panel.onEdit(plan.id))}
+                >
+                  <Pencil size={14} />
+                </button>
+                <button
+                  type="button"
+                  className="tracks-panel__download tracks-panel__row-action"
+                  disabled={busy}
+                  aria-label={t('plans.download_label', { name: plan.name })}
+                  title={t('plans.download_title')}
+                  onClick={() => void run(plan.id, () => download(plan.id))}
+                >
+                  <Download size={14} />
+                </button>
+                <button
+                  type="button"
+                  className="tracks-panel__delete tracks-panel__row-action"
+                  disabled={busy}
+                  aria-label={t('plans.delete_label', { name: plan.name })}
+                  title={t('common.delete')}
+                  onClick={() => setDeleting(plan)}
+                >
+                  <Trash2 size={14} />
+                </button>
               </div>
-              {focused && (
-                <div className="plans-tab__actions">
-                  <button type="button" className="plans-tab__button plans-tab__button--draw" disabled={busy} onClick={() => void run(plan.id, () => panel.onEdit(plan.id))}>
-                    <Pencil size={14} aria-hidden="true" />
-                    {t('plans.edit')}
-                  </button>
-                  <button type="button" className="plans-tab__button" disabled={busy} title={t('plans.download_title')} onClick={() => void run(plan.id, () => download(plan.id))}>
-                    <Download size={14} aria-hidden="true" />
-                    {t('plans.download')}
-                  </button>
-                  <button type="button" className="plans-tab__button plans-tab__button--danger" disabled={busy} onClick={() => setDeleting(plan)}>
-                    <Trash2 size={14} aria-hidden="true" />
-                    {t('common.delete')}
-                  </button>
-                </div>
-              )}
-              {focused && failed?.id === plan.id && (
+              {failed?.id === plan.id && (
                 <p className="plans-tab__error" role="alert">
                   {failed.message}
                 </p>

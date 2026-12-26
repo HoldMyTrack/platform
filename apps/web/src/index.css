@@ -238,8 +238,7 @@ body {
   display: none;
 }
 
-/* The Plans tab (PlansTab.tsx, FR-18.2): the totals and Draw a plan over the list, and a focused
-   plan's actions under its name. */
+/* The Plans tab (PlansTab.tsx, FR-18.2): the totals and Draw a plan over the list. */
 .plans-tab__head {
   flex: none;
   display: flex;
@@ -266,40 +265,6 @@ body {
 }
 
 /* Under the name, past the icon. */
-.plans-tab__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--fm-space-6);
-  margin: var(--fm-space-8) 0 0 calc(18px + var(--fm-space-10));
-}
-
-.plans-tab__button {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--fm-space-6);
-  padding: var(--fm-space-6) var(--fm-space-10);
-  border: 1px solid var(--fm-border-strong);
-  border-radius: var(--fm-radius-sm);
-  background: var(--fm-surface);
-  color: var(--fm-ink);
-  font: inherit;
-  font-size: var(--fm-text-sm);
-  cursor: pointer;
-}
-
-.plans-tab__button:hover:not(:disabled) {
-  background: var(--fm-surface-tint);
-}
-
-.plans-tab__button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.plans-tab__button--danger {
-  color: var(--fm-danger);
-}
-
 .plans-tab__error {
   margin: var(--fm-space-8) 0 0 calc(18px + var(--fm-space-10));
   color: var(--fm-danger);
@@ -308,7 +273,7 @@ body {
 
 /* Phones have no Draw (draw/useDraw.ts). */
 @media (max-width: 768px) {
-  .plans-tab__button--draw {
+  :is(.plans-tab__head, .plans-tab__row) .plans-tab__draw {
     display: none;
   }
 }
@@ -379,15 +344,17 @@ body {
 }
 
 /* A row's own actions, on lists without checkboxes (a Trip folder's pencil, send and trash; a
-   Private location's pencil and trash), show on hover and for keyboard focus; the `hover: none`
-   query at the end keeps them visible on a touch screen. A list with checkboxes
-   acts from its header toolbar instead (TracksToolbar.tsx). */
+   plan's pencil, download and trash; a Private location's pencil and trash), show on hover and
+   for keyboard focus; the `hover: none` query at the end keeps them visible on a touch screen.
+   A list with checkboxes acts from its header toolbar instead (TracksToolbar.tsx). */
 .tracks-panel__row-action {
   opacity: 0;
 }
 
 .trips-tab__folder:hover .tracks-panel__row-action,
 .trips-tab__folder:focus-within .tracks-panel__row-action,
+.plans-tab__row:hover .tracks-panel__row-action,
+.plans-tab__row:focus-within .tracks-panel__row-action,
 .tracks-panel__row:hover .tracks-panel__row-action,
 .tracks-panel__row:focus-within .tracks-panel__row-action {
   opacity: 1;
@@ -2633,7 +2600,7 @@ button.tracks-panel__trip-badge:hover {
      Bigger touch targets for the row checkbox and the toolbar's icon actions, which
      stay at their desktop size otherwise (15px and 30px — comfortably clickable
      with a mouse, tight with a finger). The chips are shared by the toolbar and the row
-     actions of Trips and Privacy, so both widen here. */
+     actions of Trips, Plans and Privacy, so all widen here. */
   .tracks-panel__checkbox {
     width: 20px;
     height: 20px;
