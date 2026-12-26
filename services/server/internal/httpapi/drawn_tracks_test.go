@@ -102,7 +102,7 @@ func TestDrawingOf(t *testing.T) {
 	two := []pathPoint{p(50, 10), p(50, 10.1)}
 	path := [][]float64{{10, 50}, {10.1, 50}}
 	good := drawnTrackRequest{Points: two, Legs: []drawnLegReq{{Mode: parse.LegPaths, Path: path}}}
-	points, legs, err := good.drawingOf()
+	points, legs, err := drawingOf(good.Points, good.Legs)
 	if err != nil || len(points) != 2 || len(legs) != 1 || legs[0].Path[1] != [2]float64{10.1, 50} {
 		t.Errorf("%v %v %v", points, legs, err)
 	}
@@ -117,12 +117,12 @@ func TestDrawingOf(t *testing.T) {
 		"a path off the map":  {Points: two, Legs: []drawnLegReq{{Mode: parse.LegPaths, Path: [][]float64{{10, 50}, {10, 95}}}}},
 		"a position of three": {Points: two, Legs: []drawnLegReq{{Mode: parse.LegPaths, Path: [][]float64{{10, 50}, {10, 50, 3}}}}},
 	} {
-		if _, _, err := bad.drawingOf(); err == nil || errors.Is(err, errTooManyDrawnPoints) {
+		if _, _, err := drawingOf(bad.Points, bad.Legs); err == nil || errors.Is(err, errTooManyDrawnPoints) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
 	long := drawnTrackRequest{Points: two, Legs: []drawnLegReq{{Mode: parse.LegPaths, Path: make([][]float64, maxDrawnRoutePoints)}}}
-	if _, _, err := long.drawingOf(); !errors.Is(err, errTooManyDrawnPoints) {
+	if _, _, err := drawingOf(long.Points, long.Legs); !errors.Is(err, errTooManyDrawnPoints) {
 		t.Errorf("too long a path: %v", err)
 	}
 }

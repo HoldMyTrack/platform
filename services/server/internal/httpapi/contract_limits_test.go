@@ -55,6 +55,7 @@ func TestContractLimitsMatchTheHandlers(t *testing.T) {
 
 	track := body("PATCH", "/tracks/{id}")
 	drawn := body("POST", "/tracks/drawn")
+	plan := body("POST", "/plans")
 	trip := body("POST", "/trips")
 	location := body("POST", "/private-locations")
 	for _, tc := range []struct {
@@ -65,6 +66,8 @@ func TestContractLimitsMatchTheHandlers(t *testing.T) {
 		{"track_type of a drawing", maxLength(property(drawn, "track_type")), maxTrackTypeLen},
 		{"name of a drawing", maxLength(property(drawn, "name")), maxTrackNameLen},
 		{"points of a drawing", maxItems(property(drawn, "points")), maxDrawnPoints},
+		{"plan name", maxLength(property(plan, "name")), maxTrackNameLen},
+		{"plan type", maxLength(property(plan, "track_type")), maxTrackTypeLen},
 		{"track name", maxLength(property(track, "name")), maxTrackNameLen},
 		{"track description", maxLength(property(track, "description")), maxTrackDescriptionLen},
 		{"Trip name", maxLength(property(trip, "name")), maxTripNameLen},

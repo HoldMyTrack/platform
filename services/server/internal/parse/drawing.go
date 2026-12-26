@@ -65,13 +65,13 @@ func parseDrawing(r io.Reader) (Track, error) {
 // Track is the route the drawing makes, its points timed evenly by distance from StartedAt to
 // EndedAt. A gap takes the time its straight line would.
 func (d Drawing) Track() Track {
-	points := d.route()
+	points := d.Route()
 	spreadTimes(points, d.StartedAt, d.EndedAt)
 	return Track{TrackType: d.TrackType, Name: d.Name, Points: points, Drawn: true, StartAssumed: d.StartAssumed, EndEstimated: d.EndEstimated, Timezone: d.Timezone}
 }
 
 // Meters is the length spreadTimes shares the time out over, gaps included.
-func (d Drawing) Meters() float64 { return Meters(d.route()) }
+func (d Drawing) Meters() float64 { return Meters(d.Route()) }
 
 // Meters is the length of points, gaps included.
 func Meters(points []Point) float64 {
@@ -82,9 +82,9 @@ func Meters(points []Point) float64 {
 	return total
 }
 
-// route is the drawing's points and the paths between them, untimed. A path starts and ends at
+// Route is the drawing's points and the paths between them, untimed. A path starts and ends at
 // or near its leg's points, so a position repeating the one before it is left out.
-func (d Drawing) route() []Point {
+func (d Drawing) Route() []Point {
 	var out []Point
 	add := func(lat, lon float64, brk bool) {
 		if n := len(out); n > 0 && !brk && out[n-1].Lat == lat && out[n-1].Lon == lon {

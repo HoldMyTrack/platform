@@ -58,27 +58,27 @@ type drawnTrackResponse struct {
 
 var errTooManyDrawnPoints = errors.New("too many points")
 
-// drawingOf is the request's points and legs, checked; the error is for whoever writes the client,
-// except errTooManyDrawnPoints.
-func (r drawnTrackRequest) drawingOf() (points []parse.DrawnPoint, legs []parse.DrawnLeg, err error) {
-	if len(r.Points) < 2 || len(r.Legs) != len(r.Points)-1 {
+// drawingOf is a drawn track's or a plan's points and legs, checked; the error is for whoever writes
+// the client, except errTooManyDrawnPoints.
+func drawingOf(reqPoints []pathPoint, reqLegs []drawnLegReq) (points []parse.DrawnPoint, legs []parse.DrawnLeg, err error) {
+	if len(reqPoints) < 2 || len(reqLegs) != len(reqPoints)-1 {
 		return nil, nil, errors.New("points must hold 2 or more, and legs one fewer")
 	}
-	total := len(r.Points)
-	for _, leg := range r.Legs {
+	total := len(reqPoints)
+	for _, leg := range reqLegs {
 		total += len(leg.Path)
 	}
-	if len(r.Points) > maxDrawnPoints || total > maxDrawnRoutePoints {
+	if len(reqPoints) > maxDrawnPoints || total > maxDrawnRoutePoints {
 		return nil, nil, errTooManyDrawnPoints
 	}
-	for i, p := range r.Points {
+	for i, p := range reqPoints {
 		at, ok := p.point()
 		if !ok {
 			return nil, nil, fmt.Errorf("points[%d] must have a lat from -90 to 90 and a lon from -180 to 180", i)
 		}
 		points = append(points, parse.DrawnPoint{Lat: at.Lat, Lon: at.Lon})
 	}
-	for i, leg := range r.Legs {
+	for i, leg := range reqLegs {
 		out := parse.DrawnLeg{Mode: leg.Mode}
 		switch leg.Mode {
 		case parse.LegPaths:
@@ -204,7 +204,7 @@ func (s *Server) handleDrawnTrack(w http.ResponseWriter, r *http.Request) {
 		httpErrorT(w, r, http.StatusBadRequest, "error.sync_text_nul")
 		return
 	}
-	points, legs, err := req.drawingOf()
+	points, legs, err := drawingOf(req.Points, req.Legs)
 	if errors.Is(err, errTooManyDrawnPoints) {
 		httpErrorT(w, r, http.StatusBadRequest, "error.drawn_too_many_points")
 		return

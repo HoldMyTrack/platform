@@ -121,6 +121,10 @@ paths:
     $ref: "paths/private-locations.yaml#/private-locations_hidden"
   /private-locations/{id}:
     $ref: "paths/private-locations.yaml#/private-locations_id"
+  /plans:
+    $ref: "paths/plans.yaml#/plans"
+  /plans/{id}:
+    $ref: "paths/plans.yaml#/plans_id"
   /trips:
     $ref: "paths/trips.yaml#/trips"
   /trips/{id}:

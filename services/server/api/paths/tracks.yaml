@@ -166,35 +166,8 @@ tracks_drawn:
                 description: Local where the drawing starts, the next day's when not later than start_time. Absent, the end is estimated. Clients show the date alone (date_only) unless both times are given. An end later than now is refused.
               track_type: { type: string, minLength: 1, maxLength: 50 }
               name: { type: string, maxLength: 200 }
-              points:
-                type: array
-                minItems: 2
-                maxItems: 10000
-                description: The points placed, in order.
-                items: { $ref: "path-legs.yaml#/point" }
-              legs:
-                type: array
-                minItems: 1
-                maxItems: 9999
-                description: One fewer than points; the leg at i joins the points at i and i + 1. At least one isn't a gap.
-                items:
-                  type: object
-                  additionalProperties: false
-                  required: [mode]
-                  properties:
-                    mode:
-                      type: string
-                      enum: [paths, freehand, gap]
-                      description: Along path, a straight line, or a gap that is no part of the route.
-                    path:
-                      type: array
-                      minItems: 2
-                      description: "[lon, lat] pairs, as POST /path-legs answered them; only with paths, and required there. The points and every path hold at most 50,000 positions together."
-                      items:
-                        type: array
-                        minItems: 2
-                        maxItems: 2
-                        items: { type: number }
+              points: { $ref: "../components/schemas.yaml#/DrawnPoints" }
+              legs: { $ref: "../components/schemas.yaml#/DrawnLegs" }
     responses:
       "200":
         description: This drawing is a track already

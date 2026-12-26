@@ -25,6 +25,7 @@ Numbered in rough order of how foundational the decision is, not strictly chrono
 | [0049](0049-shared-rules-written-natively.md) | Rules every client applies are written natively in each, and defined once by shared test cases |
 | [0050](0050-a-route-is-stretches.md) | A route is one or more stretches, stored as a multi-line, and the gap between two is no part of it |
 | [0051](0051-a-drawn-tracks-made-up-times-are-no-measurement.md) | A drawn track is a track like any other, with a stored flag that keeps its made-up times out of Info and totals |
+| [0052](0052-a-plan-is-its-own-kind-of-record.md) | A plan is its own kind of record, not a track without times |
 
 ## Writing a new one
 

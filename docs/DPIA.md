@@ -1,6 +1,6 @@
 # HoldMyTrack: Data Protection Impact Assessment
 
-Last updated: 2026-12-20.
+Last updated: 2026-12-25.
 
 ## Summary
 
@@ -43,6 +43,7 @@ HoldMyTrack keeps the outdoor tracks a user chooses to bring in and draws them a
 3. In-app GPS recording on Android and iOS, kept on the phone until sent, once the user saves it.
 4. A Trip copy another user sends, added only once the recipient accepts it.
 5. A past journey the user draws on the map and saves.
+6. A route the user plans: drawn before the journey, with no date or times.
 
 **What happens on the server.** Private locations are applied when a track is processed, before routes, tiles or stats are stored. The original upload is kept unclipped so routes can be rebuilt after an edit or a Private location change.
 
@@ -54,6 +55,7 @@ HoldMyTrack keeps the outdoor tracks a user chooses to bring in and draws them a
 | Display name, avatar without EXIF, country, timezone, language | User | Database; avatar image in R2 | Until the account is deleted |
 | Track routes: points, times, elevation, derived stats, the places they pass through (country to city) | Uploads, Health Connect, Apple Health, recording, drawing | Database, map tiles in R2 | Until the track or account is deleted |
 | Original uploads and drawings, unclipped, points inside Private locations included | Uploads, Health Connect, Apple Health, recording, drawing | Cloudflare R2 | Until the track or account is deleted; no expiry yet |
+| Plans: the points and paths drawn, name, type, distance, when made and changed; not clipped by Private locations, so one can start at home | User | Database | Until deleted |
 | Private locations (circles around home, work) | User | Database | Until deleted |
 | Trips, names, descriptions | User; a track's also from its GPX upload | Database | Until deleted |
 | Photos, resized and stripped of EXIF | User | Cloudflare R2 | Until deleted |
@@ -89,7 +91,7 @@ Cloudflare's CDN (basemap tiles, so which areas are viewed), Cloudflare Turnstil
 
 | Processing | Lawful basis (GDPR Art. 6) |
 | --- | --- |
-| Account, tracks, Private locations, Trips, photos, captures | (1)(b) contract: the service the user signed up for |
+| Account, tracks, plans, Private locations, Trips, photos, captures | (1)(b) contract: the service the user signed up for |
 | Reading Health Connect, Apple Health and the phone's location | (1)(a) consent, withdrawable in the phone's settings, Health Connect or the Health app |
 | Server logs, backups, sign-in rate limits, the sign-up bot check, the visitor count | (1)(f) legitimate interest in a working, secure service |
 | Account emails (confirm address, reset password, data download, Trip copy) | (1)(b) contract |
@@ -129,7 +131,7 @@ Risks to users, rated before the measures in section 6 on the ICO template's sca
 | # | Risk | Likelihood | Severity | Overall |
 | --- | --- | --- | --- | --- |
 | R1 | A breach of the server, database or storage exposes users' routes, revealing home, work and routines | Possible | Severe | High |
-| R2 | The original, unclipped uploads leak, exposing points inside Private locations that users chose to hide | Possible | Severe | High |
+| R2 | The original, unclipped uploads, or plans, leak, exposing points inside Private locations that users chose to hide | Possible | Severe | High |
 | R3 | A software bug shows one user's routes or tiles to another | Possible | Severe | High |
 | R4 | Someone takes over an account and reads its history | Possible | Significant | Medium |
 | R5 | The operator, or someone with operator access, looks at a user's data without need | Remote | Significant | Low |
@@ -145,7 +147,7 @@ R8 stays medium until the actions in section 7 are done. R2 and R9 stay medium b
 | # | Measures in place | Still missing | Residual |
 | --- | --- | --- | --- |
 | R1 | Private locations applied at ingest, before routes or tiles are stored (ADR-0002). TLS everywhere through Caddy. Separate R2 token for backups, with no access to the app bucket. No public profiles, so there is nothing to scrape. | Encryption at rest of the VPS disk, which holds the database and the newest dumps (section 7) | Low |
-| R2 | Originals sit in a private R2 bucket, never publicly addressable. Exports, GPX downloads and Trip copies are built from clipped routes, never from originals. | A decision on how long originals are kept, after launch (`docs/ROADMAP.md`, "After launch") | Medium |
+| R2 | Originals sit in a private R2 bucket, never publicly addressable. Exports, GPX downloads and Trip copies are built from clipped routes, never from originals. Plans are in the database, protected as in R1 and R3, and shown only to their owner. | A decision on how long originals are kept, after launch (`docs/ROADMAP.md`, "After launch") | Medium |
 | R3 | The tile and API endpoints take the user from the session, never from a parameter; a data download link's random token stands for one part of one archive. Server tests check handlers against the API contract. | A test that one account cannot read another's tracks, tiles or photos, if none exists | Low |
 | R4 | bcrypt password hashes. HttpOnly, SameSite=Lax session cookie for up to 30 days. Sign-in rate limits. Email verification. | Optional second factor; not needed for launch | Low |
 | R5 | The admin panel never shows routes (section 2). Admin rights can be set only from the server's own command line. The daily statistics hold only aggregates (section 2). | An audit log, needed once an admin can see or change a route | Low |

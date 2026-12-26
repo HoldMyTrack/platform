@@ -93,6 +93,13 @@ func TestBuildWritesEverythingAcrossParts(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO plans (user_id, name, track_type, drawing, route, distance_meters)
+		VALUES ($1, 'Next summer', 'hiking', '{"points":[{"lat":50,"lon":10},{"lat":50,"lon":10.01}],"legs":[{"mode":"freehand"}]}',
+		        ST_GeomFromText('MULTILINESTRING((10 50,10.01 50))', 4326), 715)`, userID); err != nil {
+		t.Fatal(err)
+	}
+
 	// Small parts, so the archive has to split.
 	limit := PartLimit
 	PartLimit = 100
@@ -158,6 +165,10 @@ func TestBuildWritesEverythingAcrossParts(t *testing.T) {
 			Name    string
 			RadiusM int `json:"radius_m"`
 		} `json:"private_locations"`
+		Plans []struct {
+			Name    string
+			Drawing struct{ Points, Legs []any }
+		}
 	}
 	if err := json.Unmarshal(files["account.json"], &doc); err != nil {
 		t.Fatal(err)
@@ -165,6 +176,9 @@ func TestBuildWritesEverythingAcrossParts(t *testing.T) {
 	if doc.Account.DisplayName != "Ann" || len(doc.Tracks) != 2 || len(doc.Trips) != 1 || doc.Trips[0].Tracks[0] != walk ||
 		len(doc.PrivateLocations) != 1 || doc.PrivateLocations[0].RadiusM != 300 {
 		t.Fatalf("account.json: %+v (walk %s)", doc, walk)
+	}
+	if len(doc.Plans) != 1 || doc.Plans[0].Name != "Next summer" || len(doc.Plans[0].Drawing.Points) != 2 || len(doc.Plans[0].Drawing.Legs) != 1 {
+		t.Errorf("plans: %+v", doc.Plans)
 	}
 	for _, a := range doc.Tracks {
 		if a.Original != "originals/2026-05-01 1200 Lake Loop.gpx" {
