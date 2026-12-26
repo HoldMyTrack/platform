@@ -35,11 +35,8 @@ class PlanShare(private val fragment: Fragment) {
         Toast.makeText(context, R.string.library_downloading, Toast.LENGTH_SHORT).show()
         fragment.lifecycleScope.launch {
             try {
-                val folder = PlanStore.shareDir(context)
                 val file = withContext(Dispatchers.IO) {
-                    folder.deleteRecursively()
-                    folder.mkdirs()
-                    HoldMyTrackApi.downloadPlanGpx(plan.id, folder)
+                    HoldMyTrackApi.downloadPlanGpx(plan.id, PlanStore.newShareFolder(PlanStore.shareDir(context), System.currentTimeMillis()))
                 }
                 // Left meanwhile, it waits: a chooser opened from the background is blocked.
                 fragment.lifecycle.withStarted { offer(FileProvider.getUriForFile(context, "${context.packageName}.files", file)) }

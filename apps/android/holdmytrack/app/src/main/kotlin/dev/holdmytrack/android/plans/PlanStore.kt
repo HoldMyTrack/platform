@@ -12,6 +12,7 @@ import dev.holdmytrack.android.net.apiJson
 import dev.holdmytrack.android.net.toJson
 import dev.holdmytrack.android.net.toPlan
 import java.io.File
+import java.util.UUID
 import java.util.concurrent.Executors
 import kotlinx.serialization.Serializable
 
@@ -45,6 +46,15 @@ object PlanStore {
 
     /** Where a plan's GPX waits for the app it's shared with ([PlanShare]). */
     fun shareDir(app: Context) = File(app.cacheDir, "shared-plans")
+
+    /** A folder in [dir] for one share: the app that got an earlier one may still have to read it,
+     *  so those go only once they're [SHARE_KEPT_MS] old at [now]. */
+    internal fun newShareFolder(dir: File, now: Long): File {
+        dir.listFiles().orEmpty().filter { now - it.lastModified() > SHARE_KEPT_MS }.forEach { it.deleteRecursively() }
+        return File(dir, UUID.randomUUID().toString()).apply { mkdirs() }
+    }
+
+    internal const val SHARE_KEPT_MS = 24 * 60 * 60 * 1000L
 
     /** What's kept for [account], on the main thread; null for nothing. */
     fun read(context: Context, account: String, onRead: (Kept?) -> Unit) {

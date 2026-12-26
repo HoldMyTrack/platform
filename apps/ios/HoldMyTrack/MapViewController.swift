@@ -180,6 +180,9 @@ final class MapViewController: UIViewController, @preconcurrency MLNMapViewDeleg
 
     /// The first framing happens once per sign-in, not on every return to the map.
     var framed = false
+    /// The camera flew somewhere before the opening view ran, as to a plan opened without signal:
+    /// that is the view, and openOnce only learns whether the account is empty.
+    var flownFirst = false
     /// The opening view's read is out, and was asked for again meanwhile.
     var opening = false
     var openAgain = false
@@ -493,6 +496,7 @@ final class MapViewController: UIViewController, @preconcurrency MLNMapViewDeleg
         }
         appFlying = true
         cameraMoves += 1
+        if !framed { flownFirst = true }
         mapView.setVisibleCoordinateBounds(target, edgePadding: padding, animated: animated) { [weak self] in
             DispatchQueue.main.async {
                 self?.appFlying = false

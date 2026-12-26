@@ -630,9 +630,10 @@ class MapFragment : Fragment(R.layout.fragment_map) {
             takeViewOnMap(requireActivity().intent)
         }
 
-        restoringCamera = savedInstanceState?.getBoolean(STATE_FRAMED) == true
         // The camera comes back with the view; framing it again would undo where the user was.
-        if (restoringCamera) camera.framed = true
+        camera.framed = camera.framed || savedInstanceState?.getBoolean(STATE_FRAMED) == true
+        camera.flownFirst = savedInstanceState?.getBoolean(STATE_FLOWN) == true
+        restoringCamera = savedInstanceState != null && (camera.framed || camera.flownFirst)
         mapView.onCreate(savedInstanceState)
         edit.takeHandleDrags(mapView)
 
@@ -1188,6 +1189,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
         v.mapView.onSaveInstanceState(outState)
         // The camera MapLibre just saved is where the user left it, once it's been framed.
         outState.putBoolean(STATE_FRAMED, v.camera.framed)
+        outState.putBoolean(STATE_FLOWN, v.camera.flownFirst)
         v.chrome.save(outState)
     }
 
@@ -1227,5 +1229,6 @@ class MapFragment : Fragment(R.layout.fragment_map) {
 
         private const val STATE_MODE = "mode"
         private const val STATE_FRAMED = "framed"
+        private const val STATE_FLOWN = "flown_first"
     }
 }
