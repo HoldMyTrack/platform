@@ -93,6 +93,13 @@ func TestBuildWritesEverythingAcrossParts(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO plans (user_id, name, track_type, drawing, positions, route, distance_meters, created_at)
+		VALUES ($1, 'Next summer', 'hiking', '{"points":[{"lat":50,"lon":10},{"lat":50,"lon":10.01}],"legs":[{"mode":"freehand"}]}', 2,
+		        ST_GeomFromText('MULTILINESTRING((10 50,10.01 50))', 4326), 715, '2026-05-31T23:00:00Z')`, userID); err != nil {
+		t.Fatal(err)
+	}
+
 	// Small parts, so the archive has to split.
 	limit := PartLimit
 	PartLimit = 100
@@ -131,6 +138,7 @@ func TestBuildWritesEverythingAcrossParts(t *testing.T) {
 		"README.txt", "account.json",
 		"originals/2026-05-01 1200 Lake Loop.gpx",
 		"photos/2026-05-01 1200 Lake Loop 1.jpg",
+		"plans/2026-06-01 Next summer.json",
 		"tracks/2026-05-01 1200 Lake Loop.gpx",
 		"tracks/2026-05-01 1201 Lake Loop.gpx",
 	}
@@ -158,6 +166,7 @@ func TestBuildWritesEverythingAcrossParts(t *testing.T) {
 			Name    string
 			RadiusM int `json:"radius_m"`
 		} `json:"private_locations"`
+		Plans []struct{ Name, File string }
 	}
 	if err := json.Unmarshal(files["account.json"], &doc); err != nil {
 		t.Fatal(err)
@@ -165,6 +174,13 @@ func TestBuildWritesEverythingAcrossParts(t *testing.T) {
 	if doc.Account.DisplayName != "Ann" || len(doc.Tracks) != 2 || len(doc.Trips) != 1 || doc.Trips[0].Tracks[0] != walk ||
 		len(doc.PrivateLocations) != 1 || doc.PrivateLocations[0].RadiusM != 300 {
 		t.Fatalf("account.json: %+v (walk %s)", doc, walk)
+	}
+	var drawing struct{ Points, Legs []any }
+	if err := json.Unmarshal(files["plans/2026-06-01 Next summer.json"], &drawing); err != nil || len(drawing.Points) != 2 || len(drawing.Legs) != 1 {
+		t.Errorf("the plan's drawing: %+v, %v", drawing, err)
+	}
+	if len(doc.Plans) != 1 || doc.Plans[0].Name != "Next summer" || doc.Plans[0].File != "plans/2026-06-01 Next summer.json" {
+		t.Errorf("plans: %+v", doc.Plans)
 	}
 	for _, a := range doc.Tracks {
 		if a.Original != "originals/2026-05-01 1200 Lake Loop.gpx" {

@@ -96,6 +96,8 @@ type Server struct {
 	pathLegLimiter *fixedWindowLimiter
 	// drawnTrackLimiter bounds drawn tracks (drawn_tracks.go).
 	drawnTrackLimiter *fixedWindowLimiter
+	// planLimiter bounds saving and changing plans (plans.go).
+	planLimiter *fixedWindowLimiter
 	// pathServer finds drawing's paths (path_legs.go); unavailable until SetPathServer.
 	pathServer      *pathserver.Service
 	budget          *budget.Gate
@@ -135,6 +137,7 @@ func New(pool *pgxpool.Pool, store *storage.Store, log *slog.Logger, mailer mail
 		placeSearchLimiter:    newFixedWindowLimiter(placeSearchesPerHour, time.Hour),
 		pathLegLimiter:        newFixedWindowLimiter(pathLegsPerHour, time.Hour),
 		drawnTrackLimiter:     newFixedWindowLimiter(drawnTracksPerHour, time.Hour),
+		planLimiter:           newFixedWindowLimiter(planSavesPerHour, time.Hour),
 	}
 	s.SetPlaceSearch("", "")
 	s.SetPathServer("")
@@ -212,6 +215,11 @@ func New(pool *pgxpool.Pool, store *storage.Store, log *slog.Logger, mailer mail
 	s.mux.HandleFunc(route("POST", "/private-locations"), s.requireNotDemo(s.handleCreatePrivateLocation))
 	s.mux.HandleFunc(route("PATCH", "/private-locations/{id}"), s.requireNotDemo(s.handleUpdatePrivateLocation))
 	s.mux.HandleFunc(route("DELETE", "/private-locations/{id}"), s.requireNotDemo(s.handleDeletePrivateLocation))
+	s.mux.HandleFunc(route("GET", "/plans"), s.requireVerified(s.handleListPlans))
+	s.mux.HandleFunc(route("POST", "/plans"), s.requireNotDemo(s.handleCreatePlan))
+	s.mux.HandleFunc(route("GET", "/plans/{id}"), s.requireVerified(s.handleGetPlan))
+	s.mux.HandleFunc(route("PATCH", "/plans/{id}"), s.requireNotDemo(s.handleUpdatePlan))
+	s.mux.HandleFunc(route("DELETE", "/plans/{id}"), s.requireNotDemo(s.handleDeletePlan))
 	s.mux.HandleFunc(route("GET", "/trips"), s.requireVerified(s.handleListTrips))
 	s.mux.HandleFunc(route("POST", "/trips"), s.requireNotDemo(s.handleCreateTrip))
 	s.mux.HandleFunc(route("GET", "/trips/{id}"), s.requireVerified(s.handleGetTrip))

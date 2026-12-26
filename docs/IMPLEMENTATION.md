@@ -15,6 +15,7 @@ erDiagram
     privacy_zones |o--o{ tracks : "lists hidden"
     users ||--o{ fog_tiles : "z0-z14"
     users ||--o{ trips : owns
+    users ||--o{ plans : draws
     users ||--o{ spot_captures : makes
     tracks ||--o{ track_tile_masks : "z14 masks"
     track_tile_masks ||--|| track_tile_mask_data : PNG
@@ -178,6 +179,10 @@ What finished for an account (§4.36), deleted 30 days after it was made. `batch
 
 What an admin announced (FR-11.5), kept for good. `texts` maps each language to its text, and `form_id` is the form it was sent from, so a second press of Send is the same announcement. `sent_by` is NULL once that admin's account is gone.
 
+### 3.35 `plans`
+
+Planned routes (FR-18, ADR-0052). `drawing` is the points and legs as drawn, read only to open the plan again; `route` is the line shown, simplified to a trajectory's tolerance (§3.3) but with no M, and with longitudes past ±180. `positions` counts the drawing's, for the account's limit. `external_id` names the save that made the plan and is cleared by any change, or the same drawing saved again later would be answered with the changed plan. It is one of the user's rows, so the account's deletion takes it by cascade.
+
 ## 4. Core Technical Workflows
 
 ### 4.0 The three ingest paths
@@ -224,6 +229,10 @@ A drawing (FR-3.8, ADR-0051) is checked and enqueued like an upload, with `parse
 - **A row or total reads a track's time through `shownSecondsSQL`.** Falling back to `duration_seconds` by hand would count a drawn track's typed span as time recorded.
 - **`moving_seconds` is NULL while `drawn`, and `duration_seconds` while `end_estimated`**, on ingest and on every reprocess. `drawnTimesOf` decides `started_at`, the duration and `end_estimated` from the original each time, so a reset route edit brings a typed end back. It looks for a moved end on the route before Private locations clip it, since one can cover the cut. An end typed with no start leaves `duration_seconds` NULL, and Info reads the end from `recorded_ended_at`.
 - **The trajectory's times never leave the account.** They are ids for route edits, splits and photos, and at their even pace the first visible one tells how much a Private location hides. `ingest.DisplayedTrack` times the visible points afresh for downloads, archives and Trip copies, and `Displayed.At` moves a photo's moment with them.
+
+#### 4.0.6 Plans aren't ingested
+
+`/v2/plans` (FR-18) checks a drawing as `POST /v2/tracks/drawn` does (`drawingOf`) and stores it in the request: no job, no original in R2 and no Pending state. So its line is simplified in Go, a chunk at a time (`ingest.PlanRoute`): PostGIS's simplification takes minutes over the worst drawing allowed and can't be interrupted. The list carries every plan's `route`, so a client draws and keeps them all from one request, and only opening a plan to edit it reads the drawing.
 
 ### 4.1 Ingestion pipeline
 

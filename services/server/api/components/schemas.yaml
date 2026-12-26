@@ -154,6 +154,74 @@ PrivateLocation:
     lon: { type: number }
     lat: { type: number }
     radius_m: { type: integer }
+DrawnPoints:
+  type: array
+  minItems: 2
+  maxItems: 10000
+  description: The points placed, in order.
+  items: { $ref: "../paths/path-legs.yaml#/point" }
+DrawnLegs:
+  type: array
+  minItems: 1
+  maxItems: 9999
+  description: One fewer than points; the leg at i joins the points at i and i + 1. At least one isn't a gap.
+  items:
+    type: object
+    additionalProperties: false
+    required: [mode]
+    properties:
+      mode:
+        type: string
+        enum: [paths, freehand, gap]
+        description: Along path, a straight line, or a gap that is no part of the route.
+      path:
+        type: array
+        minItems: 2
+        description: "[lon, lat] pairs, as POST /path-legs answered them; only with paths, and required there. The points and every path hold at most 50,000 positions together."
+        items:
+          type: array
+          minItems: 2
+          maxItems: 2
+          items: { type: number }
+Plan:
+  type: object
+  required: [id, name, track_type, distance_meters, route, created_at, updated_at]
+  additionalProperties: false
+  properties:
+    id: { type: string, format: uuid }
+    name: { type: string }
+    track_type: { type: string }
+    distance_meters: { type: number, description: "The drawing's length, its gaps left out." }
+    route:
+      type: array
+      minItems: 1
+      description: The lines to draw, one per stretch between gaps, simplified to about 3 m. Longitudes continue past ±180 where the route crosses it.
+      items:
+        type: array
+        minItems: 2
+        items:
+          type: array
+          minItems: 2
+          maxItems: 2
+          description: "[lon, lat]"
+          items: { type: number }
+    created_at: { type: string, format: date-time }
+    updated_at: { type: string, format: date-time }
+PlanWithDrawing:
+  type: object
+  required: [id, name, track_type, distance_meters, route, created_at, updated_at, points, legs]
+  additionalProperties: false
+  description: A Plan with the drawing it was saved as.
+  properties:
+    id: { $ref: "#/Plan/properties/id" }
+    name: { $ref: "#/Plan/properties/name" }
+    track_type: { $ref: "#/Plan/properties/track_type" }
+    distance_meters: { $ref: "#/Plan/properties/distance_meters" }
+    route: { $ref: "#/Plan/properties/route" }
+    created_at: { $ref: "#/Plan/properties/created_at" }
+    updated_at: { $ref: "#/Plan/properties/updated_at" }
+    points: { $ref: "#/DrawnPoints" }
+    legs: { $ref: "#/DrawnLegs" }
 TripInput:
   type: object
   required: [name]

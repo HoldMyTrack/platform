@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/HoldMyTrack/platform/services/server/internal/i18n"
@@ -57,8 +58,9 @@ func FileName(requested time.Time, n, of int) string {
 //   - tracks/: every track as GPX, as the owner's map shows it — clipped, with its track
 //     edit applied (ingest.DisplayedTrack).
 //   - photos/: the stored copy of each photo.
+//   - plans/: each plan's drawing as JSON, read one at a time, since together they can be large.
 //   - account.json: the account, every track's details and which files are its, Trips,
-//     Private locations and captured places. Written last, so it can name every file.
+//     Private locations, captured places and plans. Written last, so it can name every file.
 //
 // Each part is built in a temporary file and uploaded with its size known: an upload of
 // unknown length would make the store's client buffer half a gigabyte at a time.
@@ -151,6 +153,28 @@ func Build(ctx context.Context, pool *pgxpool.Pool, store *storage.Store, userID
 		}
 	}
 
+	planNames := map[string]bool{}
+	kept := doc.Plans[:0]
+	for _, p := range doc.Plans {
+		var drawing []byte
+		err := pool.QueryRow(ctx, `SELECT drawing FROM plans WHERE id = $1`, p.id).Scan(&drawing)
+		if errors.Is(err, pgx.ErrNoRows) {
+			continue // deleted while the archive was being built
+		}
+		if err != nil {
+			return nil, fmt.Errorf("plan %s: %w", p.id, err)
+		}
+		p.File = "plans/" + UniqueName(planNames, p.CreatedAt.In(accountLoc).Format("2006-01-02")+" "+Slug(p.Name)) + ".json"
+		if err := a.add(p.File, true, func(w io.Writer) error {
+			_, err := w.Write(drawing)
+			return err
+		}); err != nil {
+			return nil, fmt.Errorf("plan %s: %w", p.id, err)
+		}
+		kept = append(kept, p)
+	}
+	doc.Plans = kept
+
 	if err := a.add("account.json", true, func(w io.Writer) error {
 		enc := json.NewEncoder(w)
 		enc.SetIndent("", "  ")
@@ -200,13 +224,14 @@ func TrackFileBase(startedAt time.Time, name, trackType string) string {
 	return startedAt.Format("2006-01-02 1504") + " " + Slug(label)
 }
 
-// UniqueName is base, or base 2, base 3… — the first not yet taken.
+// UniqueName is base, or base 2, base 3… — the first not yet taken, in any case: most Macs and
+// Windows keep one file for "Lake" and "lake".
 func UniqueName(taken map[string]bool, base string) string {
 	name := base
-	for n := 2; taken[name]; n++ {
+	for n := 2; taken[strings.ToLower(name)]; n++ {
 		name = fmt.Sprintf("%s %d", base, n)
 	}
-	taken[name] = true
+	taken[strings.ToLower(name)] = true
 	return name
 }
 
@@ -315,6 +340,7 @@ type document struct {
 	Trips            []trip            `json:"trips"`
 	PrivateLocations []privateLocation `json:"private_locations"`
 	CapturedPlaces   []capturedPlace   `json:"captured_places"`
+	Plans            []plan            `json:"plans"`
 }
 
 type accountInfo struct {
@@ -375,11 +401,21 @@ type capturedPlace struct {
 	CapturedAt time.Time `json:"captured_at"`
 }
 
+// plan is a planned route; File holds its points and legs as they were drawn.
+type plan struct {
+	Name           string    `json:"name"`
+	Type           string    `json:"type"`
+	DistanceMeters float64   `json:"distance_m"`
+	CreatedAt      time.Time `json:"created_at"`
+	File           string    `json:"file"`
+	id             string
+}
+
 // photoExt is a stored photo's file extension, by the content type httpapi checked it as.
 var photoExt = map[string]string{"image/jpeg": "jpg", "image/webp": "webp"}
 
 func loadAccount(ctx context.Context, pool *pgxpool.Pool, userID string) (*document, error) {
-	doc := &document{Tracks: []track{}, Trips: []trip{}, PrivateLocations: []privateLocation{}, CapturedPlaces: []capturedPlace{}}
+	doc := &document{Tracks: []track{}, Trips: []trip{}, PrivateLocations: []privateLocation{}, CapturedPlaces: []capturedPlace{}, Plans: []plan{}}
 	a := &doc.Account
 	if err := pool.QueryRow(ctx, `
 		SELECT email, COALESCE(display_name, ''), COALESCE(country, ''), timezone, COALESCE(locale, ''), created_at
@@ -508,6 +544,26 @@ func loadAccount(ctx context.Context, pool *pgxpool.Pool, userID string) (*docum
 	rows.Close()
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("captures: %w", err)
+	}
+
+	rows, err = pool.Query(ctx, `
+		SELECT id, name, track_type, distance_meters, created_at
+		FROM plans WHERE user_id = $1 ORDER BY created_at`, userID)
+	if err != nil {
+		return nil, fmt.Errorf("plans: %w", err)
+	}
+	for rows.Next() {
+		var p plan
+		if err := rows.Scan(&p.id, &p.Name, &p.Type, &p.DistanceMeters, &p.CreatedAt); err != nil {
+			rows.Close()
+			return nil, fmt.Errorf("plans: %w", err)
+		}
+		p.CreatedAt = p.CreatedAt.UTC()
+		doc.Plans = append(doc.Plans, p)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("plans: %w", err)
 	}
 	return doc, nil
 }

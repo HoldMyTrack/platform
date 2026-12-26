@@ -1416,31 +1416,8 @@ export interface paths {
                         end_time?: string;
                         track_type: string;
                         name?: string;
-                        /** @description The points placed, in order. */
-                        points: components["schemas"]["point"][];
-                        /** @description One fewer than points; the leg at i joins the points at i and i + 1. At least one isn't a gap. */
-                        legs: {
-                            /**
-                             * @description Along path, a straight line, or a gap that is no part of the route.
-                             * @enum {string}
-                             */
-                            mode: "paths" | "freehand" | "gap";
-                            /** @description [lon, lat] pairs, as POST /path-legs answered them; only with paths, and required there. The points and every path hold at most 50,000 positions together. */
-                            path?: [
-                                [
-                                    number,
-                                    number
-                                ][],
-                                [
-                                    number,
-                                    number
-                                ][],
-                                ...[
-                                    number,
-                                    number
-                                ][][]
-                            ];
-                        }[];
+                        points: components["schemas"]["DrawnPoints"];
+                        legs: components["schemas"]["DrawnLegs"];
                     };
                 };
             };
@@ -2996,6 +2973,213 @@ export interface paths {
         };
         trace?: never;
     };
+    "/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The signed-in account's plans, newest first
+         * @description Each with its route, enough to list and draw every plan without its drawing.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The plans */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Plan"][];
+                    };
+                };
+                401: components["responses"]["Unauthenticated"];
+                403: components["responses"]["NotVerified"];
+            };
+        };
+        put?: never;
+        /** Save a route drawn before the journey */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description The client's own id for this save. Sent again with the same one, it is the same plan, until that plan is changed. */
+                        external_id: string;
+                        /** @description Trimmed; blank is a 400. */
+                        name: string;
+                        track_type: string;
+                        points: components["schemas"]["DrawnPoints"];
+                        legs: components["schemas"]["DrawnLegs"];
+                    };
+                };
+            };
+            responses: {
+                /** @description This save made a plan already; the plan */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Plan"];
+                    };
+                };
+                /** @description The new plan */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Plan"];
+                    };
+                };
+                400: components["responses"]["Error"];
+                401: components["responses"]["Unauthenticated"];
+                403: components["responses"]["Forbidden"];
+                /** @description The account already has the most plans allowed, or its plans would hold over 500,000 positions together */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                429: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plans/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** One plan with its drawing, to open it again */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The plan */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PlanWithDrawing"];
+                    };
+                };
+                401: components["responses"]["Unauthenticated"];
+                403: components["responses"]["NotVerified"];
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        /** Delete a plan */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Deleted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                401: components["responses"]["Unauthenticated"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["Error"];
+            };
+        };
+        options?: never;
+        head?: never;
+        /** Change a plan's name, type or drawing */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description Trimmed; blank is a 400. */
+                        name?: string;
+                        track_type?: string;
+                        points?: components["schemas"]["DrawnPoints"];
+                        legs?: components["schemas"]["DrawnLegs"];
+                    };
+                };
+            };
+            responses: {
+                /** @description The plan as saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Plan"];
+                    };
+                };
+                400: components["responses"]["Error"];
+                401: components["responses"]["Unauthenticated"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["Error"];
+                /** @description The account's plans would hold over 500,000 positions together */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                429: components["responses"]["Error"];
+            };
+        };
+        trace?: never;
+    };
     "/trips": {
         parameters: {
             query?: never;
@@ -4374,6 +4558,31 @@ export interface components {
             lat: number;
             lon: number;
         };
+        /** @description The points placed, in order. */
+        DrawnPoints: components["schemas"]["point"][];
+        /** @description One fewer than points; the leg at i joins the points at i and i + 1. At least one isn't a gap. */
+        DrawnLegs: {
+            /**
+             * @description Along path, a straight line, or a gap that is no part of the route.
+             * @enum {string}
+             */
+            mode: "paths" | "freehand" | "gap";
+            /** @description [lon, lat] pairs, as POST /path-legs answered them; only with paths, and required there. The points and every path hold at most 50,000 positions together. */
+            path?: [
+                [
+                    number,
+                    number
+                ][],
+                [
+                    number,
+                    number
+                ][],
+                ...[
+                    number,
+                    number
+                ][][]
+            ];
+        }[];
         drawn_track_result: {
             /** @enum {string} */
             status: "enqueued" | "already_processed";
@@ -4661,6 +4870,102 @@ export interface components {
             lat: number;
             radius_m: number;
         };
+        Plan: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            track_type: string;
+            /** @description The drawing's length, its gaps left out. */
+            distance_meters: number;
+            /** @description The lines to draw, one per stretch between gaps, simplified to about 3 m. Longitudes continue past ±180 where the route crosses it. */
+            route: [
+                [
+                    [
+                        number,
+                        number
+                    ][],
+                    [
+                        number,
+                        number
+                    ][],
+                    ...[
+                        number,
+                        number
+                    ][][]
+                ][],
+                ...[
+                    [
+                        number,
+                        number
+                    ][],
+                    [
+                        number,
+                        number
+                    ][],
+                    ...[
+                        number,
+                        number
+                    ][][]
+                ][][]
+            ];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        /** Format: uuid */
+        id: string;
+        name: string;
+        track_type: string;
+        /** @description The drawing's length, its gaps left out. */
+        distance_meters: number;
+        /** @description The lines to draw, one per stretch between gaps, simplified to about 3 m. Longitudes continue past ±180 where the route crosses it. */
+        route: [
+            [
+                [
+                    number,
+                    number
+                ][],
+                [
+                    number,
+                    number
+                ][],
+                ...[
+                    number,
+                    number
+                ][][]
+            ][],
+            ...[
+                [
+                    number,
+                    number
+                ][],
+                [
+                    number,
+                    number
+                ][],
+                ...[
+                    number,
+                    number
+                ][][]
+            ][][]
+        ];
+        /** Format: date-time */
+        created_at: string;
+        /** Format: date-time */
+        updated_at: string;
+        /** @description A Plan with the drawing it was saved as. */
+        PlanWithDrawing: {
+            id: components["schemas"]["id"];
+            name: components["schemas"]["name"];
+            track_type: components["schemas"]["track_type"];
+            distance_meters: components["schemas"]["distance_meters"];
+            route: components["schemas"]["route"];
+            created_at: components["schemas"]["created_at"];
+            updated_at: components["schemas"]["updated_at"];
+            points: components["schemas"]["DrawnPoints"];
+            legs: components["schemas"]["DrawnLegs"];
+        };
         Trip: {
             /** Format: uuid */
             id: string;
@@ -4693,14 +4998,14 @@ export interface components {
             };
         };
         /** @description Trimmed; blank is a 400. */
-        name: string;
+        "properties-name": string;
         /** @description Trimmed; missing or empty leaves the Trip without one. */
         description: string;
         /** @description Duplicates are ignored; missing or null adds none. */
         TrackIDs: string[] | null;
         /** @description TripInput, and the Trip's first tracks. */
         TripCreateInput: {
-            name: components["schemas"]["name"];
+            name: components["schemas"]["properties-name"];
             description?: components["schemas"]["description"];
             track_ids?: components["schemas"]["TrackIDs"];
         };

@@ -19,7 +19,7 @@ Journeys from before someone had a watch or HoldMyTrack can be drawn on the map 
 
 ## Alternatives considered
 
-- **A kind of record of its own**, as a plan will be (#1080). Every reader of tracks would need a second source for the same map, list, Trip and Fog.
+- **A kind of record of its own**, as a plan is (ADR-0052). Every reader of tracks would need a second source for the same map, list, Trip and Fog.
 - **Points with no times.** Photo placement, route edits, splits and stretches all rely on them, so each would need a second way to work.
 - **Timing the stored points over the visible route too.** A route edit, a split and a photo each name a point by its time, so a changed Private location would leave them pointing elsewhere.
 - **Showing the estimated pace.** It would sit in Trends and Trips beside measured ones with nothing to tell them apart.

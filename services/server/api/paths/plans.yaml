@@ -1,0 +1,110 @@
+plans:
+  get:
+    summary: The signed-in account's plans, newest first
+    description: Each with its route, enough to list and draw every plan without its drawing.
+    responses:
+      "200":
+        description: The plans
+        content:
+          application/json:
+            schema:
+              type: array
+              items: { $ref: "../components/schemas.yaml#/Plan" }
+      "401": { $ref: "../components/responses.yaml#/Unauthenticated" }
+      "403": { $ref: "../components/responses.yaml#/NotVerified" }
+  post:
+    summary: Save a route drawn before the journey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [external_id, name, track_type, points, legs]
+            properties:
+              external_id:
+                type: string
+                pattern: "^[A-Za-z0-9_-]{1,64}$"
+                description: The client's own id for this save. Sent again with the same one, it is the same plan, until that plan is changed.
+              name: { type: string, minLength: 1, maxLength: 200, description: Trimmed; blank is a 400. }
+              track_type: { type: string, minLength: 1, maxLength: 50 }
+              points: { $ref: "../components/schemas.yaml#/DrawnPoints" }
+              legs: { $ref: "../components/schemas.yaml#/DrawnLegs" }
+    responses:
+      "200":
+        description: This save made a plan already; the plan
+        content:
+          application/json:
+            schema: { $ref: "../components/schemas.yaml#/Plan" }
+      "201":
+        description: The new plan
+        content:
+          application/json:
+            schema: { $ref: "../components/schemas.yaml#/Plan" }
+      "400": { $ref: "../components/responses.yaml#/Error" }
+      "401": { $ref: "../components/responses.yaml#/Unauthenticated" }
+      "403": { $ref: "../components/responses.yaml#/Forbidden" }
+      "409":
+        description: The account already has the most plans allowed, or its plans would hold over 500,000 positions together
+        content:
+          application/json:
+            schema: { $ref: "../components/schemas.yaml#/Error" }
+      "429": { $ref: "../components/responses.yaml#/Error" }
+plans_id:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      # Not format: uuid — a malformed id is a 404 from the handler, not a request error.
+      schema: { type: string }
+  get:
+    summary: One plan with its drawing, to open it again
+    responses:
+      "200":
+        description: The plan
+        content:
+          application/json:
+            schema: { $ref: "../components/schemas.yaml#/PlanWithDrawing" }
+      "401": { $ref: "../components/responses.yaml#/Unauthenticated" }
+      "403": { $ref: "../components/responses.yaml#/NotVerified" }
+      "404": { $ref: "../components/responses.yaml#/Error" }
+  patch:
+    summary: Change a plan's name, type or drawing
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            description: What is absent stays as it is. points and legs come together.
+            properties:
+              name: { type: string, minLength: 1, maxLength: 200, description: Trimmed; blank is a 400. }
+              track_type: { type: string, minLength: 1, maxLength: 50 }
+              points: { $ref: "../components/schemas.yaml#/DrawnPoints" }
+              legs: { $ref: "../components/schemas.yaml#/DrawnLegs" }
+    responses:
+      "200":
+        description: The plan as saved
+        content:
+          application/json:
+            schema: { $ref: "../components/schemas.yaml#/Plan" }
+      "400": { $ref: "../components/responses.yaml#/Error" }
+      "401": { $ref: "../components/responses.yaml#/Unauthenticated" }
+      "403": { $ref: "../components/responses.yaml#/Forbidden" }
+      "404": { $ref: "../components/responses.yaml#/Error" }
+      "409":
+        description: The account's plans would hold over 500,000 positions together
+        content:
+          application/json:
+            schema: { $ref: "../components/schemas.yaml#/Error" }
+      "429": { $ref: "../components/responses.yaml#/Error" }
+  delete:
+    summary: Delete a plan
+    responses:
+      "204":
+        description: Deleted
+      "401": { $ref: "../components/responses.yaml#/Unauthenticated" }
+      "403": { $ref: "../components/responses.yaml#/Forbidden" }
+      "404": { $ref: "../components/responses.yaml#/Error" }

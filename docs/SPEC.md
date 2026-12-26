@@ -19,6 +19,7 @@ Every built feature of the server and the web app; the apps' own behavior is in 
 
 | Term | Meaning |
 | :-- | :-- |
+| **Plan** | A route drawn before the journey (FR-18). Not a track. |
 | **Track** | One outing, recorded or drawn (FR-3.8), with a start time and usually a GPS route. Never any heart rate or other health data (ADR-0017). |
 | **Original** | The file uploaded, the record synced or the drawing saved, kept as it arrived so the track can be rebuilt from it. |
 | **Registered user** | An account with an email and password, a linked Google or Facebook identity, or both. |
@@ -138,7 +139,7 @@ Every provider: a provider-only account has no password and can set one through 
 
 - A real account, verified or not, confirms by typing its email (case and surrounding spaces ignored). A demo session can't.
 - At once: every session ends, the provider links and every unused reset, verification or app sign-in link stop working, nothing can sign in, and the email is free for a new account. An Apple link's access is revoked at Apple too (FR-1.11).
-- Within minutes: tracks and originals, tiles, photos, Trips, Private locations, captures, the record of imports, data downloads, avatar and settings are deleted. A file being processed finishes first, and an object-storage outage holds the deletion until storage is back, so nothing is left behind.
+- Within minutes: tracks and originals, tiles, photos, Trips, plans, Private locations, captures, the record of imports, data downloads, avatar and settings are deleted. A file being processed finishes first, and an object-storage outage holds the deletion until storage is back, so nothing is left behind.
 - Backups keep the data for up to 8 weeks. Trip copies others accepted stay theirs (FR-13.8).
 - The Android and iOS apps also clear the account's unsynced recordings on that phone, and the web its unsaved drawings (FR-3.9) in the browser it was deleted in. An unverified account deletes on the web by verifying first, or by email (FR-9.2).
 
@@ -147,7 +148,7 @@ Every provider: a provider-only account has no password and can set one through 
 - For a real, verified account. One copy is prepared at a time; a new request ends the earlier one's downloads.
 - Once every 7 days from when the last was ready; a failed copy doesn't count. A refusal says when the next is allowed, in the account's timezone.
 - When ready, an email in the request's language links to Settings, which needs signing in. The web also says when it is ready or has failed (FR-9.7).
-- Archives of about 2 GB, resumable, downloadable only by the account or by a link it makes for one archive, which lasts a day at most. Together: `README.txt`; `originals/`, every original as it arrived, before Private locations; `tracks/`, every track as GPX as the map shows it; `photos/`, the stored copies; `account.json`, the account, settings, track details, Trips, Private locations and captured places.
+- Archives of about 2 GB, resumable, downloadable only by the account or by a link it makes for one archive, which lasts a day at most. Together: `README.txt`; `originals/`, every original as it arrived, before Private locations; `tracks/`, every track as GPX as the map shows it; `photos/`, the stored copies; `plans/`, each plan as it was drawn; `account.json`, the account, settings, track details, Trips, Private locations, captured places and plans.
 - Downloadable for 7 days, then deleted; deleted with the account.
 
 ### FR-1.14 Account limits
@@ -836,22 +837,35 @@ Every track the account keeps, as one list not tied to the map's area.
 - A request is refused whole, naming the track, when any of them is Pending, entirely inside Private locations, or has no readable original; and when their originals hold more than 2,000,000 points together.
 - At most 60 downloads an hour per account.
 
-## 20. Non-Functional Requirements (summary)
+## 20. FR-18 — Plans
+
+### FR-18.1 A plan
+
+A route drawn before the journey, to follow later: a drawing (FR-3.8) with a name and a type, and no date, times or elevation (ADR-0052). Plans are in the API (`/v2/plans`); no client shows them yet.
+
+- It isn't a track. It counts in no Fog, places, totals or stats, isn't in the list, the Library or a Trip, and adds nothing to the account limits on tracks and originals (FR-1.14).
+- Private locations don't clip it (FR-7.1): it is saved and shown whole, from the first point drawn.
+- Its distance leaves the drawing's gaps out. The drawing obeys a drawn track's rules on points, legs and the shortest line.
+- The name, the type and the drawing can each be changed. Only its owner sees, changes or deletes it, and nothing deletes it but them and the account's deletion.
+- At most 100 per account, holding 500,000 points together, those of their paths included, and 200 saves an hour, new and changed together. The same save sent again is the same plan.
+- The demo has none and can't save one.
+
+## 21. Non-Functional Requirements (summary)
 
 | Concern | Behavior |
 | :-- | :-- |
 | **Password storage** | bcrypt; plain text never stored or logged (FR-1.1). |
 | **Sessions** | Server-side, revocable, checked on every request (FR-1.4). |
-| **Rate limits** | Per address: signup, sign-in, password reset, demo (FR-1.1, FR-1.2, FR-1.5, FR-2.1). Per account: uploads, syncs, route editor, tiles, place searches, paths, Trip sends (FR-3.1, FR-3.4, FR-5.7, FR-4.11, FR-4.15, FR-5.13, FR-13.7). Counts restart with the server. |
+| **Rate limits** | Per address: signup, sign-in, password reset, demo (FR-1.1, FR-1.2, FR-1.5, FR-2.1). Per account: uploads, syncs, route editor, tiles, place searches, paths, Trip sends, plans (FR-3.1, FR-3.4, FR-5.7, FR-4.11, FR-4.15, FR-5.13, FR-13.7, FR-18.1). Counts restart with the server. |
 | **Non-blocking uploads** | The app stays usable while files are processed (FR-3.1). |
 | **No reload required** | Lists, totals and the map update as processing finishes. |
 | **Idempotency** | The same original (FR-3.3), sync record (FR-3.4) or reset token (FR-1.6) has no effect beyond the first. |
 
-## 21. Mobile Browser Support
+## 22. Mobile Browser Support
 
 The web app works in a phone browser as on a desktop. Taps stand in for hover.
 
-## 22. Deliberate limits
+## 23. Deliberate limits
 
 Not built by design, and not planned:
 

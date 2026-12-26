@@ -20,9 +20,9 @@ Can land alongside any other work (`IMPLEMENTATION.md` §5.7).
 
 A route drawn before the journey, to send to a navigator and follow; it isn't a track (#1080).
 
-- [ ] Plans on the server, their own kind of record, with an ADR and `DPIA.md` (#1081).
+- [x] Plans on the server, their own kind of record (#1081).
 - [ ] Web: Draw saves a route as a plan, and a Plans tab lists them (#1082).
-- [ ] Android and iOS: Plans in the Tracks sheet, kept offline, with Open in… (#1083).
+- [ ] Android and iOS: Plans under You, on a map with a list, kept offline, with Open in… and one pinned to the main map (#1083).
 
 ### After launch
 
