@@ -50,7 +50,8 @@ import kotlinx.coroutines.launch
  * The app's main window: the bottom bar — Tracks, Trips, Record, Library, You — and the tab above it
  * (`apps/android/docs/IMPLEMENTATION.md` §1.3). Tracks, Trips, Library
  * and Sync are all the map ([MapFragment]): its panel's tabs, Sync opened from Library's head
- * with Library lit in the bar, and its list drawn on the map it covers. You is [YouTabFragment], with its pages
+ * with Library lit in the bar, and its list drawn on the map it covers. So is Plans, opened from
+ * You with You lit. You is [YouTabFragment], with its pages
  * over it. Tabs are shown and hidden
  * rather than replaced, so the map — its camera, its layers, a recording on it — is just as it
  * was on coming back to it. The record button over the bar's middle slot is the map's to drive
@@ -64,18 +65,23 @@ import kotlinx.coroutines.launch
  */
 class MainActivity : AppCompatActivity() {
 
-    /** The bottom bar's tabs, Record aside — a button rather than a tab — and Sync, Library's. */
+    /** The bottom bar's tabs, Record aside — a button rather than a tab — with Sync, Library's,
+     *  and Plans, You's. */
     enum class Tab {
-        TRACKS, TRIPS, LIBRARY, SYNC, YOU;
+        TRACKS, TRIPS, LIBRARY, SYNC, PLANS, YOU;
 
-        /** Where Back goes: from Sync to Library, where it opens, from another tab to Tracks,
-         *  and from Tracks out of the app (null). */
+        /** Where Back goes: from Sync to Library and from Plans to You, where they open,
+         *  from another tab to Tracks, and from Tracks out of the app (null). */
         val back: Tab?
             get() = when (this) {
                 TRACKS -> null
                 SYNC -> LIBRARY
+                PLANS -> YOU
                 else -> TRACKS
             }
+
+        /** [back], with Plans opened by the pinned plan's line ([plansFromMap]) going back to the map. */
+        fun backFrom(plansFromMap: Boolean): Tab? = if (this == PLANS && plansFromMap) TRACKS else back
 
         companion object {
             /** The tab a saved state or an intent names, or null for a name no tab has, such as an older build's. */
@@ -85,6 +91,9 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var nav: BottomNavigationView
     private var tab = Tab.TRACKS
+
+    /** Plans was opened from the map, by the pinned plan's line. */
+    private var plansFromMap = false
 
     /** The tour, its offer and its first-time cards (`apps/docs/SPEC.md` FR-2.12). */
     lateinit var tour: TourController
@@ -96,7 +105,7 @@ class MainActivity : AppCompatActivity() {
     /** Back within the bar ([Tab.back]); disabled on Tracks, so Back leaves the app. */
     private val backInBar = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
-            tab.back?.let(::showTab)
+            tab.backFrom(plansFromMap)?.let(::showTab)
         }
     }
 
@@ -194,6 +203,7 @@ class MainActivity : AppCompatActivity() {
             editPrivateLocation(intent)
         } else {
             tab = savedInstanceState.getString(STATE_TAB)?.let(Tab::named) ?: Tab.TRACKS
+            plansFromMap = savedInstanceState.getBoolean(STATE_PLANS_FROM_MAP)
             markTab(tab)
             // The map's panel comes back on its Tracks tab; the others put it back on their own
             // once the map's view is up.
@@ -201,6 +211,7 @@ class MainActivity : AppCompatActivity() {
                 Tab.TRIPS -> nav.post { map()?.showTrips() }
                 Tab.LIBRARY -> nav.post { map()?.showLibrary() }
                 Tab.SYNC -> nav.post { map()?.showSync() }
+                Tab.PLANS -> nav.post { map()?.showPlans() }
                 Tab.TRACKS, Tab.YOU -> Unit
             }
         }
@@ -307,6 +318,7 @@ class MainActivity : AppCompatActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString(STATE_TAB, tab.name)
+        outState.putBoolean(STATE_PLANS_FROM_MAP, plansFromMap)
     }
 
     /**
@@ -331,14 +343,22 @@ class MainActivity : AppCompatActivity() {
         }
         transaction.commitNow()
         tab = next
+        plansFromMap = false
         when (next) {
             Tab.TRIPS -> map()?.showTrips()
             Tab.LIBRARY -> map()?.showLibrary()
             Tab.SYNC -> map()?.showSync()
+            Tab.PLANS -> map()?.showPlans()
             Tab.TRACKS -> map()?.showTracks()
             else -> Unit
         }
         markTab(next)
+    }
+
+    /** Plans, opened by the pinned plan's line on the map: Back returns there. */
+    fun showPlansFromMap() {
+        showTab(Tab.PLANS)
+        plansFromMap = true
     }
 
     /** The map, when a start of a recording, a View on map or the notification's Stop needs it
@@ -346,7 +366,7 @@ class MainActivity : AppCompatActivity() {
      *  it hides the recording's status. */
     fun showMap() {
         map()?.closeSearch()
-        if (tab == Tab.SYNC || tab == Tab.YOU) showTab(Tab.TRACKS)
+        if (tab == Tab.SYNC || tab == Tab.PLANS || tab == Tab.YOU) showTab(Tab.TRACKS)
     }
 
     /** The Trips tab's badge: the copies of Trips others sent, waiting to be accepted or
@@ -419,6 +439,7 @@ class MainActivity : AppCompatActivity() {
                 PanelTab.TRIPS -> Tab.TRIPS
                 PanelTab.LIBRARY -> Tab.LIBRARY
                 PanelTab.SYNC -> Tab.SYNC
+                PanelTab.PLANS -> Tab.PLANS
                 PanelTab.TRACKS -> Tab.TRACKS
             },
         )
@@ -492,7 +513,7 @@ class MainActivity : AppCompatActivity() {
     private fun youTab() = supportFragmentManager.findFragmentByTag(TAG_YOU) as? YouTabFragment
 
     private fun tagOf(tab: Tab) = when (tab) {
-        Tab.TRACKS, Tab.TRIPS, Tab.LIBRARY, Tab.SYNC -> TAG_MAP
+        Tab.TRACKS, Tab.TRIPS, Tab.LIBRARY, Tab.SYNC, Tab.PLANS -> TAG_MAP
         Tab.YOU -> TAG_YOU
     }
 
@@ -506,7 +527,8 @@ class MainActivity : AppCompatActivity() {
         Tab.TRIPS -> R.id.nav_trips
         // Sync is opened from Library, so the bar keeps Library lit.
         Tab.LIBRARY, Tab.SYNC -> R.id.nav_library
-        Tab.YOU -> R.id.nav_you
+        // Plans from You, likewise.
+        Tab.PLANS, Tab.YOU -> R.id.nav_you
     }
 
     private fun tabOf(itemId: Int) = when (itemId) {
@@ -529,6 +551,7 @@ class MainActivity : AppCompatActivity() {
         private const val TAG_YOU = "you"
         private val TAGS = listOf(TAG_MAP, TAG_YOU)
         private const val STATE_TAB = "tab"
+        private const val STATE_PLANS_FROM_MAP = "plans_from_map"
         private const val EXTRA_TAB = "dev.holdmytrack.android.TAB"
         internal const val EXTRA_VIEW_TRACK = "dev.holdmytrack.android.VIEW_TRACK"
         internal const val EXTRA_VIEW_DAY = "dev.holdmytrack.android.VIEW_DAY"

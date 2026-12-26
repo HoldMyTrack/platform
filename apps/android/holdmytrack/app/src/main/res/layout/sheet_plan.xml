@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Edit plan (panel/PlanSheet.kt): Name and Type, and the server's reason when a save fails. The
+     sheet's toolbar (sheet_form) holds ✕ and Save. The 200 is the server's maxPlanNameLen
+     (httpapi/plans.go). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingStart="@dimen/hmt_space_24"
+    android:paddingTop="@dimen/hmt_space_4"
+    android:paddingEnd="@dimen/hmt_space_24">
+
+    <com.google.android.material.textfield.TextInputLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="@string/edit_name"
+        app:counterMaxLength="200">
+
+        <com.google.android.material.textfield.TextInputEditText
+            android:id="@+id/plan_sheet_name"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:imeOptions="actionDone"
+            android:inputType="textCapSentences"
+            android:maxLength="200" />
+    </com.google.android.material.textfield.TextInputLayout>
+
+    <!-- Not typed into: a tap opens TrackTypePicker, as in the Edit window. -->
+    <com.google.android.material.textfield.TextInputLayout
+        android:id="@+id/plan_sheet_type_layout"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/hmt_space_10"
+        android:hint="@string/edit_type"
+        app:endIconContentDescription="@string/edit_type"
+        app:endIconDrawable="@drawable/ic_chevron_down"
+        app:endIconMode="custom">
+
+        <com.google.android.material.textfield.TextInputEditText
+            android:id="@+id/plan_sheet_type"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:cursorVisible="false"
+            android:focusable="false"
+            android:inputType="none" />
+    </com.google.android.material.textfield.TextInputLayout>
+
+    <TextView
+        android:id="@+id/plan_sheet_error"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/hmt_space_10"
+        android:accessibilityLiveRegion="polite"
+        android:textColor="@color/hmt_danger"
+        android:textSize="@dimen/hmt_text_md"
+        android:visibility="gone" />
+</LinearLayout>

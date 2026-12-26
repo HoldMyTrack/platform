@@ -43,6 +43,7 @@ import dev.holdmytrack.android.map.SheetChrome
 import dev.holdmytrack.android.map.PlaceSearchController
 import dev.holdmytrack.android.map.SpotsController
 import dev.holdmytrack.android.map.StyleMetadata
+import dev.holdmytrack.android.net.Plan
 import dev.holdmytrack.android.net.Track
 import dev.holdmytrack.android.net.Session
 import dev.holdmytrack.android.panel.TracksPanel
@@ -54,9 +55,13 @@ import dev.holdmytrack.android.panel.PanelStateBundle
 import dev.holdmytrack.android.panel.PanelTab
 import dev.holdmytrack.android.panel.TrackDownload
 import dev.holdmytrack.android.panel.LibraryTab
+import dev.holdmytrack.android.panel.PlansTab
 import dev.holdmytrack.android.panel.PrivateLocationEditor
 import dev.holdmytrack.android.panel.SyncTab
 import dev.holdmytrack.android.photos.PhotosController
+import dev.holdmytrack.android.plans.PlanRules
+import dev.holdmytrack.android.plans.PlanShare
+import dev.holdmytrack.android.plans.PlansController
 import dev.holdmytrack.android.recording.FollowRules
 import dev.holdmytrack.android.recording.RecordedPoint
 import dev.holdmytrack.android.recording.RecordingController
@@ -80,7 +85,8 @@ import org.maplibre.android.maps.Style
  * tracks under Dates (`docs/SPEC.md` FR-5.11, FR-5.12, [AreaController]). On the Trips tab
  * one Trip is open, and the tracks and the list are its tracks only
  * ([AreaController.enterTrip]). On those two tabs, tapping a track focuses it and tapping
- * empty map clears the focus.
+ * empty map clears the focus. On the Plans tab a tap focuses a plan, and on Tracks the pinned
+ * plan's line opens that tab ([PlansController]).
  *
  * GPS recording is controlled from here: the record button in `MainActivity`'s bottom bar taps
  * to start, pause and resume, and a two-second hold stops (`RecordingService` does the rest; its
@@ -144,7 +150,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
     private val bands = PaceBands(
         panelState,
         style = { style?.takeIf { overlaysAttached } },
-        onSyncTab = { views?.panel?.tab == PanelTab.SYNC },
+        tabShows = { MapChromeRules.bandsShown(tab) },
         mapHidden = { panelState.mapHidden(filtersApply) },
         onShown = { colors, count -> views?.panel?.setBands(colors, count) },
         // A reprocess can move a photo along its track, or take its stretch away.
@@ -217,6 +223,17 @@ class MapFragment : Fragment(R.layout.fragment_map) {
     /** What the Sync tab has the map draw. */
     private val syncCandidates = SyncCandidatesController(style = { style?.takeIf { overlaysAttached } })
 
+    /** The account's plans: all drawn on the Plans tab, the pinned one on the Tracks tab. */
+    private val plans = PlansController(
+        context = { context },
+        style = { style },
+        tab = { tab },
+        onChanged = { views?.panel?.plansTab?.render() },
+    )
+
+    /** Made with the fragment, whose lifecycle a download waits on. */
+    private val planShare = PlanShare(this)
+
     /** The last tab the bottom bar asked for before the panel was built, shown once it is as if
      *  it had been there ([show]); a tab set on the map since drops it. */
     private var pendingTab: PanelTab? = null
@@ -224,7 +241,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
     /** Photos on the map: the scope's markers, their popup and the Photos tab's picker. */
     private val photos = PhotosController(
         this,
-        panelState,
+        focused = { MapChromeRules.photosFocus(tab, panelState.focused) },
         map = { map },
         editWindow = { views?.editWindow },
         mode = { mode },
@@ -270,6 +287,12 @@ class MapFragment : Fragment(R.layout.fragment_map) {
 
     /** The bottom bar's Library: the panel's Library tab. */
     fun showLibrary() = show(PanelTab.LIBRARY)
+
+    /** You › Plans: the panel's Plans tab. */
+    fun showPlans() {
+        // Past tabRequest, which has nothing to do for the tab already showing.
+        views?.panel?.showPlans() ?: show(PanelTab.PLANS)
+    }
 
     /** Library by date added, once its tab shows. */
     fun showRecentlyAdded() {
@@ -324,6 +347,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
             PanelTab.TRIPS -> panel.showTrips()
             PanelTab.SYNC -> panel.showSync()
             PanelTab.LIBRARY -> panel.showLibrary()
+            PanelTab.PLANS -> panel.showPlans()
             null -> Unit
         }
     }
@@ -336,6 +360,9 @@ class MapFragment : Fragment(R.layout.fragment_map) {
 
     /** Whether the map draws through the Tracks tab's filters on the tab showing. */
     private val filtersApply: Boolean get() = MapChromeRules.tracksFiltersApply(tab)
+
+    /** The tracks the map draws bold on the tab showing. */
+    private val highlighted: Set<String> get() = if (MapChromeRules.tracksBold(tab)) panelState.highlighted else emptySet()
 
     // What the tour (tour/TourController, through MainActivity) reads and holds on the map.
     val tourMode: MapMode? get() = if (modeBarReady) pickedMode else null
@@ -376,7 +403,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
         val topChrome = findViewById<View>(R.id.top_chrome)
         val notices = NoticePanel(
             findViewById(R.id.map_notice),
-            onSync = { tab == PanelTab.SYNC },
+            tab = { tab },
         )
         val gate = SessionGate(this, notices, onChecked = ::syncSession)
         val fogPlaces = FogPlaces(view.findViewById(R.id.fog_place_popup), style = { style?.takeIf { overlaysAttached } }) { topChrome.bottom }
@@ -458,6 +485,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
             onSync = { host?.showTab(MainActivity.Tab.SYNC) },
             onShown = { host?.refreshSyncBadge() },
         )
+        plans.restore(savedInstanceState)
         val panel = TracksPanel(
             sheet,
             panelState,
@@ -473,9 +501,10 @@ class MapFragment : Fragment(R.layout.fragment_map) {
                 // Library's map shows every track; the Tracks tab's filters come back with it.
                 MapOverlays.setTracksFiltered(style?.takeIf { overlaysAttached }, filtersApply, session.dates)
                 applyTrackFilter()
+                plans.draw()
                 // The summary is the Tracks tab's; renderSheet renders Privacy too.
                 renderSheet()
-                // The empty map's notice points to Sync, so it steps aside there.
+                // The empty and capped notices are about the area's list, so they step aside off it.
                 notices.render()
                 // What's already synced steps aside for what's on offer.
                 style?.takeIf { overlaysAttached }?.let { MapOverlays.setSyncing(it, tab == PanelTab.SYNC, mode) }
@@ -503,6 +532,10 @@ class MapFragment : Fragment(R.layout.fragment_map) {
             onSheetChanged = { views?.sheetChrome?.onSheetChanged() },
             syncTab = syncTab,
             libraryTab = libraryTab,
+            plansTab = PlansTab(sheet, plans, planShare, onFocus = { plan ->
+                views?.panel?.makeRoomForRow()
+                focusPlan(plan)
+            }),
             download = trackDownload,
         )
         val camera = CameraFramer(view, panel, map = { map }, following = { recording.follows }, tripOpen = { tripId != null }, emptyShown = { views?.notices?.shown == MapNotice.EMPTY }, sheetTop = { views?.area?.datesSheetTop() }, onEmpty = ::onEmptyChecked, onFlight = { recording.onEvent(FollowRules.Event.FLOWN) })
@@ -676,6 +709,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
         if (overlaysAttached) return
         MapOverlays.attachLive(loaded, doc)
         recording.render()
+        plans.draw()
     }
 
     /** Asks for the layers document again: at style load, and when the account's tile version
@@ -746,6 +780,8 @@ class MapFragment : Fragment(R.layout.fragment_map) {
             v.area.reloadList()
             v.panel.tripsTab.reloadOpen()
             v.panel.tripsTab.refresh()
+            // The web may have changed or deleted the plans on the map.
+            if (tab == PanelTab.PLANS || plans.pinnedId != null) plans.refresh()
         }
         renderSheet()
         viewOnMapRequest?.let { (id, day) ->
@@ -760,7 +796,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
             MapOverlays.attach(loaded, doc, mode, session.dates, layers.satelliteDrawn(loaded), tripId)
             // The bike-path layers attach just added start hidden.
             layers.applyPaths(loaded)
-            MapOverlays.setTrackFilter(loaded, panelState.mapHidden(filtersApply), panelState.highlighted)
+            MapOverlays.setTrackFilter(loaded, panelState.mapHidden(filtersApply), highlighted)
             spots.attach(loaded, layers.shownSpots())
             search.attach(loaded, requireContext())
             overlaysAttached = true
@@ -773,8 +809,9 @@ class MapFragment : Fragment(R.layout.fragment_map) {
             // Nor the Sync tab's lines, which the account's tracks still step aside for.
             syncCandidates.draw()
             MapOverlays.setSyncing(loaded, v.panel.tab == PanelTab.SYNC, mode)
-            // The live group's source is new: the recording so far goes on it.
+            // The live group's source is new: the recording so far goes on it, and the plans on theirs.
             recording.render()
+            plans.draw()
             v.camera.open { v.area.followArea() }
             coverage.checkTileVersion()
         }
@@ -864,7 +901,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
     /** Applies the panel's hidden set, filters, Pending rows and selection to the track layers,
      *  the bands and the sheet's head. */
     private fun applyTrackFilter() {
-        style?.takeIf { overlaysAttached }?.let { MapOverlays.setTrackFilter(it, panelState.mapHidden(filtersApply), panelState.highlighted) }
+        style?.takeIf { overlaysAttached }?.let { MapOverlays.setTrackFilter(it, panelState.mapHidden(filtersApply), highlighted) }
         bands.update(refetch = false)
         photos.refresh(force = false)
         renderSheet()
@@ -897,7 +934,8 @@ class MapFragment : Fragment(R.layout.fragment_map) {
             if (v.fogPlaces.tap(instance, point)) photos.closePopup()
             return true
         }
-        if (!normalMode()) return false
+        // The pinned plan needs no session, so its line opens Plans before one is confirmed.
+        if (!normalMode()) return mode == MapMode.NORMAL && tapPlan(instance, tapBox(instance, point), track = null)
         // The Private location editor has the map to itself while it's open.
         if (edit.privacy.isShowing) {
             edit.privacy.onMapTap(point)
@@ -908,14 +946,38 @@ class MapFragment : Fragment(R.layout.fragment_map) {
             editWindow.routeEditor.tapped(point.longitude, point.latitude)
             return true
         }
-        if (!MapChromeRules.tapFocusesTrack(v.panel.tab)) return true
-        val screen = instance.projection.toScreenLocation(point)
-        val tolerance = TAP_TOLERANCE_DP * resources.displayMetrics.density
-        val box = RectF(screen.x - tolerance, screen.y - tolerance, screen.x + tolerance, screen.y + tolerance)
+        val box = tapBox(instance, point)
         val id = instance.queryRenderedFeatures(box, MapOverlays.TRACKS_LAYER_ID)
             .firstNotNullOfOrNull { it.getStringProperty("id") }
-        if (id != null && panelState.tracks.any { it.id == id }) v.panel.trackTapped(id) else v.panel.clearFocus()
+            ?.takeIf { id -> panelState.tracks.any { it.id == id } }
+        if (tapPlan(instance, box, id)) return true
+        if (v.panel.tab == PanelTab.PLANS) plans.focus(null)
+        if (!MapChromeRules.tapFocusesTrack(v.panel.tab)) return true
+        if (id != null) v.panel.trackTapped(id) else v.panel.clearFocus()
         return true
+    }
+
+    /** What a tap at [point] covers on screen: a line is too thin to hit. */
+    private fun tapBox(instance: MapLibreMap, point: LatLng): RectF {
+        val screen = instance.projection.toScreenLocation(point)
+        val tolerance = TAP_TOLERANCE_DP * resources.displayMetrics.density
+        return RectF(screen.x - tolerance, screen.y - tolerance, screen.x + tolerance, screen.y + tolerance)
+    }
+
+    /** Focuses the plan in [box], if the tap is its ([PlanRules.tapped]): the pinned one on Tracks
+     *  opens Plans, which Back leaves for the map. */
+    private fun tapPlan(instance: MapLibreMap, box: RectF, track: String?): Boolean {
+        val plan = plans.tapped(instance, box, track)?.let { id -> plans.plans?.firstOrNull { it.id == id } } ?: return false
+        if (tab != PanelTab.PLANS) host?.showPlansFromMap()
+        focusPlan(plan)
+        views?.panel?.plansTab?.scrollTo(plan.id)
+        return true
+    }
+
+    /** Focuses [plan] and flies to all of it. */
+    private fun focusPlan(plan: Plan) {
+        plans.focus(plan.id)
+        PlanRules.box(plan.route)?.let { views?.camera?.flyTo(it) }
     }
 
     private fun renderSheet() {
@@ -925,7 +987,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
     private fun isRecording() = recording.isRecording
 
     /** Normal mode, session ready: when the sheet and its editors have the map. */
-    private fun normalMode() = MapChromeRules.normalMode(modeBarReady, mode)
+    private fun normalMode() = MapChromeRules.normalMode(modeBarReady, mode, tab)
 
     /** Whether the camera followed the recording at the last [onRecordingChanged]. */
     private var wasFollowing = false
@@ -977,7 +1039,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
         val doc = layersDoc ?: return
         MapOverlays.attach(loaded, doc, mode, session.dates, layers.satelliteDrawn(loaded), tripId, MapOverlays.EXPORT_EXCLUDED)
         layers.applyPaths(loaded)
-        MapOverlays.setTrackFilter(loaded, panelState.mapHidden(filtersApply), panelState.highlighted)
+        MapOverlays.setTrackFilter(loaded, panelState.mapHidden(filtersApply), highlighted)
         bands.drawn?.let { MapOverlays.setRouteBands(loaded, it) }
     }
 
@@ -1118,6 +1180,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
         outState.putString(STATE_MODE, pickedMode.name)
         recording.save(outState)
         search.save(outState)
+        plans.save(outState)
         AreaController.save(outState, session.dates)
         // An open Trip isn't carried, and closing one starts the panel over (MapSession.exitTrip).
         if (tripId == null) PanelStateBundle.save(outState, panelState.save())

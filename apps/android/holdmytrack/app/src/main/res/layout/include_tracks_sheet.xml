@@ -78,6 +78,9 @@
 
         <!-- The toolbar, in the summary's place while a track is focused or checked. -->
         <include layout="@layout/include_track_actions" />
+
+        <!-- The focused plan's, on the Plans tab. -->
+        <include layout="@layout/include_plan_actions" />
     </LinearLayout>
 
     <!-- The tabs' contents, one showing at a time. -->
@@ -312,5 +315,8 @@
 
         <!-- The Library tab: every track the account keeps (panel/LibraryTab). -->
         <include layout="@layout/include_library_content" />
+
+        <!-- The Plans tab: the routes drawn before the journey (panel/PlansTab). -->
+        <include layout="@layout/include_plans_content" />
     </FrameLayout>
 </LinearLayout>

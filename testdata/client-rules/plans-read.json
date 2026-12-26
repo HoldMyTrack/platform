@@ -1,0 +1,12 @@
+{
+  "rule": "plansRead",
+  "clients": ["android", "ios"],
+  "description": "Which plan stays Focused and which pinned once the account's plans were read again: one no longer listed was deleted somewhere else, and is neither.",
+  "cases": [
+    { "name": "both still listed", "input": {"listed": ["a", "b"], "focused": "a", "pinned": "b"}, "expected": {"focused": "a", "pinned": "b"} },
+    { "name": "the pinned one deleted", "input": {"listed": ["a"], "focused": "a", "pinned": "b"}, "expected": {"focused": "a", "pinned": null} },
+    { "name": "the focused one deleted", "input": {"listed": ["b"], "focused": "a", "pinned": "b"}, "expected": {"focused": null, "pinned": "b"} },
+    { "name": "no plan left", "input": {"listed": [], "focused": "a", "pinned": "a"}, "expected": {"focused": null, "pinned": null} },
+    { "name": "neither", "input": {"listed": ["a"], "focused": null, "pinned": null}, "expected": {"focused": null, "pinned": null} }
+  ]
+}

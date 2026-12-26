@@ -73,7 +73,7 @@
      "expect": "As half open, up to the status bar."},
 
     {"id": "you", "setup": "default", "title": "You",
-     "expect": "A large serif You over the account card (initials in the accent on its tint, the name in serif with no email under it for the demo, country, timezone, units, the four stats in sans and the recent weeks' grid, Track graph & trends with a ›), a Notifications row with a bell (real accounts only: the demo has none), Privacy, App (Theme, Language, Take a tour with the ?), HoldMyTrack (About, Help and Contacts, each its own card of equal width), the version, Sign out. The rows' icons bare, no tinted squares.",
+     "expect": "A large serif You over the account card (initials in the accent on its tint, the name in serif with no email under it for the demo, country, timezone, units, the four stats in sans and the recent weeks' grid, Track graph & trends with a ›), a Notifications row with a bell (real accounts only: the demo has none), Plans with its hint, Privacy, App (Theme, Language, Take a tour with the ?), HoldMyTrack (About, Help and Contacts, each its own card of equal width), the version, Sign out. The rows' icons bare, no tinted squares.",
      "differences": [
        {"what": "Theme is a segmented control on iOS and a toggle button group on Android.", "why": "Each platform's standard three-way choice."},
        {"what": "Language opens the app's page in iOS Settings; Android picks it in the app.", "why": "iOS keeps an app's language in its Settings page."},
@@ -94,6 +94,25 @@
      "expect": "Library's head and chips, and what rows fit, the sheet edge to edge. The bottom bar reaches the screen's edge."},
     {"id": "you-landscape", "setup": "landscape", "title": "You, landscape",
      "expect": "The You page, clear of the camera cutout and the home indicator."},
+
+    {"id": "plans-empty", "setup": "default", "title": "Plans, none yet",
+     "expect": "Opened from You, which stays lit in the bottom bar: the map without the mode toggle, the tracks in their usual style, and the sheet half open with Plans at its top and a note saying what a plan is and where to draw one.",
+     "differences": [
+       {"what": "iOS has a ‹ and a larger Plans in the sheet's head; Android has no ‹ and a small heading.", "why": "iOS has no system Back."}
+     ]},
+    {"id": "plans", "setup": "default", "title": "Plans",
+     "expect": "Every plan a thin dashed line in dark ink over the tracks. The summary line counts the plans and their distance; each row has the route tile, the name, and the type and distance under it."},
+    {"id": "plan-focused", "setup": "default", "title": "Plan focused and pinned",
+     "expect": "The map fits the plan, its line wider with a white casing and a dot at each end. The toolbar takes the title's place: Pin (crossed out while pinned), Open in…, Edit, Delete. The row is tinted, with a PINNED badge at its end."},
+    {"id": "plan-open-in", "setup": "default", "title": "Open in…",
+     "expect": "A sheet titled with the plan's name: Share as GPX… under Follows your route, then the maps apps under Directions, approximately, each with a line on what it does.",
+     "differences": [
+       {"what": "iOS lists Apple Maps too.", "why": "It is only on Apple's phones."}
+     ]},
+    {"id": "plan-edit", "setup": "default", "title": "Edit plan",
+     "expect": "A sheet with Name and Type, filled in, and Save."},
+    {"id": "plan-pinned", "setup": "default", "title": "Tracks, with a plan pinned",
+     "expect": "The pinned plan's thin dashed line over the tracks, no other plan, and nothing new among the map's controls."},
 
     {"id": "tracks-half-large", "setup": "large", "title": "Tracks, large text",
      "expect": "Rows grow and wrap; the badges (Pending, Hidden, Private, Trip) grow with the text and stay on one line; the mode toggle keeps both labels; nothing breaks mid-word."},

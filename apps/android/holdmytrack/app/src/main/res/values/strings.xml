@@ -1103,4 +1103,37 @@
     <string name="library_empty_search_and_filters">No track with “%1$s” passes these filters.</string>
     <string name="library_empty_filters">No track passes these filters.</string>
     <string name="library_failed">Couldn\'t load Library: %1$s</string>
+
+    <!-- Plans (panel/PlansTab, OpenPlanSheet, PlanSheet; docs/SPEC.md FR-18) -->
+    <string name="plans_title">Plans</string>
+    <string name="plans_sub">Routes drawn to follow later</string>
+    <plurals name="plans_count">
+        <item quantity="one">%1$d plan</item>
+        <item quantity="other">%1$d plans</item>
+    </plurals>
+    <string name="plans_summary">%1$s · %2$s</string>
+    <string name="plans_empty">No plans yet. A plan is a route you draw before a journey, to follow later. Draw one on the HoldMyTrack website, on a computer.</string>
+    <string name="plan_meta">%1$s · %2$s</string>
+    <string name="plan_pinned">Pinned</string>
+    <string name="plan_pin">Pin to the map</string>
+    <string name="plan_pin_target">Pin “%1$s” to the map</string>
+    <string name="plan_unpin_target">Unpin “%1$s” from the map</string>
+    <string name="plan_open">Open in…</string>
+    <string name="plan_open_target">Open “%1$s” in…</string>
+    <string name="plan_edit">Edit plan</string>
+    <string name="plan_edit_target">Edit “%1$s”</string>
+    <string name="plan_delete">Delete plan</string>
+    <string name="plan_delete_target">Delete “%1$s”</string>
+    <string name="plan_delete_title">Delete this plan?</string>
+    <string name="plan_delete_confirm">“%1$s” will be permanently deleted. This can\'t be undone.</string>
+    <string name="plan_delete_failed">Could not delete the plan: %1$s</string>
+    <string name="plan_save_failed">Could not save the plan</string>
+    <string name="plan_open_title">Open %1$s in…</string>
+    <string name="plan_open_follows">Follows your route</string>
+    <string name="plan_open_gpx">Share as GPX…</string>
+    <string name="plan_open_gpx_sub">OsmAnd, Organic Maps, Komoot, Garmin Connect, Wahoo and other apps that open a route file</string>
+    <string name="plan_open_directions">Directions, approximately</string>
+    <string name="plan_open_google" translatable="false">Google Maps</string>
+    <string name="plan_open_google_sub">Its own route through your start, your end and a few points between</string>
+    <string name="plan_open_no_app">No app on this phone opens this link</string>
 </resources>

@@ -1,0 +1,15 @@
+{
+  "rule": "planWaypoints",
+  "clients": ["android", "ios"],
+  "description": "The points a plan's directions go through (apps/docs/SPEC.md FR-2.15): its start, `between` points at even distances along its route, and its end, each [lon, lat] with the longitude back within -180 to 180. A gap in the drawing adds no distance. A route with no length has only its ends.",
+  "tolerance": 1e-6,
+  "cases": [
+    { "name": "even along one stretch", "input": {"route": [[[10, 0], [10, 1], [10, 4]]], "between": 3}, "expected": [[10, 0], [10, 1], [10, 2], [10, 3], [10, 4]] },
+    { "name": "a gap adds no distance", "input": {"route": [[[10, 0], [10, 1]], [[10, 5], [10, 6]]], "between": 2}, "expected": [[10, 0], [10, 0.6666666666666666], [10, 5.333333333333333], [10, 6]] },
+    { "name": "a loop passes its far side", "input": {"route": [[[10, 0], [10, 2], [10, 0]]], "between": 1}, "expected": [[10, 0], [10, 2], [10, 0]] },
+    { "name": "past the antimeridian", "input": {"route": [[[179, 0], [183, 0]]], "between": 1}, "expected": [[179, 0], [-179, 0], [-177, 0]] },
+    { "name": "none between", "input": {"route": [[[10, 0], [10, 1], [10, 4]]], "between": 0}, "expected": [[10, 0], [10, 4]] },
+    { "name": "no length", "input": {"route": [[[10, 1], [10, 1]]], "between": 3}, "expected": [[10, 1], [10, 1]] },
+    { "name": "no point", "input": {"route": [], "between": 3}, "expected": [] }
+  ]
+}

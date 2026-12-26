@@ -14,7 +14,6 @@ import dev.holdmytrack.android.net.FailureText
 import dev.holdmytrack.android.net.HoldMyTrackApi
 import dev.holdmytrack.android.net.Photo
 import dev.holdmytrack.android.panel.EditTrackWindow
-import dev.holdmytrack.android.panel.PanelState
 import org.maplibre.android.maps.MapLibreMap
 
 /**
@@ -26,7 +25,8 @@ import org.maplibre.android.maps.MapLibreMap
  */
 class PhotosController(
     private val fragment: Fragment,
-    private val panelState: PanelState,
+    /** The Focused track, null where the tab showing has none. */
+    private val focused: () -> String?,
     private val map: () -> MapLibreMap?,
     /** The Edit window; null without the map's view. */
     private val editWindow: () -> EditTrackWindow?,
@@ -112,7 +112,7 @@ class PhotosController(
             return
         }
         val single = edit.single
-        val next = PhotoMarkerScope.scope(mode(), edit.isOpen, single?.id, panelState.focused, tripId())
+        val next = PhotoMarkerScope.scope(mode(), edit.isOpen, single?.id, focused(), tripId())
         val fetches = PhotoRefresh.fetches(next, scope, force, owed)
         owed = false
         if (!fetches) {

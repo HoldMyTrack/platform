@@ -45,7 +45,7 @@ extension MapViewController {
     }
 
     /// Whether the map draws through the Tracks tab's filters on the tab showing.
-    var mapFiltersApply: Bool { MapChrome.tracksFiltersApply(onLibrary: panelTab == .library || panelTab == .sync) }
+    var mapFiltersApply: Bool { MapChrome.tracksFiltersApply(panelTab) }
 
     /// What the map leaves out on the tab showing: on Library, only Pending and hidden tracks.
     var mapHidden: Set<String> { session.panel.mapHidden(filtered: mapFiltersApply) }

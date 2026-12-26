@@ -412,6 +412,21 @@ internal data class TripJson(
 @Serializable
 internal data class TripsJson(val trips: List<TripJson>)
 
+/** A plan (`docs/SPEC.md` FR-18.1) without its drawing: [route] is a line of `[lon, lat]` points
+ *  per stretch. */
+@Serializable
+internal data class PlanJson(
+    val id: String,
+    val name: String,
+    @SerialName("track_type") val trackType: String,
+    @SerialName("distance_meters") val distanceMeters: Double,
+    val route: List<List<List<Double>>>,
+)
+
+/** A plan's Edit: what is null stays as it is. */
+@Serializable
+internal data class PlanPatchJson(val name: String? = null, @SerialName("track_type") val trackType: String? = null)
+
 /** A new Trip, with its first [trackIds]. */
 @Serializable
 internal data class TripCreateJson(

@@ -69,6 +69,14 @@ final class MapViewController: UIViewController, @preconcurrency MLNMapViewDeleg
     var tracksPanel: TracksPanel!
     var tripsPanel: TripsPanel!
     var libraryPanel: LibraryPanel!
+    var plansPanel: PlansPanel!
+    /// The account's plans, and the ones last drawn (MapViewController+Plans).
+    lazy var plans = PlansController(api: flow.api, account: accountKey)
+    var plansDrawn: [Plan] = []
+    /// The pinned plan's line was tapped: Plans opens over You, to come back to the map from.
+    var onOpenPlans: (() -> Void)?
+    /// Back on Plans.
+    var onLeavePlans: (() -> Void)?
     /// The recordings waiting to be sent, beside Library's +; held here, since the tab bar counts
     /// them before the panel is built.
     var syncWaiting = 0 {
@@ -263,6 +271,7 @@ final class MapViewController: UIViewController, @preconcurrency MLNMapViewDeleg
         loadList()
         tripsPanel.reloadOpen()
         tripsPanel.refresh()
+        refreshPlans()
     }
 
     override func viewDidLayoutSubviews() {
@@ -435,8 +444,8 @@ final class MapViewController: UIViewController, @preconcurrency MLNMapViewDeleg
         renderLevel()
         // The account's tracks step aside for the Sync tab's own lines, and their photos with them.
         var hidden = TabMode.hiddenGroups(syncing: panelTab == .sync, editingRoute: routeEdit.shape != nil)
-        // The searched place's pin stays out of an exported image.
-        if exportOpen { hidden.insert(PlaceSearch.group) }
+        // The searched place's pin and the pinned plan stay out of an exported image.
+        if exportOpen { hidden.formUnion([PlaceSearch.group, PlanLines.group]) }
         photoViews.markers.isHidden = panelTab == .sync
         if photoViews.markers.isHidden { photoViews.popup.close() }
         let asideChanged = hidden != state.hiddenGroups

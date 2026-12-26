@@ -82,7 +82,7 @@ final class YouTests: XCTestCase {
         XCTAssertTrue(app.segmentedControls["themeControl"].exists, "Theme inline")
         XCTAssertTrue(app.buttons["youAbout"].exists && app.buttons["youHelp"].exists && app.buttons["youContacts"].exists, "the tiles")
         XCTAssertFalse(app.cells["youSync"].exists, "Sync is Library's, not the You tab's")
-        for id in ["youPrivacy", "youTheme", "youLanguage", "youTour"] {
+        for id in ["youPlans", "youPrivacy", "youTheme", "youLanguage", "youTour"] {
             XCTAssertTrue(app.cells[id].exists, id)
         }
         app.tables["you"].swipeUp()

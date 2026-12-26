@@ -1,0 +1,14 @@
+{
+  "rule": "plansShown",
+  "clients": ["android", "ios"],
+  "description": "Which plans the map draws on the tab showing: all of them on Plans, the pinned one on Tracks, none on Trips, Library or Sync.",
+  "cases": [
+    { "name": "all on Plans", "input": {"tab": "plans", "plans": ["a", "b"], "pinned": "b"}, "expected": ["a", "b"] },
+    { "name": "the pinned one on Tracks", "input": {"tab": "tracks", "plans": ["a", "b"], "pinned": "b"}, "expected": ["b"] },
+    { "name": "none on Tracks with none pinned", "input": {"tab": "tracks", "plans": ["a", "b"], "pinned": null}, "expected": [] },
+    { "name": "a pinned one no longer kept", "input": {"tab": "tracks", "plans": ["a"], "pinned": "b"}, "expected": [] },
+    { "name": "none on Trips", "input": {"tab": "trips", "plans": ["a", "b"], "pinned": "b"}, "expected": [] },
+    { "name": "none on Library", "input": {"tab": "library", "plans": ["a", "b"], "pinned": "b"}, "expected": [] },
+    { "name": "none on Sync", "input": {"tab": "sync", "plans": ["a", "b"], "pinned": "b"}, "expected": [] }
+  ]
+}

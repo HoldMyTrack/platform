@@ -1,7 +1,7 @@
 import XCTest
 
 /// A screenshot of every `apps/docs/ui-states.json` entry this app can reach on the demo account, or
-/// on a test account where the demo can't change what a state needs (testD_Account, testE_Pager, testF_Notifications),
+/// on a test account where the demo can't change what a state needs (testD_Account, testE_Pager, testF_Notifications, testG_Plans),
 /// attached under its id for `make ui-compare` to put beside Android's. Runs only when asked
 /// (`TEST_RUNNER_HMT_UI_SHOTS=1`), so `make e2e-ios` skips it.
 final class UIShotsTests: XCTestCase {
@@ -255,6 +255,53 @@ final class UIShotsTests: XCTestCase {
         }.joined()
         return Data(("<gpx version=\"1.1\" creator=\"ui-shots\" xmlns=\"http://www.topografix.com/GPX/1/1\">"
             + "<trk><type>walking</type><trkseg>\(points)</trkseg></trk></gpx>").utf8)
+    }
+
+    /// Plans, which the demo has none of: a throwaway account with the plans Android's UiShotsTest
+    /// makes, listed, then one focused and pinned, its Open in…, its Edit, and the map it's on.
+    @MainActor
+    func testG_Plans() throws {
+        let base = try LaunchTests.requireDevStack(self)
+        let account = try TestAccount(base: base, samples: ["west-side.gpx"])
+        defer { account.delete() }
+        let app = try launch()
+        account.signIn(app)
+        XCTAssertTrue(app.otherElements["map"].waitForExistence(timeout: 20))
+        settle(4)
+        app.tabBars.buttons["tabYou"].tap()
+        XCTAssertTrue(app.cells["youPlans"].waitForExistence(timeout: 10))
+        app.cells["youPlans"].tap()
+        settle(4)
+        shot("plans-empty")
+        try account.plan("Towpath day", type: "Walking", points: [[-81.612, 41.372], [-81.606, 41.352], [-81.590, 41.336], [-81.583, 41.318]])
+        try account.plan("Lakefront ride", type: "Cycling", points: [[-81.835, 41.488], [-81.790, 41.492], [-81.752, 41.489], [-81.715, 41.497], [-81.690, 41.512]])
+        app.buttons["plansBack"].tap()
+        settle()
+        app.cells["youPlans"].tap()
+        let row = app.cells.matching(identifier: "planRow").firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        settle(4)
+        shot("plans")
+        row.tap()
+        XCTAssertTrue(app.buttons["planPin"].waitForExistence(timeout: 5))
+        app.buttons["planPin"].tap()
+        settle(4)
+        shot("plan-focused")
+        app.buttons["planOpen"].tap()
+        XCTAssertTrue(app.cells["openPlanGPX"].waitForExistence(timeout: 5))
+        settle()
+        shot("plan-open-in")
+        app.navigationBars.buttons["Cancel"].tap()
+        settle()
+        app.buttons["planEdit"].tap()
+        XCTAssertTrue(app.textFields["planName"].waitForExistence(timeout: 5))
+        settle()
+        shot("plan-edit")
+        app.navigationBars.buttons["Cancel"].tap()
+        settle()
+        app.tabBars.buttons["tabTracks"].tap()
+        settle(4)
+        shot("plan-pinned")
     }
 
     // MARK: Steps

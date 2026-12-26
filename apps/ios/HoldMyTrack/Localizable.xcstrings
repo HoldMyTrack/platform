@@ -721,6 +721,476 @@
         }
       }
     },
+    "plans.back" : {
+      "comment" : "Plans: leaves for You, or the map when its line there opened Plans.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Назад"
+          }
+        }
+      }
+    },
+    "plans.deleteMessage" : {
+      "comment" : "Plans: Delete's confirmation.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” will be permanently deleted. This can't be undone."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%@» будет удалён навсегда. Отменить это нельзя."
+          }
+        }
+      }
+    },
+    "plans.deleteTarget" : {
+      "comment" : "Plans: deletes the plan.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete “%@”"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить «%@»"
+          }
+        }
+      }
+    },
+    "plans.deleteTitle" : {
+      "comment" : "Plans: Delete's confirmation title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete this plan?"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить этот план?"
+          }
+        }
+      }
+    },
+    "plans.downloadFailed" : {
+      "comment" : "Plans, Share as GPX: the request failed with no word from the server.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The plan couldn't be downloaded. Check your connection and try again."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось скачать план. Проверьте соединение и попробуйте ещё раз."
+          }
+        }
+      }
+    },
+    "plans.editTarget" : {
+      "comment" : "Plans: the plan's name and type.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit “%@”"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Изменить «%@»"
+          }
+        }
+      }
+    },
+    "plans.editTitle" : {
+      "comment" : "Plans: the Edit sheet's title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit plan"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Изменить план"
+          }
+        }
+      }
+    },
+    "plans.empty" : {
+      "comment" : "Plans: the list with none in it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No plans yet. A plan is a route you draw before a journey, to follow later. Draw one on the HoldMyTrack website, on a computer."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Планов пока нет. План — это маршрут, который вы рисуете до путешествия, чтобы потом по нему пройти. Нарисовать его можно на сайте HoldMyTrack, на компьютере."
+          }
+        }
+      }
+    },
+    "plans.loadFailed" : {
+      "comment" : "Plans: the list couldn't be read, and the phone keeps none.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your plans couldn't load. Check your connection and try again."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось загрузить планы. Проверьте соединение и попробуйте ещё раз."
+          }
+        }
+      }
+    },
+    "plans.openDirections" : {
+      "comment" : "Plans, Open in…: over the maps that find their own way.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Directions, approximately"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Примерный путь"
+          }
+        }
+      }
+    },
+    "plans.openEnds" : {
+      "comment" : "Plans, Open in…: what Apple Maps does with the plan before iOS 18.4.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Its own route from your start to your end"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Свой маршрут от вашего начала до конца"
+          }
+        }
+      }
+    },
+    "plans.openFollows" : {
+      "comment" : "Plans, Open in…: over the apps that keep to the plan's route.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Follows your route"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "По вашему маршруту"
+          }
+        }
+      }
+    },
+    "plans.openGPX" : {
+      "comment" : "Plans, Open in…: the plan's file, to the share sheet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share as GPX…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Поделиться в GPX…"
+          }
+        }
+      }
+    },
+    "plans.openGPXSub" : {
+      "comment" : "Plans, Open in…: which apps take the file.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OsmAnd, Organic Maps, Komoot, Garmin Connect, Wahoo and other apps that open a route file"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OsmAnd, Organic Maps, Komoot, Garmin Connect, Wahoo и другие приложения, которые открывают файл маршрута"
+          }
+        }
+      }
+    },
+    "plans.openTarget" : {
+      "comment" : "Plans: hands the plan to another app. The placeholder is its name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open “%@” in…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открыть «%@» в…"
+          }
+        }
+      }
+    },
+    "plans.openThrough" : {
+      "comment" : "Plans, Open in…: what a maps app does with the plan.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Its own route through your start, your end and a few points between"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Свой маршрут через ваши начало, конец и несколько точек между ними"
+          }
+        }
+      }
+    },
+    "plans.openTitle" : {
+      "comment" : "Plans: the Open in… sheet's title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open %@ in…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открыть «%@» в…"
+          }
+        }
+      }
+    },
+    "plans.pin" : {
+      "comment" : "Plans: keeps the plan drawn on the main map.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pin “%@” to the map"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закрепить «%@» на карте"
+          }
+        }
+      }
+    },
+    "plans.pinned" : {
+      "comment" : "Plans: the badge of the plan drawn on the main map.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pinned"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закреплён"
+          }
+        }
+      }
+    },
+    "plans.saveFailed" : {
+      "comment" : "Plans: Edit's save failed with no word from the server.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The plan couldn't be saved. Check your connection and try again."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось сохранить план. Проверьте соединение и попробуйте ещё раз."
+          }
+        }
+      }
+    },
+    "plans.summary" : {
+      "comment" : "Plans: how many, before their distance together.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@n@"
+          },
+          "substitutions" : {
+            "n" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg plan"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg plans"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@n@"
+          },
+          "substitutions" : {
+            "n" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "few" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg плана"
+                    }
+                  },
+                  "many" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg планов"
+                    }
+                  },
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg план"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg плана"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "plans.title" : {
+      "comment" : "Plans: the You tab's row and the screen's title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plans"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Планы"
+          }
+        }
+      }
+    },
+    "plans.unpin" : {
+      "comment" : "Plans: takes the plan off the main map.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unpin “%@” from the map"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открепить «%@» от карты"
+          }
+        }
+      }
+    },
     "Position on the track" : {
       "comment" : "Route editor: the one knob of Split, Add point, Move point and Delete point, for VoiceOver.",
       "localizations" : {
@@ -14410,6 +14880,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Самая долгая серия"
+          }
+        }
+      }
+    },
+    "you.plansSub" : {
+      "comment" : "The You tab's Plans row: what's there.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Routes drawn to follow later"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Маршруты, нарисованные на потом"
           }
         }
       }

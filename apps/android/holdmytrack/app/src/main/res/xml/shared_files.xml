@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the FileProvider can hand to another app: PlanStore.shareDir, nothing else. -->
+<paths>
+    <cache-path
+        name="plans"
+        path="shared-plans/" />
+</paths>

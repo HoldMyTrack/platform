@@ -1310,6 +1310,35 @@ object HoldMyTrackApi {
         call(request, { }, onResult)
     }
 
+    /** `GET /v2/plans` — the account's plans, newest first (`docs/SPEC.md` FR-18). */
+    fun plans(onResult: (Result<List<Plan>>) -> Unit) {
+        val request = Request.Builder().url(v2("plans")).build()
+        call(request, { text -> decode<List<PlanJson>>(text).map { it.toPlan() } }, onResult)
+    }
+
+    /** `PATCH /v2/plans/{id}` — the name, the type or both; a null one stays as it is. */
+    fun updatePlan(id: String, name: String?, trackType: String?, onResult: (Result<Plan>) -> Unit) {
+        val request = Request.Builder().url(v2("plans", id)).patch(jsonBody(PlanPatchJson(name, trackType))).build()
+        call(request, { text -> decode<PlanJson>(text).toPlan() }, onResult)
+    }
+
+    /** `DELETE /v2/plans/{id}`. */
+    fun deletePlan(id: String, onResult: (Result<Unit>) -> Unit) {
+        val request = Request.Builder().url(v2("plans", id)).delete().build()
+        call(request, { }) { onResult(deleteDone(it)) }
+    }
+
+    /** `GET /v2/plans/{id}/gpx` into [folder], under the name the server gives it. */
+    suspend fun downloadPlanGpx(id: String, folder: File): File = withContext(Dispatchers.IO) {
+        client.newCall(Request.Builder().url(v2("plans", id, "gpx")).build()).await().use { response ->
+            if (!response.isSuccessful) throw ApiException.from(response.code, response.body.string())
+            // The last part alone: a name is never a path out of the folder.
+            val file = File(folder, File(AttachmentName.of(response.header("Content-Disposition"))).name)
+            file.outputStream().use { out -> response.body.byteStream().copyTo(out) }
+            file
+        }
+    }
+
     private fun TripJson.toTrip(): Trip {
         heard(stats.byType.filter { it.label.isNotEmpty() }.associate { it.trackType to TrackTypeInfo(null, it.label) })
         return toTripOnly()

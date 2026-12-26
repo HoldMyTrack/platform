@@ -55,7 +55,7 @@ A kept session survives a restart but isn't trusted until the server confirms it
 
 ### FR-1.3 Sign out
 
-`POST /v2/auth/logout` ends the session on the server; the phone forgets the token whether or not that request succeeded, and opens the sign-in screen with every other screen cleared. The next account to sign in sees nothing of the last one's: its captures, photos, open Trip and queued files go with the session.
+`POST /v2/auth/logout` ends the session on the server; the phone forgets the token whether or not that request succeeded, and opens the sign-in screen with every other screen cleared. The next account to sign in sees nothing of the last one's: its captures, photos, open Trip, queued files and kept plans go with the session.
 
 ### FR-1.4 Email verification
 
@@ -178,7 +178,7 @@ Tracks, Trips, the record button (FR-5.1), Library (FR-4.1) and You.
 
 - Each tab keeps its state: the map's camera, mode, range, focus, checked group and a recording are as they were on coming back.
 - Trips counts copies waiting to be answered, Library the recordings waiting to be sent, and You the notifications (FR-2.13). Starting a recording from another tab moves to the map.
-- The You tab leads to Notifications (FR-2.13), Settings (FR-1.5), Track graph & trends (FR-1.6) and Privacy (FR-1.7), and shows the app's version and commit.
+- The You tab leads to Notifications (FR-2.13), Plans (FR-2.15), Settings (FR-1.5), Track graph & trends (FR-1.6) and Privacy (FR-1.7), and shows the app's version and commit.
 - Theme belongs to the phone, not the account (`docs/SPEC.md` FR-4.8), so the demo account can change it.
 - About opens in the app (`docs/SPEC.md` FR-9.6); Help and Contacts in the browser, in the browser's language.
 - Delete account (`docs/SPEC.md` FR-1.12), for a real account, is confirmed by typing the email. On success the app also deletes that account's unsynced recordings, one under way or interrupted before Stop, its last recording type and hidden Sync rows, since a new account could take the same email, then signs out.
@@ -227,6 +227,18 @@ The web's place search (`docs/SPEC.md` FR-4.15), from a button first in the map'
 - A search asks when sent from the keyboard, never while typing.
 - A picked place moves the map there, and the list follows as after a pan. A pin marks the place while the field still says the search it was picked from; Cancel takes it away, and so does an editor taking the top row's place.
 - The pin stays out of an exported image.
+
+### FR-2.15 Plans
+
+The account's plans (`docs/SPEC.md` FR-18), opened from the You tab as a list over the map, newest first. Normal mode only.
+
+- While the list is open every plan is drawn, dashed, over the account's tracks. No Dates, filter or hidden track applies there, and no track is Focused or Checked.
+- A tap on a row, or on a plan's line within 14 points of the screen, focuses that plan and fits the camera to all of it. Where a track lies under the same tap, the track wins and nothing happens.
+- Pin draws the focused plan on the Tracks map too, a recording under way included, until it is unpinned, deleted or another is pinned. The pin is the phone's, not the account's. A tap on its line there opens the list with it focused, and Back returns to the Tracks map.
+- Open in… shares the plan as the server's GPX file (`docs/SPEC.md` FR-18.1), or opens it in a maps app as directions through its two ends and at most three points between them. The maps app finds its own way, so its route can differ from the plan.
+- Edit changes the name and the type. A plan is drawn, and its route changed, only on the web (`docs/SPEC.md` FR-18.2).
+- The plans, their routes included, are kept on the phone as last read, so they show with no signal. Changing one or sharing its GPX file needs the server.
+- No plan is in an exported image (FR-2.11), since Private locations don't cut them.
 
 ## 5. FR-3 — Sync and Imports
 

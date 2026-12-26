@@ -140,7 +140,7 @@ struct RecordingTests {
 
     @Test func theTracksTabKeepsItsPickAndTheSyncTabHidesTheTracks() {
         #expect(TabMode.hiddenGroups().isEmpty)
-        #expect(TabMode.hiddenGroups(editingRoute: true) == [Spots.group], "the places step aside for the route editor")
+        #expect(TabMode.hiddenGroups(editingRoute: true) == [Spots.group, PlanLines.group], "the places and the pinned plan step aside for the route editor")
         #expect(TabMode.hiddenGroups(syncing: true) == ["tracks", "route-bands"], "the Sync tab's lines stand alone")
         #expect(TabMode.shown(picked: .fog, onTracksTab: true) == .fog)
         #expect(TabMode.shown(picked: .fog, onTracksTab: false) == .normal)

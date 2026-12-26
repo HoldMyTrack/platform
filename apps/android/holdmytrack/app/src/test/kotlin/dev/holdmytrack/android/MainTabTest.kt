@@ -26,4 +26,11 @@ class MainTabTest {
         }
         assertNull(MainActivity.Tab.TRACKS.back)
     }
+
+    @Test
+    fun `Back from Plans goes to You, or to the map when the pinned plan's line opened it`() {
+        assertEquals(MainActivity.Tab.YOU, MainActivity.Tab.PLANS.backFrom(plansFromMap = false))
+        assertEquals(MainActivity.Tab.TRACKS, MainActivity.Tab.PLANS.backFrom(plansFromMap = true))
+        assertEquals(MainActivity.Tab.LIBRARY, MainActivity.Tab.SYNC.backFrom(plansFromMap = true))
+    }
 }

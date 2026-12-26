@@ -81,6 +81,7 @@ class YouFragment : Fragment(R.layout.fragment_you), YouPage {
             isVisible = Notifications.offered
             setOnClickListener { youTab?.push(NotificationsFragment()) }
         }
+        findViewById<View>(R.id.you_plans).setOnClickListener { (activity as? MainActivity)?.showTab(MainActivity.Tab.PLANS) }
         findViewById<View>(R.id.you_privacy).setOnClickListener { youTab?.push(PrivacyFragment()) }
         findViewById<View>(R.id.you_language).apply {
             isEnabled = !Session.isDemo

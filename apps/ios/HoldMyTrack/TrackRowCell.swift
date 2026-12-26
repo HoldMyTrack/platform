@@ -159,7 +159,7 @@ final class TrackRowCell: UITableViewCell {
         return button
     }
 
-    private static func badge(_ text: String, id: String, icon: UIImage? = nil, accent: Bool = false) -> UIButton {
+    static func badge(_ text: String, id: String, icon: UIImage? = nil, accent: Bool = false) -> UIButton {
         var config = UIButton.Configuration.filled()
         // In capitals, slightly spaced, as Android's.
         config.title = text.localizedUppercase

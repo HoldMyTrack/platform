@@ -1254,4 +1254,38 @@
     <string name="library_empty_search_and_filters">Ни один трек с «%1$s» не проходит эти фильтры.</string>
     <string name="library_empty_filters">Ни один трек не проходит эти фильтры.</string>
     <string name="library_failed">Не удалось загрузить библиотеку: %1$s</string>
+
+    <!-- Планы -->
+    <string name="plans_title">Планы</string>
+    <string name="plans_sub">Маршруты, нарисованные на потом</string>
+    <plurals name="plans_count">
+        <item quantity="one">%1$d план</item>
+        <item quantity="few">%1$d плана</item>
+        <item quantity="many">%1$d планов</item>
+        <item quantity="other">%1$d плана</item>
+    </plurals>
+    <string name="plans_summary">%1$s · %2$s</string>
+    <string name="plans_empty">Планов пока нет. План — это маршрут, который вы рисуете до путешествия, чтобы потом по нему пройти. Нарисовать его можно на сайте HoldMyTrack, на компьютере.</string>
+    <string name="plan_meta">%1$s · %2$s</string>
+    <string name="plan_pinned">Закреплён</string>
+    <string name="plan_pin">Закрепить на карте</string>
+    <string name="plan_pin_target">Закрепить «%1$s» на карте</string>
+    <string name="plan_unpin_target">Открепить «%1$s» от карты</string>
+    <string name="plan_open">Открыть в…</string>
+    <string name="plan_open_target">Открыть «%1$s» в…</string>
+    <string name="plan_edit">Изменить план</string>
+    <string name="plan_edit_target">Изменить «%1$s»</string>
+    <string name="plan_delete">Удалить план</string>
+    <string name="plan_delete_target">Удалить «%1$s»</string>
+    <string name="plan_delete_title">Удалить этот план?</string>
+    <string name="plan_delete_confirm">«%1$s» будет удалён навсегда. Отменить это нельзя.</string>
+    <string name="plan_delete_failed">Не удалось удалить план: %1$s</string>
+    <string name="plan_save_failed">Не удалось сохранить план</string>
+    <string name="plan_open_title">Открыть «%1$s» в…</string>
+    <string name="plan_open_follows">По вашему маршруту</string>
+    <string name="plan_open_gpx">Поделиться в GPX…</string>
+    <string name="plan_open_gpx_sub">OsmAnd, Organic Maps, Komoot, Garmin Connect, Wahoo и другие приложения, которые открывают файл маршрута</string>
+    <string name="plan_open_directions">Примерный путь</string>
+    <string name="plan_open_google_sub">Свой маршрут через ваши начало, конец и несколько точек между ними</string>
+    <string name="plan_open_no_app">На этом телефоне нет приложения для этой ссылки</string>
 </resources>

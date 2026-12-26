@@ -1,0 +1,10 @@
+{
+  "rule": "planBox",
+  "description": "The box [west, south, east, north] the camera fits to show all of a plan, over every stretch of its route. A route's longitudes continue past 180 where it crosses the antimeridian, and so does the box. Null for a route with no point.",
+  "cases": [
+    { "name": "one stretch", "input": {"route": [[[12.5, 41.8], [12.6, 41.7], [12.55, 41.9]]]}, "expected": [12.5, 41.7, 12.6, 41.9] },
+    { "name": "stretches between gaps", "input": {"route": [[[1, 1], [2, 2]], [[4, -1], [5, 0]]]}, "expected": [1, -1, 5, 2] },
+    { "name": "across the antimeridian", "input": {"route": [[[179.5, -17], [180.5, -16]]]}, "expected": [179.5, -17, 180.5, -16] },
+    { "name": "no point", "input": {"route": []}, "expected": null }
+  ]
+}
