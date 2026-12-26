@@ -278,6 +278,7 @@
 .tracks-panel__delete,
 .tracks-panel__info,
 .tracks-panel__download,
+.tracks-panel__open-in,
 .tracks-panel__visibility,
 .tracks-panel__focus {
   flex: none;
@@ -299,6 +300,7 @@
 .tracks-panel__delete:hover:not(:disabled),
 .tracks-panel__info:hover:not(:disabled),
 .tracks-panel__download:hover:not(:disabled),
+.tracks-panel__open-in:hover,
 .tracks-panel__visibility:hover:not(:disabled) {
   background: var(--fm-surface-tint-strong);
   color: var(--fm-ink);

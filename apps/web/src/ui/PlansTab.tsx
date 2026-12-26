@@ -3,6 +3,7 @@ import { Download, Pencil, Trash2 } from 'lucide-react';
 import { deletePlan, downloadPlanGpx, type Plan } from '../plans/plansApi.ts';
 import type { PlansPanel } from '../map/usePlanNav.ts';
 import { ConfirmDialog } from './ConfirmDialog.tsx';
+import { PlanOpenMenu } from './PlanOpenMenu.tsx';
 import { formatDistance, formatTotalDistance, formatTrackType } from './format.ts';
 import { centredScrollTop } from './listWindow.ts';
 import { saveFile } from './saveFile.ts';
@@ -94,6 +95,7 @@ export function PlansTab({ panel, onFocus }: { panel: PlansPanel; onFocus: (id: 
                 >
                   <Pencil size={14} />
                 </button>
+                <PlanOpenMenu plan={plan} />
                 <button
                   type="button"
                   className="tracks-panel__download tracks-panel__row-action"
