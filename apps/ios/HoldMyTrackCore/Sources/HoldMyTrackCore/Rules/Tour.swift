@@ -133,7 +133,7 @@ public enum TourRules {
 }
 
 /// What a step points at, found by the app; nil points at nothing and puts the card at the bottom.
-public enum TourTarget: Sendable { case sheet, dates, layers, places, export, modes, fogLevel, record, youTour }
+public enum TourTarget: Sendable { case sheet, dates, layers, places, export, modes, fogLevel, record, youRows, youTour }
 
 /// A map menu the tour can hold open.
 public enum TourMenu: CaseIterable, Sendable { case layers, places, fogLevel }
@@ -184,14 +184,12 @@ public enum MenuHold: Equatable, Sendable {
 /// The iOS tour's steps (apps/docs/SPEC.md FR-2.12).
 public enum TourSteps {
     /// The demo's views over its fixed history (`services/server/internal/httpapi/demo_data`), the
-    /// web's `DEMO_VIEWS`, one per Fog level: Brecksville Reservation's tracks, exact coverage
-    /// (zoom 11 up); Cleveland's towns (8 to 11); northern Ohio's counties (6 to 8); the eastern
-    /// US's states (3 to 6); and the world's countries (0 to 3). A phone shows one country at a
-    /// time there, so the camera pans from the US over Europe to Vietnam, each leg east and under 180°.
+    /// web's `DEMO_VIEWS`, one per Fog step: Brecksville Reservation's tracks, exact coverage
+    /// (zoom 11 up); Cleveland's towns (8 to 11); and the world's countries (0 to 3). A phone shows
+    /// one country at a time there, so the camera pans from the US over Europe to Vietnam, each leg
+    /// east and under 180°.
     public static let exact = TourView(lon: -81.609, lat: 41.315, zoom: 12)
     public static let city = TourView(lon: -81.72, lat: 41.42, zoom: 9)
-    public static let counties = TourView(lon: -81.6, lat: 41.2, zoom: 7)
-    public static let regions = TourView(lon: -82, lat: 36, zoom: 3.6)
     public static let countries = TourView(lon: -80, lat: 38, zoom: 1.5, pan: [(15, 45), (106, 25)])
 
     public static func of(isDemo: Bool) -> [TourStep] {
@@ -199,8 +197,6 @@ public enum TourSteps {
             ? [
                 TourStep("fog", .modes, mode: .fog, view: exact, card: .fog, text: "fog_exact"),
                 TourStep("fog_cities", .modes, mode: .fog, view: city),
-                TourStep("fog_counties", .modes, mode: .fog, view: counties),
-                TourStep("fog_regions", .modes, mode: .fog, view: regions),
                 TourStep("fog_countries", .fogLevel, mode: .fog, menu: .fogLevel, view: countries),
             ]
             : [TourStep("fog", .fogLevel, mode: .fog, menu: .fogLevel, card: .fog)]
@@ -215,6 +211,7 @@ public enum TourSteps {
         ] + fog + [
             TourStep("record", .record, text: isDemo ? "record_demo" : "record"),
             TourStep("sync", .sheet, tab: .sync, sheet: true, text: isDemo ? "sync_demo" : "sync"),
+            TourStep("you", .youRows, tab: .you, text: isDemo ? "you_demo" : "you"),
             TourStep("done", .youTour, tab: .you),
         ]
     }

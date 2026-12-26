@@ -14,6 +14,7 @@ import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnLayout
+import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
 import androidx.fragment.app.Fragment
@@ -499,15 +500,22 @@ class MainActivity : AppCompatActivity() {
                 TourTarget.EXPORT -> mapView(R.id.export_panel)
                 TourTarget.MODES -> mapView(R.id.mode_bar) + listOfNotNull(map()?.fogLevelMenu)
                 TourTarget.RECORD -> listOfNotNull(findViewById(R.id.record_button))
-                TourTarget.YOU_TOUR -> listOfNotNull(youTourRow())
+                TourTarget.YOU_ROWS -> youRows()
+                TourTarget.YOU_TOUR -> listOfNotNull(youRow(R.id.you_tour))
             }
         }
         override fun reveal(target: TourTarget) {
-            if (target != TourTarget.YOU_TOUR) return
-            // Once laid out: You may have only just come back over a page of the tab.
-            youTourRow()?.doOnLayout { row -> row.requestRectangleOnScreen(Rect(0, 0, row.width, row.height), false) }
+            val rows = if (target == TourTarget.YOU_TOUR || target == TourTarget.YOU_ROWS) targets(target) else return
+            // Once laid out: You may have only just come back over a page of the tab. The first, then
+            // the last, which brings every row between them in.
+            listOfNotNull(rows.firstOrNull(), rows.lastOrNull()).distinct().forEach {
+                it.doOnLayout { row -> row.requestRectangleOnScreen(Rect(0, 0, row.width, row.height), false) }
+            }
         }
-        private fun youTourRow(): View? = youTab()?.root?.view?.findViewById(R.id.you_tour)
+        private fun youRow(id: Int): View? = youTab()?.root?.view?.findViewById(id)
+        /** Notifications, which the demo doesn't have, Plans and Privacy. */
+        private fun youRows(): List<View> =
+            listOf(R.id.you_notifications, R.id.you_plans, R.id.you_privacy).mapNotNull(::youRow).filter { it.isVisible }
     }
 
     private fun youTab() = supportFragmentManager.findFragmentByTag(TAG_YOU) as? YouTabFragment

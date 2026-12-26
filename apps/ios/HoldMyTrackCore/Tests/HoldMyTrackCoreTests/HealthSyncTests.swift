@@ -82,6 +82,8 @@ struct HealthSyncTests {
         #expect(HealthSync.line(.asked, state: .failed("locked"), checkedAt: at) == .failed("locked"))
         #expect(HealthSync.line(.asked, state: .idle, checkedAt: at) == .read(at))
         #expect(HealthSync.line(.asked, state: .idle, checkedAt: nil) == .notRead)
+        #expect(HealthSync.line(.off, block: .demo, state: .idle, checkedAt: nil) == .blocked(.demo))
+        #expect(HealthSync.line(.asked, block: .unverified, state: .idle, checkedAt: at) == .blocked(.unverified))
     }
 
     @Test func whereToLookOnlyWhenAReadFoundNoWorkoutWithARoute() {

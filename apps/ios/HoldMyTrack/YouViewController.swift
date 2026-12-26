@@ -226,20 +226,22 @@ final class YouViewController: UITableViewController {
         }
     }
 
-    /// Take a tour's row, scrolled into view, for the tour's last step to point at.
-    func revealTour() {
-        guard let path = tourPath else { return }
-        tableView.scrollToRow(at: path, at: .middle, animated: false)
+    /// target's rows, scrolled into view for the tour's You steps to point at.
+    func revealTour(_ target: TourTarget) {
+        let paths = tourPaths(target)
+        guard !paths.isEmpty else { return }
+        tableView.scrollToRow(at: paths[paths.count / 2], at: .middle, animated: false)
     }
 
-    var tourCell: UITableViewCell? { tourPath.flatMap(tableView.cellForRow(at:)) }
+    func tourCells(_ target: TourTarget) -> [UITableViewCell] { tourPaths(target).compactMap(tableView.cellForRow(at:)) }
 
-    private var tourPath: IndexPath? {
-        guard isViewLoaded else { return nil }
-        for (section, rows) in sections.enumerated() {
-            if let row = rows.firstIndex(of: .tour) { return IndexPath(row: row, section: section) }
+    /// Take a tour, or Notifications, which the demo doesn't have, Plans and Privacy.
+    private func tourPaths(_ target: TourTarget) -> [IndexPath] {
+        guard isViewLoaded else { return [] }
+        let wanted: [Row] = target == .youTour ? [.tour] : [.notifications, .plans, .privacy]
+        return sections.enumerated().flatMap { section, rows in
+            rows.enumerated().filter { wanted.contains($0.element) }.map { IndexPath(row: $0.offset, section: section) }
         }
-        return nil
     }
 
     // MARK: The account and its numbers

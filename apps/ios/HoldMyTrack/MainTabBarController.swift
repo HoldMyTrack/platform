@@ -96,6 +96,11 @@ final class MainTabBarController: UITabBarController, UITabBarControllerDelegate
         home.onNotifications = { [weak self] in self?.openNotifications(animated: true) }
         home.onPlans = { [weak self] in self?.openPlans(fromMap: false) }
         map.onOpenPlans = { [weak self] in self?.openPlans(fromMap: true) }
+        map.onHealthAccess = { [weak self] in self?.presentHealthAccess() }
+        tour.onChange = { [weak self] in
+            guard let self else { return }
+            HealthIntroduction.update(self.map, account: self.account, tourUp: self.tour.up)
+        }
         map.onLeavePlans = { [weak self] in self?.leavePlans() }
         home.onTour = { [weak self] in self?.tour.request() }
         home.tileVersion = { [weak map] in map?.pair?.layers.tileVersion ?? "" }
@@ -616,7 +621,7 @@ final class MainTabBarController: UITabBarController, UITabBarControllerDelegate
 
     func tourViews(_ target: TourTarget) -> [UIView] {
         switch target {
-        case .youTour: return youHome?.tourCell.map { [$0] } ?? []
+        case .youRows, .youTour: return youHome?.tourCells(target) ?? []
         case .record: return [recordButton]
         default:
             // The map's controls only while a map tab shows it: on Sync, with no page over it.
@@ -626,7 +631,7 @@ final class MainTabBarController: UITabBarController, UITabBarControllerDelegate
     }
 
     func revealTourTarget(_ target: TourTarget) {
-        if target == .youTour { youHome?.revealTour() }
+        if target == .youTour || target == .youRows { youHome?.revealTour(target) }
     }
 
     var tourContainer: UIView { view }
@@ -662,10 +667,11 @@ final class MainTabBarController: UITabBarController, UITabBarControllerDelegate
         presentUpload()
     }
 
-    /// Apple Health access over Sync; Sync reads where it stands again when it closes.
+    /// Apple Health access over the map or Sync; Sync reads where it stands again when it closes.
     private func presentHealthAccess() {
         whenFree { [weak self] top in
             guard let self else { return }
+            HealthIntroduction.done(self.map)
             top.present(HealthAccessViewController.sheet(api: self.flow.api, account: self.account, store: RecordingController.defaultStore) { [weak self] in
                 self?.map.syncPanel?.renderHealth()
             }, animated: true)

@@ -42,7 +42,7 @@ final class SyncPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
     private let sendBar = WorkoutSendBar()
     /// The type chips and Select all, in the head as Android's.
     private let filters = SyncFilters()
-    /// Where Apple Health stood when last asked; nil until then, or where it isn't offered.
+    /// Where Apple Health stood when last asked; nil until then, or for an account that can't sync.
     private var healthReadiness: HealthAccess.Readiness?
     private let healthRefresh = Controls.iconButton(UIImage(resource: .refreshCw), label: String(localized: "sync.healthRefresh", defaultValue: "Read Apple Health again",
                                                                                                   comment: "Sync: the button that reads Apple Health now."), id: "syncHealthRefresh")
@@ -111,8 +111,6 @@ final class SyncPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
         healthRow = UIStackView(arrangedSubviews: [healthLineRow, healthAccess])
         healthRow.axis = .vertical
         healthRow.alignment = .leading
-        // Hidden where the access screen would only say why nothing can sync.
-        healthRow.isHidden = !workouts.offered
         healthLineRow.widthAnchor.constraint(equalTo: healthRow.widthAnchor).isActive = true
         super.init()
         head.axis = .vertical
@@ -221,7 +219,8 @@ final class SyncPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
     /// Where Apple Health stands, under the head, asked again on opening, when its access screen
     /// closes and when the app returns; a read follows when one is due (WorkoutsSync).
     func renderHealth(opening: Bool = false) {
-        guard showing, !healthRow.isHidden else { return }
+        guard showing else { return }
+        guard workouts.block == nil else { return showHealthLine() }
         let key = AccountKey.of(email: account.email, isDemo: account.isDemo)
         Task { [weak self] in
             let readiness = await HealthKitAccess.readiness(RecordingController.defaultStore.healthSource(account: key))
@@ -237,12 +236,13 @@ final class SyncPanel: NSObject, UITableViewDataSource, UITableViewDelegate {
     }
 
     private func showHealthLine() {
-        guard let readiness = healthReadiness else { return }
+        guard let readiness = healthReadiness ?? (workouts.block == nil ? nil : .off) else { return }
         healthRefresh.isHidden = !HealthAccess.readable(readiness)
         healthRefresh.isEnabled = workouts.state != .reading
         healthLine.textColor = UIColor(resource: .inkSecondary)
-        let line = HealthSync.line(readiness, state: workouts.state, checkedAt: workouts.checkedAt)
+        let line = HealthSync.line(readiness, block: workouts.block, state: workouts.state, checkedAt: workouts.checkedAt)
         healthLine.text = switch line {
+        case .blocked(let block): HealthAccessViewController.reason(block)
         case .unavailable: String(localized: "health.unavailableStatus")
         case .off: String(localized: "sync.healthOff", defaultValue: "Apple Health is off. Turn it on in Apple Health access to list its workouts here.",
                           comment: "Sync: Apple Health's switch is off.")

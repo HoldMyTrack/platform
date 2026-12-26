@@ -34,15 +34,9 @@ enum TourText {
         case "fog_cities": (
             String(localized: "tour.fog_cities.title", defaultValue: "Fog of War: towns", comment: "The demo's tour: Fog's town level."),
             String(localized: "tour.fog_cities.body", defaultValue: "Zoomed out, a whole town clears once any track is in it. Tap a place to see its name and how much of it you've explored.", comment: "The demo's tour: Fog's town level."))
-        case "fog_counties": (
-            String(localized: "tour.fog_counties.title", defaultValue: "Fog of War: counties", comment: "The demo's tour: Fog's county level."),
-            String(localized: "tour.fog_counties.body", defaultValue: "Further out, a whole county clears.", comment: "The demo's tour: Fog's county level."))
-        case "fog_regions": (
-            String(localized: "tour.fog_regions.title", defaultValue: "Fog of War: states and regions", comment: "The demo's tour: Fog's region level."),
-            String(localized: "tour.fog_regions.body", defaultValue: "Then a whole state or region. Every fogged one is a place you haven't been yet.", comment: "The demo's tour: Fog's region level."))
         case "fog_countries": (
             String(localized: "tour.fog_countries.title", defaultValue: "Fog of War: countries", comment: "The demo's tour: Fog's country level."),
-            String(localized: "tour.fog_countries.body", defaultValue: "And a whole country. Auto follows the zoom, as you just saw. Pick a level to keep it at every zoom, or Exact to clear the fog only along your routes.", comment: "The demo's tour: Fog's country level."))
+            String(localized: "tour.fog_countries.body", defaultValue: "Further out, whole counties clear, then states, then countries. Auto follows the zoom, as you just saw. Pick a level to keep it at every zoom, or Exact to clear the fog only along your routes.", comment: "The demo's tour: Fog's country level."))
         case "record": (
             String(localized: "tour.record.title", defaultValue: "Record", comment: "The tour: the record button."),
             String(localized: "tour.record.body", defaultValue: "Tap to record a walk or a ride with the phone's GPS, tap again to pause, and hold to stop. Saving a recording adds it to your map.", comment: "The tour: the record button."))
@@ -51,10 +45,16 @@ enum TourText {
             String(localized: "tour.record_demo.body", defaultValue: "Tap to record a walk or a ride with the phone's GPS, tap again to pause, and hold to stop. In your own account, saving a recording adds it to your map.", comment: "The demo's tour: the record button; the demo can't send."))
         case "sync": (
             String(localized: "tour.sync.title", defaultValue: "Sync", comment: "The tour: the Sync tab."),
-            String(localized: "tour.sync.body", defaultValue: "Upload files here. Recordings not on your map yet are listed until they land on it.", comment: "The tour: the Sync tab, which lists the phone's recordings, with Upload at its head."))
+            String(localized: "tour.sync.body", defaultValue: "Upload files here, or bring in workouts from Apple Health: only the ones you tick are sent. Recordings are sent on their own, and are listed until they land on your map.", comment: "The tour: the Sync tab, which lists the phone's recordings, with Upload at its head."))
         case "sync_demo": (
             String(localized: "tour.sync.title", defaultValue: "Sync", comment: "The tour: the Sync tab."),
-            String(localized: "tour.sync_demo.body", defaultValue: "In your own account, your files and recordings come in here. The demo can't send: sign out and create an account to start yours.", comment: "The demo's tour: the Sync tab."))
+            String(localized: "tour.sync_demo.body", defaultValue: "In your own account, your files, your recordings and workouts from Apple Health come in here. The demo can't send: sign out and create an account to start yours.", comment: "The demo's tour: the Sync tab."))
+        case "you": (
+            String(localized: "tour.you.title", defaultValue: "You", comment: "The tour: the You tab."),
+            String(localized: "tour.you.body", defaultValue: "Notifications say when an import is done. Plans are routes to take, drawn on the website. Under Privacy, mark a place like home, and every route that starts or ends there has that part hidden.", comment: "The tour: the You tab's Notifications, Plans and Privacy rows."))
+        case "you_demo": (
+            String(localized: "tour.you.title", defaultValue: "You", comment: "The tour: the You tab."),
+            String(localized: "tour.you_demo.body", defaultValue: "Plans are routes to take, drawn on the website. Under Privacy, mark a place like home, and every route that starts or ends there has that part hidden.", comment: "The demo's tour: the You tab's Plans and Privacy rows; the demo has no notifications."))
         default: (
             String(localized: "tour.done.title", defaultValue: "That's the tour", comment: "The tour's last step."),
             String(localized: "tour.done.body", defaultValue: "Take it again any time from Take a tour, here on the You tab.", comment: "The tour's last step, on the You tab's Take a tour."))

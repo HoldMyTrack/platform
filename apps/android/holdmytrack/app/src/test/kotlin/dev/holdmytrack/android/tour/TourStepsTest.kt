@@ -10,11 +10,11 @@ import org.junit.Test
 class TourStepsTest {
 
     @Test
-    fun `a demo's Fog is a step per level, each in its level's band`() {
+    fun `a demo's Fog is exact, towns and countries, each in its level's band`() {
         val fog = TourSteps.of(isDemo = true).filter { it.mode == MapMode.FOG }
-        assertEquals(listOf("fog", "fog_cities", "fog_counties", "fog_regions", "fog_countries"), fog.map { it.id })
-        // Exact from zoom 11, cities 8–11, counties 6–8, regions 3–6, countries 0–3 (docs/SPEC.md FR-4.2).
-        val bands = listOf(11.0 to 24.0, 8.0 to 11.0, 6.0 to 8.0, 3.0 to 6.0, 0.0 to 3.0)
+        assertEquals(listOf("fog", "fog_cities", "fog_countries"), fog.map { it.id })
+        // Exact from zoom 11, cities 8–11, countries 0–3 (docs/SPEC.md FR-4.2).
+        val bands = listOf(11.0 to 24.0, 8.0 to 11.0, 0.0 to 3.0)
         fog.zip(bands).forEach { (step, band) -> assertTrue(step.id, step.view!!.zoom >= band.first && step.view!!.zoom < band.second) }
         assertEquals(listOf("fog"), TourSteps.of(isDemo = true).filter { it.card == TourCard.FOG }.map { it.id })
     }
@@ -48,6 +48,8 @@ class TourStepsTest {
         assertTrue(steps.getValue("places").places && !steps.getValue("places").layers)
         assertEquals(TourTarget.PLACES, steps.getValue("places").target)
         assertEquals(MainActivity.Tab.SYNC, steps.getValue("sync").tab)
+        assertEquals(MainActivity.Tab.YOU, steps.getValue("you").tab)
+        assertEquals("tour_you_demo", TourSteps.of(isDemo = true).single { it.id == "you" }.text)
         assertEquals(MainActivity.Tab.YOU, TourSteps.of(isDemo = false).last().tab)
         assertEquals("tour_sync_demo", TourSteps.of(isDemo = true).single { it.id == "sync" }.text)
     }

@@ -175,9 +175,9 @@ final class WorkoutsSync {
 
     private var key: String { AccountKey.of(email: account.email, isDemo: account.isDemo) }
 
-    /// Whether Sync offers Apple Health to this account at all.
-    var offered: Bool {
-        HealthAccess.block(isDemo: account.isDemo, emailVerified: account.emailVerified) == nil
+    /// Why this account can't sync from Apple Health; nil when it can.
+    var block: HealthAccess.Block? {
+        HealthAccess.block(isDemo: account.isDemo, emailVerified: account.emailVerified)
     }
 
     /// The last read, decoded once and replaced by the next, since every render asks.
@@ -188,7 +188,7 @@ final class WorkoutsSync {
     /// off forgets it (HealthAccessViewController).
     var kept: HealthRead? {
         let source = store.healthSource(account: key)
-        guard offered, source.on, !source.firstReadPending else { return nil }
+        guard block == nil, source.on, !source.firstReadPending else { return nil }
         if !loaded {
             cached = store.healthRead(account: key)
             loaded = true
@@ -214,7 +214,7 @@ final class WorkoutsSync {
 
     /// A read now, unless one or a send is running, or Apple Health can't be read.
     func read() {
-        guard offered, task == nil, sendTask == nil else { return }
+        guard block == nil, task == nil, sendTask == nil else { return }
         let token = UUID()
         current = token
         let started = store.healthSource(account: key)

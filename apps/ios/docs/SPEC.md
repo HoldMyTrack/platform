@@ -76,13 +76,14 @@ Where the iOS app differs from what both apps do (`apps/docs/SPEC.md`), and what
 
 ### FR-3.1 Apple Health access
 
-Apple Health takes Health Connect's place (`apps/android/docs/SPEC.md` FR-3.1), on a screen of its own over Sync.
+Apple Health takes Health Connect's place (`apps/android/docs/SPEC.md` FR-3.1), on a screen of its own, opened from Sync by every account. It says what is read and why, and links to the privacy policy.
 
+- A banner on the map names Apple Health and opens the screen, for the demo account too. It shows once per phone, after the tour or its offer, until it is closed or the screen is opened.
 - Its switch starts off and is kept per account (`apps/docs/SPEC.md` FR-5.3). Off, Apple Health is read nowhere in the app, and what was read from it is forgotten. Turning it off leaves Health's own access alone.
 - Turning it on shows Health's sheet at once. Only workouts and workout routes are asked for, read only; no other type is declared (ADR-0017).
 - Apple Health never says whether reading was refused, or how far back it shares, which iOS 27 asks as the past 30 days or everything. So once its sheet was answered, the screen says where both are changed in the Health app, and so does Sync when a read finds no workout with a route.
-- On a device without Health, such as an iPad, the switch can't turn on.
-- For the demo account or an unconfirmed email, the screen only says why nothing can sync, and Sync doesn't offer it.
+- On a device without Health the switch can't turn on. An iPad has it from iPadOS 17 on.
+- For the demo account or an unconfirmed email, the screen has no switch and says why nothing can sync, and so does Sync.
 
 ### FR-3.2 What's waiting — the list
 

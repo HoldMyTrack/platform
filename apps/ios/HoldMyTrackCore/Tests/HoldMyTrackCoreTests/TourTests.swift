@@ -7,7 +7,7 @@ import Testing
 struct TourTests {
     @Test func aRealAccountGetsOneFogStepOnItsLevelMenu() {
         let steps = TourSteps.of(isDemo: false)
-        #expect(steps.map(\.id) == ["welcome", "tracks", "range", "trips", "layers", "places", "export", "fog", "record", "sync", "done"])
+        #expect(steps.map(\.id) == ["welcome", "tracks", "range", "trips", "layers", "places", "export", "fog", "record", "sync", "you", "done"])
         let fog = steps.first { $0.id == "fog" }!
         #expect(fog.target == .fogLevel && fog.mode == .fog && fog.card == .fog && fog.view == nil)
         let sync = steps.first { $0.id == "sync" }!
@@ -37,14 +37,15 @@ struct TourTests {
         #expect(MenuHold.next(isOpen: true, held: false, want: false, canOpen: true) == MenuHold.none, "the user's own stays")
     }
 
-    @Test func aDemoFliesFogOutLevelByLevel() {
+    @Test func aDemoFliesFogOutFromExactToTownsToCountries() {
         let steps = TourSteps.of(isDemo: true)
         let fog = steps.filter { $0.mode == .fog }
-        #expect(fog.map(\.id) == ["fog", "fog_cities", "fog_counties", "fog_regions", "fog_countries"])
-        #expect(fog.map(\.view) == [TourSteps.exact, TourSteps.city, TourSteps.counties, TourSteps.regions, TourSteps.countries])
+        #expect(fog.map(\.id) == ["fog", "fog_cities", "fog_countries"])
+        #expect(fog.map(\.view) == [TourSteps.exact, TourSteps.city, TourSteps.countries])
         #expect(fog.first?.text == "fog_exact" && fog.first?.card == .fog)
         #expect(fog.last?.target == .fogLevel)
         #expect(steps.first { $0.id == "sync" }?.text == "sync_demo")
+        #expect(steps.first { $0.id == "you" }?.text == "you_demo", "the demo has no notifications")
         #expect(steps.first { $0.id == "record" }?.text == "record_demo", "the demo can't send what it records")
     }
 

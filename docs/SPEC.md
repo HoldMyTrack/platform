@@ -370,7 +370,7 @@ The same paths for every account, behind the session and cached like every map t
 
 ### FR-4.14 Tour
 
-- A tour points at the web map's features in turn, putting the map in each step's mode; in a demo session it also flies over the demo's history to show Fog at every level, from exact coverage out to countries. It can be left at any step and restores the mode and camera.
+- A tour points at the web map's features in turn, putting the map in each step's mode; in a demo session it also flies over the demo's history to show Fog as exact coverage, by town and by country. It can be left at any step and restores the mode and camera.
 - A demo session gets it unasked on its first map in a browser. A real account is offered it once, after it has a track. Anyone signed in can start it from the header.
 - The first time a user opens Fog of War or the Trips tab outside the tour, a card says what it is for. A tour step on the same feature counts as its card.
 - What has been shown is kept by the browser, not the account.

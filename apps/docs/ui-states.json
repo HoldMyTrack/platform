@@ -66,7 +66,7 @@
      "expect": "Upload at the head (none for the demo), the demo's read-only notice in a box of the accent at 10%, a beige-grey, and \"Nothing waiting\" with no recordings on the phone, with no line under the notice or the note: neither is a row.",
      "differences": [
        {"what": "iOS has \"‹ Library\" at the top; Android goes back with the system Back.", "why": "Each platform's back navigation."},
-       {"what": "Android's empty note names Health Connect sessions for every account; iOS's names Apple Health's workouts only once Apple Health can be read, so the demo's names only recordings.", "why": "iOS offers Apple Health only to an account that can sync, once its sheet was answered (apps/ios/docs/SPEC.md FR-3.1)."},
+       {"what": "Android's empty note names Health Connect sessions for every account; iOS's names Apple Health's workouts only once Apple Health can be read, so the demo's names only recordings, under a line saying Apple Health needs an account of one's own.", "why": "iOS lists Apple Health's workouts only for an account that can sync, once its sheet was answered (apps/ios/docs/SPEC.md FR-3.1)."},
        {"what": "A workout's tick is iOS's selection circle; Android's is a checkbox.", "why": "Each platform's standard selection control."},
        {"what": "The type chips and Select all stay in iOS's head above the list; Android's scroll away with it.", "why": "iOS's head is a fixed bar over the table, so a redraw of the list keeps the chips' scroll and VoiceOver's place."}]},
     {"id": "sync-expanded", "setup": "default", "title": "Sync, sheet open all the way",
@@ -147,7 +147,9 @@
     {"id": "recording", "setup": "default", "title": "Recording", "capture": "Needs a moving location; the demo's recording never reaches the server."},
     {"id": "spot-popup", "setup": "default", "title": "A Spot's popup", "capture": "Needs a Spot in view at zoom 13 or more."},
     {"id": "update-screen", "setup": "default", "title": "Update screen", "capture": "Needs the server to refuse the build."},
-    {"id": "health-access", "setup": "default", "title": "The health platform's access screen", "capture": "The demo account sees only why it can't sync, and Health's state differs per phone; iOS's HealthTests attaches its screens.",
-     "differences": [{"what": "Android's Health Connect access lists three permissions with the next step as its button; iOS's Apple Health access says Ready to read once Health's sheet was answered, with where to check access, and is a sheet over Sync.", "why": "HealthKit never says what was allowed (apps/ios/docs/ROADMAP.md 7c.1)."}]}
+    {"id": "health-banner", "setup": "default", "title": "The banner that introduces the health platform", "capture": "Shows once per phone, after the tour, which the shots skip; iOS's HealthTests attaches it.",
+     "differences": [{"what": "iOS has a banner over the map that names Apple Health and opens Apple Health access; Android has none for Health Connect.", "why": "App Review asks an app to name HealthKit in its interface (apps/ios/docs/ROADMAP.md phase 8)."}]},
+    {"id": "health-access", "setup": "default", "title": "The health platform's access screen", "capture": "The demo account sees no switch, and Health's state differs per phone; iOS's HealthTests attaches its screens.",
+     "differences": [{"what": "Android's Health Connect access lists three permissions with the next step as its button; iOS's Apple Health access says Ready to read once Health's sheet was answered, with where to check access, has what is read and the privacy policy on the screen instead of behind ⓘ, and is a sheet over the map or Sync.", "why": "HealthKit never says what was allowed (apps/ios/docs/ROADMAP.md 7c.1), and App Review asks for HealthKit to be identified in the interface (phase 8)."}]}
   ]
 }
