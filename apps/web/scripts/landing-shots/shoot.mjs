@@ -58,6 +58,23 @@ const SLIDES = {
       await openPhotoAt(page, TUNNEL_PHOTO);
     },
   },
+  plans: {
+    url: '/#map=11/42.15/-80.1',
+    async run(page) {
+      await page.getByTestId('tracks-panel-tab-plans').click();
+      await page.getByTestId('tour-card-close').click({ timeout: 3000 }).catch(() => {});
+      await page.getByTestId('plans-list').getByText('Presque Isle bike ride', { exact: true }).click();
+      await page.waitForTimeout(3000);
+      await steer(page, { zoom: 12.3, lat: 42.146, lon: -80.115 });
+      await page.locator('li[data-plan-id]', { hasText: 'Presque Isle bike ride' }).locator('[aria-haspopup]').click();
+    },
+  },
+  // The fog slides: the level in view, or a locked one, with a place's popup open but on Exact.
+  'fog-exact': { url: '/#map=11.01/41.4226/-81.6436', run: (page) => fog(page, { level: 'Exact' }) },
+  'fog-city': { url: '/#map=10.46/41.436/-81.6142', run: (page) => fog(page, { level: 'City', click: { x: 1018, y: 605 } }) },
+  'fog-county': { url: '/#map=7.86/41.776/-80.493', run: (page) => fog(page, { level: 'County', click: { x: 481, y: 690 } }) },
+  'fog-state': { url: '/#map=5.59/41.89/-76.843', run: (page) => fog(page, { level: 'State', click: { x: 452, y: 666 } }) },
+  'fog-country': { url: '/#map=3.98/50/29.08', run: (page) => fog(page, { level: 'Country', lock: true, click: { x: 910, y: 537 } }) },
   profile: {
     url: '/profile',
     async run(page) {
@@ -76,6 +93,30 @@ async function pickPlaces(page) {
   for (const name of PLACES) await page.getByText(name, { exact: true }).click();
   await page.keyboard.press('Escape');
   await page.waitForTimeout(1000);
+}
+
+/** Turns Fog on, with Layers and Places off, and opens the popup of the place at click. */
+async function fog(page, { level, lock = false, click }) {
+  const view = cameraFromHash(new URL(page.url()).hash);
+  await pickPlaces(page);
+  for (const menu of ['map-places', 'map-overlays']) await page.locator(`[data-testid=${menu}] input[type=checkbox]`).first().uncheck();
+  await page.getByRole('button', { name: 'Fog', exact: true }).click();
+  const button = page.getByTestId('fog-level-menu');
+  await button.waitFor();
+  // Fog's first-use card, when this browser hasn't closed it yet.
+  await page.getByTestId('tour-card-close').click({ timeout: 3000 }).catch(() => {});
+  if (lock) {
+    await button.click();
+    await page.getByRole('radio', { name: level }).click(); // the pick closes the menu
+    await page.waitForTimeout(1500);
+  }
+  await steer(page, view);
+  await page.waitForTimeout(3000);
+  const inView = (await button.textContent()).trim();
+  if (!inView.includes(level)) throw new Error(`Fog shows ${inView}, not ${level}`);
+  if (!click) return;
+  await page.mouse.click(click.x, click.y);
+  await page.locator('.maplibregl-popup').waitFor({ timeout: 5000 });
 }
 
 /** Clicks the photo marker at point, failing when there is none, or a group's is there instead: a
