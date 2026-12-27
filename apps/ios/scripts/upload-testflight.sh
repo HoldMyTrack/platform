@@ -10,6 +10,9 @@
 # Unsigned, the export drops Sign in with Apple, so the exported app is checked for every capability
 # the entitlements file names before upload. The widget is signed without HealthKit, which its App
 # ID doesn't have, and checked for that too.
+#
+# It builds in a folder of its own: over an earlier build's Info.plist Xcode can run stamp-build.sh
+# before it writes the new one, which leaves build 1, a number the server turns away.
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -26,10 +29,18 @@ archive="$work/HoldMyTrack.xcarchive"
 echo "Building in $work"
 
 xcodebuild archive -project HoldMyTrack.xcodeproj -scheme HoldMyTrack -configuration Release \
-  -destination 'generic/platform=iOS' -archivePath "$archive" CODE_SIGNING_ALLOWED=NO \
+  -destination 'generic/platform=iOS' -derivedDataPath "$work/derived" -archivePath "$archive" CODE_SIGNING_ALLOWED=NO \
   > "$work/archive.log" 2>&1 || { tail -20 "$work/archive.log"; exit 1; }
 
 app="$archive/Products/Applications/HoldMyTrack.app"
+want="$(git rev-list --count HEAD) $(git rev-parse --short HEAD)"
+for bundle in "$app" "$app"/PlugIns/*.appex; do
+  got=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' -c 'Print :HMTCommit' "$bundle/Info.plist" 2>&1 | tr '\n' ' ')
+  if [ "$got" != "$want " ]; then
+    echo "error: $(basename "$bundle") is stamped '$got', not '$want'; nothing was uploaded" >&2
+    exit 1
+  fi
+done
 for framework in "$app"/Frameworks/*.framework; do
   [ -e "$framework" ] && codesign -f -s - "$framework"
 done
