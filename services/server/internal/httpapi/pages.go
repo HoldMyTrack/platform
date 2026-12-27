@@ -34,6 +34,10 @@ func (s *Server) staticPage(page, titleKey, descriptionKey, canonicalPath string
 		if acct != nil {
 			data.User = acct.user
 		}
+		// The apps' copy links to the video instead of playing it.
+		if page == "about" && data.App == "" {
+			s.allowVideo(w.Header())
+		}
 		if data.User == nil {
 			s.pages.RenderPublic(w, page, data)
 			return
@@ -95,6 +99,7 @@ func (s *Server) appShell(titleKey string) http.HandlerFunc {
 		// Signed out, `/` is the site's front page — About's content, not a redirect to a
 		// sign-in form, since `/` is the URL people type, share and search engines rank.
 		if acct == nil {
+			s.allowVideo(w.Header())
 			s.pages.RenderPublic(w, "about", web.PageData{Title: l.T("meta.home_title"), Description: l.T("meta.home_description"), Path: "/", Lang: lang})
 			return
 		}

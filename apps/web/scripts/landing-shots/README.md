@@ -10,7 +10,7 @@ From `apps/web`, after `npm ci`:
 npx playwright install firefox   # once; the tests use Chromium
 brew install webp                # cwebp
 npm run shots:landing            # every scripted slide
-npm run shots:landing -- trip    # one or more slides by name: map, trip, track, profile
+npm run shots:landing -- trip    # one or more slides by name, as in SLIDES
 ```
 
 The script overwrites `<slide>.webp` and `<slide>-dark.webp` in `static/landing/`. A run with nothing changed in the app writes the same bytes, so git shows no change. Review a changed one in the pull request, where GitHub's 2-up and Swipe views compare it against the committed one.
@@ -40,6 +40,12 @@ Each slide in `SLIDES` is a start URL and a `run(page)` that sets its state:
 | `map` | `10.98/41.4474/-81.6404` | Places on (Mesmerizing views, Waterfalls, Historic sites) and loaded with "Show places in this area"; "Evening loop" and "Oct 3, 2026, 12:46 PM" checked; "Oct 4, 2026, 03:18 PM" focused |
 | `trip` | `10.84/41.4238/-81.6337` | Trips tab, "Greater Cleveland trails" open; Places off with its three categories picked |
 | `track` | `14.48/41.36756/-81.83282`, turned about 45° | Satellite, Places on; "Lake to Lake Trail" focused; the tunnel photo open |
+| `plans` | `12.3/42.146/-80.115` | Plans tab, "Presque Isle bike ride" focused with its "Open in…" menu open |
+| `fog-exact` | `11.01/41.4226/-81.6436` | Fog, with Layers and Places off, as on every fog slide |
+| `fog-city` | `10.46/41.436/-81.6142` | Bedford's popup open |
+| `fog-county` | `7.86/41.776/-80.493` | Cuyahoga County's popup open |
+| `fog-state` | `5.59/41.89/-76.843` | Ohio's popup open |
+| `fog-country` | `3.98/50/29.08` | The level locked at Country; Ukraine's popup open |
 | `profile` | `/profile` | Scrolled so the stat cards sit 7.85 CSS px below the top |
 
 `camera.mjs` holds the arithmetic for steering the map, unit-tested in `tests/landingShotsCamera.test.mjs`.
@@ -50,6 +56,7 @@ Each slide in `SLIDES` is a start URL and a `run(page)` that sets its state:
 - **A short drag is a click.** A drag inside MapLibre's click tolerance reads as a click on the map and clears the focused track, so `steer` pans with two drags of at least 80 px that sum to the offset (`dragSplit`).
 - **The hash has no bearing.** The track slide is turned with a right-drag of −57 px (0.8° per pixel); the photo click after it depends on that turn. The run fails when no photo marker is at `TUNNEL_PHOTO` or no popup opens, rather than click the map and lose the focus.
 - **First-use cards and the tour** appear for a fresh browser. Sign-in skips the tour; the Trips slide closes its card when it shows. Those clicks pass over a prompt that isn't there, so before each shot the run fails if the tour, its offer, a first-use card or the demo bar is still on screen.
+- **A fog slide's level comes from its zoom**, except Country, which is locked. The run fails when the level in view isn't the slide's, or no popup opens.
 - **A fresh browser has no Places categories picked**, so every map slide picks them; the count beside Places would read 0 otherwise.
 
 ## Changing or adding a slide
@@ -58,5 +65,4 @@ Set the view from the shot it should match, not from memory. Pick at least three
 
 ## Not covered
 
-- The five fog slides (`fog-exact`, `fog-city`, `fog-county`, `fog-state`, `fog-country`) are not scripted; add each to `SLIDES` the same way when one needs a retake.
 - The Play store screenshots in `brand/play/` come from the Android app and have their own tooling there.

@@ -86,7 +86,7 @@ HoldMyTrack keeps the outdoor tracks a user chooses to bring in and draws them a
 - **The OpenStreetMap Foundation (UK)**, as a controller of its own: the text of each map search and, when it shows 50 km or less each way, the map's view rounded to about 1 km, sent by the server to its Nominatim service without the user's IP address or account (`IMPLEMENTATION.md` §4.37). The UK is covered by an EU adequacy decision.
 - **Other accounts:** nothing of another's searches directly. The cache of Nominatim's answers is shared, so a search answered at once shows that someone made the same search in the last day; that needs the exact text, and the same view rounded to about 1 km or none. Accepted: a cache per account would ask Nominatim again for every account, against its usage policy.
 
-Cloudflare's CDN (basemap tiles, so which areas are viewed), Cloudflare Turnstile (the sign-up page, where the apps sign up too, which also reads browser signals; the server sends it the visitor's IP address with the check), MapTiler (Satellite only) and Google/Facebook/Apple sign-in receive the user's IP address from their browser or app directly.
+Cloudflare's CDN (basemap tiles, so which areas are viewed), Cloudflare Turnstile (the sign-up page, where the apps sign up too, which also reads browser signals; the server sends it the visitor's IP address with the check), MapTiler (Satellite only), YouTube (only once the visitor plays the About page's video) and Google/Facebook/Apple sign-in receive the user's IP address from their browser or app directly.
 
 ## 3. Legal basis, necessity and proportionality
 
