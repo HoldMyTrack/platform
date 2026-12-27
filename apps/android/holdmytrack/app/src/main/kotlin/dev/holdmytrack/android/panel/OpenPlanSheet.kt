@@ -11,7 +11,7 @@ import dev.holdmytrack.android.R
 import dev.holdmytrack.android.net.Plan
 import dev.holdmytrack.android.plans.PlanShare
 
-/** A plan's Open in… (`sheet_open_plan`): what can follow its route, and what finds its own. */
+/** A plan's Open in… (`sheet_open_plan`): the way to its start, what can follow its route, and what finds its own. */
 object OpenPlanSheet {
     @SuppressLint("InflateParams") // A dialog's content has no parent to inflate against.
     fun show(context: Context, plan: Plan, share: PlanShare): BottomSheetDialog {
@@ -22,6 +22,7 @@ object OpenPlanSheet {
             dialog.dismiss()
             action()
         }
+        row(R.id.open_plan_start_google) { share.googleMapsToStart(plan) }
         row(R.id.open_plan_gpx) { share.gpx(plan) }
         row(R.id.open_plan_google) { share.googleMaps(plan) }
         row(R.id.open_plan_cancel) { }

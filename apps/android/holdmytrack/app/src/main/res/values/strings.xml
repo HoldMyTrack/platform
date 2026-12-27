@@ -1130,10 +1130,11 @@
     <string name="plan_delete_failed">Could not delete the plan: %1$s</string>
     <string name="plan_save_failed">Could not save the plan</string>
     <string name="plan_open_title">Open %1$s in…</string>
+    <string name="plan_open_start">Directions to the start</string>
     <string name="plan_open_follows">Follows your route</string>
     <string name="plan_open_gpx">Share as GPX…</string>
     <string name="plan_open_gpx_sub">OsmAnd, Organic Maps, Komoot, Garmin Connect, Wahoo and other apps that open a route file</string>
-    <string name="plan_open_directions">Directions, approximately</string>
+    <string name="plan_open_directions">Directions along the route, approximately</string>
     <string name="plan_open_google" translatable="false">Google Maps</string>
     <string name="plan_open_google_sub">Its own route through your start, your end and a few points between</string>
     <string name="plan_open_no_app">No app on this phone opens this link</string>

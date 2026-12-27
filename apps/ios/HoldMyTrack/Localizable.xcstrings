@@ -908,13 +908,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Directions, approximately"
+            "value" : "Directions along the route, approximately"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Примерный путь"
+            "value" : "Примерный путь по маршруту"
           }
         }
       }
@@ -987,6 +987,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OsmAnd, Organic Maps, Komoot, Garmin Connect, Wahoo и другие приложения, которые открывают файл маршрута"
+          }
+        }
+      }
+    },
+    "plans.openStart" : {
+      "comment" : "Plans, Open in…: over the maps that lead to where the plan starts.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Directions to the start"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Как добраться до старта"
           }
         }
       }

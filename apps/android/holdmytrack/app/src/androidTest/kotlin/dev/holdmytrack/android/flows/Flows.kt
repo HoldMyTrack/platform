@@ -24,6 +24,7 @@ import androidx.test.uiautomator.Until
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import dev.holdmytrack.android.MainActivity
 import dev.holdmytrack.android.R
+import dev.holdmytrack.android.map.MapSpots
 import dev.holdmytrack.android.net.Session
 import dev.holdmytrack.android.recording.RecordingService
 import dev.holdmytrack.android.recording.db.LiveRecordingJournal
@@ -58,6 +59,8 @@ private var stayOn = "0"
 
 /** Sets the emulator up for a class of flows: permissions, no error dialogs, the screen kept on. */
 fun prepareDevice() {
+    // The phone keeps the Places picks over a sign-out, so an earlier use of this emulator would count in them.
+    MapSpots.set(context, emptyList())
     // The map animates while recording (the camera follows, the button pulses), so the app never
     // goes idle; waiting for it before each query would time every query out.
     Configurator.getInstance().waitForIdleTimeout = 0

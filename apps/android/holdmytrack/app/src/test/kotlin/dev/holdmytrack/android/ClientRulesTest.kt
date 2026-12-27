@@ -672,6 +672,7 @@ class ClientRulesTest {
         "planWaypoints" to { input -> JsonArray(PlanRules.waypoints(planRoute(input["route"]!!), input.int("between")).map(::numbers)) },
         "planTravelMode" to { input -> JsonPrimitive(PlanRules.travelMode(TrackKind.fromWire(input.string("kind")!!))) },
         "planGoogleUrl" to { input -> JsonPrimitive(PlanRules.googleUrl(planPoints(input["points"]!!), input.string("mode"))) },
+        "planStartGoogleUrl" to { input -> JsonPrimitive(PlanRules.startGoogleUrl(planRoute(input["route"]!!))) },
         "planEdit" to { input ->
             val plan = input["plan"]!!.jsonObject
             PlanRules.edit(plan.string("name")!!, plan.string("trackType")!!, input.string("name")!!, input.string("trackType")!!)?.let { edit ->

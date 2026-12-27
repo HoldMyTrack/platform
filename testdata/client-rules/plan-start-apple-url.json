@@ -1,0 +1,11 @@
+{
+  "rule": "planStartAppleUrl",
+  "clients": ["web", "ios"],
+  "description": "The link that opens directions to a plan's start in Apple Maps, latitude first, to six decimals. It names no origin, so the maps app sets out from where the person is, and no way of travel. Null for an empty route.",
+  "cases": [
+    { "name": "a loop", "input": {"route": [[[-80.14943, 42.119159], [-80.089426, 42.154819], [-80.149415, 42.119187]]]}, "expected": "https://maps.apple.com/directions?destination=42.119159,-80.149430" },
+    { "name": "the first of several stretches", "input": {"route": [[[12.51, 41.857], [12.55, 41.81]], [[12.6, 41.8], [12.61, 41.7445]]]}, "expected": "https://maps.apple.com/directions?destination=41.857000,12.510000" },
+    { "name": "drawn on past the antimeridian", "input": {"route": [[[180.2, -17.1], [180.4, -16.9]]]}, "expected": "https://maps.apple.com/directions?destination=-17.100000,-179.800000" },
+    { "name": "an empty route", "input": {"route": []}, "expected": null }
+  ]
+}
