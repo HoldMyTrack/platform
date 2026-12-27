@@ -36,14 +36,22 @@ class ChromeInsets(
     private val map: () -> MapLibreMap?,
 ) {
     /** A sheet along the bottom of the map: its header stays put, its fields scroll under it. */
-    private class Sheet(val window: View, val header: View, val scroll: MaxHeightScrollView)
+    private class Sheet(
+        val window: View,
+        val header: View,
+        val scroll: MaxHeightScrollView,
+        /** Buttons under the fields that stay put as well: the drawing editor's, which shares the map
+         *  with the rail and covers it as the Tracks sheet does. */
+        val bar: View? = null,
+    )
 
     /** The Edit window, the drawing editor and the Private location editor. */
     private val sheets = listOf(
-        Sheet(root.findViewById(R.id.draw_window), root.findViewById(R.id.draw_header), root.findViewById(R.id.draw_scroll)),
+        Sheet(root.findViewById(R.id.draw_window), root.findViewById(R.id.draw_header), root.findViewById(R.id.draw_scroll), root.findViewById(R.id.draw_bar)),
         Sheet(root.findViewById(R.id.edit_window), root.findViewById(R.id.edit_header), root.findViewById(R.id.edit_scroll)),
         Sheet(root.findViewById(R.id.private_editor), root.findViewById(R.id.private_editor_header), root.findViewById(R.id.private_editor_scroll)),
     )
+    private val topStart: View = root.findViewById(R.id.top_start)
     private val editors: List<View> = sheets.map { it.window }
 
     /** The keyboard's height, from the insets the map receives. The gesture bar's comes from the
@@ -96,8 +104,10 @@ class ChromeInsets(
         // A sheet's cap takes off its header, whose height is 0 until it first lays out and
         // grows with a subtitle that wraps.
         for (sheet in sheets) {
-            sheet.header.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
-                if (bottom - top != oldBottom - oldTop) placeEditorsAfterLayout()
+            for (fixed in listOfNotNull(sheet.header, sheet.bar)) {
+                fixed.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+                    if (bottom - top != oldBottom - oldTop) placeEditorsAfterLayout()
+                }
             }
         }
         // The compass sits below the top row, whose height is only known once it's laid out. The
@@ -194,7 +204,7 @@ class ChromeInsets(
         val open = sheets.firstOrNull { it.window.isVisible }
         // The top row holds only its notices and banners while editing: drawn over the sheet,
         // so a sheet held at its scroll floor reaching under the row doesn't hide them.
-        topChrome.translationZ = if (open != null) open.window.elevation + root.resources.displayMetrics.density else 0f
+        topChrome.translationZ = if (open != null && open.bar == null) open.window.elevation + root.resources.displayMetrics.density else 0f
         notice.translationZ = topChrome.translationZ
         if (open == null) return
         val res = root.resources
@@ -203,7 +213,7 @@ class ChromeInsets(
         val screen = root.height.takeIf { it > 0 } ?: res.displayMetrics.heightPixels
         // The bottom of the top row and every notice and banner under it, in the map's own
         // coordinates.
-        val top = maxOf(bottomIn(topChrome), systemBarInsetTop) + space
+        val top = maxOf(bottomIn(if (open.bar == null) topChrome else topStart), systemBarInsetTop) + space
         val placement = EditorPlacement.sheet(gesture, keyboard)
         val window = open.window
         setBottomMargin(window, placement.margin)
@@ -214,7 +224,7 @@ class ChromeInsets(
             res.displayMetrics.heightPixels,
             room = screen - placement.margin - top,
             // The scroll's own padding sits inside its capped height.
-            chrome = open.header.height + placement.padding,
+            chrome = open.header.height + (open.bar?.height ?: 0) + placement.padding,
             min = (EditorPlacement.MIN_SCROLL_DP * res.displayMetrics.density).toInt(),
         )
     }

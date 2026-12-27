@@ -2,7 +2,9 @@ package dev.holdmytrack.android.draw
 
 import dev.holdmytrack.android.map.Geo
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.floor
+import kotlin.math.hypot
 
 /** A place on the map. */
 data class Place(val lon: Double, val lat: Double)
@@ -42,6 +44,9 @@ sealed interface PathAnswer {
     data class Missed(val miss: Miss) : PathAnswer
 }
 
+/** A place on the route: on leg [leg], after [before] of its line's positions. */
+data class Spot(val leg: Int, val before: Int, val at: Place)
+
 /**
  * A route being drawn: its points and the leg between each two, `legs[i]` joining point i to
  * point i + 1. The web's `drawing.ts`: values in, values out.
@@ -55,17 +60,52 @@ data class Drawing(val points: List<Place> = emptyList(), val legs: List<Leg> = 
         else -> Drawing(points + point, legs + leg)
     }
 
-    /** [point] between point [index] and the next, both halves joined as the leg was; after the
-     *  last point, joined as the leg before it. */
-    fun insertAfter(index: Int, point: Place): Drawing {
-        if (index !in points.indices || points[index] == point) return this
-        if (index == points.lastIndex) return add(point, legs.lastOrNull()?.takeIf { it != Leg.Gap }?.again() ?: Leg.Straight)
-        if (points[index + 1] == point) return this
-        val leg = legs[index].again()
+    /** A new point at [spot], the route's shape kept: a path found is shared between the halves. Half
+     *  of a leg with none may have one, so it's looked up again. */
+    fun insert(spot: Spot): Drawing {
+        val leg = legs.getOrNull(spot.leg) ?: return this
+        val halves = if (leg is Leg.Along && leg.path != null) {
+            val line = legLine(spot.leg).map { Place(shortWay(it.lon), it.lat) }
+            listOf(leg.copy(path = line.take(spot.before) + spot.at), leg.copy(path = listOf(spot.at) + line.drop(spot.before)))
+        } else {
+            listOf(leg.again(), leg.again())
+        }
         return Drawing(
-            points.subList(0, index + 1) + point + points.subList(index + 1, points.size),
-            legs.subList(0, index) + leg + leg + legs.subList(index + 1, legs.size),
+            points.take(spot.leg + 1) + spot.at + points.drop(spot.leg + 1),
+            legs.take(spot.leg) + halves + legs.drop(spot.leg + 1),
         )
+    }
+
+    /** The place on the route nearest [to], its gaps left out; where the route runs over itself, on
+     *  the leg nearest point [index]. Null with no leg, or where a point already is. */
+    fun onRoute(to: Place, index: Int): Spot? {
+        val nearest = legs.indices.filter { legs[it] != Leg.Gap }.map { nearestOn(it, to) }
+        val least = nearest.minOfOrNull { it.second } ?: return null
+        val spot = nearest.filter { it.second <= least + SAME_LINE }.minBy { abs(it.first.leg - index) }.first
+        return spot.takeIf { it.at != points[it.leg] && it.at != points[it.leg + 1] }
+    }
+
+    /** The place on leg [i] nearest [to], and how far off it is in degrees of latitude. */
+    private fun nearestOn(i: Int, to: Place): Pair<Spot, Double> {
+        val k = cos(Math.toRadians(to.lat))
+        val line = legLine(i)
+        var best = Spot(i, 1, points[i])
+        var least = Double.MAX_VALUE
+        for (v in 1..line.lastIndex) {
+            val a = line[v - 1]
+            val x = shortWay(a.lon - to.lon) * k
+            val y = a.lat - to.lat
+            val dx = (line[v].lon - a.lon) * k
+            val dy = line[v].lat - a.lat
+            val length = dx * dx + dy * dy
+            val f = if (length == 0.0) 0.0 else (-(x * dx + y * dy) / length).coerceIn(0.0, 1.0)
+            val off = hypot(x + f * dx, y + f * dy)
+            if (off < least) {
+                least = off
+                best = Spot(i, v, Place(shortWay(round6(a.lon + (line[v].lon - a.lon) * f)), round6(a.lat + dy * f)))
+            }
+        }
+        return best to least
     }
 
     /** Point [index] at [point], the legs it touches looked up again. */
@@ -161,7 +201,7 @@ data class Drawing(val points: List<Place> = emptyList(), val legs: List<Leg> = 
 
     /** The point nearest [to], longitude scaled by the cosine of the latitude, or null with none. */
     fun nearest(to: Place): Int? {
-        val k = kotlin.math.cos(Math.toRadians(to.lat))
+        val k = cos(Math.toRadians(to.lat))
         return points.indices.minByOrNull { i ->
             val x = shortWay(points[i].lon - to.lon) * k
             val y = points[i].lat - to.lat
@@ -170,6 +210,12 @@ data class Drawing(val points: List<Place> = emptyList(), val legs: List<Leg> = 
     }
 
     companion object {
+        /** How much farther than the nearest a leg may be and still run over it: about a meter, in degrees. */
+        private const val SAME_LINE = 1e-5
+
+        /** The 1e-6° (~0.1 m) the server keeps points to. */
+        fun round6(v: Double) = Math.round(v * 1e6) / 1e6
+
         /** A difference of longitudes, or a longitude, the short way around. */
         fun shortWay(degrees: Double): Double =
             if (abs(degrees) <= 180) degrees else degrees - 360 * floor(degrees / 360 + 0.5)

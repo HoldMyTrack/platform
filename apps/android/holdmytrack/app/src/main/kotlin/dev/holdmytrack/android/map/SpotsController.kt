@@ -132,9 +132,10 @@ class SpotsController(
 
     fun closePopup() = popup.close()
 
-    /** The Route tab has the map: the places step aside, and a capture stops. */
-    fun setEditing(editing: Boolean) {
-        style()?.let { MapSpots.setEditing(it, editing) }
+    /** An editor has the map: a capture stops, and the places step aside, or with [hidden] false stay
+     *  to draw by. */
+    fun setEditing(editing: Boolean, hidden: Boolean = editing) {
+        style()?.let { MapSpots.setEditing(it, hidden) }
         if (!editing) return
         popup.close()
         capture.stop()

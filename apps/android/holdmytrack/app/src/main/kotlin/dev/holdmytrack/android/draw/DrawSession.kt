@@ -3,11 +3,11 @@ package dev.holdmytrack.android.draw
 /** What the drawing becomes once saved. */
 enum class DrawKind { PLAN, TRACK }
 
-/** The Route tab's two modes: points added at the end, or one point worked on. */
-enum class DrawMode { ADD, POINT }
+/** The sheet's two halves: points added at the end, or the route drawn so far changed. */
+enum class DrawMode { ADD, EDIT }
 
-/** A point being placed: the map moves under the dot until Place here or Cancel. */
-enum class Placing { MOVE, INSERT }
+/** What Apply does on Edit route: a new point on the route, the point picked moved, or taken out. */
+enum class EditTool { INSERT, MOVE, DELETE }
 
 /** The way the next point is joined: along [kind], or straight with null. */
 data class Joining(val kind: PathKind? = PathKind.TRAILS) {
@@ -15,8 +15,8 @@ data class Joining(val kind: PathKind? = PathKind.TRAILS) {
 }
 
 /**
- * The editor's Route tab as a value: the drawing with its undo and redo, the mode, the focused
- * point and what is being placed. Each function returns the next one.
+ * The editor's route as a value: the drawing with its undo and redo, the mode, and on Edit
+ * route the tool, the point picked and where the dot took it. Each function returns the next one.
  */
 data class DrawSession(
     val drawing: Drawing = Drawing(),
@@ -24,65 +24,129 @@ data class DrawSession(
     val future: List<Drawing> = emptyList(),
     val joining: Joining = Joining(),
     val mode: DrawMode = DrawMode.ADD,
-    /** The point worked on; kept inside the drawing. */
+    val tool: EditTool = EditTool.MOVE,
+    /** The point picked, kept inside the drawing; for Insert, the leg after it. */
     val focused: Int = 0,
-    val placing: Placing? = null,
+    /** Where the dot was taken to: the point's new place, or the place a new one goes on the route
+     *  nearest to. Null with nothing for Apply to place. */
+    val aim: Place? = null,
 ) {
     val points: List<Place> get() = drawing.points
-    val canUndo: Boolean get() = past.isNotEmpty() && placing == null
-    val canRedo: Boolean get() = future.isNotEmpty() && placing == null
+    val canUndo: Boolean get() = past.isNotEmpty()
+    val canRedo: Boolean get() = future.isNotEmpty()
+    val canInsert: Boolean get() = drawing.legs.any { it != Leg.Gap }
 
-    /** Whether the map's dot shows: where the next point goes. */
-    val aims: Boolean get() = mode == DrawMode.ADD || placing != null
+    private fun on(tool: EditTool) = mode == DrawMode.EDIT && this.tool == tool
 
-    /** The points the dot is joined to while aiming. */
-    val aimsFrom: List<Place>
-        get() = when (placing) {
-            null -> if (mode == DrawMode.ADD) listOfNotNull(points.lastOrNull()) else emptyList()
-            Placing.MOVE -> listOfNotNull(points.getOrNull(focused - 1), points.getOrNull(focused + 1))
-            Placing.INSERT -> listOfNotNull(points.getOrNull(focused), points.getOrNull(focused + 1))
+    /** The point drawn as the current one, or -1: the one picked, or the last, which the next joins. */
+    val current: Int
+        get() = when {
+            mode == DrawMode.ADD -> points.lastIndex
+            tool == EditTool.INSERT && spot != null -> -1
+            else -> focused
         }
 
-    private fun changed(next: Drawing, focus: Int): DrawSession {
-        if (next == drawing) return copy(placing = null)
-        return copy(drawing = next, past = past + drawing, future = emptyList(), placing = null).focus(focus)
+    /** Whether the map's dot shows. */
+    val aims: Boolean get() = !on(EditTool.DELETE)
+
+    /** Where the dot belongs on Edit route. */
+    val dotAt: Place? get() = if (mode == DrawMode.EDIT) aim ?: points.getOrNull(focused) else null
+
+    /** The points beside what the tool works on. */
+    val neighbours: List<Place>
+        get() = when {
+            mode == DrawMode.ADD -> emptyList()
+            tool == EditTool.INSERT -> listOfNotNull(points.getOrNull(focused), points.getOrNull(focused + 1))
+            else -> listOfNotNull(points.getOrNull(focused - 1), points.getOrNull(focused + 1))
+        }
+
+    /** The points the dot is joined to. */
+    val aimsFrom: List<Place>
+        get() = when {
+            mode == DrawMode.ADD -> listOfNotNull(points.lastOrNull())
+            carries -> neighbours
+            else -> emptyList()
+        }
+
+    /** The point picked is away from its place, waiting for Apply. */
+    val carries: Boolean get() = on(EditTool.MOVE) && aim != null
+
+    /** Where on the route Insert puts a point, or null when it would put none. */
+    val spot: Spot? by lazy(LazyThreadSafetyMode.NONE) { if (on(EditTool.INSERT)) aim?.let { drawing.onRoute(it, focused) } else null }
+
+    val canApply: Boolean
+        get() = mode == DrawMode.EDIT && when (tool) {
+            EditTool.INSERT -> spot != null
+            EditTool.MOVE -> aim != null
+            EditTool.DELETE -> points.isNotEmpty()
+        }
+
+    /** The dot taken to [at]: Move carries its point there and Insert slides the new one along the
+     *  route, within [reach] meters of a point being on it. */
+    fun aimedAt(at: Place, reach: Double): DrawSession = when {
+        on(EditTool.MOVE) -> copy(aim = at.takeIf { Drawing.meters(points[focused], at) > reach })
+        on(EditTool.INSERT) -> {
+            val spot = drawing.onRoute(at, focused)
+            val on = spot == null || listOf(spot.leg, spot.leg + 1).any { Drawing.meters(points[it], spot.at) <= reach }
+            if (on) copy(aim = null) else copy(aim = at, focused = spot!!.leg)
+        }
+        else -> this
     }
 
-    fun focus(index: Int): DrawSession = copy(focused = index.coerceIn(0, maxOf(0, points.lastIndex)))
-
-    fun withMode(next: DrawMode): DrawSession = when {
-        next == mode || (next == DrawMode.POINT && points.isEmpty()) -> this
-        // Point opens on the point added last.
-        next == DrawMode.POINT -> copy(mode = next, placing = null).focus(points.lastIndex)
-        else -> copy(mode = next, placing = null)
+    /** A tap at [at] on the map, [reach] meters being how near a point it still means it: Edit route
+     *  with that point picked, or null for a tap that brings its place under the dot. Insert has no
+     *  point to pick, so every tap does. */
+    fun tapped(at: Place, reach: Double): DrawSession? {
+        if (on(EditTool.INSERT)) return null
+        val hit = drawing.nearest(at)?.takeIf { Drawing.meters(points[it], at) <= reach } ?: return null
+        return (if (mode == DrawMode.ADD) edit(at) else this).focus(hit)
     }
 
-    fun add(at: Place): DrawSession = changed(drawing.add(at, joining.leg), points.size)
-
-    fun place(what: Placing): DrawSession = if (points.isEmpty()) this else copy(placing = what)
-    fun cancelPlacing(): DrawSession = copy(placing = null)
-
-    /** Place here: the focused point moved to [at], or a new one there after it, focused in turn. */
-    fun placeAt(at: Place): DrawSession = when (placing) {
-        null -> this
-        Placing.MOVE -> changed(drawing.move(focused, at), focused)
-        Placing.INSERT -> changed(drawing.insertAfter(focused, at), focused + 1)
+    /** Edit route, on the point nearest [near] and ready to move it. */
+    fun edit(near: Place?): DrawSession {
+        if (mode == DrawMode.EDIT || points.isEmpty()) return this
+        return copy(mode = DrawMode.EDIT, tool = EditTool.MOVE).focus(near?.let(drawing::nearest) ?: points.lastIndex)
     }
 
-    /** Without the focused point, the one before it focused. With no point left, back to Add. */
-    fun delete(): DrawSession {
-        if (points.isEmpty()) return this
-        val next = changed(drawing.remove(focused), focused - 1)
-        return if (next.points.isEmpty()) next.copy(mode = DrawMode.ADD) else next
+    /** Add points; what wasn't applied is dropped. */
+    fun adding(): DrawSession = copy(mode = DrawMode.ADD, aim = null)
+
+    fun with(tool: EditTool): DrawSession =
+        if (tool == this.tool || (tool == EditTool.INSERT && !canInsert)) this else copy(tool = tool).focus(focused)
+
+    /** Point [index] picked, or for Insert the leg after it, halfway along. What wasn't applied is dropped. */
+    fun focus(index: Int): DrawSession {
+        if (!on(EditTool.INSERT)) return copy(focused = index.coerceIn(0, maxOf(0, points.lastIndex)), aim = null)
+        val leg = index.coerceIn(0, drawing.legs.lastIndex)
+        return copy(focused = leg, aim = drawing.halfway(leg))
+    }
+
+    private fun changed(next: Drawing): DrawSession =
+        if (next == drawing) this else copy(drawing = next, past = past + drawing, future = emptyList())
+
+    /** On what's left of the drawing: Add points with no point, Move with nowhere to insert. */
+    private fun fitted(focus: Int): DrawSession = when {
+        points.isEmpty() -> adding().copy(focused = 0)
+        on(EditTool.INSERT) && !canInsert -> copy(tool = EditTool.MOVE).focus(focus)
+        else -> focus(focus)
+    }
+
+    fun add(at: Place): DrawSession = changed(drawing.add(at, joining.leg))
+
+    /** Apply: the tool's step. The tool stays, on the point placed or the one before the one deleted. */
+    fun apply(): DrawSession = when {
+        !canApply -> this
+        tool == EditTool.MOVE -> changed(drawing.move(focused, aim!!)).focus(focused)
+        tool == EditTool.DELETE -> changed(drawing.remove(focused)).fitted(focused - 1)
+        // The dot is on the new point, so nothing waits until it's taken on.
+        else -> spot!!.let { changed(drawing.insert(it)).copy(focused = it.leg + 1, aim = null) }
     }
 
     fun undo(): DrawSession = if (!canUndo) this else restored(past.last(), past.dropLast(1), listOf(drawing) + future)
     fun redo(): DrawSession = if (!canRedo) this else restored(future.first(), past + drawing, future.drop(1))
 
-    private fun restored(next: Drawing, past: List<Drawing>, future: List<Drawing>): DrawSession {
-        val back = copy(drawing = next, past = past, future = future).focus(focused)
-        return if (next.points.isEmpty()) back.copy(mode = DrawMode.ADD) else back
-    }
+    private fun restored(next: Drawing, past: List<Drawing>, future: List<Drawing>): DrawSession =
+        copy(drawing = next, past = past, future = future).fitted(focused)
 
     /** The server's [answers], in every drawing Undo and Redo hold too: no step of its own. */
     fun answered(answers: Map<PathAsk, PathAnswer>): DrawSession =

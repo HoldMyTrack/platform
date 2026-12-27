@@ -4,9 +4,9 @@ import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.Button
-import android.widget.PopupMenu
 import android.widget.TextView
 import androidx.core.view.isVisible
+import androidx.core.widget.NestedScrollView
 import androidx.core.widget.doAfterTextChanged
 import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -29,8 +29,8 @@ import dev.holdmytrack.android.recording.TypeCount
 
 /**
  * The drawing editor's sheet: a plan or a drawn track, new, or a saved plan (root `docs/SPEC.md`
- * FR-3.9, FR-18.2). It holds the [DrawSession] and the Details form and sends them; [Host] has the
- * map under it. A new drawing is kept as a [Draft] at every change, so Cancel asks nothing.
+ * FR-3.9, FR-18.2). It holds the [DrawSession] and the form and sends them; [Host] has the map under
+ * it. Folded ([FoldingFields]) it keeps only what places points. A new drawing is kept as a [Draft] at every change, so Cancel asks nothing.
  */
 internal class DrawWindow(private val card: View, private val host: Host) {
 
@@ -51,8 +51,6 @@ internal class DrawWindow(private val card: View, private val host: Host) {
         fun onTrackSent(externalId: String)
     }
 
-    private enum class Tab { ROUTE, DETAILS }
-
     private val context = card.context
     private val res = context.resources
     private fun <T : View> find(id: Int): T = card.findViewById(id)
@@ -60,28 +58,23 @@ internal class DrawWindow(private val card: View, private val host: Host) {
     private val title: TextView = find(R.id.draw_title)
     private val cancel: Button = find(R.id.draw_cancel)
     private val save: Button = find(R.id.draw_save)
-    private val tabs: View = find(R.id.draw_tabs)
-    private val tabRoute: TextView = find(R.id.draw_tab_route)
-    private val tabDetails: TextView = find(R.id.draw_tab_details)
-    private val routePanel: View = find(R.id.draw_route_panel)
-    private val placingPanel: View = find(R.id.draw_placing_panel)
-    private val detailsPanel: View = find(R.id.draw_details_panel)
-    private val modes: MaterialButtonToggleGroup = find(R.id.draw_mode)
-    private val modePoint: Button = find(R.id.draw_mode_point)
     private val undo: Button = find(R.id.draw_undo)
     private val redo: Button = find(R.id.draw_redo)
     private val readout: TextView = find(R.id.draw_readout)
     private val noteRow: View = find(R.id.draw_note_row)
     private val note: TextView = find(R.id.draw_note)
     private val retry: Button = find(R.id.draw_retry)
-    private val addRow: View = find(R.id.draw_add_row)
-    private val joining: Button = find(R.id.draw_joining)
     private val add: Button = find(R.id.draw_add)
-    private val pointPanel: View = find(R.id.draw_point_panel)
+    private val modes: MaterialButtonToggleGroup = find(R.id.draw_mode)
+    private val editing: Button = find(R.id.draw_mode_edit)
+    private val joinGroup: MaterialButtonToggleGroup = find(R.id.draw_join)
+    private val editRows: View = find(R.id.draw_edit_rows)
+    private val tools: MaterialButtonToggleGroup = find(R.id.draw_tool)
+    private val insert: Button = find(R.id.draw_insert)
+    private val apply: Button = find(R.id.draw_apply)
     private val slider: Slider = find(R.id.draw_slider)
     private val stepBack: Button = find(R.id.draw_step_back)
     private val stepForward: Button = find(R.id.draw_step_forward)
-    private val placingText: TextView = find(R.id.draw_placing_text)
     private val nameField: TextInputEditText = find(R.id.draw_name)
     private val nameLayout: TextInputLayout = find(R.id.draw_name_layout)
     private val typeField: TextInputEditText = find(R.id.draw_type)
@@ -90,14 +83,16 @@ internal class DrawWindow(private val card: View, private val host: Host) {
     private val dateLayout: TextInputLayout = find(R.id.draw_date_layout)
     private val about: TextView = find(R.id.draw_about)
     private val error: TextView = find(R.id.draw_error)
+    private val scroll: NestedScrollView = find(R.id.draw_scroll)
+    private val fold = FoldingFields(find(R.id.draw_header), find(R.id.draw_grip), find(R.id.draw_fields), scroll, onFold = ::hideKeyboard)
 
     private var kind = DrawKind.PLAN
 
     /** The saved plan this changes, or null for a new drawing. */
     private var saved: PlanWithDrawingJson? = null
     private var form = DrawForm()
-    private var tab = Tab.ROUTE
     private var saving = false
+
     private var known: List<TypeCount> = emptyList()
     private var picker: TrackTypePicker.Handle? = null
 
@@ -111,61 +106,50 @@ internal class DrawWindow(private val card: View, private val host: Host) {
 
     val isOpen: Boolean get() = card.isVisible
 
-    /** Whether the Route tab has the map: the dot shows and taps work. */
-    val showingRoute: Boolean get() = isOpen && tab == Tab.ROUTE
-
     init {
-        cancel.setOnClickListener { back() }
+        cancel.setOnClickListener { cancel() }
         save.setOnClickListener { save(over = false) }
-        tabRoute.setOnClickListener { showTab(Tab.ROUTE) }
-        tabDetails.setOnClickListener { showTab(Tab.DETAILS) }
+        undo.setOnClickListener { show(session.undo()) }
+        redo.setOnClickListener { show(session.redo()) }
         modes.addOnButtonCheckedListener { _, id, checked ->
-            if (!checked || rendering) return@addOnButtonCheckedListener
-            change(session.withMode(if (id == R.id.draw_mode_point) DrawMode.POINT else DrawMode.ADD))
-            showFocused()
+            if (checked && !rendering) show(if (id == R.id.draw_mode_edit) session.edit(host.aimed()) else session.adding())
         }
-        undo.setOnClickListener { change(session.undo()); showFocused() }
-        redo.setOnClickListener { change(session.redo()); showFocused() }
-        joining.setOnClickListener { pickJoining() }
+        joinGroup.addOnButtonCheckedListener { _, id, checked ->
+            if (checked && !rendering) join(JOINS.entries.first { it.value == id }.key)
+        }
+        tools.addOnButtonCheckedListener { _, id, checked ->
+            if (checked && !rendering) show(session.with(TOOLS.entries.first { it.value == id }.key))
+        }
+        apply.setOnClickListener {
+            if (!session.canApply) return@setOnClickListener
+            (session.spot?.at ?: session.aim)?.let(paths::placed)
+            tick(it)
+            show(session.apply())
+        }
         add.setOnClickListener {
             val at = host.aimed() ?: return@setOnClickListener
-            paths.placed(at)
+            val added = session.add(at)
+            // Still on the last point.
+            if (added.points.size == session.points.size) return@setOnClickListener say(R.string.draw_add_elsewhere)
+            paths.placed(added.points.last())
             tick(it)
-            change(session.add(at))
+            change(added)
         }
         retry.setOnClickListener {
             paths.retry()
             change(session.retry())
         }
         slider.addOnChangeListener { _, value, fromUser ->
-            if (!fromUser || rendering) return@addOnChangeListener
-            change(session.focus(value.toInt() - 1))
-            showFocused(animate = false)
+            if (fromUser && !rendering) slideTo(value)
         }
+        // A tap where the knob stands changes no value, but still picks its point.
+        slider.addOnSliderTouchListener(object : Slider.OnSliderTouchListener {
+            override fun onStartTrackingTouch(slider: Slider) = Unit
+            override fun onStopTrackingTouch(slider: Slider) = slideTo(slider.value)
+        })
         slider.setLabelFormatter { it.toInt().toString() }
         stepOnHold(stepBack, -1)
         stepOnHold(stepForward, 1)
-        find<View>(R.id.draw_move).setOnClickListener {
-            change(session.place(Placing.MOVE))
-            showFocused()
-        }
-        find<View>(R.id.draw_insert).setOnClickListener {
-            val between = session.drawing.halfway(session.focused)
-            change(session.place(Placing.INSERT))
-            if (between != null) host.show(between, listOfNotNull(focusedPlace()), animate = true)
-        }
-        find<View>(R.id.draw_delete).setOnClickListener {
-            tick(it)
-            change(session.delete())
-            showFocused()
-        }
-        find<View>(R.id.draw_placing_cancel).setOnClickListener { stopPlacing() }
-        find<View>(R.id.draw_place_here).setOnClickListener {
-            val at = host.aimed() ?: return@setOnClickListener
-            paths.placed(at)
-            tick(it)
-            change(session.placeAt(at))
-        }
         nameField.doAfterTextChanged { edited { copy(name = it?.toString().orEmpty()) } }
         nameField.setOnEditorActionListener { _, action, _ ->
             if (action == EditorInfo.IME_ACTION_DONE) hideKeyboard()
@@ -179,39 +163,37 @@ internal class DrawWindow(private val card: View, private val host: Host) {
 
     private fun tick(view: View) = view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
 
-    /** A new drawing of [kind], or [draft] carried on with, on Route. */
+    /** A new drawing of [kind], or [draft] carried on with. */
     fun openNew(kind: DrawKind, draft: Draft?) {
         this.kind = kind
         saved = null
         begin(
             DrawSession(draft?.drawing?.retried() ?: Drawing(), joining = draft?.joining ?: Joining()),
             draft?.form ?: DrawForm(date = if (kind == DrawKind.TRACK) today() else ""),
-            Tab.ROUTE,
         )
     }
 
-    /** [plan] with its drawing, on Details: its name is changed more often than its route. */
+    /** [plan] with its drawing. */
     fun openPlan(plan: PlanWithDrawingJson) {
         kind = DrawKind.PLAN
         saved = plan
-        begin(DrawSession(DrawSaving.drawing(plan), mode = DrawMode.POINT), DrawForm(plan.name, plan.trackType), Tab.DETAILS)
+        begin(DrawSession(DrawSaving.drawing(plan)), DrawForm(plan.name, plan.trackType))
     }
 
     /** What [restore] opens again; null while closed, or while a save's answer is on its way. */
     fun state(under: Place?): DrawState? =
-        if (isOpen && !saving) DrawState(kind, saved, session, form, tab == Tab.ROUTE, under) else null
+        if (isOpen && !saving) DrawState(kind, saved, session, form, fold.folded, under) else null
 
     fun restore(state: DrawState) {
         kind = state.kind
         saved = state.saved
-        begin(state.session, state.form, if (state.onRoute) Tab.ROUTE else Tab.DETAILS)
-        if (state.session.aims) state.under?.let { host.show(it, emptyList(), animate = true) } else showFocused()
+        begin(state.session, state.form, state.folded)
+        if (state.session.mode == DrawMode.EDIT) showPicked() else state.under?.let { host.show(it, emptyList(), animate = true) }
     }
 
-    private fun begin(session: DrawSession, form: DrawForm, tab: Tab) {
+    private fun begin(session: DrawSession, form: DrawForm, folded: Boolean = false) {
         paths.clear()
         this.form = form
-        this.tab = tab
         saving = false
         picker = null
         known = emptyList()
@@ -223,6 +205,8 @@ internal class DrawWindow(private val card: View, private val host: Host) {
         nameField.setText(form.name)
         rendering = false
         card.isVisible = true
+        scroll.scrollTo(0, 0)
+        fold.set(folded, animate = false)
         change(session)
         HoldMyTrackApi.accountTypeCounts { result ->
             result.onSuccess { counts ->
@@ -240,11 +224,13 @@ internal class DrawWindow(private val card: View, private val host: Host) {
         session = next.answered(paths.known)
         // Points an answer moved onto a path keep how far off they may be.
         paths.want(session.drawing.asks)
-        if (session.drawing != before.drawing) {
+        if (session.drawing != before.drawing || before.carries) {
             showError(null)
             keep()
         }
         render()
+        // An answer moved the point onto its path: the dot stays on it.
+        if (session.mode == DrawMode.EDIT && session.dotAt != before.dotAt && next.dotAt == before.dotAt) showPicked()
     }
 
     private fun edited(change: DrawForm.() -> DrawForm) {
@@ -262,42 +248,48 @@ internal class DrawWindow(private val card: View, private val host: Host) {
         DraftStore.write(context, account(), kind, if (session.points.isEmpty()) null else Draft(session.drawing, form, session.joining))
     }
 
-    private fun showTab(next: Tab) {
-        if (saving || next == tab) return
-        tab = next
-        hideKeyboard()
-        render()
-        showFocused()
+    /** [next], with the dot on what it picks. */
+    private fun show(next: DrawSession, animate: Boolean = true) {
+        change(next)
+        showPicked(animate)
     }
 
-    private fun focusedPlace() = session.points.getOrNull(session.focused)
-
-    /** In Point the focused point goes under the dot; in Add the dot stays where the person left it. */
-    private fun showFocused(animate: Boolean = true) {
-        if (tab != Tab.ROUTE || session.mode != DrawMode.POINT) return
-        val at = focusedPlace() ?: return
-        host.show(at, listOfNotNull(session.points.getOrNull(session.focused - 1), session.points.getOrNull(session.focused + 1)), animate)
+    /** What's picked goes under the dot; while adding, the dot stays where the person left it. */
+    private fun showPicked(animate: Boolean = true) {
+        session.dotAt?.let { host.show(it, session.neighbours, animate) }
     }
 
-    /** A tap on the map: in Point it focuses the point nearest it, otherwise it brings the place
-     *  under the dot. */
-    fun tapped(at: Place) {
-        if (!showingRoute || saving) return
-        if (session.aims) return host.show(at, emptyList(), animate = true)
-        session.drawing.nearest(at)?.let { change(session.focus(it)) }
-        showFocused()
+    /** A tap on the map: a point within [reach] meters of it is picked, otherwise the place comes
+     *  under the dot with what the tool carries. */
+    fun tapped(at: Place, reach: Double) {
+        if (!isOpen || saving) return
+        session.tapped(at, reach)?.let { return show(it) }
+        if (!session.aims) return
+        aimedAt(at)
+        host.show(at, emptyList(), animate = true)
     }
 
-    private fun stopPlacing() {
-        change(session.cancelPlacing())
-        showFocused()
+    /** The dot is taken to [at], by hand at every step of the camera: drawn anew only when what's
+     *  picked changes, the rest following the dot. */
+    fun aimedAt(at: Place) {
+        if (!isOpen || saving) return
+        val before = session
+        val next = before.aimedAt(at, host.metersPerDp() * ON_POINT_DP)
+        if (next.focused != before.focused || next.current != before.current || next.carries != before.carries) return change(next)
+        session = next
+        renderReadout()
     }
 
-    /** Back and Cancel: out of placing first, then closed. A new drawing stays as a draft; changes to
+    /** Back: drops a move not applied first, then closes. A new drawing stays as a draft; changes to
      *  a saved plan are asked about. */
     fun back() {
         if (saving) return
-        if (session.placing != null) return stopPlacing()
+        if (session.carries) return show(session.focus(session.focused))
+        cancel()
+    }
+
+    private fun cancel() {
+        if (saving) return
         val was = saved
         if (was == null) {
             if (session.points.isNotEmpty()) say(R.string.draw_kept)
@@ -323,25 +315,11 @@ internal class DrawWindow(private val card: View, private val host: Host) {
 
     private fun say(text: Int) = android.widget.Toast.makeText(context, text, android.widget.Toast.LENGTH_LONG).show()
 
-    private fun pickJoining() {
-        val menu = PopupMenu(context, joining)
-        for ((i, choice) in CHOICES.withIndex()) {
-            menu.menu.add(0, i, i, label(choice)).isChecked = choice == session.joining
-        }
-        menu.menu.setGroupCheckable(0, true, true)
-        menu.setOnMenuItemClickListener { item ->
-            change(session.copy(joining = CHOICES[item.itemId]))
-            keep()
-            true
-        }
-        menu.show()
-    }
+    private fun slideTo(value: Float) = show(session.focus(value.toInt() - 1), animate = false)
 
-    private fun label(joining: Joining): Int = when (joining.kind) {
-        PathKind.TRAILS -> R.string.draw_joining_trails
-        PathKind.BIKE -> R.string.draw_joining_bike
-        PathKind.ROADS -> R.string.draw_joining_roads
-        null -> R.string.draw_joining_straight
+    private fun join(kind: PathKind?) {
+        change(session.copy(joining = Joining(kind)))
+        keep()
     }
 
     private fun pickType() {
@@ -358,10 +336,7 @@ internal class DrawWindow(private val card: View, private val host: Host) {
 
     /** ‹ and ›: a tap moves one point, a hold goes on. */
     private fun stepOnHold(button: Button, by: Int) {
-        fun step(animate: Boolean) {
-            change(session.focus(session.focused + by))
-            showFocused(animate)
-        }
+        fun step(animate: Boolean) = show(session.focus(session.focused + by), animate)
         button.setOnClickListener { step(animate = true) }
         button.setOnLongClickListener {
             val again = object : Runnable {
@@ -376,59 +351,57 @@ internal class DrawWindow(private val card: View, private val host: Host) {
         }
     }
 
-    /** What the camera's moves change: how far the next point is. */
+    /** What the camera's moves change: how far the next point is, and what Apply would do. */
     fun renderReadout() {
         val d = session.drawing
-        val at = host.aimed()
-        val last = d.points.lastOrNull()
+        val spot = session.spot
+        val aim = session.aim
+        apply.isEnabled = !saving && session.canApply
+        fun point(text: Int, meters: Double) = res.getString(text, session.focused + 1, d.points.size, PanelFormat.distance(res, meters))
         readout.text = when {
-            session.mode == DrawMode.POINT ->
-                res.getString(R.string.draw_readout_point, session.focused + 1, d.points.size, PanelFormat.distance(res, d.metersTo(session.focused)))
-            last == null || at == null -> res.getString(R.string.draw_readout_start)
-            else -> res.getString(R.string.draw_readout_next, PanelFormat.distance(res, d.meters), PanelFormat.distance(res, Drawing.meters(last, at)))
+            session.mode == DrawMode.ADD -> {
+                val at = host.aimed()
+                val last = d.points.lastOrNull()
+                if (last == null || at == null) res.getString(R.string.draw_readout_start)
+                else res.getString(R.string.draw_readout_next, PanelFormat.distance(res, d.meters), PanelFormat.distance(res, Drawing.meters(last, at)))
+            }
+            session.tool == EditTool.INSERT ->
+                if (spot == null) res.getString(R.string.draw_insert_hint) else res.getString(R.string.draw_inserting, spot.leg + 1, spot.leg + 2)
+            session.tool == EditTool.DELETE -> point(R.string.draw_readout_point, d.metersTo(session.focused))
+            aim == null -> point(R.string.draw_move_hint, d.metersTo(session.focused))
+            else -> point(R.string.draw_moving, Drawing.meters(d.points[session.focused], aim))
         }
     }
 
     private fun render() {
         rendering = true
-        val placing = session.placing
         val points = session.points
+        val adds = session.mode == DrawMode.ADD
         cancel.isEnabled = !saving
-        save.isEnabled = !saving && placing == null
+        save.isEnabled = !saving
         save.setText(if (saving) R.string.edit_saving else R.string.edit_save)
-        tabs.isVisible = placing == null
-        for ((view, which) in listOf(tabRoute to Tab.ROUTE, tabDetails to Tab.DETAILS)) {
-            view.isSelected = tab == which
-            if (tab == which) view.setBackgroundResource(R.drawable.bg_panel_tab_selected) else view.background = null
-            view.alpha = if (tab == which) 1f else UNSELECTED_ALPHA
-        }
-        routePanel.isVisible = tab == Tab.ROUTE && placing == null
-        placingPanel.isVisible = tab == Tab.ROUTE && placing != null
-        detailsPanel.isVisible = tab == Tab.DETAILS
-
-        modes.check(if (session.mode == DrawMode.ADD) R.id.draw_mode_add else R.id.draw_mode_point)
-        modePoint.isEnabled = points.isNotEmpty()
         undo.isEnabled = session.canUndo && !saving
         redo.isEnabled = session.canRedo && !saving
-        addRow.isVisible = session.mode == DrawMode.ADD
-        pointPanel.isVisible = session.mode == DrawMode.POINT
-        joining.setText(label(session.joining))
-        joining.contentDescription = res.getString(R.string.draw_joining, joining.text)
+        modes.check(if (adds) R.id.draw_mode_add else R.id.draw_mode_edit)
+        editing.isEnabled = points.isNotEmpty()
+        joinGroup.isVisible = adds
+        joinGroup.check(JOINS.getValue(session.joining.kind))
+        add.isVisible = adds
         add.setText(if (points.isEmpty()) R.string.draw_start_here else R.string.draw_add_point)
         add.isEnabled = !saving
-        slider.isEnabled = points.size > 1
+        editRows.isVisible = !adds
+        tools.check(TOOLS.getValue(session.tool))
+        insert.isEnabled = session.canInsert
+        // A new point sits between two, and so does the knob.
+        val inserts = session.tool == EditTool.INSERT
         slider.valueFrom = 1f
         slider.valueTo = maxOf(2, points.size).toFloat()
-        slider.value = (session.focused + 1).toFloat().coerceIn(1f, slider.valueTo)
+        slider.isEnabled = points.size > 1
+        slider.value = (session.focused + if (inserts && session.spot != null) 1.5f else 1f).coerceIn(1f, slider.valueTo)
         stepBack.isEnabled = session.focused > 0
-        stepForward.isEnabled = session.focused < points.lastIndex
+        stepForward.isEnabled = session.focused < if (inserts) session.drawing.legs.lastIndex else points.lastIndex
         renderReadout()
         renderNote()
-        placingText.text = when (placing) {
-            Placing.MOVE -> res.getString(R.string.draw_moving, session.focused + 1)
-            Placing.INSERT -> res.getString(R.string.draw_inserting, session.focused + 1)
-            null -> ""
-        }
         nameLayout.isEnabled = !saving
         typeLayout.isEnabled = !saving
         dateLayout.isEnabled = !saving
@@ -466,9 +439,13 @@ internal class DrawWindow(private val card: View, private val host: Host) {
     /** [over] replaces a plan saved elsewhere since it was opened. */
     private fun save(over: Boolean) {
         if (saving) return
+        if (session.carries) return showError(res.getString(R.string.draw_needs_apply))
         val block = DrawSaving.block(kind, session.drawing, form, today())
         if (block != null) {
-            showTab(if (block.inDetails) Tab.DETAILS else Tab.ROUTE)
+            if (block.inFields) {
+                fold.set(false)
+                scroll.scrollTo(0, 0)
+            }
             return showError(res.getString(message(block)))
         }
         val was = saved
@@ -557,7 +534,12 @@ internal class DrawWindow(private val card: View, private val host: Host) {
         /** How far from a path a point still means it, on screen: the web's SNAP_PX. */
         const val SNAP_DP = 24
         const val HOLD_STEP_MS = 90L
-        const val UNSELECTED_ALPHA = 0.55f
-        val CHOICES = PathKind.entries.map { Joining(it) } + Joining(null)
+        /** How near a point the dot still counts as on it. */
+        const val ON_POINT_DP = 3
+        val JOINS = mapOf(
+            PathKind.TRAILS to R.id.draw_join_trails, PathKind.BIKE to R.id.draw_join_bike,
+            PathKind.ROADS to R.id.draw_join_roads, null to R.id.draw_join_straight,
+        )
+        val TOOLS = mapOf(EditTool.INSERT to R.id.draw_insert, EditTool.MOVE to R.id.draw_move, EditTool.DELETE to R.id.draw_delete)
     }
 }

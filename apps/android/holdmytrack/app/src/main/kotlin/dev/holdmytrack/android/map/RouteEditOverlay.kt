@@ -40,12 +40,13 @@ object RouteEditOverlay {
     private const val ADDED_LAYER_ID = "route-edit-added"
     private const val POINTS_LAYER_ID = "route-edit-points"
     private const val KNOBS_LAYER_ID = "route-edit-knobs"
+    private const val CURRENT_LAYER_ID = "route-edit-current"
     private const val GHOST_LAYER_ID = "route-edit-ghost"
     private const val CROSS_LAYER_ID = "route-edit-cross"
     private const val CROSS_IMAGE = "route-edit-cross"
 
     const val ACCENT = "#b07e2e"
-    private const val ADDED = "#2b6cb0"
+    const val ADDED = "#2b6cb0"
     private const val DELETED = "#c53030"
 
     /** How far from a tap a point still counts as tapped — the web's click tolerance, in dp. */
@@ -111,6 +112,15 @@ object RouteEditOverlay {
                 PropertyFactory.circleStrokeWidth(2.5f),
             ),
         )
+        // Over the labels, so no name hides the point the next step is about.
+        if (style.getLayer(CURRENT_LAYER_ID) == null) style.addLayer(
+            CircleLayer(CURRENT_LAYER_ID, SOURCE_ID).withFilter(role("current")).withProperties(
+                PropertyFactory.circleRadius(11f),
+                PropertyFactory.circleColor(ADDED),
+                PropertyFactory.circleStrokeColor("#ffffff"),
+                PropertyFactory.circleStrokeWidth(3.5f),
+            ),
+        )
         // On top, not under the labels: the first symbol layer is what other overlays go under.
         if (style.getLayer(CROSS_LAYER_ID) == null) style.addLayer(
             SymbolLayer(CROSS_LAYER_ID, SOURCE_ID).withFilter(role("cross")).withProperties(
@@ -160,7 +170,7 @@ object RouteEditOverlay {
                 addBooleanProperty("removed", removed)
             }
         }
-        for ((p, active) in shape.knobs) features += point(p.lon, p.lat, "knob").apply { addBooleanProperty("active", active) }
+        for ((p, active) in shape.knobs) features += point(p.lon, p.lat, if (active && shape.marksCurrent) "current" else "knob").apply { addBooleanProperty("active", active) }
         shape.ghost?.let { (lon, lat) -> features += point(lon, lat, "ghost") }
         shape.cross?.let { features += point(it.lon, it.lat, "cross") }
         source.setGeoJson(FeatureCollection.fromFeatures(features))

@@ -9,7 +9,7 @@ internal data class DrawState(
     val saved: PlanWithDrawingJson?,
     val session: DrawSession,
     val form: DrawForm,
-    val onRoute: Boolean,
+    val folded: Boolean,
     /** The place under the dot. */
     val under: Place?,
 )

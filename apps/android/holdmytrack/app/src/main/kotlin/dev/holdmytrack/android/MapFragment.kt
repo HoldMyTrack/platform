@@ -265,6 +265,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
         style = { style },
         onMoved = { views?.camera?.moved() },
         onFollow = { recording.onEvent(FollowRules.Event.LOCATE) },
+        aim = { views?.draw?.takeIf { it.isOpen }?.let { it::aimAt } },
     )
 
     /** Points of interest: the shown places, their badges and popup, and capture mode. */
@@ -274,7 +275,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
         style = { style?.takeIf { overlaysAttached } },
         fly = { box, landed -> views?.camera?.flyTo(box, onLanded = landed) },
         followArea = { views?.area?.followArea() },
-        chrome = { listOfNotNull(views?.topChrome, views?.sheet) },
+        chrome = { listOfNotNull(views?.topChrome, views?.sheet, view?.findViewById(R.id.draw_window)) },
     )
 
     /** The style's flavor and language, the Layers menu's roads, paths and satellite, and the Places menu's places. */
@@ -394,7 +395,9 @@ class MapFragment : Fragment(R.layout.fragment_map) {
     val tourBlocked: Boolean get() = !modeBarReady || isRecording() || editOpen() || privacyEditing()
 
     /** Whether the Edit window or the drawing editor is open over the map. */
-    private fun editOpen() = views?.editWindow?.isOpen == true || views?.draw?.isOpen == true
+    private fun editOpen() = views?.editWindow?.isOpen == true || drawing()
+
+    private fun drawing() = views?.draw?.isOpen == true
 
     /** The fragment's own views, found the way an Activity finds its own. */
     private fun <T : View> findViewById(id: Int): T = requireView().findViewById(id)
@@ -567,6 +570,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
             sessionReady = { modeBarReady },
             mode = { mode },
             editOpen = ::editOpen,
+            drawing = ::drawing,
             privacyEditing = ::privacyEditing,
             onSheetMoved = { views?.chrome?.applyAttributionMargin() },
             onRendered = {
@@ -606,8 +610,11 @@ class MapFragment : Fragment(R.layout.fragment_map) {
             panel = { panel },
             plans = plans,
             spots = spots,
-            frame = { camera.flyTo(it) },
-            onTakesCamera = { recording.onEvent(FollowRules.Event.FLOWN) },
+            frame = { box, landed -> camera.flyTo(box, onLanded = landed) },
+            onTakesCamera = {
+                recording.onEvent(FollowRules.Event.FLOWN)
+                locate.stopTracking()
+            },
             onChanged = { onEditWindowChanged(editOpen()) },
             onPlanSaved = ::focusPlan,
         )
@@ -890,7 +897,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
     }
 
     /** The place search's button goes with the rail. */
-    private fun renderSearch() = search.render(MapChromeRules.railShown(editOpen() || privacyEditing()))
+    private fun renderSearch() = search.render(MapChromeRules.railShown(editOpen() || privacyEditing(), drawing()))
 
     private fun renderBottomBar() {
         host?.setBottomBarShown(MapChromeRules.bottomBarShown(editOpen(), privacyEditing(), views?.export?.isOpen == true))

@@ -39,21 +39,28 @@ class DrawFlowsTest {
         openPlans()
         need(id("plans_new")).click()
         drawThree()
-        still(id("draw_mode_point")).click()
-        expect("Point opens on the last point", device.wait(Until.hasObject(By.textContains("Point 3 of 3")), SHORT_MS))
-        still(id("draw_step_back")).click()
-        expect("‹ focuses the one before", device.wait(Until.hasObject(By.textContains("Point 2 of 3")), SHORT_MS))
-        still(id("draw_insert")).click()
-        need(id("draw_place_here"))
-        pan(0, 200)
-        still(id("draw_place_here")).click()
-        expect("the new point is focused", device.wait(Until.hasObject(By.textContains("Point 3 of 4")), SHORT_MS))
+        // On the point just placed, still under the dot.
+        still(id("draw_add")).click()
+        device.waitForIdle()
+        tapDot()
+        expect("a tap on the point picks it on Edit route", device.wait(Until.hasObject(By.textContains("Point 4 of 4")), SHORT_MS))
         still(id("draw_delete")).click()
-        expect("Delete focuses the one before", device.wait(Until.hasObject(By.textContains("Point 2 of 3")), SHORT_MS))
+        apply()
+        expect("Delete goes back a point", device.wait(Until.hasObject(By.textContains("Point 3 of 3")), SHORT_MS))
+        still(id("draw_step_back")).click()
+        expect("‹ picks the one before", device.wait(Until.hasObject(By.textContains("Point 2 of 3")), SHORT_MS))
+        still(id("draw_insert")).click()
+        expect("Insert goes on the next leg", device.wait(Until.hasObject(By.textContains("between 2 and 3")), SHORT_MS))
+        pan(0, 200)
+        apply()
+        still(id("draw_move")).click()
+        expect("the new point is picked", device.wait(Until.hasObject(By.textContains("Point 3 of 4")), SHORT_MS))
         still(id("draw_undo")).click()
-        expect("Undo brings it back", device.wait(Until.hasObject(By.textContains("of 4")), SHORT_MS))
+        expect("Undo takes it back", device.wait(Until.hasObject(By.textContains("of 3")), SHORT_MS))
+        still(id("draw_mode_add")).click()
+        still(id("draw_add").text("Add point"))
         still(id("draw_save")).click()
-        expect("Save asks for the name on Details", device.wait(Until.hasObject(id("draw_error")), SHORT_MS))
+        expect("Save unfolds the fields and asks for the name", device.wait(Until.hasObject(id("draw_error")), SHORT_MS))
         need(id("draw_name")).text = "Drawn here"
         retrying { still(id("draw_save").enabled(true)).click() }
         need(id("plan_name").text("Drawn here"))
@@ -66,7 +73,7 @@ class DrawFlowsTest {
         still(id("library_sync")).click()
         still(id("sync_draw")).click()
         drawThree()
-        still(id("draw_tab_details")).click()
+        need(id("draw_grip")).click()
         need(id("draw_date"))
         still(id("draw_save")).click()
         expect("the editor closes", device.wait(Until.gone(id("draw_window")), TIMEOUT_MS))
@@ -82,8 +89,7 @@ class DrawFlowsTest {
         expect("Back closes the editor", device.wait(Until.gone(id("draw_window")), TIMEOUT_MS))
         need(id("plans_new")).click()
         still(By.res("android", "button1")).click()
-        still(id("draw_mode_point")).click()
-        expect("its points are back", device.wait(Until.hasObject(By.textContains("Point 3 of 3")), SHORT_MS))
+        pick(3, of = 3)
     }
 
     @Test
@@ -91,17 +97,18 @@ class DrawFlowsTest {
         openPlans()
         still(id("plan_edit").descContains(SHORE)).click()
         need(id("draw_name"))
-        still(id("draw_tab_route")).click()
+        pick(1, of = 3)
         still(id("draw_step_forward")).click()
         expect("the middle point", device.wait(Until.hasObject(By.textContains("Point 2 of 3")), SHORT_MS))
         val readout = still(id("draw_readout")).text
-        still(id("draw_move")).click()
-        still(id("draw_place_here")).click()
-        assertEquals("the dot opens on the point it moves", readout, still(id("draw_readout")).text)
-        still(id("draw_move")).click()
-        need(id("draw_place_here"))
         pan(0, 200)
-        still(id("draw_place_here")).click()
+        expect("the map carries the point", device.wait(Until.hasObject(By.textContains("moved")), SHORT_MS))
+        still(id("draw_save")).click()
+        expect("Save waits for Apply", device.wait(Until.hasObject(id("draw_error")), SHORT_MS))
+        device.pressBack()
+        expect("Back puts it back", device.wait(Until.hasObject(By.text(readout)), SHORT_MS))
+        pan(0, 200)
+        apply()
         val before = account.planMeters(SHORE)
         retrying { still(id("draw_save").enabled(true)).click() }
         expect("the editor closes", device.wait(Until.gone(id("draw_window")), TIMEOUT_MS))
@@ -113,15 +120,19 @@ class DrawFlowsTest {
         openPlans()
         still(id("plan_edit").descContains(SHORE)).click()
         need(id("draw_name")).text = "Turned"
-        still(id("draw_tab_route")).click()
+        pick(1, of = 3)
         still(id("draw_delete")).click()
+        apply()
         expect("two points left", device.wait(Until.hasObject(By.textContains("of 2")), SHORT_MS))
         try {
             device.setOrientationLeft()
             expect("the point is still deleted", device.wait(Until.hasObject(By.textContains("of 2")), TIMEOUT_MS))
             still(id("draw_undo")).click()
             expect("and Undo brings it back", device.wait(Until.hasObject(By.textContains("of 3")), SHORT_MS))
-            still(id("draw_tab_details")).click()
+            still(id("draw_grip")).click()
+            Thread.sleep(500)
+            // The fields come back where they were scrolled to.
+            repeat(3) { need(id("draw_scroll")).visibleBounds.run { device.swipe(centerX(), top + 10, centerX(), bottom - 10, 20) } }
             assertEquals("Turned", still(id("draw_name")).text)
         } finally {
             device.setOrientationNatural()
@@ -130,14 +141,41 @@ class DrawFlowsTest {
 
     /** Three points joined straight, the map moved between them. */
     private fun drawThree() {
-        still(id("draw_joining")).click()
-        still(By.text("Straight line")).click()
+        still(id("draw_join_straight")).click()
+        fold()
         still(id("draw_add").text("Start here")).click()
         pan(250, 150)
         still(id("draw_add").text("Add point")).click()
         pan(200, -150)
         still(id("draw_add")).click()
         pan(150, 100)
+    }
+
+    private fun fold() {
+        need(id("draw_grip")).click()
+        expect("the fields fold away", device.wait(Until.gone(id("draw_name")), SHORT_MS))
+        Thread.sleep(500)
+    }
+
+    private fun apply() = still(id("draw_apply").enabled(true)).click()
+
+    /** Picks point [n] of [of] on Edit route by the slider, which is no node of its own to find: it's
+     *  between ‹ and ›, its track 16dp in from them. */
+    private fun pick(n: Int, of: Int) {
+        if (device.hasObject(id("draw_name"))) fold()
+        still(id("draw_mode_edit")).click()
+        val from = still(id("draw_step_back")).visibleBounds
+        val to = still(id("draw_step_forward")).visibleBounds
+        val side = (16 * context.resources.displayMetrics.density).toInt()
+        val width = to.left - from.right - 2 * side
+        device.click(from.right + side + width * (n - 1) / (of - 1), from.centerY())
+        expect("point $n is picked", device.wait(Until.hasObject(By.textContains("Point $n of $of")), SHORT_MS))
+    }
+
+    /** Taps the middle of the map left between the top row and the sheet, where the dot is. */
+    private fun tapDot() {
+        val top = device.findObject(id("place_search_panel")).visibleBounds.bottom
+        device.click(device.displayWidth / 2, (top + device.findObject(id("draw_window")).visibleBounds.top) / 2)
     }
 
     /** Drags the map by [dx], [dy], within the strip the sheet leaves. */

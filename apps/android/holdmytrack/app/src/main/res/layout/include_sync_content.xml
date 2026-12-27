@@ -38,10 +38,12 @@
                 android:paddingStart="@dimen/hmt_space_12"
                 android:paddingEnd="@dimen/hmt_space_12"
                 style="@style/Widget.HoldMyTrack.Button.Outlined"
-                android:layout_width="wrap_content"
+                android:layout_width="0dp"
+                android:layout_weight="1"
                 android:layout_height="wrap_content"
                 android:text="@string/sync_upload_title"
-                app:icon="@drawable/ic_upload" />
+                app:icon="@drawable/ic_upload"
+                app:iconGravity="textStart" />
 
             <Button
                 android:id="@+id/sync_draw"
@@ -49,11 +51,13 @@
                 android:paddingStart="@dimen/hmt_space_12"
                 android:paddingEnd="@dimen/hmt_space_12"
                 style="@style/Widget.HoldMyTrack.Button.Outlined"
-                android:layout_width="wrap_content"
+                android:layout_width="0dp"
+                android:layout_weight="1"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="@dimen/hmt_space_8"
                 android:text="@string/draw_track"
-                app:icon="@drawable/ic_pencil" />
+                app:icon="@drawable/ic_pencil"
+                app:iconGravity="textStart" />
         </LinearLayout>
 
         <TextView

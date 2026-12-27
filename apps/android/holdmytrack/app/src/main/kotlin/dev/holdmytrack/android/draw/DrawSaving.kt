@@ -22,8 +22,8 @@ data class DrawForm(val name: String = "", val trackType: String = DEFAULT_TYPE,
 enum class SaveBlock {
     NEEDS_LINE, NEEDS_NAME, NEEDS_DATE, DATE_RANGE, FINDING_PATHS;
 
-    /** Whether the Details tab is where it's put right. */
-    val inDetails: Boolean get() = this == NEEDS_NAME || this == NEEDS_DATE || this == DATE_RANGE
+    /** Whether the fields are where it's put right. */
+    val inFields: Boolean get() = this == NEEDS_NAME || this == NEEDS_DATE || this == DATE_RANGE
 }
 
 /** What Save sends for a drawing (root `docs/SPEC.md` FR-3.9, FR-18.2), the web's `saving.ts`. */

@@ -26,12 +26,28 @@ class DrawingTest {
     }
 
     @Test
-    fun anInsertedPointKeepsTheLegsWay() {
-        val drawn = Drawing(listOf(a, c), listOf(roads.copy(path = listOf(a, c))))
-        assertEquals(Drawing(listOf(a, b, c), listOf(roads, roads)), drawn.insertAfter(0, b))
-        assertEquals("after the last point it goes on", Drawing(listOf(a, c, d), drawn.legs + roads), drawn.insertAfter(1, d))
-        assertEquals("a gap split stays one", listOf(Leg.Gap, Leg.Gap), Drawing(listOf(a, c), listOf(Leg.Gap)).insertAfter(0, b).legs)
-        assertEquals("none goes on from a gap", listOf(Leg.Gap, Leg.Straight), Drawing(listOf(a, b), listOf(Leg.Gap)).insertAfter(1, c).legs)
+    fun anInsertedPointKeepsTheRoutesShape() {
+        val corner = Place(10.01, 50.02)
+        val drawn = Drawing(listOf(a, c), listOf(roads.copy(path = listOf(a, corner, c))))
+        val spot = drawn.onRoute(Place(10.004, 50.011), 0)!!
+        val split = drawn.insert(spot)
+        assertEquals(listOf(a, spot.at, c), split.points)
+        assertTrue("the path is shared, not looked up again", split.asks.isEmpty())
+        assertEquals("no longer or shorter", drawn.meters, split.meters, 0.5)
+        assertTrue(corner in split.legLine(1))
+        assertEquals("a leg with no path is looked up again", listOf(roads, roads), Drawing(listOf(a, c), listOf(roads)).run { insert(onRoute(b, 0)!!) }.legs)
+    }
+
+    @Test
+    fun aPlaceOnTheRouteIsTheNearestOnALeg() {
+        assertEquals(Spot(1, 1, Place(10.013, 50.0)), three.onRoute(Place(10.013, 50.005), 0))
+        assertNull("past the end is the last point", three.onRoute(Place(10.05, 50.0), 0))
+        assertNull(Drawing(listOf(a)).onRoute(b, 0))
+        assertNull("a gap is no route", Drawing(listOf(a, c), listOf(Leg.Gap)).onRoute(b, 0))
+        val back = Drawing(listOf(a, c, a), listOf(Leg.Straight, Leg.Straight))
+        assertEquals("out and back, on the leg by the point", listOf(0, 1), listOf(0, 1).map { back.onRoute(b, it)!!.leg })
+        val over = Drawing(listOf(Place(179.9, 0.0), Place(-179.9, 0.0)), listOf(Leg.Straight))
+        assertEquals(-179.95, over.onRoute(Place(-179.95, 0.01), 0)!!.at.lon, 1e-6)
     }
 
     @Test

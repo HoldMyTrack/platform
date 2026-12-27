@@ -207,6 +207,8 @@ data class RouteEditShape(
     val knobs: List<Pair<RoutePoint, Boolean>>,
     val ghost: Pair<Double, Double>?,
     val cross: RoutePoint?,
+    /** The active knob stands out in its own colour: the drawing editor's current point. */
+    val marksCurrent: Boolean = false,
 ) {
     companion object {
         /** [visible], its stretches starting at [starts] and no line crossing from one to the

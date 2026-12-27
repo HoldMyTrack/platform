@@ -46,8 +46,8 @@ internal class DrawController(
     private val panel: () -> TracksPanel,
     private val plans: PlansController,
     private val spots: SpotsController,
-    /** Frames a box above the sheet. */
-    private val frame: (DoubleArray) -> Unit,
+    /** Frames a box above the sheet, then says it has landed. */
+    private val frame: (DoubleArray, () -> Unit) -> Unit,
     /** The camera is the editor's: a recording isn't followed. */
     private val onTakesCamera: () -> Unit,
     /** Opened or closed: the chrome around it follows. */
@@ -57,7 +57,9 @@ internal class DrawController(
     private val context = root.context
     private val density = root.resources.displayMetrics.density
     private val card: View = root.findViewById(R.id.draw_window)
+    private val topChrome: View = root.findViewById(R.id.top_chrome)
     private val topBar: View = root.findViewById(R.id.top_bar)
+    private val topStart: View = root.findViewById(R.id.top_start)
     private val aim: AimView = root.findViewById(R.id.draw_aim)
     private val window = DrawWindow(card, this)
 
@@ -75,6 +77,11 @@ internal class DrawController(
 
     /** Where a flight is taking the dot, and its zoom, until it lands or a finger takes over. */
     private var goal: Pair<Place, Double>? = null
+    /** The flight to all of the route is on: a sheet still laying out leaves it alone. */
+    private var framing = false
+
+    /** A finger moves the map, or let it go gliding. */
+    private var byHand = false
     private var tilts = true
     private val kept = ViewModelProvider(fragment)[DrawKept::class.java]
 
@@ -125,7 +132,7 @@ internal class DrawController(
         val instance = map() ?: return
         panel().dismissPopups()
         panel().hold(true)
-        spots.setEditing(true)
+        spots.setEditing(true, hidden = false)
         onTakesCamera()
         tilts = instance.uiSettings.isTiltGesturesEnabled
         instance.uiSettings.isTiltGesturesEnabled = false
@@ -143,6 +150,7 @@ internal class DrawController(
             isTiltGesturesEnabled = tilts
         }
         goal = null
+        framing = false
         under = null
         aim.isVisible = false
         style()?.let(RouteEditOverlay::clear)
@@ -165,19 +173,24 @@ internal class DrawController(
     private fun frameAll(drawing: Drawing) {
         val route = drawing.legs.indices.map { i -> drawing.legLine(i).map { doubleArrayOf(it.lon, it.lat) } }
             .ifEmpty { listOf(drawing.points.map { doubleArrayOf(it.lon, it.lat) }) }
-        root.post { if (isOpen) PlanRules.box(route)?.let(frame) }
+        val box = PlanRules.box(route) ?: return
+        framing = true
+        byHand = false
+        root.post { if (isOpen) frame(box) { framing = false } else framing = false }
     }
+
+    /** The bottom of the top row's start: the rail at its end is taller, and the dot is clear of it. */
+    private fun mapTop() = topChrome.top + topBar.top + topStart.bottom
 
     /** Where the dot is: the middle of the map between the top row and the sheet. */
-    private fun dot() = PointF(root.width / 2f, (topBar.bottom + card.top) / 2f)
+    private fun dot() = PointF(root.width / 2f, (mapTop() + card.top) / 2f)
 
-    override fun aimed(): Place? {
+    override fun aimed(): Place? = goal?.first ?: underDot()
+
+    private fun underDot(): Place? {
         val at = map()?.projection?.fromScreenLocation(dot()) ?: return null
-        return Place(Drawing.shortWay(round6(at.longitude)), round6(at.latitude))
+        return Place(Drawing.shortWay(Drawing.round6(at.longitude)), Drawing.round6(at.latitude))
     }
-
-    /** The 1e-6° (~0.1 m) the server keeps points to. */
-    private fun round6(v: Double) = Math.round(v * 1e6) / 1e6
 
     override fun metersPerDp(): Double {
         val camera = map()?.cameraPosition ?: return 0.0
@@ -188,6 +201,8 @@ internal class DrawController(
         val instance = map() ?: return
         val zoom = AimCamera.zoomFor(place, neighbours, instance.cameraPosition.zoom)
         goal = place to zoom
+        framing = false
+        byHand = false
         under = place
         // The sheet may be about to change height, which moves the dot.
         if (animate) root.post(::fly) else {
@@ -231,8 +246,9 @@ internal class DrawController(
         instance.uiSettings.focalPoint = dot()
         val keep = under
         when {
+            framing -> Unit
             goal != null -> fly()
-            keep != null && window.showingRoute ->
+            keep != null ->
                 instance.moveCamera(CameraUpdateFactory.newCameraPosition(camera(instance, keep, instance.cameraPosition.zoom)))
         }
         drawDot()
@@ -241,20 +257,36 @@ internal class DrawController(
     /** A finger took the map: the flight is over. */
     fun onGesture() {
         goal = null
+        byHand = true
+        framing = false
     }
 
     fun onCameraMove() {
         if (!isOpen) return
-        if (goal == null) under = aimed()
+        if (goal == null) under = underDot()
+        if (byHand) under?.let(window::aimedAt)
         drawDot()
-        if (window.showingRoute) window.renderReadout()
+        window.renderReadout()
     }
 
-    fun onMapTap(point: LatLng) = window.tapped(Place(Drawing.shortWay(point.longitude), point.latitude))
+    fun onMapTap(point: LatLng) = window.tapped(Place(Drawing.shortWay(point.longitude), point.latitude), metersPerDp() * TAP_DP)
+
+    /** Brings a place found by the map's own controls under the dot. */
+    fun aimAt(point: LatLng, zoom: Double) {
+        val instance = map() ?: return
+        val place = Place(Drawing.shortWay(point.longitude), point.latitude)
+        goal = place to maxOf(zoom, instance.cameraPosition.zoom)
+        framing = false
+        byHand = false
+        under = place
+        window.aimedAt(place)
+        fly()
+    }
 
     /** The view is about to go, perhaps to be rebuilt: [onStyleReady] opens the editor again. */
     fun keep() {
-        kept.state = window.state(under ?: aimed())
+        // Gone again before the style came in: what was kept is still to be opened.
+        if (isOpen) kept.state = window.state(under ?: aimed())
     }
 
     /** The style is (again) in. */
@@ -274,10 +306,11 @@ internal class DrawController(
     private fun drawDot() {
         val instance = map()
         val session = window.session
-        if (instance == null || !window.showingRoute || !session.aims) return aim.show(null, emptyList())
+        if (instance == null || !isOpen || !session.aims || card.top - mapTop() < MIN_MAP_DP * density) return aim.show(null, emptyList(), null)
         val at = dot()
-        val centre = aimed()?.lon ?: 0.0
-        aim.show(at, session.aimsFrom.map { instance.projection.toScreenLocation(LatLng(it.lat, centre + Drawing.shortWay(it.lon - centre))) })
+        val centre = underDot()?.lon ?: 0.0
+        fun onScreen(place: Place) = instance.projection.toScreenLocation(LatLng(place.lat, centre + Drawing.shortWay(place.lon - centre)))
+        aim.show(at, session.aimsFrom.map(::onScreen), session.spot?.let { onScreen(it.at) })
     }
 
     override fun pickDate(current: String, onPick: (String) -> Unit) {
@@ -297,5 +330,11 @@ internal class DrawController(
 
     private companion object {
         const val FLIGHT_MS = 300
+
+        /** How near a point a tap still means it: half a 48dp target. */
+        const val TAP_DP = 24
+
+        /** The least map the dot shows in. */
+        const val MIN_MAP_DP = 48
     }
 }
