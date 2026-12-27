@@ -147,17 +147,23 @@ describe('basemap foundation', () => {
   });
 
   it('2. style is loaded and carries the full basemap layer stack', async () => {
-    const info = await page.evaluate(() => {
-      const layers = window.__holdmytrack.getStyle().layers;
-      return {
-        loaded: window.__holdmytrack.isStyleLoaded(),
-        count: layers.length,
-        symbols: layers.filter((l) => l.type === 'symbol').length,
-        firstSymbol: layers.find((l) => l.type === 'symbol')?.id,
-        rendered: window.__holdmytrack.queryRenderedFeatures().length,
-      };
-    });
-    assert.ok(info.loaded, 'isStyleLoaded()');
+    // Waited for, and read in the same call: a source updated after the load makes
+    // isStyleLoaded() false for a moment, which can come later than styleLoaded()'s settle-check.
+    const handle = await page.waitForFunction(
+      () => {
+        const map = window.__holdmytrack;
+        if (!map.isStyleLoaded()) return null;
+        const layers = map.getStyle().layers;
+        return {
+          count: layers.length,
+          symbols: layers.filter((l) => l.type === 'symbol').length,
+          rendered: map.queryRenderedFeatures().length,
+        };
+      },
+      undefined,
+      { timeout: 45_000 },
+    );
+    const info = await handle.jsonValue();
     assert.ok(info.count > 0, `layers.length > 0 (got ${info.count})`);
     assert.ok(info.symbols > 0, 'style has label layers');
     assert.ok(info.rendered > 0, `real geometry is rendered (got ${info.rendered} features)`);
