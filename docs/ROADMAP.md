@@ -1,6 +1,6 @@
 # Roadmap
 
-Last updated: 2026-12-25.
+Last updated: 2026-12-26.
 
 ## How to read this document
 
@@ -15,17 +15,6 @@ The current milestone, from the public launch on, with no exit gate (`VISION.md`
 Can land alongside any other work (`IMPLEMENTATION.md` §5.7).
 
 - [ ] Serve the basemap as `/{z}/{x}/{y}` tiles Cloudflare can cache, with `pmtiles serve` on the droplet first: every range read reaches R2, since the free plan caches files only up to 512 MB (`IMPLEMENTATION.md` §5.4). Worth it once traffic grows: about 97,000 basemap requests in the 30 days to 2026-10-14 were under 1% of R2's free reads. The web style (`apps/web/src/map/style.ts`) and the server-built Android style (`mapstyle.go`) move from `pmtiles://` to the tile URL.
-
-### Plans
-
-A route drawn before the journey, to send to a navigator and follow; it isn't a track (#1080).
-
-- [x] Plans on the server, their own kind of record (#1081).
-- [x] Web: Draw saves a route as a plan, and a Plans tab lists them (#1082).
-- [x] Android and iOS: Plans under You, on a map with a list, kept offline, with Open in… and one pinned to the main map (#1083).
-- [x] Web: a plan opens as directions in Google Maps or Apple Maps (#1154).
-- [x] Web: Open in… gives directions to a plan's start too, and holds its GPX download (#1158).
-- [ ] Android and iOS: Open in… gives directions to a plan's start (#1158).
 
 ### After launch
 
