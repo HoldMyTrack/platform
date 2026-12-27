@@ -25,11 +25,21 @@
     <div class="page-actions">
       {{if not .InApp}}{{template "demo-button" .}}{{end}}
       {{/* Google's badge, unmodified but for its transparent margin, and self-hosted: the site
-           loads nothing from third parties. Its trademark line is at the foot of the page. */}}
+           loads nothing from third parties unasked. Its trademark line is at the foot of the page. */}}
       {{if not .InApp}}<a class="page-store" href="https://play.google.com/store/apps/details?id=dev.holdmytrack.android"><img src="{{asset "google-play-badge.png"}}" alt="Get it on Google Play" width="134" height="40" /></a>{{end}}
       {{if not .InApp}}<span class="page-actions__note">iPhone app in the works</span>{{end}}
     </div>
   </section>
+
+  {{/* The preview is self-hosted, and static/video.js swaps in YouTube's player on a press. */}}
+  <figure class="page-video">
+    <a class="page-video__preview" href="https://www.youtube.com/watch?v=T9gTPvr6pp4" aria-label="Play the video: Where have you actually been? Every journey on one map"{{if not .InApp}} data-video="T9gTPvr6pp4" data-video-title="Where have you actually been? Every journey on one map"{{end}}>
+      <img src="{{asset "landing/video.webp"}}" alt="" width="1280" height="720" />
+      <span class="page-video__play" aria-hidden="true"><svg viewBox="0 0 24 24" width="32" height="32" fill="currentColor"><path d="M8 5v14l11-7z" /></svg></span>
+    </a>
+    <figcaption class="page-carousel__note">{{if .InApp}}Opens on YouTube{{else}}Plays from YouTube{{end}}</figcaption>
+  </figure>
+  {{if not .InApp}}<script src="{{asset "video.js"}}" defer></script>{{end}}
 
   {{/* Screens from the demo account, one at a time: a scroll-snap strip that swipes without
        script; static/carousel.js adds the buttons and dots. */}}

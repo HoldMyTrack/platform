@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"net/http"
 	"net/url"
 	"strings"
 )
@@ -11,6 +12,8 @@ type cspParts struct {
 	assets []string
 	// widgets are the origins a page runs a third party's script and frame from: Turnstile's.
 	widgets []string
+	// frames are the origins a page shows a frame from without running their script: YouTube's.
+	frames []string
 	// local allows any localhost port, as local development needs: the dev server's page calls
 	// the API on another port, and Vite injects styles and keeps a websocket open.
 	local bool
@@ -34,8 +37,8 @@ func contentSecurityPolicy(p cspParts) string {
 		localSockets = []string{"ws://localhost:*", "ws://127.0.0.1:*"}
 	}
 	frames := "frame-src 'none'"
-	if len(p.widgets) > 0 {
-		frames = join("frame-src", p.widgets)
+	if len(p.widgets)+len(p.frames) > 0 {
+		frames = join("frame-src", p.widgets, p.frames)
 	}
 	directives := []string{
 		"default-src 'self'",
@@ -52,6 +55,16 @@ func contentSecurityPolicy(p cspParts) string {
 		"frame-ancestors 'none'",
 	}
 	return strings.Join(directives, "; ")
+}
+
+// videoOrigin serves the About page's video player (web/static/video.js).
+const videoOrigin = "https://www.youtube-nocookie.com"
+
+// allowVideo widens a response's CSP to the About page's video player.
+func (s *Server) allowVideo(h http.Header) {
+	parts := s.cspParts
+	parts.frames = []string{videoOrigin}
+	h.Set("Content-Security-Policy", contentSecurityPolicy(parts))
 }
 
 // originOf is rawURL's scheme and host, or "" for one without both: a tile template's {z}/{x}/{y}

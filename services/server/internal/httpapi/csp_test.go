@@ -72,3 +72,34 @@ func TestAssetOrigins(t *testing.T) {
 		t.Errorf("unset: %v, want none", got)
 	}
 }
+
+// The About page, at both its URLs, may frame YouTube's player but not run its script. No other
+// page may, nor the apps' copy, which links to the video instead.
+func TestOnlyAboutMayFrameTheVideo(t *testing.T) {
+	s := newPagesTestServer(t)
+	for _, tc := range []struct {
+		path, app string
+		video     bool
+	}{
+		{"/", "", true}, {"/about", "", true}, {"/about", "ios", false}, {"/about", "android", false}, {"/help", "", false},
+	} {
+		rec := getPage(s, tc.path, "", tc.app)
+		csp, body := rec.Header().Get("Content-Security-Policy"), rec.Body.String()
+		frames := "frame-src 'none'"
+		if tc.video {
+			frames = "frame-src " + videoOrigin
+		}
+		if got := directive(csp, "frame-src"); got != frames {
+			t.Errorf("%s (app %q): %q, want %q", tc.path, tc.app, got, frames)
+		}
+		if got := directive(csp, "script-src"); got != "script-src 'self'" {
+			t.Errorf("%s (app %q): %q", tc.path, tc.app, got)
+		}
+		if got := strings.Contains(body, "data-video="); got != tc.video {
+			t.Errorf("%s (app %q): plays in place = %v, want %v", tc.path, tc.app, got, tc.video)
+		}
+		if strings.Contains(body, "<iframe") {
+			t.Errorf("%s (app %q): a frame loads unasked", tc.path, tc.app)
+		}
+	}
+}
