@@ -33,7 +33,7 @@ services:
     # a query for an account storing one would fail. The server stores only current names
     # (IMPLEMENTATION.md §4.9). Pinned by digest, since the tag is rebuilt upstream: a new one
     # changes the OS or glibc under the data, so it moves only by docs/DEPLOY.md §9.
-    image: postgis/postgis:16-3.7@sha256:47f2377625000f2f57b7bd270edba0c0fbb5ddd3b32dc61f7f181f1d90eda6e4
+    image: postgis/postgis:16-3.7@sha256:7c8b8ae51a120441fc62a8ff5a3109dd9d8f5f118394092b43d35615bc42bfbf
     restart: unless-stopped
     # Postgres's parallel queries share memory through /dev/shm, which Docker caps at 64 MB: a
     # parallel hash join over the spots or boundary tables would fail past it.
