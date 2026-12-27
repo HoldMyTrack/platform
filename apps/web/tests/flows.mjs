@@ -1255,7 +1255,8 @@ describe('map flows', () => {
       await goTo('next', 'private');
       await goTo('next', 'layers');
       await page.locator('[data-testid="map-overlays"] .overlays-menu__panel').waitFor();
-      assert.ok((await sheetHeight()) < 100);
+      // It closes with a transition, which a slow machine draws late.
+      await page.waitForFunction(() => document.querySelector('.tracks-panel').getBoundingClientRect().height < 100, undefined, { timeout: 10_000 });
       await page.locator('[data-testid="tour-skip"]').click();
       await page.locator('.tracks-panel--sheet-expanded').waitFor();
       await waiting.waitFor({ timeout: 30_000 });
