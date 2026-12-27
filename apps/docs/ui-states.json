@@ -105,7 +105,7 @@
     {"id": "plan-focused", "setup": "default", "title": "Plan focused and pinned",
      "expect": "The map fits the plan, its line wider with a white casing and a dot at each end. The row is tinted, with a PINNED badge under its text and its Pin crossed out."},
     {"id": "plan-open-in", "setup": "default", "title": "Open in…",
-     "expect": "A sheet titled with the plan's name: Share as GPX… under Follows your route, then the maps apps under Directions, approximately, each with a line on what it does.",
+     "expect": "A sheet titled with the plan's name: the maps apps under Directions to the start, Share as GPX… under Follows your route, then the maps apps under Directions along the route, approximately, these last two groups with a line on what each does.",
      "differences": [
        {"what": "iOS lists Apple Maps too.", "why": "It is only on Apple's phones."}
      ]},

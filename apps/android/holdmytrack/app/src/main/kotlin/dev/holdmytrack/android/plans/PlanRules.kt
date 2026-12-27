@@ -64,10 +64,18 @@ object PlanRules {
         TrackKind.OTHER -> null
     }
 
+    private fun place(p: DoubleArray) = String.format(Locale.ROOT, "%.6f%%2C%.6f", p[1], p[0])
+
+    /** Google Maps' directions to [route]'s start. They name no origin, so they set out from where the
+     *  person is, and no way of travel: a ride often starts with a drive to it. */
+    fun startGoogleUrl(route: List<List<DoubleArray>>): String? {
+        val start = waypoints(route, between = 0).firstOrNull() ?: return null
+        return "https://www.google.com/maps/dir/?api=1&destination=" + place(start)
+    }
+
     /** Google Maps' directions through [points] (developers.google.com/maps/documentation/urls). */
     fun googleUrl(points: List<DoubleArray>, mode: String?): String? {
         if (points.size < 2) return null
-        fun place(p: DoubleArray) = String.format(Locale.ROOT, "%.6f%%2C%.6f", p[1], p[0])
         val between = points.subList(1, points.size - 1)
         return buildString {
             append("https://www.google.com/maps/dir/?api=1&origin=").append(place(points.first()))

@@ -28,6 +28,11 @@ struct PlansTests {
         #expect(PlanRules.appleURL([[12.5, 41.9]], mode: nil, stops: true) == nil)
     }
 
+    @Test func appleMapsTakesItsOlderLinkToTheStartBefore184() {
+        #expect(PlanRules.startAppleURL([[[12.5, 41.9], [12.6, 41.7]]], unified: false) == "https://maps.apple.com/?daddr=41.900000,12.500000")
+        #expect(PlanRules.startAppleURL([], unified: false) == nil)
+    }
+
     @Test func theStoreKeepsPlansAndThePinForItsAccountAlone() throws {
         let dir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: dir) }

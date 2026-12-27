@@ -340,6 +340,8 @@ let rules: [String: @Sendable (RuleJSON) throws -> RuleJSON] = [
     "planWaypoints": { input in .array(PlanRules.waypoints(planRoute(input["route"]), between: input.int("between")).map(numbers)) },
     "planTravelMode": { input in text(PlanRules.travelMode(TrackKind(wire: input["kind"].string!))) },
     "planGoogleUrl": { input in text(PlanRules.googleURL(planPoints(input["points"]), mode: input["mode"].string)) },
+    "planStartGoogleUrl": { input in text(PlanRules.startGoogleURL(planRoute(input["route"]))) },
+    "planStartAppleUrl": { input in text(PlanRules.startAppleURL(planRoute(input["route"]))) },
     "planEdit": { input in
         let edit = PlanRules.edit(name: input["plan"]["name"].string!, trackType: input["plan"]["trackType"].string!,
                                   typedName: input["name"].string!, pickedType: input["trackType"].string!)

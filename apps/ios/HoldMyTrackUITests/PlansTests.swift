@@ -80,7 +80,7 @@ final class PlansTests: XCTestCase {
         let (app, _) = try open()
         focus(app, Self.shore)
         action(app, "planOpen").tap()
-        XCTAssertTrue(app.cells["openPlanApple"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.cells["openPlanStartApple"].waitForExistence(timeout: 5))
         app.cells["openPlanGPX"].tap()
         XCTAssertTrue(app.otherElements["ActivityListView"].waitForExistence(timeout: 20), "the share sheet")
     }

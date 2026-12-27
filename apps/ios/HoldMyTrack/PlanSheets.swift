@@ -126,11 +126,11 @@ final class PlanFormViewController: UIViewController, UITextFieldDelegate {
     }
 }
 
-/// A plan's Open in…: apps that follow its route, handed a GPX, then maps that only take a few of
+/// A plan's Open in…: directions to its start, apps that follow its route, handed a GPX, then maps that only take a few of
 /// its points and find their own way through them.
 final class OpenPlanViewController: UITableViewController {
-    private enum Row { case gpx, google, apple }
-    private static let sections: [[Row]] = [[.gpx], [.google, .apple]]
+    private enum Row { case startGoogle, startApple, gpx, google, apple }
+    private static let sections: [[Row]] = [[.startGoogle, .startApple], [.gpx], [.google, .apple]]
 
     private let plan: Plan
     private let onGPX: () -> Void
@@ -163,8 +163,11 @@ final class OpenPlanViewController: UITableViewController {
     override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int { Self.sections[section].count }
 
     override func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
-        section == 0 ? String(localized: "plans.openFollows", defaultValue: "Follows your route", comment: "Plans, Open in…: over the apps that keep to the plan's route.")
-            : String(localized: "plans.openDirections", defaultValue: "Directions, approximately", comment: "Plans, Open in…: over the maps that find their own way.")
+        switch section {
+        case 0: String(localized: "plans.openStart", defaultValue: "Directions to the start", comment: "Plans, Open in…: over the maps that lead to where the plan starts.")
+        case 1: String(localized: "plans.openFollows", defaultValue: "Follows your route", comment: "Plans, Open in…: over the apps that keep to the plan's route.")
+        default: String(localized: "plans.openDirections", defaultValue: "Directions along the route, approximately", comment: "Plans, Open in…: over the maps that find their own way.")
+        }
     }
 
     private static let throughPoints = String(localized: "plans.openThrough", defaultValue: "Its own route through your start, your end and a few points between", comment: "Plans, Open in…: what a maps app does with the plan.")
@@ -173,6 +176,12 @@ final class OpenPlanViewController: UITableViewController {
         let cell = UITableViewCell(style: .default, reuseIdentifier: nil)
         var config = UIListContentConfiguration.subtitleCell()
         switch Self.sections[indexPath.section][indexPath.row] {
+        case .startGoogle:
+            config.text = "Google Maps"
+            cell.accessibilityIdentifier = "openPlanStartGoogle"
+        case .startApple:
+            config.text = "Apple Maps"
+            cell.accessibilityIdentifier = "openPlanStartApple"
         case .gpx:
             config.text = String(localized: "plans.openGPX", defaultValue: "Share as GPX…", comment: "Plans, Open in…: the plan's file, to the share sheet.")
             config.secondaryText = String(localized: "plans.openGPXSub", defaultValue: "OsmAnd, Organic Maps, Komoot, Garmin Connect, Wahoo and other apps that open a route file", comment: "Plans, Open in…: which apps take the file.")
@@ -195,7 +204,7 @@ final class OpenPlanViewController: UITableViewController {
         return cell
     }
 
-    /// Apple Maps' links take stops from iOS 18.4 (PlanRules.appleURL).
+    /// Apple Maps' links take stops from iOS 18.4 (PlanRules.appleURL), and its newer form of link.
     private static var appleTakesStops: Bool {
         if #available(iOS 18.4, *) { true } else { false }
     }
@@ -203,6 +212,8 @@ final class OpenPlanViewController: UITableViewController {
     override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         let points = PlanRules.waypoints(plan.route), mode = PlanRules.travelMode(TrackTypes.shared.kind(plan.trackType))
         let link: String? = switch Self.sections[indexPath.section][indexPath.row] {
+        case .startGoogle: PlanRules.startGoogleURL(plan.route)
+        case .startApple: PlanRules.startAppleURL(plan.route, unified: Self.appleTakesStops)
         case .gpx: nil
         case .google: PlanRules.googleURL(points, mode: mode)
         case .apple: PlanRules.appleURL(points, mode: mode, stops: Self.appleTakesStops)

@@ -64,6 +64,20 @@ public enum PlanRules {
         String(format: "%.6f%@%.6f", locale: Locale(identifier: "en_US_POSIX"), p[1], comma, p[0])
     }
 
+    /// Google Maps' directions to route's start. They name no origin, so they set out from where the
+    /// person is, and no way of travel: a ride often starts with a drive to it.
+    public static func startGoogleURL(_ route: [[[Double]]]) -> String? {
+        waypoints(route, between: 0).first.map { "https://www.google.com/maps/dir/?api=1&destination=\(place($0, comma: "%2C"))" }
+    }
+
+    /// Apple Maps' directions to route's start, as startGoogleURL's. Before iOS 18.4 (unified false)
+    /// it takes only its older links.
+    public static func startAppleURL(_ route: [[[Double]]], unified: Bool = true) -> String? {
+        waypoints(route, between: 0).first.map {
+            (unified ? "https://maps.apple.com/directions?destination=" : "https://maps.apple.com/?daddr=") + place($0, comma: ",")
+        }
+    }
+
     /// Google Maps' directions through points (developers.google.com/maps/documentation/urls).
     public static func googleURL(_ points: [[Double]], mode: String?) -> String? {
         guard points.count > 1 else { return nil }

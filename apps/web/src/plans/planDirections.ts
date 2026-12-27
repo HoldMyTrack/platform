@@ -94,15 +94,24 @@ export interface StartLink {
   url: string;
 }
 
-/** Directions to `route`'s start in each maps app. They name no origin, so they set out from where the
+/** Google Maps' directions to `route`'s start. They name no origin, so they set out from where the
  *  person is, and no way of travel: a ride often starts with a drive to it. */
-export function planStartLinks(route: Plan['route']): StartLink[] {
+export function planStartGoogleUrl(route: Plan['route']): string | null {
   const [start] = planWaypoints(route, 0);
-  if (!start) return [];
-  return [
-    { app: 'google', url: `https://www.google.com/maps/dir/?api=1&destination=${place(start, '%2C')}` },
-    { app: 'apple', url: `https://maps.apple.com/directions?destination=${place(start, ',')}` },
-  ];
+  return start ? `https://www.google.com/maps/dir/?api=1&destination=${place(start, '%2C')}` : null;
+}
+
+/** Apple Maps' directions to `route`'s start, as planStartGoogleUrl's. */
+export function planStartAppleUrl(route: Plan['route']): string | null {
+  const [start] = planWaypoints(route, 0);
+  return start ? `https://maps.apple.com/directions?destination=${place(start, ',')}` : null;
+}
+
+/** Directions to `route`'s start in each maps app. */
+export function planStartLinks(route: Plan['route']): StartLink[] {
+  const google = planStartGoogleUrl(route);
+  const apple = planStartAppleUrl(route);
+  return google && apple ? [{ app: 'google', url: google }, { app: 'apple', url: apple }] : [];
 }
 
 export interface MapsLink extends StartLink {

@@ -78,6 +78,7 @@ class PlansFlowsTest {
     fun aPlanIsSharedAsGpx() {
         focus(SHORE)
         action("plan_open").click()
+        need(id("open_plan_start_google"))
         need(id("open_plan_google"))
         still(id("open_plan_gpx")).click()
         expect("the share sheet names the plan's file", device.wait(Until.hasObject(By.textContains(".gpx")), TIMEOUT_MS))

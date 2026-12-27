@@ -122,7 +122,7 @@
        {"id": "share-gpx", "title": "A plan is shared as a GPX file", "states": ["plan-focused", "plan-open-in"],
         "android": ["PlansFlowsTest.aPlanIsSharedAsGpx"], "ios": ["PlansTests.testAPlanIsSharedAsGPX"]},
        {"id": "directions", "title": "A plan opens as directions in a maps app", "states": ["plan-open-in"],
-        "android": "Leaves for Google Maps or the browser; the link is the plan-google-url client rule's.", "ios": "Leaves for another app; the links are PlanRules', unit-tested."},
+        "android": "Leaves for Google Maps or the browser; the links are the plan-start-google-url and plan-google-url client rules'.", "ios": "Leaves for another app; the links are PlanRules', unit-tested."},
        {"id": "no-signal", "title": "The plans show with no signal", "states": ["plans"],
         "android": null, "ios": null}
      ]},

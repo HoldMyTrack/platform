@@ -45,7 +45,8 @@ The geometric and numeric rules (`editRoute*`, `photoClusters`, `photoMarkerLayo
 | `planWaypoints` | `route`, `between` (a count) | `[lon, lat]` points |
 | `planTravelMode` | `kind` (a track type's) | `"walking"`, `"bicycling"`, `"driving"` or `null` |
 | `planGoogleUrl` | `points` (`[lon, lat]`), `mode` (or null) | a link or `null` |
-| `planStartLinks` (web) | `route` | `{ app, url }`, Google Maps then Apple Maps, or none |
+| `planStartGoogleUrl` | `route` | a link or `null` |
+| `planStartAppleUrl` (web and iOS) | `route` | a link or `null` |
 | `planEdit` (Android and iOS) | `plan` (`{ name, trackType }`), `name`, `trackType` (the form's) | `{ name, trackType }`, each only when changed, or `null` |
 | `plansRead` (Android and iOS) | `listed` (ids), `focused`, `pinned` | `{ focused, pinned }` |
 | `plansShown` (Android and iOS) | `tab`, `plans` (ids), `pinned` | ids, in order |

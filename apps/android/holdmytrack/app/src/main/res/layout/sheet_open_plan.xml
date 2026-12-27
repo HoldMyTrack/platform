@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A plan's Open in… (panel/OpenPlanSheet.kt): apps that follow its route, handed a GPX, then maps
+<!-- A plan's Open in… (panel/OpenPlanSheet.kt): directions to its start, apps that follow its route, handed a GPX, then maps
      that only take a few of its points and find their own way through them. The drag handle, as
      the other sheets; Cancel, Back and a swipe close it. -->
 <androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
@@ -31,6 +31,32 @@
             android:paddingEnd="@dimen/hmt_space_16"
             android:textAppearance="?attr/textAppearanceTitleMedium"
             tools:text="Open Appia Antica ride in…" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:accessibilityHeading="true"
+            android:paddingStart="@dimen/hmt_space_16"
+            android:paddingTop="@dimen/hmt_space_12"
+            android:paddingEnd="@dimen/hmt_space_16"
+            android:paddingBottom="@dimen/hmt_space_4"
+            android:text="@string/plan_open_start"
+            android:textAppearance="@style/TextAppearance.HoldMyTrack.CardRowSub"
+            android:textFontWeight="600" />
+
+        <TextView
+            android:id="@+id/open_plan_start_google"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="?attr/selectableItemBackground"
+            android:gravity="center_vertical"
+            android:minHeight="48dp"
+            android:paddingStart="@dimen/hmt_space_16"
+            android:paddingTop="@dimen/hmt_space_10"
+            android:paddingEnd="@dimen/hmt_space_16"
+            android:paddingBottom="@dimen/hmt_space_10"
+            android:text="@string/plan_open_google"
+            android:textAppearance="@style/TextAppearance.HoldMyTrack.CardRowTitle" />
 
         <TextView
             android:layout_width="match_parent"

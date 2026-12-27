@@ -1283,10 +1283,11 @@
     <string name="plan_delete_failed">Не удалось удалить план: %1$s</string>
     <string name="plan_save_failed">Не удалось сохранить план</string>
     <string name="plan_open_title">Открыть «%1$s» в…</string>
+    <string name="plan_open_start">Как добраться до старта</string>
     <string name="plan_open_follows">По вашему маршруту</string>
     <string name="plan_open_gpx">Поделиться в GPX…</string>
     <string name="plan_open_gpx_sub">OsmAnd, Organic Maps, Komoot, Garmin Connect, Wahoo и другие приложения, которые открывают файл маршрута</string>
-    <string name="plan_open_directions">Примерный путь</string>
+    <string name="plan_open_directions">Примерный путь по маршруту</string>
     <string name="plan_open_google_sub">Свой маршрут через ваши начало, конец и несколько точек между ними</string>
     <string name="plan_open_no_app">На этом телефоне нет приложения для этой ссылки</string>
 </resources>
