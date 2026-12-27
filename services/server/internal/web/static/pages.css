@@ -105,9 +105,60 @@ code {
   margin-top: 28px;
 }
 
+/* The About page's video: a preview that static/video.js swaps for YouTube's player. */
+.page-video {
+  margin: 40px 0 0;
+}
+
+.page-video__preview,
+.page-video__player {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--fm-border);
+  border-radius: 12px;
+  box-shadow: 0 8px 28px rgb(var(--fm-shadow-rgb) / 12%);
+}
+
+.page-video__preview {
+  position: relative;
+  overflow: hidden;
+}
+
+.page-video__preview:focus-visible {
+  outline: 2px solid var(--fm-accent);
+  outline-offset: 3px;
+}
+
+.page-video__preview img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* White on dark in both themes: it sits on the picture. */
+.page-video__play {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  margin: auto;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 70%);
+  color: #fff;
+}
+
+.page-video__preview:hover .page-video__play {
+  background: rgb(0 0 0 / 88%);
+}
+
 /* The About page's screens from the demo account (static/carousel.js), one screen at a time. */
 .page-carousel {
-  margin: 40px 0 0;
+  margin: 0 0 28px;
 }
 
 .page-carousel__track {
@@ -167,7 +218,7 @@ code {
   }
 }
 
-.page-carousel__caption {
+.page-carousel .page-carousel__caption {
   margin: 0;
   padding: 12px 16px 14px;
   border-top: 1px solid var(--fm-divider-tint);
