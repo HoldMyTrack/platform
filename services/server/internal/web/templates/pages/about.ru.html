@@ -42,75 +42,6 @@
   </figure>
   {{if not .InApp}}<script src="{{asset "video.js"}}" defer></script>{{end}}
 
-  {{/* Screens from the demo account, one at a time: a scroll-snap strip that swipes without
-       script; static/carousel.js adds the buttons and dots. */}}
-  <figure class="page-carousel" data-carousel aria-roledescription="карусель" aria-label="Экраны демо-аккаунта">
-    <div class="page-carousel__track" tabindex="0">
-      <div class="page-carousel__slide" role="group" aria-roledescription="слайд" aria-label="1 из 9">
-        <img class="page-carousel__light" src="{{asset "landing/map.webp"}}" alt="Все треки вокруг Кливленда на одной карте, с отмеченными местами рядом и открытой фотографией" width="1760" height="992" loading="lazy" />
-        <img class="page-carousel__dark" src="{{asset "landing/map-dark.webp"}}" alt="Все треки вокруг Кливленда на одной карте, с отмеченными местами рядом и открытой фотографией" width="1760" height="992" loading="lazy" />
-        <p class="page-carousel__caption">Все треки на одной карте, а вокруг — места, куда стоит сходить.</p>
-      </div>
-      <div class="page-carousel__slide" role="group" aria-roledescription="слайд" aria-label="2 из 9">
-        <img class="page-carousel__light" src="{{asset "landing/trip.webp"}}" alt="Путешествие по велотропам с фотографиями на карте" width="1760" height="992" loading="lazy" />
-        <img class="page-carousel__dark" src="{{asset "landing/trip-dark.webp"}}" alt="Путешествие по велотропам с фотографиями на карте" width="1760" height="992" loading="lazy" />
-        <p class="page-carousel__caption">Путешествие собирает поездку целиком, а фотографии стоят там, где вы их сняли.</p>
-      </div>
-      <div class="page-carousel__slide" role="group" aria-roledescription="слайд" aria-label="3 из 9">
-        <img class="page-carousel__light" src="{{asset "landing/track.webp"}}" alt="Тропа на спутниковом снимке, раскрашенная по темпу, с открытой фотографией" width="1760" height="992" loading="lazy" />
-        <img class="page-carousel__dark" src="{{asset "landing/track-dark.webp"}}" alt="Тропа на спутниковом снимке, раскрашенная по темпу, с открытой фотографией" width="1760" height="992" loading="lazy" />
-        <p class="page-carousel__caption">Выберите трек, и он раскрасится по темпу, здесь — поверх спутникового снимка.</p>
-      </div>
-      <div class="page-carousel__slide" role="group" aria-roledescription="слайд" aria-label="4 из 9">
-        <img class="page-carousel__light" src="{{asset "landing/fog-exact.webp"}}" alt="Туман войны над Кливлендом, расчищенный вдоль каждого маршрута" width="1760" height="992" loading="lazy" />
-        <img class="page-carousel__dark" src="{{asset "landing/fog-exact-dark.webp"}}" alt="Туман войны над Кливлендом, расчищенный вдоль каждого маршрута" width="1760" height="992" loading="lazy" />
-        <p class="page-carousel__caption">Туман войны рассеивается везде, где вы побывали. Всё, что ещё в тумане, осталось открыть.</p>
-      </div>
-      <div class="page-carousel__slide" role="group" aria-roledescription="слайд" aria-label="5 из 9">
-        <img class="page-carousel__light" src="{{asset "landing/fog-city.webp"}}" alt="Туман войны вокруг Кливленда, посещённые города расчищены" width="1760" height="992" loading="lazy" />
-        <img class="page-carousel__dark" src="{{asset "landing/fog-city-dark.webp"}}" alt="Туман войны вокруг Кливленда, посещённые города расчищены" width="1760" height="992" loading="lazy" />
-        <p class="page-carousel__caption">Если отдалить карту, город расчищается целиком, как только вы в нём побывали.</p>
-      </div>
-      <div class="page-carousel__slide" role="group" aria-roledescription="слайд" aria-label="6 из 9">
-        <img class="page-carousel__light" src="{{asset "landing/fog-county.webp"}}" alt="Туман войны вдоль озера Эри, посещённые округа расчищены" width="1760" height="992" loading="lazy" />
-        <img class="page-carousel__dark" src="{{asset "landing/fog-county-dark.webp"}}" alt="Туман войны вдоль озера Эри, посещённые округа расчищены" width="1760" height="992" loading="lazy" />
-        <p class="page-carousel__caption">Ещё дальше — целый округ.</p>
-      </div>
-      <div class="page-carousel__slide" role="group" aria-roledescription="слайд" aria-label="7 из 9">
-        <img class="page-carousel__light" src="{{asset "landing/fog-state.webp"}}" alt="Туман войны над северо-востоком США: Огайо, Пенсильвания и Нью-Йорк расчищены" width="1760" height="992" loading="lazy" />
-        <img class="page-carousel__dark" src="{{asset "landing/fog-state-dark.webp"}}" alt="Туман войны над северо-востоком США: Огайо, Пенсильвания и Нью-Йорк расчищены" width="1760" height="992" loading="lazy" />
-        <p class="page-carousel__caption">Затем — целый штат.</p>
-      </div>
-      <div class="page-carousel__slide" role="group" aria-roledescription="слайд" aria-label="8 из 9">
-        <img class="page-carousel__light" src="{{asset "landing/fog-country.webp"}}" alt="Туман войны над Европой, Италия и Эстония расчищены" width="1760" height="992" loading="lazy" />
-        <img class="page-carousel__dark" src="{{asset "landing/fog-country-dark.webp"}}" alt="Туман войны над Европой, Италия и Эстония расчищены" width="1760" height="992" loading="lazy" />
-        <p class="page-carousel__caption">И целые страны.</p>
-      </div>
-      <div class="page-carousel__slide" role="group" aria-roledescription="слайд" aria-label="9 из 9">
-        <img class="page-carousel__light" src="{{asset "landing/profile.webp"}}" alt="Страница профиля с сеткой треков, расстоянием по неделям и посещёнными местами" width="1760" height="992" loading="lazy" />
-        <img class="page-carousel__dark" src="{{asset "landing/profile-dark.webp"}}" alt="Страница профиля с сеткой треков, расстоянием по неделям и посещёнными местами" width="1760" height="992" loading="lazy" />
-        <p class="page-carousel__caption">Ваш профиль: каждый день, когда вы выходили, и сколько прошли за неделю.</p>
-      </div>
-    </div>
-    <div class="page-carousel__controls" hidden>
-      <button type="button" class="page-carousel__step" data-carousel-step="-1" aria-label="Предыдущий экран">‹</button>
-      <span class="page-carousel__dots">
-        <button type="button" class="page-carousel__dot" data-carousel-dot="0" aria-label="Экран 1"></button>
-        <button type="button" class="page-carousel__dot" data-carousel-dot="1" aria-label="Экран 2"></button>
-        <button type="button" class="page-carousel__dot" data-carousel-dot="2" aria-label="Экран 3"></button>
-        <button type="button" class="page-carousel__dot" data-carousel-dot="3" aria-label="Экран 4"></button>
-        <button type="button" class="page-carousel__dot" data-carousel-dot="4" aria-label="Экран 5"></button>
-        <button type="button" class="page-carousel__dot" data-carousel-dot="5" aria-label="Экран 6"></button>
-        <button type="button" class="page-carousel__dot" data-carousel-dot="6" aria-label="Экран 7"></button>
-        <button type="button" class="page-carousel__dot" data-carousel-dot="7" aria-label="Экран 8"></button>
-        <button type="button" class="page-carousel__dot" data-carousel-dot="8" aria-label="Экран 9"></button>
-      </span>
-      <button type="button" class="page-carousel__step" data-carousel-step="1" aria-label="Следующий экран">›</button>
-    </div>
-    <figcaption class="page-carousel__note">Это демо-аккаунт.{{if not (or .InApp .User)}} {{template "demo-link" .}}.{{end}}</figcaption>
-  </figure>
-  <script src="{{asset "carousel.js"}}" defer></script>
-
   <section class="page-section">
     <h2>Как это работает</h2>
     <ol class="page-steps">
@@ -137,6 +68,74 @@
 
   <section class="page-section">
     <h2>Что он умеет</h2>
+    {{/* Screens from the demo account, one at a time: a scroll-snap strip that swipes without
+         script; static/carousel.js adds the buttons and dots. */}}
+    <figure class="page-carousel" data-carousel aria-roledescription="карусель" aria-label="Экраны демо-аккаунта">
+      <div class="page-carousel__track" tabindex="0">
+        <div class="page-carousel__slide" role="group" aria-roledescription="слайд" aria-label="1 из 9">
+          <img class="page-carousel__light" src="{{asset "landing/map.webp"}}" alt="Все треки вокруг Кливленда на одной карте, с отмеченными местами рядом и открытой фотографией" width="1760" height="992" loading="lazy" />
+          <img class="page-carousel__dark" src="{{asset "landing/map-dark.webp"}}" alt="Все треки вокруг Кливленда на одной карте, с отмеченными местами рядом и открытой фотографией" width="1760" height="992" loading="lazy" />
+          <p class="page-carousel__caption">Все треки на одной карте, а вокруг — места, куда стоит сходить.</p>
+        </div>
+        <div class="page-carousel__slide" role="group" aria-roledescription="слайд" aria-label="2 из 9">
+          <img class="page-carousel__light" src="{{asset "landing/trip.webp"}}" alt="Путешествие по велотропам с фотографиями на карте" width="1760" height="992" loading="lazy" />
+          <img class="page-carousel__dark" src="{{asset "landing/trip-dark.webp"}}" alt="Путешествие по велотропам с фотографиями на карте" width="1760" height="992" loading="lazy" />
+          <p class="page-carousel__caption">Путешествие собирает поездку целиком, а фотографии стоят там, где вы их сняли.</p>
+        </div>
+        <div class="page-carousel__slide" role="group" aria-roledescription="слайд" aria-label="3 из 9">
+          <img class="page-carousel__light" src="{{asset "landing/track.webp"}}" alt="Тропа на спутниковом снимке, раскрашенная по темпу, с открытой фотографией" width="1760" height="992" loading="lazy" />
+          <img class="page-carousel__dark" src="{{asset "landing/track-dark.webp"}}" alt="Тропа на спутниковом снимке, раскрашенная по темпу, с открытой фотографией" width="1760" height="992" loading="lazy" />
+          <p class="page-carousel__caption">Выберите трек, и он раскрасится по темпу, здесь — поверх спутникового снимка.</p>
+        </div>
+        <div class="page-carousel__slide" role="group" aria-roledescription="слайд" aria-label="4 из 9">
+          <img class="page-carousel__light" src="{{asset "landing/fog-exact.webp"}}" alt="Туман войны над Кливлендом, расчищенный вдоль каждого маршрута" width="1760" height="992" loading="lazy" />
+          <img class="page-carousel__dark" src="{{asset "landing/fog-exact-dark.webp"}}" alt="Туман войны над Кливлендом, расчищенный вдоль каждого маршрута" width="1760" height="992" loading="lazy" />
+          <p class="page-carousel__caption">Туман войны рассеивается везде, где вы побывали. Всё, что ещё в тумане, осталось открыть.</p>
+        </div>
+        <div class="page-carousel__slide" role="group" aria-roledescription="слайд" aria-label="5 из 9">
+          <img class="page-carousel__light" src="{{asset "landing/fog-city.webp"}}" alt="Туман войны вокруг Кливленда, посещённые города расчищены" width="1760" height="992" loading="lazy" />
+          <img class="page-carousel__dark" src="{{asset "landing/fog-city-dark.webp"}}" alt="Туман войны вокруг Кливленда, посещённые города расчищены" width="1760" height="992" loading="lazy" />
+          <p class="page-carousel__caption">Если отдалить карту, город расчищается целиком, как только вы в нём побывали.</p>
+        </div>
+        <div class="page-carousel__slide" role="group" aria-roledescription="слайд" aria-label="6 из 9">
+          <img class="page-carousel__light" src="{{asset "landing/fog-county.webp"}}" alt="Туман войны вдоль озера Эри, посещённые округа расчищены" width="1760" height="992" loading="lazy" />
+          <img class="page-carousel__dark" src="{{asset "landing/fog-county-dark.webp"}}" alt="Туман войны вдоль озера Эри, посещённые округа расчищены" width="1760" height="992" loading="lazy" />
+          <p class="page-carousel__caption">Ещё дальше — целый округ.</p>
+        </div>
+        <div class="page-carousel__slide" role="group" aria-roledescription="слайд" aria-label="7 из 9">
+          <img class="page-carousel__light" src="{{asset "landing/fog-state.webp"}}" alt="Туман войны над северо-востоком США: Огайо, Пенсильвания и Нью-Йорк расчищены" width="1760" height="992" loading="lazy" />
+          <img class="page-carousel__dark" src="{{asset "landing/fog-state-dark.webp"}}" alt="Туман войны над северо-востоком США: Огайо, Пенсильвания и Нью-Йорк расчищены" width="1760" height="992" loading="lazy" />
+          <p class="page-carousel__caption">Затем — целый штат.</p>
+        </div>
+        <div class="page-carousel__slide" role="group" aria-roledescription="слайд" aria-label="8 из 9">
+          <img class="page-carousel__light" src="{{asset "landing/fog-country.webp"}}" alt="Туман войны над Европой, Италия и Эстония расчищены" width="1760" height="992" loading="lazy" />
+          <img class="page-carousel__dark" src="{{asset "landing/fog-country-dark.webp"}}" alt="Туман войны над Европой, Италия и Эстония расчищены" width="1760" height="992" loading="lazy" />
+          <p class="page-carousel__caption">И целые страны.</p>
+        </div>
+        <div class="page-carousel__slide" role="group" aria-roledescription="слайд" aria-label="9 из 9">
+          <img class="page-carousel__light" src="{{asset "landing/profile.webp"}}" alt="Страница профиля с сеткой треков, расстоянием по неделям и посещёнными местами" width="1760" height="992" loading="lazy" />
+          <img class="page-carousel__dark" src="{{asset "landing/profile-dark.webp"}}" alt="Страница профиля с сеткой треков, расстоянием по неделям и посещёнными местами" width="1760" height="992" loading="lazy" />
+          <p class="page-carousel__caption">Ваш профиль: каждый день, когда вы выходили, и сколько прошли за неделю.</p>
+        </div>
+      </div>
+      <div class="page-carousel__controls" hidden>
+        <button type="button" class="page-carousel__step" data-carousel-step="-1" aria-label="Предыдущий экран">‹</button>
+        <span class="page-carousel__dots">
+          <button type="button" class="page-carousel__dot" data-carousel-dot="0" aria-label="Экран 1"></button>
+          <button type="button" class="page-carousel__dot" data-carousel-dot="1" aria-label="Экран 2"></button>
+          <button type="button" class="page-carousel__dot" data-carousel-dot="2" aria-label="Экран 3"></button>
+          <button type="button" class="page-carousel__dot" data-carousel-dot="3" aria-label="Экран 4"></button>
+          <button type="button" class="page-carousel__dot" data-carousel-dot="4" aria-label="Экран 5"></button>
+          <button type="button" class="page-carousel__dot" data-carousel-dot="5" aria-label="Экран 6"></button>
+          <button type="button" class="page-carousel__dot" data-carousel-dot="6" aria-label="Экран 7"></button>
+          <button type="button" class="page-carousel__dot" data-carousel-dot="7" aria-label="Экран 8"></button>
+          <button type="button" class="page-carousel__dot" data-carousel-dot="8" aria-label="Экран 9"></button>
+        </span>
+        <button type="button" class="page-carousel__step" data-carousel-step="1" aria-label="Следующий экран">›</button>
+      </div>
+      <figcaption class="page-carousel__note">Это демо-аккаунт.{{if not (or .InApp .User)}} {{template "demo-link" .}}.{{end}}</figcaption>
+    </figure>
+    <script src="{{asset "carousel.js"}}" defer></script>
     <ul class="page-features">
       <li><strong>Одна карта, два вида:</strong> Все треки сразу или <a href="/fog-of-war">«Туман войны»</a>, который рассеивается везде, где вы побывали.</li>
       <li><strong>Новое — совсем рядом:</strong> Туман показывает ближайшие улицы, парки и тропы, где вы ещё не бывали.</li>
