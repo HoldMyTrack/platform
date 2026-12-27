@@ -44,7 +44,7 @@ object RouteEditOverlay {
     private const val CROSS_LAYER_ID = "route-edit-cross"
     private const val CROSS_IMAGE = "route-edit-cross"
 
-    private const val ACCENT = "#b07e2e"
+    const val ACCENT = "#b07e2e"
     private const val ADDED = "#2b6cb0"
     private const val DELETED = "#c53030"
 

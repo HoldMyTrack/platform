@@ -312,7 +312,7 @@ class UiShotsTest {
             shot("plan-open-in")
             need(id("open_plan_cancel")).click(); settle()
             need(id("plan_edit")).click()
-            need(id("plan_sheet_name")); putKeyboardAway(); settle()
+            need(id("draw_name")); putKeyboardAway(); settle()
             shot("plan-edit")
             device.pressBack(); settle()
             tab("nav_tracks"); settle(4_000)

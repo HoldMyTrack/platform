@@ -423,9 +423,70 @@ internal data class PlanJson(
     val route: List<List<List<Double>>>,
 )
 
+/** A point placed in a drawing. */
+@Serializable
+internal data class DrawnPointJson(val lat: Double, val lon: Double)
+
+/** What joins two drawn points: `paths` with its [path] as `[lon, lat]`, `freehand` or `gap`. */
+@Serializable
+internal data class DrawnLegJson(val mode: String, val path: List<List<Double>>? = null)
+
+/** A plan with the drawing it was saved as. */
+@Serializable
+internal data class PlanWithDrawingJson(
+    val id: String,
+    val name: String,
+    @SerialName("track_type") val trackType: String,
+    @SerialName("distance_meters") val distanceMeters: Double,
+    val route: List<List<List<Double>>>,
+    @SerialName("updated_at") val updatedAt: String,
+    val points: List<DrawnPointJson>,
+    val legs: List<DrawnLegJson>,
+)
+
+/** A new plan. */
+@Serializable
+internal data class PlanCreateJson(
+    @SerialName("external_id") val externalId: String,
+    val name: String,
+    @SerialName("track_type") val trackType: String,
+    val points: List<DrawnPointJson>,
+    val legs: List<DrawnLegJson>,
+)
+
 /** A plan's Edit: what is null stays as it is. */
 @Serializable
-internal data class PlanPatchJson(val name: String? = null, @SerialName("track_type") val trackType: String? = null)
+internal data class PlanPatchJson(
+    val name: String? = null,
+    @SerialName("track_type") val trackType: String? = null,
+    val points: List<DrawnPointJson>? = null,
+    val legs: List<DrawnLegJson>? = null,
+    @SerialName("base_updated_at") val baseUpdatedAt: String? = null,
+)
+
+/** A track drawn on the map. */
+@Serializable
+internal data class DrawnTrackJson(
+    @SerialName("external_id") val externalId: String,
+    val date: String,
+    @SerialName("track_type") val trackType: String,
+    val name: String? = null,
+    val points: List<DrawnPointJson>,
+    val legs: List<DrawnLegJson>,
+)
+
+/** One leg's way along paths, asked for. */
+@Serializable
+internal data class PathLegRequestJson(
+    val from: DrawnPointJson,
+    val to: DrawnPointJson,
+    val kind: String,
+    @SerialName("snap_m") val snapM: Double,
+)
+
+/** [path] is `[lon, lat]` pairs, empty unless [result] is `found`. */
+@Serializable
+internal data class PathLegJson(val result: String, val path: List<List<Double>>)
 
 /** A new Trip, with its first [trackIds]. */
 @Serializable

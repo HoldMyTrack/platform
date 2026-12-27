@@ -9,6 +9,8 @@ import android.graphics.RectF
 import android.os.Bundle
 import android.util.Log
 import android.view.View
+import dev.holdmytrack.android.draw.DrawController
+import dev.holdmytrack.android.draw.DrawKind
 import dev.holdmytrack.android.imports.FileImports
 import dev.holdmytrack.android.export.ExportController
 import dev.holdmytrack.android.map.FogPlaces
@@ -126,6 +128,8 @@ class MapFragment : Fragment(R.layout.fragment_map) {
         val sheetChrome: SheetChrome,
         /** The Edit window and the Private location editor along the bottom of the map. */
         val edit: EditController,
+        /** The drawing editor, there too. */
+        val draw: DrawController,
         /** The chrome's and MapLibre's controls' margins against the system bars and the panels. */
         val chrome: ChromeInsets,
         val basemap: BasemapWatch,
@@ -389,8 +393,8 @@ class MapFragment : Fragment(R.layout.fragment_map) {
     val mapLibre: MapLibreMap? get() = map
     val tourBlocked: Boolean get() = !modeBarReady || isRecording() || editOpen() || privacyEditing()
 
-    /** Whether the Edit window is open over the map. */
-    private fun editOpen() = views?.editWindow?.isOpen == true
+    /** Whether the Edit window or the drawing editor is open over the map. */
+    private fun editOpen() = views?.editWindow?.isOpen == true || views?.draw?.isOpen == true
 
     /** The fragment's own views, found the way an Activity finds its own. */
     private fun <T : View> findViewById(id: Int): T = requireView().findViewById(id)
@@ -474,6 +478,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
             onFrame = { candidates -> BoxUnion.of(candidates.map { it.bbox }.filter { it.isNotEmpty() })?.let { views?.camera?.flyTo(it) } },
             onSynced = ::onSyncedFromPhone,
             onWaitingChanged = { host?.refreshSyncBadge() },
+            onDraw = { views?.draw?.startNew(DrawKind.TRACK) },
         )
         val libraryTab = LibraryTab(
             findViewById(R.id.panel_library_content),
@@ -535,7 +540,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
             plansTab = PlansTab(sheet, plans, planShare, onFocus = { plan ->
                 views?.panel?.makeRoomForRow()
                 focusPlan(plan)
-            }),
+            }, onNew = { views?.draw?.startNew(DrawKind.PLAN) }, onEdit = { views?.draw?.edit(it) }),
             download = trackDownload,
         )
         val camera = CameraFramer(view, panel, map = { map }, following = { recording.follows }, tripOpen = { tripId != null }, emptyShown = { views?.notices?.shown == MapNotice.EMPTY }, sheetTop = { views?.area?.datesSheetTop() }, onEmpty = ::onEmptyChecked, onFlight = { recording.onEvent(FollowRules.Event.FLOWN) })
@@ -593,6 +598,19 @@ class MapFragment : Fragment(R.layout.fragment_map) {
             onPrivacyChanged = ::onPrivacyEditorChanged,
             onWindowClosed = ::onEditClosed,
         )
+        val draw = DrawController(
+            this,
+            view,
+            map = { map },
+            style = { style },
+            panel = { panel },
+            plans = plans,
+            spots = spots,
+            frame = { camera.flyTo(it) },
+            onTakesCamera = { recording.onEvent(FollowRules.Event.FLOWN) },
+            onChanged = { onEditWindowChanged(editOpen()) },
+            onPlanSaved = ::focusPlan,
+        )
         val chrome = ChromeInsets(findViewById(R.id.map_root), findViewById(R.id.top_bar), topChrome, notices.view, sheet, panel) { map }
         // Failures are reported here rather than only in logcat: a style or tile fetch that
         // 404s leaves a plausible-looking blank map behind, with nothing on screen to say so.
@@ -600,7 +618,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
         val imagery = SatelliteWatch(mapView, isOn = { layers.satelliteOn }, onChange = ::onImagery)
         views = Views(
             mapView, topChrome, notices, gate, modes, fogPlaces, sheet, export, panel, camera, area, refresh,
-            sheetChrome, edit, chrome, basemap, imagery,
+            sheetChrome, edit, draw, chrome, basemap, imagery,
         )
 
         pendingTab?.let { tab ->
@@ -615,6 +633,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
         requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, spots.stopCaptureOnBack)
         requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, edit.closeWindowOnBack)
         requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, edit.closePrivacyOnBack)
+        requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, draw.closeOnBack)
         requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, export.backCallback)
         requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, search.closeOnBack)
         area.restore(savedInstanceState)
@@ -658,6 +677,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
             instance.addOnCameraMoveListener {
                 spots.onCameraMove()
                 photos.onCameraMove()
+                draw.onCameraMove()
             }
             instance.addOnCameraIdleListener { photos.onCameraIdle() }
             spots.onMapReady(view, instance, layers.shownSpots())
@@ -666,7 +686,12 @@ class MapFragment : Fragment(R.layout.fragment_map) {
             instance.addOnCameraIdleListener { area.onCameraIdle() }
             // The user's moves (CameraMoves); MapLibre reports Find my location's as the app's, so
             // it counts them itself (LocateController.onMoved).
-            instance.addOnCameraMoveStartedListener { reason -> if (CameraMoves.byUser(reason)) camera.moved() }
+            instance.addOnCameraMoveStartedListener { reason ->
+                if (CameraMoves.byUser(reason)) {
+                    camera.moved()
+                    draw.onGesture()
+                }
+            }
             recording.watchGestures(instance)
             // Fog's button names the level in view as the zoom changes; a picked place's popup follows.
             instance.addOnCameraMoveListener {
@@ -711,6 +736,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
         MapOverlays.attachLive(loaded, doc)
         recording.render()
         plans.draw()
+        views?.draw?.onStyleReady()
     }
 
     /** Asks for the layers document again: at style load, and when the account's tile version
@@ -919,6 +945,10 @@ class MapFragment : Fragment(R.layout.fragment_map) {
         val editWindow = v.editWindow
         // Framing only pans and zooms (`docs/SPEC.md` FR-4.7).
         if (v.export.isOpen) return true
+        if (v.draw.isOpen) {
+            v.draw.onMapTap(point)
+            return true
+        }
         // A spot's badge first, in every mode, unless an editor has the map; a tap elsewhere
         // closes its popup.
         if (!edit.privacy.isShowing && !editWindow.isOpen && spots.tap(instance, point)) {
@@ -1187,6 +1217,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
         if (tripId == null) PanelStateBundle.save(outState, panelState.save())
         val v = views ?: return
         v.mapView.onSaveInstanceState(outState)
+        v.draw.keep()
         // The camera MapLibre just saved is where the user left it, once it's been framed.
         outState.putBoolean(STATE_FRAMED, v.camera.framed)
         outState.putBoolean(STATE_FLOWN, v.camera.flownFirst)

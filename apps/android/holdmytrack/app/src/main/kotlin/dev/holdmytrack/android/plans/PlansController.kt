@@ -34,6 +34,13 @@ class PlansController(
     var pinnedId: String? = null
         private set
 
+    /** The plan open in the editor, which draws its line itself. */
+    var editingId: String? = null
+        set(value) {
+            field = value
+            draw()
+        }
+
     /** Why there's nothing to list; a failed read over kept plans leaves them as they are. */
     var error: String? = null
         private set
@@ -142,7 +149,7 @@ class PlansController(
         val loaded = style() ?: return
         val all = plans.orEmpty()
         val shown = PlanRules.shown(tab(), all.map { it.id }, pinnedId).toSet()
-        PlansOverlay.set(loaded, all.filter { it.id in shown }, focusedId.takeIf { tab() == PanelTab.PLANS })
+        PlansOverlay.set(loaded, all.filter { it.id in shown && it.id != editingId }, focusedId.takeIf { tab() == PanelTab.PLANS })
     }
 
     /** The plan a tap with [track] under it focuses, if any ([PlanRules.tapped]). */

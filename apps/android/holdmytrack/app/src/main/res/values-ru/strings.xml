@@ -855,8 +855,8 @@
     <string name="tour_sync_body">Загружайте сюда файлы или добавляйте тренировки из Health Connect: отправляются только те, что вы отметите. Записи отправляются сами и остаются в списке, пока не попадут на карту.</string>
     <string name="tour_sync_demo_body">В своём аккаунте сюда приходят ваши файлы, записи и тренировки из Health Connect. Демо не может отправлять: создайте аккаунт на вкладке «Вы», чтобы начать свой.</string>
     <string name="tour_you_title">Вы</string>
-    <string name="tour_you_body">Уведомления сообщают, когда импорт завершён. Планы — это будущие маршруты, нарисованные на сайте. В разделе приватности отметьте место, например дом, и у маршрутов, которые там начинаются или заканчиваются, эта часть будет скрыта.</string>
-    <string name="tour_you_demo_body">Планы — это будущие маршруты, нарисованные на сайте. В разделе приватности отметьте место, например дом, и у маршрутов, которые там начинаются или заканчиваются, эта часть будет скрыта.</string>
+    <string name="tour_you_body">Уведомления сообщают, когда импорт завершён. Планы — это будущие маршруты, нарисованные на карте. В разделе приватности отметьте место, например дом, и у маршрутов, которые там начинаются или заканчиваются, эта часть будет скрыта.</string>
+    <string name="tour_you_demo_body">Планы — это будущие маршруты, нарисованные на карте. В разделе приватности отметьте место, например дом, и у маршрутов, которые там начинаются или заканчиваются, эта часть будет скрыта.</string>
     <string name="tour_done_title">Вот и весь тур</string>
     <string name="tour_done_body">Пройти его снова можно в любой момент — «Пройти тур» здесь, на вкладке «Вы».</string>
     <string name="tour_card_got_it">Понятно</string>
@@ -1264,7 +1264,7 @@
         <item quantity="other">%1$d плана</item>
     </plurals>
     <string name="plans_summary">%1$s · %2$s</string>
-    <string name="plans_empty">Планов пока нет. План — это маршрут, который вы рисуете до путешествия, чтобы потом по нему пройти. Нарисовать его можно на сайте HoldMyTrack, на компьютере.</string>
+    <string name="plans_empty">Планов пока нет. План — это маршрут, который вы рисуете до путешествия, чтобы потом по нему пройти. Чтобы нарисовать его, нажмите «Новый план».</string>
     <string name="plan_meta">%1$s · %2$s</string>
     <string name="plan_pinned">Закреплён</string>
     <string name="plan_pin">Закрепить на карте</string>
@@ -1290,4 +1290,56 @@
     <string name="plan_open_directions">Примерный путь по маршруту</string>
     <string name="plan_open_google_sub">Свой маршрут через ваши начало, конец и несколько точек между ними</string>
     <string name="plan_open_no_app">На этом телефоне нет приложения для этой ссылки</string>
+
+    <!-- The drawing editor (draw/DrawWindow). -->
+    <string name="draw_track">Нарисовать</string>
+    <string name="plan_new">Новый план</string>
+    <string name="draw_title_track">Новый трек</string>
+    <string name="draw_tab_details">Описание</string>
+    <string name="draw_mode">Режим</string>
+    <string name="draw_mode_add">Добавить</string>
+    <string name="draw_mode_point">Точка</string>
+    <string name="draw_redo">Вернуть</string>
+    <string name="draw_add_point">Добавить точку</string>
+    <string name="draw_start_here">Начать здесь</string>
+    <string name="draw_joining">Как соединить следующую точку: %1$s</string>
+    <string name="draw_joining_trails">Тропы</string>
+    <string name="draw_joining_bike">Велодорожки</string>
+    <string name="draw_joining_roads">Дороги</string>
+    <string name="draw_joining_straight">По прямой</string>
+    <string name="draw_readout_start">Двигайте карту, чтобы точка оказалась в начале маршрута.</string>
+    <string name="draw_readout_next">%1$s · следующая точка +%2$s</string>
+    <string name="draw_readout_point">Точка %1$d из %2$d · %3$s от начала</string>
+    <string name="draw_slider">Точка маршрута</string>
+    <string name="draw_move">Сдвинуть</string>
+    <string name="draw_delete">Удалить</string>
+    <string name="draw_insert">Вставить</string>
+    <string name="draw_moving">Сдвигаем точку %1$d. Двигайте карту, чтобы поставить точку на нужное место.</string>
+    <string name="draw_inserting">Новая точка после точки %1$d. Двигайте карту, чтобы поставить её на нужное место.</string>
+    <string name="draw_place_here">Поставить здесь</string>
+    <string name="draw_finding">Ищем путь…</string>
+    <string name="draw_retry">Попробовать снова</string>
+    <string name="draw_miss_no_path">Между некоторыми точками нет пути этого вида, поэтому эти участки прямые. Попробуйте другой вид или точки ближе к дороге или тропе.</string>
+    <string name="draw_miss_too_long">Некоторые точки слишком далеко друг от друга, чтобы вести путь по дорожкам, поэтому эти участки прямые. Добавьте точку между ними.</string>
+    <string name="draw_miss_unavailable">Сейчас не получается найти дорожки, поэтому некоторые участки прямые.</string>
+    <string name="draw_miss_limited">За последний час запрошено слишком много дорожек, поэтому некоторые участки прямые.</string>
+    <string name="draw_date">Дата</string>
+    <string name="draw_about_plan">План не входит в итоги и «Туман войны», и приватные места его не обрезают.</string>
+    <string name="draw_about_track">У нарисованного трека нет темпа и времени в движении: его никто не засекал.</string>
+    <string name="draw_needs_line">Чтобы сохранить, нарисуйте хотя бы две точки.</string>
+    <string name="draw_needs_name">Чтобы сохранить, назовите план.</string>
+    <string name="draw_needs_date">Чтобы сохранить, выберите дату.</string>
+    <string name="draw_date_range">Выберите дату с 1970 года по сегодня.</string>
+    <string name="draw_save_finding">Путь ещё ищется. Сохраните чуть позже.</string>
+    <string name="draw_track_sent">Сохранено. Трек обрабатывается, и уведомление сообщит, когда он готов.</string>
+    <string name="draw_kept">Рисунок остался на этом телефоне.</string>
+    <string name="draw_continue_title">Продолжить рисунок?</string>
+    <string name="draw_continue_message">У вас есть несохранённый рисунок.</string>
+    <string name="draw_continue">Продолжить</string>
+    <string name="draw_start_new">Начать новый</string>
+    <string name="draw_changed_title">Этот план изменился</string>
+    <string name="draw_changed">С тех пор как вы его открыли, его сохранили в другом месте. Ваш вариант пока не сохранён.</string>
+    <string name="draw_save_as_new">Сохранить как новый</string>
+    <string name="draw_save_over">Заменить</string>
+    <string name="plan_open_failed">Не удалось открыть план: %1$s</string>
 </resources>

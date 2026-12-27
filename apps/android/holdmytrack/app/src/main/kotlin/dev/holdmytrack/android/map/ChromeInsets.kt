@@ -38,8 +38,9 @@ class ChromeInsets(
     /** A sheet along the bottom of the map: its header stays put, its fields scroll under it. */
     private class Sheet(val window: View, val header: View, val scroll: MaxHeightScrollView)
 
-    /** The Edit window and the Private location editor. */
+    /** The Edit window, the drawing editor and the Private location editor. */
     private val sheets = listOf(
+        Sheet(root.findViewById(R.id.draw_window), root.findViewById(R.id.draw_header), root.findViewById(R.id.draw_scroll)),
         Sheet(root.findViewById(R.id.edit_window), root.findViewById(R.id.edit_header), root.findViewById(R.id.edit_scroll)),
         Sheet(root.findViewById(R.id.private_editor), root.findViewById(R.id.private_editor_header), root.findViewById(R.id.private_editor_scroll)),
     )

@@ -800,8 +800,8 @@
     <string name="tour_sync_body">Upload files here, or bring in workouts from Health Connect: only the ones you tick are sent. Recordings are sent on their own, and are listed until they land on your map.</string>
     <string name="tour_sync_demo_body">In your own account, your files, your recordings and workouts from Health Connect come in here. The demo can\'t send: create an account from You to start yours.</string>
     <string name="tour_you_title">You</string>
-    <string name="tour_you_body">Notifications say when an import is done. Plans are routes to take, drawn on the website. Under Privacy, mark a place like home, and every route that starts or ends there has that part hidden.</string>
-    <string name="tour_you_demo_body">Plans are routes to take, drawn on the website. Under Privacy, mark a place like home, and every route that starts or ends there has that part hidden.</string>
+    <string name="tour_you_body">Notifications say when an import is done. Plans are routes to take, drawn on the map. Under Privacy, mark a place like home, and every route that starts or ends there has that part hidden.</string>
+    <string name="tour_you_demo_body">Plans are routes to take, drawn on the map. Under Privacy, mark a place like home, and every route that starts or ends there has that part hidden.</string>
     <string name="tour_done_title">That\'s the tour</string>
     <string name="tour_done_body">Take it again any time from Take a tour, here on the You tab.</string>
     <string name="tour_card_got_it">Got it</string>
@@ -1103,7 +1103,7 @@
     <string name="library_empty_filters">No track passes these filters.</string>
     <string name="library_failed">Couldn\'t load Library: %1$s</string>
 
-    <!-- Plans (panel/PlansTab, OpenPlanSheet, PlanSheet; docs/SPEC.md FR-18) -->
+    <!-- Plans (panel/PlansTab, OpenPlanSheet; docs/SPEC.md FR-18) -->
     <string name="plans_title">Plans</string>
     <string name="plans_sub">Routes drawn to follow later</string>
     <plurals name="plans_count">
@@ -1111,7 +1111,7 @@
         <item quantity="other">%1$d plans</item>
     </plurals>
     <string name="plans_summary">%1$s · %2$s</string>
-    <string name="plans_empty">No plans yet. A plan is a route you draw before a journey, to follow later. Draw one on the HoldMyTrack website, on a computer.</string>
+    <string name="plans_empty">No plans yet. A plan is a route you draw before a journey, to follow later. Tap New plan to draw one.</string>
     <string name="plan_meta">%1$s · %2$s</string>
     <string name="plan_pinned">Pinned</string>
     <string name="plan_pin">Pin to the map</string>
@@ -1138,4 +1138,56 @@
     <string name="plan_open_google" translatable="false">Google Maps</string>
     <string name="plan_open_google_sub">Its own route through your start, your end and a few points between</string>
     <string name="plan_open_no_app">No app on this phone opens this link</string>
+
+    <!-- The drawing editor (draw/DrawWindow). -->
+    <string name="draw_track">Draw a track</string>
+    <string name="plan_new">New plan</string>
+    <string name="draw_title_track">New track</string>
+    <string name="draw_tab_details">Details</string>
+    <string name="draw_mode">Mode</string>
+    <string name="draw_mode_add">Add</string>
+    <string name="draw_mode_point">Point</string>
+    <string name="draw_redo">Redo</string>
+    <string name="draw_add_point">Add point</string>
+    <string name="draw_start_here">Start here</string>
+    <string name="draw_joining">How the next point is joined: %1$s</string>
+    <string name="draw_joining_trails">Trails</string>
+    <string name="draw_joining_bike">Bike paths</string>
+    <string name="draw_joining_roads">Roads</string>
+    <string name="draw_joining_straight">Straight line</string>
+    <string name="draw_readout_start">Move the map to put the dot where the route starts.</string>
+    <string name="draw_readout_next">%1$s · next point +%2$s</string>
+    <string name="draw_readout_point">Point %1$d of %2$d · %3$s from the start</string>
+    <string name="draw_slider">Point on the route</string>
+    <string name="draw_move">Move</string>
+    <string name="draw_delete">Delete</string>
+    <string name="draw_insert">Insert</string>
+    <string name="draw_moving">Moving point %1$d. Move the map to put the dot where it belongs.</string>
+    <string name="draw_inserting">New point after point %1$d. Move the map to put the dot where it goes.</string>
+    <string name="draw_place_here">Place here</string>
+    <string name="draw_finding">Finding a path…</string>
+    <string name="draw_retry">Try again</string>
+    <string name="draw_miss_no_path">No path of this kind joins some of the points, so those parts are straight. Try another kind, or points nearer a road or path.</string>
+    <string name="draw_miss_too_long">Some points are too far apart to follow paths, so those parts are straight. Add a point in between.</string>
+    <string name="draw_miss_unavailable">Paths can\'t be looked up right now, so some parts are straight.</string>
+    <string name="draw_miss_limited">You\'ve looked up too many paths in the last hour, so some parts are straight.</string>
+    <string name="draw_date">Date</string>
+    <string name="draw_about_plan">A plan counts in no totals or Fog of War, and your private locations don\'t cut it.</string>
+    <string name="draw_about_track">A drawn track shows no pace or moving time: nobody timed it.</string>
+    <string name="draw_needs_line">To save, draw at least two points.</string>
+    <string name="draw_needs_name">To save, name the plan.</string>
+    <string name="draw_needs_date">To save, pick a date.</string>
+    <string name="draw_date_range">Pick a date from 1970 to today.</string>
+    <string name="draw_save_finding">Still finding a path. Save again in a moment.</string>
+    <string name="draw_track_sent">Saved. It\'s being processed, and a notification will say when it\'s ready.</string>
+    <string name="draw_kept">Your drawing is kept on this phone.</string>
+    <string name="draw_continue_title">Continue your drawing?</string>
+    <string name="draw_continue_message">You have a drawing that isn\'t saved yet.</string>
+    <string name="draw_continue">Continue</string>
+    <string name="draw_start_new">Start new</string>
+    <string name="draw_changed_title">This plan was changed</string>
+    <string name="draw_changed">It was saved somewhere else since you opened it. Yours isn\'t saved yet.</string>
+    <string name="draw_save_as_new">Save as new</string>
+    <string name="draw_save_over">Replace it</string>
+    <string name="plan_open_failed">The plan couldn\'t be opened: %1$s</string>
 </resources>

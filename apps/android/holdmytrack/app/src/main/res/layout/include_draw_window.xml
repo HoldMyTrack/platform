@@ -1,0 +1,444 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The drawing editor (draw/DrawWindow), a sheet along the bottom of the map as the Edit window is,
+     the map live above it with the dot points are placed under (draw/AimView). Under its header the
+     Route tab, points added or one worked on, and the Details tab. While a point is placed only that
+     step's two buttons stay, so the map gets the room. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/draw_window"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_gravity="bottom"
+    android:background="@drawable/bg_sheet"
+    android:clickable="true"
+    android:elevation="10dp"
+    android:focusable="false"
+    android:orientation="vertical"
+    android:visibility="gone">
+    <LinearLayout
+        android:id="@+id/draw_header"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="@dimen/hmt_space_4"
+        android:paddingTop="@dimen/hmt_space_8"
+        android:paddingEnd="@dimen/hmt_space_12"
+        android:paddingBottom="@dimen/hmt_space_4">
+        <Button
+            android:id="@+id/draw_cancel"
+            style="@style/Widget.HoldMyTrack.Button.Text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/edit_cancel" />
+
+        <TextView
+            android:id="@+id/draw_title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:gravity="center_horizontal"
+            android:maxLines="1"
+            android:textAppearance="@style/TextAppearance.HoldMyTrack.TitleMedium" />
+
+        <Button
+            android:id="@+id/draw_save"
+            style="@style/Widget.HoldMyTrack.Button"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/edit_save" />
+    </LinearLayout>
+
+    <dev.holdmytrack.android.panel.MaxHeightScrollView
+        android:id="@+id/draw_scroll"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:clipToPadding="false"
+        android:paddingStart="@dimen/hmt_space_16"
+        android:paddingEnd="@dimen/hmt_space_16"
+        android:paddingBottom="@dimen/hmt_space_12">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+            <FrameLayout
+                android:id="@+id/draw_tabs"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+                    <TextView
+                        android:id="@+id/draw_tab_route"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center"
+                        android:minWidth="48dp"
+                        android:minHeight="48dp"
+                        android:paddingBottom="@dimen/hmt_space_6"
+                        android:text="@string/edit_tab_route"
+                        android:textAppearance="@style/TextAppearance.HoldMyTrack.TitleSmall" />
+
+                    <TextView
+                        android:id="@+id/draw_tab_details"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="@dimen/hmt_space_16"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center"
+                        android:minWidth="48dp"
+                        android:minHeight="48dp"
+                        android:paddingBottom="@dimen/hmt_space_6"
+                        android:text="@string/draw_tab_details"
+                        android:textAppearance="@style/TextAppearance.HoldMyTrack.TitleSmall" />
+                </LinearLayout>
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_gravity="bottom"
+                    android:background="@color/hmt_hairline" />
+            </FrameLayout>
+
+            <LinearLayout
+                android:id="@+id/draw_route_panel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/hmt_space_8"
+                    android:baselineAligned="false"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+                    <com.google.android.material.button.MaterialButtonToggleGroup
+                        android:id="@+id/draw_mode"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:contentDescription="@string/draw_mode"
+                        app:selectionRequired="true"
+                        app:singleSelection="true">
+                        <Button
+                            android:id="@+id/draw_mode_add"
+                            style="@style/Widget.HoldMyTrack.Button.ProfileToggle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/draw_mode_add" />
+
+                        <Button
+                            android:id="@+id/draw_mode_point"
+                            style="@style/Widget.HoldMyTrack.Button.ProfileToggle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/draw_mode_point" />
+                    </com.google.android.material.button.MaterialButtonToggleGroup>
+
+                    <Space
+                        android:layout_width="0dp"
+                        android:layout_height="0dp"
+                        android:layout_weight="1" />
+
+                    <Button
+                        android:id="@+id/draw_undo"
+                        style="@style/Widget.HoldMyTrack.Button.RowIcon"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:contentDescription="@string/edit_route_undo"
+                        android:tooltipText="@string/edit_route_undo"
+                        app:icon="@drawable/ic_undo_2"
+                        app:iconTint="@color/edit_route_quiet_text" />
+
+                    <Button
+                        android:id="@+id/draw_redo"
+                        style="@style/Widget.HoldMyTrack.Button.RowIcon"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:contentDescription="@string/draw_redo"
+                        android:tooltipText="@string/draw_redo"
+                        app:icon="@drawable/ic_redo_2"
+                        app:iconTint="@color/edit_route_quiet_text" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/draw_readout"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/hmt_space_4"
+                    android:textColor="@color/hmt_ink"
+                    android:textSize="@dimen/hmt_text_md" />
+
+                <LinearLayout
+                    android:id="@+id/draw_note_row"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/hmt_space_2"
+                    android:baselineAligned="false"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:visibility="gone">
+                    <TextView
+                        android:id="@+id/draw_note"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:accessibilityLiveRegion="polite"
+                        android:textColor="@color/hmt_ink_meta"
+                        android:textSize="@dimen/hmt_text_sm" />
+
+                    <Button
+                        android:id="@+id/draw_retry"
+                        style="@style/Widget.HoldMyTrack.Button.Link"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/draw_retry"
+                        android:visibility="gone" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/draw_add_row"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/hmt_space_8"
+                    android:baselineAligned="false"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+                    <Button
+                        android:id="@+id/draw_joining"
+                        android:paddingStart="@dimen/hmt_space_8"
+                        android:paddingEnd="@dimen/hmt_space_8"
+                        style="@style/Widget.HoldMyTrack.Button.Outlined"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        app:icon="@drawable/ic_chevron_down"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        app:iconGravity="end" />
+
+                    <Button
+                        android:id="@+id/draw_add"
+                        android:paddingStart="@dimen/hmt_space_8"
+                        android:paddingEnd="@dimen/hmt_space_8"
+                        style="@style/Widget.HoldMyTrack.Button"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1.2"
+                        android:layout_marginStart="@dimen/hmt_space_8"
+                        android:text="@string/draw_add_point"
+                        app:icon="@drawable/ic_plus" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/draw_point_panel"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/hmt_space_2"
+                        android:baselineAligned="false"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+                        <Button
+                            android:id="@+id/draw_step_back"
+                            style="@style/Widget.HoldMyTrack.Button.RowIcon"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:contentDescription="@string/edit_route_prev_point"
+                            android:tooltipText="@string/edit_route_prev_point"
+                            app:icon="@drawable/ic_chevron_left"
+                            app:iconTint="@color/edit_route_quiet_text" />
+
+                        <com.google.android.material.slider.Slider
+                            android:id="@+id/draw_slider"
+                            style="@style/Widget.HoldMyTrack.PanelSlider"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:contentDescription="@string/draw_slider"
+                            app:trackColorActive="@color/panel_track_inactive" />
+
+                        <Button
+                            android:id="@+id/draw_step_forward"
+                            style="@style/Widget.HoldMyTrack.Button.RowIcon"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:contentDescription="@string/edit_route_next_point"
+                            android:tooltipText="@string/edit_route_next_point"
+                            app:icon="@drawable/ic_chevron_right"
+                            app:iconTint="@color/edit_route_quiet_text" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/hmt_space_2"
+                        android:baselineAligned="false"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+                        <Button
+                            android:id="@+id/draw_move"
+                            android:paddingStart="@dimen/hmt_space_8"
+                            android:paddingEnd="@dimen/hmt_space_8"
+                            style="@style/Widget.HoldMyTrack.Button.Outlined"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/draw_move" />
+
+                        <Button
+                            android:id="@+id/draw_delete"
+                            android:paddingStart="@dimen/hmt_space_8"
+                            android:paddingEnd="@dimen/hmt_space_8"
+                            style="@style/Widget.HoldMyTrack.Button.Outlined"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:layout_marginStart="@dimen/hmt_space_6"
+                            android:text="@string/draw_delete" />
+
+                        <Button
+                            android:id="@+id/draw_insert"
+                            android:paddingStart="@dimen/hmt_space_8"
+                            android:paddingEnd="@dimen/hmt_space_8"
+                            style="@style/Widget.HoldMyTrack.Button.Outlined"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:layout_marginStart="@dimen/hmt_space_6"
+                            android:text="@string/draw_insert" />
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/draw_placing_panel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+                <TextView
+                    android:id="@+id/draw_placing_text"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/hmt_space_6"
+                    android:accessibilityLiveRegion="polite"
+                    android:textColor="@color/hmt_ink"
+                    android:textSize="@dimen/hmt_text_md" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/hmt_space_8"
+                    android:baselineAligned="false"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+                    <Button
+                        android:id="@+id/draw_placing_cancel"
+                        android:paddingStart="@dimen/hmt_space_8"
+                        android:paddingEnd="@dimen/hmt_space_8"
+                        style="@style/Widget.HoldMyTrack.Button.Outlined"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/edit_cancel" />
+
+                    <Button
+                        android:id="@+id/draw_place_here"
+                        android:paddingStart="@dimen/hmt_space_8"
+                        android:paddingEnd="@dimen/hmt_space_8"
+                        style="@style/Widget.HoldMyTrack.Button"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:layout_marginStart="@dimen/hmt_space_8"
+                        android:text="@string/draw_place_here" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/draw_details_panel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+                <com.google.android.material.textfield.TextInputLayout
+                    android:id="@+id/draw_name_layout"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/hmt_space_10"
+                    android:hint="@string/edit_name">
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/draw_name"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:imeOptions="actionDone"
+                        android:inputType="textCapSentences"
+                        android:maxLength="200" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <com.google.android.material.textfield.TextInputLayout
+                    android:id="@+id/draw_type_layout"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/hmt_space_10"
+                    android:hint="@string/edit_type"
+                    app:endIconContentDescription="@string/edit_type"
+                    app:endIconDrawable="@drawable/ic_chevron_down"
+                    app:endIconMode="custom">
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/draw_type"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:cursorVisible="false"
+                        android:focusable="false"
+                        android:inputType="none" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <com.google.android.material.textfield.TextInputLayout
+                    android:id="@+id/draw_date_layout"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/hmt_space_10"
+                    android:hint="@string/draw_date"
+                    app:endIconContentDescription="@string/draw_date"
+                    app:endIconDrawable="@drawable/ic_chevron_down"
+                    app:endIconMode="custom">
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/draw_date"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:cursorVisible="false"
+                        android:focusable="false"
+                        android:inputType="none" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <TextView
+                    android:id="@+id/draw_about"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/hmt_space_6"
+                    android:textColor="@color/hmt_ink_meta"
+                    android:textSize="@dimen/hmt_text_sm" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/draw_error"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/hmt_space_10"
+                android:accessibilityLiveRegion="polite"
+                android:textColor="@color/hmt_danger"
+                android:textSize="@dimen/hmt_text_md"
+                android:visibility="gone" />
+        </LinearLayout>
+    </dev.holdmytrack.android.panel.MaxHeightScrollView>
+</LinearLayout>

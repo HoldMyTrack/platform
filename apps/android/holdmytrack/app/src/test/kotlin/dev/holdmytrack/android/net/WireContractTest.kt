@@ -107,6 +107,12 @@ class WireContractTest {
         response(ListSerializer(PlanJson.serializer()).descriptor, "/plans", "get")
         response(PlanJson.serializer().descriptor, "/plans/{id}", "patch")
         request(PlanPatchJson.serializer().descriptor, "/plans/{id}", "patch")
+        response(PlanWithDrawingJson.serializer().descriptor, "/plans/{id}", "get")
+        request(PlanCreateJson.serializer().descriptor, "/plans", "post")
+        response(PlanJson.serializer().descriptor, "/plans", "post", 201)
+        request(DrawnTrackJson.serializer().descriptor, "/tracks/drawn", "post")
+        request(PathLegRequestJson.serializer().descriptor, "/path-legs", "post")
+        response(PathLegJson.serializer().descriptor, "/path-legs", "post")
 
         response(PhotosJson.serializer().descriptor, "/photos", "get")
         response(PhotoJson.serializer().descriptor, "/photos", "post", 201)
