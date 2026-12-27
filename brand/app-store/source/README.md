@@ -4,14 +4,15 @@ The iPhone screenshots, English only: `raw/en/` holds the captures at 1320×2868
 
 ## Retaking them
 
-Run a build with `HMT_API_BASE_URL=https://holdmytrack.com` on the iPhone 18 Pro Max simulator, with `xcrun simctl status_bar <device> override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3`, the light appearance and the location set to Beachwood, Ohio (`xcrun simctl location <device> set 41.4755,-81.4916`). Sign in with **Try the demo**, then capture each view with `xcrun simctl io <device> screenshot`:
-- `iphone-01-map`: Tracks tab, Day #3 focused with Zoom, the panel dragged down.
-- `iphone-02-fog`: that view with Fog at City.
+Run a build with `HMT_API_BASE_URL=https://holdmytrack.com` and `CURRENT_PROJECT_VERSION` set to `git rev-list --count HEAD` (production answers build 1 with the Update screen) on the iPhone 18 Pro Max simulator, with `xcrun simctl status_bar <device> override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3`, the light appearance and the location set to Beachwood, Ohio (`xcrun simctl location <device> set 41.4755,-81.4916`). Sign in with **Try the demo** once and take every view in that session: production allows five demo sign-ins an hour from one address. Turn Playgrounds on in Places for every view but the plan. Capture each with `xcrun simctl io <device> screenshot --mask=ignored`, which keeps the corners square but leaves out the Dynamic Island; copy that from a second capture with `--mask=black`:
+- `iphone-01-map`: Tracks tab, Day #3 focused with Zoom, the panel half open.
+- `iphone-02-fog`: that view with the panel dragged down and Fog at City.
 - `iphone-03-fog-exact`: that view with Fog at Exact.
 - `iphone-04-trip`: Trips tab at its opening view.
 - `iphone-05-track`: Day #3 focused, its Info open.
-- `iphone-06-spots`: Tracks tab after Find my location.
+- `iphone-06-spots`: Tracks tab after Find my location at University Circle (`41.5075,-81.6090`), the panel dragged down, with all six kinds picked and the Places menu open. Wait about 12 seconds first, while the markers fade in.
 - `iphone-07-you`: You tab.
+- `iphone-08-plan`: You tab, Plans, Presque Isle bike ride focused.
 
 ```sh
 node brand/play/source/render.mjs brand/app-store/source/iphone.json en brand/app-store/en
