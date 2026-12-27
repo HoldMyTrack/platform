@@ -1,6 +1,6 @@
 // Retakes the Play listing's raw phone captures on the Android emulator, signed in to production's demo.
 // Usage, from the repository root, with the release build installed and signed in to the demo:
-//   node brand/play/source/shoot.mjs <en|ru> [shot …]
+//   node brand/play/source/shoot.mjs en [shot …]
 // Writes brand/play/source/raw/<locale>/phone-<shot>.png; render.mjs then draws the callouts.
 import { resolve, dirname } from "node:path";
 import { mkdirSync } from "node:fs";
@@ -18,15 +18,14 @@ const MAP = [540, 800];
 /** Where the profile's rows sit, per language: Month with the page 1000 px above its bottom, the
  *  places with the page at its bottom, and how far back up the shot is taken. */
 const PROFILE = {
-  en: { month: [281, 1154], italy: [158, 1392], lazio: [240, 1457], roma: [410, 1457], up: 380 },
-  ru: { month: [319, 860], italy: [192, 1274], lazio: [250, 1397], roma: [408, 1399], up: 450 },
+  en: { month: [281, 945], italy: [158, 1183], lazio: [240, 1248], roma: [410, 1248], up: 310 },
 };
 
 /** The Fog levels' labels, as the app shows them. */
-const FOG = { en: { city: "City", exact: "Exact" }, ru: { city: "Город", exact: "Точно" } };
+const FOG = { en: { city: "City", exact: "Exact" } };
 
-/** Beachwood, Ohio: beside the demo's captured playground and museum. */
-const SPOTS_LOCATION = "41.4755,-81.4916";
+/** University Circle, Cleveland: every kind of place around a captured historic site. */
+const SPOTS_LOCATION = "41.5075,-81.6090";
 
 function location(on) {
   for (const p of ["ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION"]) shell(`pm ${on ? "grant" : "revoke"} ${APP} android.permission.${p}`);
@@ -40,14 +39,12 @@ function location(on) {
 const SHOTS = {
   "01-map": async () => {
     await layers({ satellite: false, roads: true });
-    await focusTrack("Lake to Lake Trail", MAP);
-    await tapView("card_focus");
-    await sleep(3000);
-    // A third of a level closer than Zoom's fit, right of the callouts. Pinched low on the map,
-    // where its zoom-out taps miss the photos.
-    await pinch(540, 950, 0.85);
-    await drag(300, 600, 150, 140);
-    await sleep(1500);
+    // The list half open over the map, the track lit in both.
+    await focusTrack("Day #3", MAP);
+    await tapView("panel_focus");
+    await sleep(5000);
+    await scrollTo("panel_list", "Day #3");
+    await sleep(1000);
   },
   "02-fog": async (locale) => {
     // Satellite under the cleared towns, Cleveland to Akron, Kent's popup open.
@@ -60,14 +57,12 @@ const SHOTS = {
     await sleep(1500);
   },
   "03-fog-exact": async (locale) => {
-    // Every cleared street from Cleveland down to Parma, the map plain under them.
+    // Every cleared street around Cleveland, the map plain under them.
     await layers({ satellite: false, roads: false });
     await mode(FOG[locale].exact);
     await pinch(...MAP, -0.46);
-    for (let i = 0; i < 3; i++) {
-      await drag(300, 500, 334, 587);
-      await sleep(600);
-    }
+    await drag(300, 700, 90, 330);
+    await sleep(1500);
   },
   "04-trip": async () => {
     await layers({ satellite: true, roads: true });
@@ -89,7 +84,18 @@ const SHOTS = {
     await sleep(3000);
     // A fresh fix, or the dot greys out as a stale one.
     location(true);
+    await sleep(8000); // the markers fade in
+    await tapView("places_button");
+    await sleep(1500);
+  },
+  "06-plan": async () => {
+    await tapView("nav_you");
     await sleep(2000);
+    await tapView("you_plans");
+    await sleep(3000);
+    await scrollTo("plans_list", (v) => v.id === "plan_name" && v.text === "Presque Isle bike ride");
+    await tapView((v) => v.id === "plan_name" && v.text === "Presque Isle bike ride");
+    await sleep(6000);
   },
   "07-you": async () => {
     await tapView("nav_you");
@@ -100,7 +106,7 @@ const SHOTS = {
     await sleep(2000);
     await tapView("nav_you");
     await sleep(2000);
-    await tapView((v) => /^(Track graph & trends|График и тренды)$/.test(v.text));
+    await tapView((v) => v.text === "Track graph & trends");
     await sleep(6000);
     await profilePlaces(PROFILE[locale]);
   },
@@ -136,7 +142,7 @@ async function profilePlaces({ month, italy, lazio, roma, up }) {
 
 const [locale, ...only] = process.argv.slice(2);
 if (!PROFILE[locale]) {
-  console.error("usage: node brand/play/source/shoot.mjs <en|ru> [shot …]");
+  console.error("usage: node brand/play/source/shoot.mjs en [shot …]");
   process.exit(2);
 }
 const out = resolve(here, "raw", locale);
