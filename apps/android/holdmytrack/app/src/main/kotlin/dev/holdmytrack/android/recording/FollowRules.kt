@@ -35,12 +35,13 @@ object FollowRules {
         else -> event == Event.LOCATE
     }
 
-    /** Whether the camera moves to each new position: a recording runs, it follows, and the Tracks tab shows. */
-    fun follows(recording: Boolean, following: Boolean, tab: PanelTab): Boolean =
-        recording && following && tab == PanelTab.TRACKS
+    /** Whether the camera moves to each new position: a recording runs, it follows, and the Tracks tab shows.
+     *  Never while a route is [drawing], which can stay open as the tab changes: the camera places its points. */
+    fun follows(recording: Boolean, following: Boolean, tab: PanelTab, drawing: Boolean = false): Boolean =
+        !drawing && recording && following && tab == PanelTab.TRACKS
 
-    /** Whether Find my location is the follow toggle: on the Tracks tab while recording. Elsewhere it locates as always. */
-    fun locateIsToggle(recording: Boolean, tab: PanelTab): Boolean = recording && tab == PanelTab.TRACKS
+    /** Whether Find my location is the follow toggle: on the Tracks tab while recording. Elsewhere, and while [drawing], it locates as always. */
+    fun locateIsToggle(recording: Boolean, tab: PanelTab, drawing: Boolean = false): Boolean = !drawing && recording && tab == PanelTab.TRACKS
 
     /** The gestures MapLibre reports a camera move by. */
     enum class Gesture { MOVE, ROTATE, SCALE, SHOVE }

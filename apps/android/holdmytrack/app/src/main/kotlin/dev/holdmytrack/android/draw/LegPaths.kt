@@ -35,6 +35,11 @@ internal class LegPaths(
         snaps = snaps + (at to snapMeters())
     }
 
+    /** The points at [from] were put onto a path, at [to]. */
+    fun moved(from: List<Place>, to: List<Place>) {
+        snaps = carried(snaps, from, to)
+    }
+
     fun want(asks: List<PathAsk>) {
         wanted = asks
         next()
@@ -73,6 +78,11 @@ internal class LegPaths(
     }
 
     companion object {
+        /** [snaps] with each point an answer moved, from its place in [from] to the one in [to], as
+         *  loose as it was: the next leg from it is looked up as far off as it was placed. */
+        fun carried(snaps: Map<Place, Double>, from: List<Place>, to: List<Place>): Map<Place, Double> =
+            snaps + from.zip(to).filter { (old, new) -> old != new && new !in snaps }.mapNotNull { (old, new) -> snaps[old]?.let { new to it } }
+
         /** Never a failure: a leg that can't be looked up is drawn straight. */
         fun answer(result: Result<PathLegJson>): PathAnswer {
             val leg = result.getOrElse { failure ->

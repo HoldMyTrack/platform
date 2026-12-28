@@ -276,7 +276,7 @@ internal class DrawWindow(private val card: View, private val host: Host) {
         if (!isOpen) return
         val before = session
         session = next.answered(paths.known)
-        // Points an answer moved onto a path keep how far off they may be.
+        paths.moved(next.points, session.points)
         paths.want(session.drawing.asks)
         if (session.drawing != before.drawing || before.carries) {
             showError(null)

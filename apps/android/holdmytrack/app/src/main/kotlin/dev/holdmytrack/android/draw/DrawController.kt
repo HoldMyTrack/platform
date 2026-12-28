@@ -182,6 +182,9 @@ internal class DrawController(
         val box = PlanRules.box(route) ?: return
         framing = true
         byHand = false
+        // A flight to a place is given up, and the dot is left wherever the frame puts it.
+        goal = null
+        under = null
         root.post { if (isOpen) frame(box) { framing = false } else framing = false }
     }
 
@@ -317,6 +320,8 @@ internal class DrawController(
 
     /** The view goes: a lookup still out would answer into it, over what the next one draws. */
     fun release() {
+        // As it is now: a save may have failed since [keep], and its answer won't come again.
+        if (isOpen) kept.state = window.state(kept.state?.under ?: under)
         kept.detach(window)
         released = true
         window.release()
@@ -333,10 +338,11 @@ internal class DrawController(
         if (isOpen) return draw(window.session)
         val state = kept.state ?: return kept.attach(window)
         open { window.restore(state) }
-        kept.attach(window)
         plans.editingId = state.saved?.id
         @Suppress("UNCHECKED_CAST")
         (fragment.childFragmentManager.findFragmentByTag(DATE_PICKER) as? MaterialDatePicker<Long>)?.let(::followDate)
+        // Last: a save's answer waiting here may close the editor.
+        kept.attach(window)
     }
 
     override fun draw(session: DrawSession) {

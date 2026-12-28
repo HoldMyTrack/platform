@@ -218,6 +218,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
         this,
         onChanged = ::onRecordingChanged,
         tab = { tab },
+        drawing = ::drawing,
         styleLoaded = { style != null },
         map = { map },
         showMap = { host?.showMap() },
@@ -617,6 +618,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
             },
             onChanged = {
                 layers.setDrawing(drawing())
+                recording.render()
                 onEditWindowChanged(editOpen())
             },
             onPlanSaved = ::focusPlan,
@@ -848,6 +850,8 @@ class MapFragment : Fragment(R.layout.fragment_map) {
             // Nor the Sync tab's lines, which the account's tracks still step aside for.
             syncCandidates.draw()
             MapOverlays.setSyncing(loaded, v.panel.tab == PanelTab.SYNC, mode)
+            // An editor lost with its screen, the process living on for a recording, leaves the tracks faded.
+            layers.setDrawing(drawing())
             // The live group's source is new: the recording so far goes on it, and the plans on theirs.
             recording.render()
             plans.draw()
@@ -1039,7 +1043,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
      *  Find my location shows whether the camera follows, and once it stops following on the
      *  Tracks tab the list asks about wherever the camera is. */
     private fun onRecordingChanged(active: Boolean, points: List<RecordedPoint>) {
-        locate.setToggle(FollowRules.locateIsToggle(active, tab), recording.following)
+        locate.setToggle(FollowRules.locateIsToggle(active, tab, drawing()), recording.following)
         val follows = recording.follows
         // An app's flight has its own target and leaves the list to it, as when not recording.
         if (wasFollowing && !follows && tab == PanelTab.TRACKS && recording.freedBy != FollowRules.Event.FLOWN) views?.area?.followArea(always = true)
