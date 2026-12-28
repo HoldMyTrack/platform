@@ -21,6 +21,7 @@ import dev.holdmytrack.android.net.HoldMyTrackApi
 import dev.holdmytrack.android.net.Plan
 import dev.holdmytrack.android.net.PlanWithDrawingJson
 import dev.holdmytrack.android.net.Session
+import dev.holdmytrack.android.net.toPlan
 import dev.holdmytrack.android.panel.MaxHeightScrollView
 import dev.holdmytrack.android.panel.PanelFormat
 import dev.holdmytrack.android.panel.TrackTypes
@@ -51,7 +52,13 @@ internal class DrawWindow(private val card: View, private val host: Host) {
         /** The session changed: the route and the dot are drawn again. */
         fun draw(session: DrawSession)
         fun metersPerDp(): Double
-        fun pickDate(current: String, onPick: (String) -> Unit)
+        fun pickDate(current: String)
+
+        /** The person placed something: what was to move the dot by itself no longer does. */
+        fun onPlaced()
+
+        /** Runs [answer] on the editor on screen: this one, or the one that took its place while a save was out. */
+        fun deliver(answer: DrawWindow.() -> Unit)
         fun onClosed()
         fun onPlanSaved(plan: Plan)
         fun onTrackSent(externalId: String)
@@ -115,6 +122,8 @@ internal class DrawWindow(private val card: View, private val host: Host) {
     val isOpen: Boolean get() = card.isVisible
 
     init {
+        // Its state is the session's: fields filled in by the platform while it's closed would pass for typing.
+        card.isSaveFromParentEnabled = false
         cancel.setOnClickListener { cancel() }
         save.setOnClickListener { save(over = false) }
         undo.setOnClickListener { show(session.undo()) }
@@ -138,6 +147,7 @@ internal class DrawWindow(private val card: View, private val host: Host) {
             if (!session.canApply || !seesDot()) return@setOnClickListener
             (session.spot?.at ?: session.aim)?.let(paths::placed)
             tick(it)
+            host.onPlaced()
             show(session.apply())
         }
         whole.setOnClickListener {
@@ -146,10 +156,11 @@ internal class DrawWindow(private val card: View, private val host: Host) {
         add.setOnClickListener {
             if (!seesDot()) return@setOnClickListener
             val at = host.aimed() ?: return@setOnClickListener
-            val added = session.add(at)
+            val added = session.add(at, onPoint())
+            host.onPlaced()
             // Still on the last point.
             if (added.points.size == session.points.size) return@setOnClickListener say(R.string.draw_add_elsewhere)
-            paths.placed(added.points.last())
+            paths.placed(at)
             tick(it)
             change(added)
         }
@@ -165,7 +176,7 @@ internal class DrawWindow(private val card: View, private val host: Host) {
             override fun onStartTrackingTouch(slider: Slider) = Unit
             override fun onStopTrackingTouch(slider: Slider) = slideTo(slider.value)
         })
-        slider.setLabelFormatter { it.toInt().toString() }
+        slider.setLabelFormatter { (session.slid(it).focused + 1).toString() }
         stepOnHold(stepBack, -1)
         stepOnHold(stepForward, 1)
         nameField.doAfterTextChanged { edited { copy(name = it?.toString().orEmpty()) } }
@@ -179,9 +190,10 @@ internal class DrawWindow(private val card: View, private val host: Host) {
         dateLayout.setEndIconOnClickListener { pickDate() }
     }
 
-    /** Nothing is placed unseen: with the sheet over the dot, it folds instead. */
+    /** Nothing is placed unseen: with the fields over the dot, they fold instead. Folded already, on a
+     *  low screen, there's no more to give. */
     private fun seesDot(): Boolean {
-        if (host.showsDot()) return true
+        if (!session.aims || fold.folded || host.showsDot()) return true
         fold.set(true)
         return false
     }
@@ -195,6 +207,7 @@ internal class DrawWindow(private val card: View, private val host: Host) {
         begin(
             DrawSession(draft?.drawing?.retried() ?: Drawing(), joining = draft?.joining ?: Joining()),
             draft?.form ?: DrawForm(date = if (kind == DrawKind.TRACK) today() else ""),
+            snaps = draft?.snaps.orEmpty(),
         )
     }
 
@@ -205,19 +218,20 @@ internal class DrawWindow(private val card: View, private val host: Host) {
         begin(DrawSession(DrawSaving.drawing(plan)).viewing(), DrawForm(plan.name, plan.trackType))
     }
 
-    /** What [restore] opens again; null while closed, or while a save's answer is on its way. */
+    /** What [restore] opens again; null while closed. */
     fun state(under: Place?): DrawState? =
-        if (isOpen && !saving) DrawState(kind, saved, session, form, fold.folded, under) else null
+        if (isOpen) DrawState(kind, saved, session, form, fold.folded, under, paths.snaps, saving) else null
 
     fun restore(state: DrawState) {
         kind = state.kind
         saved = state.saved
-        begin(state.session, state.form, state.folded)
+        begin(state.session, state.form, state.folded, state.snaps)
+        if (state.saving) busy(true)
         if (state.session.mode == DrawMode.EDIT) showPicked() else state.under?.let { host.show(it, emptyList(), animate = true) }
     }
 
-    private fun begin(session: DrawSession, form: DrawForm, folded: Boolean = false) {
-        paths.clear()
+    private fun begin(session: DrawSession, form: DrawForm, folded: Boolean = false, snaps: Map<Place, Double> = emptyMap()) {
+        paths.clear(snaps)
         this.form = form
         saving = false
         picker = null
@@ -259,7 +273,7 @@ internal class DrawWindow(private val card: View, private val host: Host) {
     }
 
     private fun edited(change: DrawForm.() -> DrawForm) {
-        if (rendering) return
+        if (rendering || !isOpen) return
         form = form.change()
         showError(null)
         keep()
@@ -269,8 +283,8 @@ internal class DrawWindow(private val card: View, private val host: Host) {
     private fun account() = Session.email
 
     private fun keep() {
-        if (saved != null) return
-        DraftStore.write(context, account(), kind, if (session.points.isEmpty()) null else Draft(session.drawing, form, session.joining))
+        if (saved != null || !isOpen) return
+        DraftStore.write(context, account(), kind, if (session.points.isEmpty()) null else Draft(session.drawing, form, session.joining, paths.snaps))
     }
 
     /** [next], with the dot on what it picks. */
@@ -294,12 +308,14 @@ internal class DrawWindow(private val card: View, private val host: Host) {
         host.show(at, emptyList(), animate = true)
     }
 
+    private fun onPoint() = host.metersPerDp() * ON_POINT_DP
+
     /** The dot is taken to [at], by hand at every step of the camera: drawn anew only when what's
      *  picked changes, the rest following the dot. */
     fun aimedAt(at: Place) {
         if (!isOpen || saving) return
         val before = session
-        val next = before.aimedAt(at, host.metersPerDp() * ON_POINT_DP)
+        val next = before.aimedAt(at, onPoint())
         if (next.focused != before.focused || next.current != before.current || next.carries != before.carries) return change(next)
         session = next
         renderReadout()
@@ -330,6 +346,12 @@ internal class DrawWindow(private val card: View, private val host: Host) {
             .show()
     }
 
+    /** The map's view goes, this with it: nothing more is asked, kept or drawn from here. */
+    fun release() {
+        paths.clear()
+        card.isVisible = false
+    }
+
     fun close() {
         if (!isOpen) return
         hideKeyboard()
@@ -340,7 +362,7 @@ internal class DrawWindow(private val card: View, private val host: Host) {
 
     private fun say(text: Int) = android.widget.Toast.makeText(context, text, android.widget.Toast.LENGTH_LONG).show()
 
-    private fun slideTo(value: Float) = show(session.focus(value.toInt() - 1), animate = false)
+    private fun slideTo(value: Float) = show(session.slid(value), animate = false)
 
     private fun join(kind: PathKind?) {
         change(session.copy(joining = Joining(kind)))
@@ -354,7 +376,11 @@ internal class DrawWindow(private val card: View, private val host: Host) {
 
     private fun pickDate() {
         if (saving) return
-        host.pickDate(form.date.ifEmpty { today() }) { day -> edited { copy(date = day) } }
+        host.pickDate(form.date.ifEmpty { today() })
+    }
+
+    fun datePicked(day: String) {
+        if (!saving) edited { copy(date = day) }
     }
 
     private fun today() = DateFilter.today(Session.timezone)
@@ -481,40 +507,50 @@ internal class DrawWindow(private val card: View, private val host: Host) {
         if (was != null) {
             val change = DrawSaving.change(was, session.drawing, form, over) ?: return close()
             busy(true)
-            HoldMyTrackApi.updatePlan(was.id, change) { result ->
-                when ((result.exceptionOrNull() as? ApiException)?.code) {
-                    412 -> {
-                        busy(false)
-                        askOver()
-                    }
-                    // Deleted meanwhile: made anew, so what was drawn isn't lost.
-                    404 -> createPlan()
-                    else -> planAnswered(result)
-                }
-            }
+            HoldMyTrackApi.updatePlan(was.id, change) { result -> host.deliver { updated(was, result) } }
             return
         }
         if (kind == DrawKind.PLAN) return createPlan()
         busy(true)
         val track = DrawSaving.track(session.drawing, form)
         HoldMyTrackApi.createDrawnTrack(track) { result ->
-            result.onSuccess {
-                DraftStore.write(context, account(), kind, null)
-                say(R.string.draw_track_sent)
-                done()
-                host.onTrackSent(track.externalId)
-            }.onFailure { failed(it, R.string.edit_save_failed) }
+            host.deliver {
+                result.onSuccess {
+                    DraftStore.write(context, account(), DrawKind.TRACK, null)
+                    say(R.string.draw_track_sent)
+                    done()
+                    host.onTrackSent(track.externalId)
+                }.onFailure { failed(it, R.string.edit_save_failed) }
+            }
         }
+    }
+
+    // What an answer runs may be on another window than the one that asked (Host.deliver).
+
+    private fun updated(was: PlanWithDrawingJson, result: Result<Plan>) {
+        when ((result.exceptionOrNull() as? ApiException)?.code) {
+            412 -> HoldMyTrackApi.planDrawing(was.id) { read -> host.deliver { turnedAway(read.getOrNull()) } }
+            // Deleted meanwhile: made anew, so what was drawn isn't lost.
+            404 -> createPlan()
+            else -> planAnswered(result)
+        }
+    }
+
+    /** Saved after the version this was made from: by a try of this very save whose answer was lost, or elsewhere. */
+    private fun turnedAway(now: PlanWithDrawingJson?) {
+        if (now != null && DrawSaving.landed(now, session.drawing, form)) return planAnswered(Result.success(now.toPlan()))
+        busy(false)
+        askOver()
     }
 
     private fun createPlan() {
         busy(true)
-        HoldMyTrackApi.createPlan(DrawSaving.plan(session.drawing, form), ::planAnswered)
+        HoldMyTrackApi.createPlan(DrawSaving.plan(session.drawing, form)) { result -> host.deliver { planAnswered(result) } }
     }
 
     private fun planAnswered(result: Result<Plan>) {
         result.onSuccess { plan ->
-            if (saved == null) DraftStore.write(context, account(), kind, null)
+            if (saved == null) DraftStore.write(context, account(), DrawKind.PLAN, null)
             done()
             host.onPlanSaved(plan)
         }.onFailure { failed(it, R.string.plan_save_failed) }

@@ -13,6 +13,7 @@ import com.google.android.material.datepicker.MaterialDatePicker
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dev.holdmytrack.android.R
 import dev.holdmytrack.android.imports.FileImports
+import dev.holdmytrack.android.map.CameraFramer
 import dev.holdmytrack.android.map.DateFilter
 import dev.holdmytrack.android.map.RouteEditOverlay
 import dev.holdmytrack.android.map.SpotsController
@@ -30,6 +31,7 @@ import java.time.ZoneOffset
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
 
@@ -53,6 +55,10 @@ internal class DrawController(
     /** Opened or closed: the chrome around it follows. */
     private val onChanged: () -> Unit,
     private val onPlanSaved: (Plan) -> Unit,
+    /** Whether the person is still where the editor opens: on the map, with nothing else over it. */
+    private val free: () -> Boolean,
+    /** The dot was taken somewhere by hand: a position still waited for isn't to move it. */
+    private val onSteered: () -> Unit,
 ) : DrawWindow.Host {
     private val context = root.context
     private val density = root.resources.displayMetrics.density
@@ -90,9 +96,10 @@ internal class DrawController(
     fun startNew(kind: DrawKind) {
         if (opening || isOpen) return
         opening = true
+        val from = panel().tab
         DraftStore.read(context, Session.email, kind) { draft ->
             opening = false
-            if (!fragment.isAdded || isOpen) return@read
+            if (!fragment.isAdded || isOpen || !free() || panel().tab != from) return@read
             if (draft == null || draft.drawing.points.isEmpty()) return@read open { window.openNew(kind, null) }
             MaterialAlertDialogBuilder(context)
                 .setTitle(R.string.draw_continue_title)
@@ -109,9 +116,10 @@ internal class DrawController(
     fun edit(plan: Plan) {
         if (opening || isOpen) return
         opening = true
+        val from = panel().tab
         HoldMyTrackApi.planDrawing(plan.id) { result ->
             opening = false
-            if (!fragment.isAdded || isOpen) return@planDrawing
+            if (!fragment.isAdded || isOpen || !free() || panel().tab != from) return@planDrawing
             result.onSuccess(::openPlan).onFailure {
                 val reason = FailureText.of(it, context.getString(R.string.something_went_wrong), context.getString(R.string.network_error))
                 Toast.makeText(context, context.getString(R.string.plan_open_failed, reason), Toast.LENGTH_LONG).show()
@@ -153,6 +161,7 @@ internal class DrawController(
         style()?.let(RouteEditOverlay::clear)
         plans.editingId = null
         kept.state = null
+        onSteered()
         spots.setEditing(false)
         closeOnBack.isEnabled = false
         panel().hold(false)
@@ -186,7 +195,7 @@ internal class DrawController(
 
     private fun underDot(): Place? {
         val at = map()?.projection?.fromScreenLocation(dot()) ?: return null
-        return Place(Drawing.shortWay(Drawing.round6(at.longitude)), Drawing.round6(at.latitude))
+        return placeOf(at)
     }
 
     override fun metersPerDp(): Double {
@@ -197,6 +206,7 @@ internal class DrawController(
     override fun show(place: Place, neighbours: List<Place>, animate: Boolean) {
         val instance = map() ?: return
         val zoom = AimCamera.zoomFor(place, neighbours, instance.cameraPosition.zoom)
+        onSteered()
         goal = place to zoom
         framing = false
         byHand = false
@@ -255,6 +265,7 @@ internal class DrawController(
     fun onGesture() {
         goal = null
         byHand = true
+        if (isOpen) onSteered()
         framing = false
     }
 
@@ -266,13 +277,31 @@ internal class DrawController(
         window.renderReadout()
     }
 
-    fun onMapTap(point: LatLng) = window.tapped(Place(Drawing.shortWay(point.longitude), point.latitude), metersPerDp() * TAP_DP)
+    fun onMapTap(point: LatLng) = window.tapped(placeOf(point), metersPerDp() * TAP_DP)
+
+    private fun placeOf(at: LatLng) = Place(Drawing.shortWay(Drawing.round6(at.longitude)), Drawing.round6(at.latitude))
 
     /** Brings a place found by the map's own controls under the dot. */
     fun aimAt(point: LatLng, zoom: Double) {
         val instance = map() ?: return
-        val place = Place(Drawing.shortWay(point.longitude), point.latitude)
-        goal = place to maxOf(zoom, instance.cameraPosition.zoom)
+        aimAt(placeOf(point), maxOf(zoom, instance.cameraPosition.zoom))
+    }
+
+    /** Brings [box] into view with its middle under the dot, which a found place is for. */
+    fun aimAt(box: DoubleArray) {
+        val instance = map() ?: return
+        // The square about the dot that the top of the map leaves, and some room around it.
+        val side = (minOf(root.width.toFloat(), 2 * dot().y) * 0.8f).toInt()
+        val pad = (root.width - side) / 2 to (root.height - side) / 2
+        val fitted = instance.getCameraForLatLngBounds(
+            LatLngBounds.from(box[3], box[2], box[1], box[0]), intArrayOf(pad.first, pad.second, pad.first, pad.second),
+        ) ?: return
+        onSteered()
+        aimAt(placeOf(LatLng((box[1] + box[3]) / 2, (box[0] + box[2]) / 2)), minOf(fitted.zoom, CameraFramer.MAX_ZOOM))
+    }
+
+    private fun aimAt(place: Place, zoom: Double) {
+        goal = place to zoom
         framing = false
         byHand = false
         under = place
@@ -286,12 +315,28 @@ internal class DrawController(
         if (isOpen) kept.state = window.state(under ?: aimed())
     }
 
+    /** The view goes: a lookup still out would answer into it, over what the next one draws. */
+    fun release() {
+        kept.detach(window)
+        released = true
+        window.release()
+    }
+
+    private var released = false
+
+    override fun onPlaced() = onSteered()
+
+    override fun deliver(answer: DrawWindow.() -> Unit) = if (released) kept.deliver(answer) else window.answer()
+
     /** The style is (again) in. */
     fun onStyleReady() {
         if (isOpen) return draw(window.session)
-        val state = kept.state ?: return
+        val state = kept.state ?: return kept.attach(window)
         open { window.restore(state) }
+        kept.attach(window)
         plans.editingId = state.saved?.id
+        @Suppress("UNCHECKED_CAST")
+        (fragment.childFragmentManager.findFragmentByTag(DATE_PICKER) as? MaterialDatePicker<Long>)?.let(::followDate)
     }
 
     override fun draw(session: DrawSession) {
@@ -310,7 +355,7 @@ internal class DrawController(
         aim.show(at, session.aimsFrom.map(::onScreen), session.spot?.let { onScreen(it.at) })
     }
 
-    override fun pickDate(current: String, onPick: (String) -> Unit) {
+    override fun pickDate(current: String) {
         fun millis(day: String) = LocalDate.parse(day).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
         val today = millis(DateFilter.today(Session.timezone))
         val picker = MaterialDatePicker.Builder.datePicker()
@@ -321,12 +366,19 @@ internal class DrawController(
             )
             .setSelection(millis(current))
             .build()
-        picker.addOnPositiveButtonClickListener { onPick(Instant.ofEpochMilli(it).atOffset(ZoneOffset.UTC).toLocalDate().toString()) }
-        picker.show(fragment.childFragmentManager, "draw_date_picker")
+        followDate(picker)
+        picker.show(fragment.childFragmentManager, DATE_PICKER)
+    }
+
+    /** The picker outlives a rotation, but not its listener. */
+    private fun followDate(picker: MaterialDatePicker<Long>) {
+        picker.clearOnPositiveButtonClickListeners()
+        picker.addOnPositiveButtonClickListener { window.datePicked(Instant.ofEpochMilli(it).atOffset(ZoneOffset.UTC).toLocalDate().toString()) }
     }
 
     private companion object {
         const val FLIGHT_MS = 300
+        const val DATE_PICKER = "draw_date_picker"
 
         /** How near a point a tap still means it: half a 48dp target. */
         const val TAP_DP = 24

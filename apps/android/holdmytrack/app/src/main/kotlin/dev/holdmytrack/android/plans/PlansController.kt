@@ -120,6 +120,8 @@ class PlansController(
     }
 
     fun saved(plan: Plan) {
+        // Never read: the account may have others, which a list of this one would hide.
+        if (plans == null) return refresh()
         asked++
         plans = PlanRules.withSaved(plans.orEmpty(), plan)
         describeTypes()

@@ -84,6 +84,20 @@ internal object DrawSaving {
         )
     }
 
+    /** Whether [now], as the server has it, is what an Edit to [d] and [form] left: a save whose answer
+     *  was lost, sent again, is turned away as made from an older version. */
+    fun landed(now: PlanWithDrawingJson, d: Drawing, form: DrawForm): Boolean {
+        fun same(a: Double, b: Double) = kotlin.math.abs(a - b) < 1.5e-6
+        val points = points(d)
+        val legs = legs(d)
+        return now.name == form.name.trimWhiteSpace() && now.trackType == form.trackType &&
+            now.points.size == points.size && now.points.zip(points).all { (a, b) -> same(a.lat, b.lat) && same(a.lon, b.lon) } &&
+            now.legs.size == legs.size && now.legs.zip(legs).all { (a, b) ->
+                a.mode == b.mode && a.path.orEmpty().size == b.path.orEmpty().size &&
+                    a.path.orEmpty().zip(b.path.orEmpty()).all { (p, q) -> same(p[0], q[0]) && same(p[1], q[1]) }
+            }
+    }
+
     /** The id is made as a plan's is. */
     fun track(d: Drawing, form: DrawForm): DrawnTrackJson {
         val body = DrawnTrackJson("", form.date, form.trackType, form.name.trimWhiteSpace().ifEmpty { null }, points(d), legs(d))

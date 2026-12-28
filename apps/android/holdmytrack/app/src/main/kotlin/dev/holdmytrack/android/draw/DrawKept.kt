@@ -12,9 +12,32 @@ internal data class DrawState(
     val folded: Boolean,
     /** The place under the dot. */
     val under: Place?,
+    /** How far off a path its points may be ([LegPaths.snaps]). */
+    val snaps: Map<Place, Double>,
+    /** A save's answer is on its way. */
+    val saving: Boolean,
 )
 
-/** Carries the open editor over a rotation or a theme or language change, which rebuild the map. */
+/** Carries the open editor over a rotation or a theme or language change, which rebuild the map, and
+ *  hands it a save's answer that lands meanwhile. */
 internal class DrawKept : ViewModel() {
     var state: DrawState? = null
+    private var window: DrawWindow? = null
+    private val late = mutableListOf<DrawWindow.() -> Unit>()
+
+    /** [next] is on screen, with [state] open again: it takes what came before it. */
+    fun attach(next: DrawWindow) {
+        window = next
+        val waiting = late.toList()
+        late.clear()
+        waiting.forEach { next.it() }
+    }
+
+    fun detach(old: DrawWindow) {
+        if (window === old) window = null
+    }
+
+    fun deliver(answer: DrawWindow.() -> Unit) {
+        window?.answer() ?: late.add(answer)
+    }
 }

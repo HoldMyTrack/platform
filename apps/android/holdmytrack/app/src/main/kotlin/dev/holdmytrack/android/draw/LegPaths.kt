@@ -25,13 +25,14 @@ internal class LegPaths(
     private var wanted: List<PathAsk> = emptyList()
 
     /** How far off each point may be: by the zoom it was placed at, not the one it's asked for at. */
-    private val snaps = mutableMapOf<Place, Double>()
+    var snaps: Map<Place, Double> = emptyMap()
+        private set
 
     /** Bumped when the drawing goes, so a late answer changes nothing. */
     private var round = 0
 
     fun placed(at: Place) {
-        snaps[at] = snapMeters()
+        snaps = snaps + (at to snapMeters())
     }
 
     fun want(asks: List<PathAsk>) {
@@ -43,12 +44,13 @@ internal class LegPaths(
         known = known.filterValues { !(it is PathAnswer.Missed && it.miss.transient) }
     }
 
-    fun clear() {
+    /** Starts over, with the [kept] snaps of a drawing opened again. */
+    fun clear(kept: Map<Place, Double> = emptyMap()) {
         round++
         asking = false
         wanted = emptyList()
         known = emptyMap()
-        snaps.clear()
+        snaps = kept
     }
 
     private fun next() {

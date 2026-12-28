@@ -246,6 +246,8 @@ data class Plan(
 
 internal fun PlanJson.toPlan() = Plan(id, name, trackType, distanceMeters, route.map { line -> line.map { doubleArrayOf(it[0], it[1]) } })
 
+internal fun PlanWithDrawingJson.toPlan() = PlanJson(id, name, trackType, distanceMeters, route).toPlan()
+
 internal fun Plan.toJson() = PlanJson(id, name, trackType, distanceMeters, route.map { line -> line.map { it.toList() } })
 
 /**

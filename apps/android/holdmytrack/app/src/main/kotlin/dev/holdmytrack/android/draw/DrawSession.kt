@@ -1,5 +1,7 @@
 package dev.holdmytrack.android.draw
 
+import kotlin.math.roundToInt
+
 /** What the drawing becomes once saved. */
 enum class DrawKind { PLAN, TRACK }
 
@@ -30,6 +32,8 @@ data class DrawSession(
     /** Where the dot was taken to: the point's new place, or the place a new one goes on the route
      *  nearest to. Null with nothing for Apply to place. */
     val aim: Place? = null,
+    /** Where the dot was for the last Add point: a path found may have moved the point off it. */
+    val addedAt: Place? = null,
 ) {
     val points: List<Place> get() = drawing.points
     val canUndo: Boolean get() = past.isNotEmpty()
@@ -106,7 +110,7 @@ data class DrawSession(
     /** Edit route, on the point nearest [near] and ready to move it. */
     fun edit(near: Place?): DrawSession {
         if (mode == DrawMode.EDIT || points.isEmpty()) return this
-        return copy(mode = DrawMode.EDIT, tool = EditTool.MOVE).focus(near?.let(drawing::nearest) ?: points.lastIndex)
+        return copy(mode = DrawMode.EDIT, tool = EditTool.MOVE, addedAt = null).focus(near?.let(drawing::nearest) ?: points.lastIndex)
     }
 
     /** Add points; what wasn't applied is dropped. */
@@ -135,7 +139,16 @@ data class DrawSession(
         else -> focus(focus)
     }
 
-    fun add(at: Place): DrawSession = changed(drawing.add(at, joining.leg))
+    /** A new last point at [at], or nothing within [reach] meters of the last one or of where it was put. */
+    fun add(at: Place, reach: Double = 0.0): DrawSession {
+        if (listOfNotNull(points.lastOrNull(), addedAt).any { Drawing.meters(it, at) <= reach }) return this
+        val next = changed(drawing.add(at, joining.leg))
+        return if (next.points.size == points.size) this else next.copy(addedAt = at)
+    }
+
+    /** The slider let go at [value], 1 being the first point: the nearest one, or for Insert, whose
+     *  knob sits between two, the leg it's on. */
+    fun slid(value: Float): DrawSession = focus((if (on(EditTool.INSERT)) value.toInt() else value.roundToInt()) - 1)
 
     /** Apply: the tool's step. The tool stays, on the point placed or the one before the one deleted. */
     fun apply(): DrawSession = when {
@@ -150,7 +163,7 @@ data class DrawSession(
     fun redo(): DrawSession = if (!canRedo) this else restored(future.first(), past + drawing, future.drop(1))
 
     private fun restored(next: Drawing, past: List<Drawing>, future: List<Drawing>): DrawSession =
-        copy(drawing = next, past = past, future = future).fitted(focused)
+        copy(drawing = next, past = past, future = future, addedAt = null).fitted(focused)
 
     /** The server's [answers], in every drawing Undo and Redo hold too: no step of its own. */
     fun answered(answers: Map<PathAsk, PathAnswer>): DrawSession =

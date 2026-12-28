@@ -12,7 +12,13 @@ import java.util.concurrent.Executors
 import kotlinx.serialization.Serializable
 
 /** A new drawing not saved yet. */
-data class Draft(val drawing: Drawing, val form: DrawForm, val joining: Joining)
+data class Draft(
+    val drawing: Drawing,
+    val form: DrawForm,
+    val joining: Joining,
+    /** How far off a path its points may be ([LegPaths.snaps]): a leg looked up later needs it. */
+    val snaps: Map<Place, Double> = emptyMap(),
+)
 
 /**
  * The account's unfinished new drawings, one plan and one track, in one file on the phone, so
@@ -26,6 +32,8 @@ internal object DraftStore {
     @Serializable
     internal data class DraftFile(
         val points: List<List<Double>>, val legs: List<LegFile>, val name: String, val type: String, val date: String, val joining: String? = null,
+        /** `[lon, lat, meters]` each. */
+        val snaps: List<List<Double>> = emptyList(),
     )
 
     @Serializable
@@ -94,6 +102,7 @@ internal object DraftStore {
             }
         },
         form.name, form.trackType, form.date, joining.kind?.wire,
+        drawing.points.distinct().mapNotNull { p -> snaps[p]?.let { listOf(p.lon, p.lat, it) } },
     )
 
     internal fun DraftFile.toDraft() = Draft(
@@ -109,5 +118,6 @@ internal object DraftStore {
         ),
         DrawForm(name, type, date),
         Joining(joining?.let(::kind)),
+        snaps.associate { Place(it[0], it[1]) to it[2] },
     )
 }

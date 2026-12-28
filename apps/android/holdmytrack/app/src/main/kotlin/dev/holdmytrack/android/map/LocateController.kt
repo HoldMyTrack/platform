@@ -90,7 +90,10 @@ class LocateController(
         }
         location.isLocationComponentEnabled = true
         onMoved()
-        if (aim() != null) return aimAtFix(FIX_TRIES)
+        if (aim() != null) {
+            stopAiming()
+            return aimAtFix(FIX_TRIES)
+        }
         location.setCameraMode(CameraMode.TRACKING, FLY_DURATION_MS, maxOf(instance.cameraPosition.zoom, LOCATE_ZOOM), null, null, null)
     }
 
@@ -105,7 +108,16 @@ class LocateController(
         val aim = aim() ?: return
         val fix = map()?.locationComponent?.lastKnownLocation
         if (fix != null) return aim(LatLng(fix.latitude, fix.longitude), LOCATE_ZOOM)
-        if (tries > 0) button.postDelayed({ aimAtFix(tries - 1) }, FIX_WAIT_MS)
+        if (tries > 0) waiting = Runnable { aimAtFix(tries - 1) }.also { button.postDelayed(it, FIX_WAIT_MS) }
+    }
+
+    /** The fix [aimAtFix] waits for. */
+    private var waiting: Runnable? = null
+
+    /** The dot was taken elsewhere, or another tap asks anew: the position waited for isn't to move it. */
+    fun stopAiming() {
+        waiting?.let(button::removeCallbacks)
+        waiting = null
     }
 
     private companion object {

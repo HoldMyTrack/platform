@@ -1,5 +1,6 @@
 package dev.holdmytrack.android.flows
 
+import android.view.KeyEvent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Until
@@ -81,7 +82,22 @@ class DrawFlowsTest {
         still(id("sync_draw")).click()
         drawThree()
         need(id("draw_grip")).click()
-        need(id("draw_date"))
+        val day = need(id("draw_date")).text
+        still(id("draw_date")).click()
+        need(By.res("dev.holdmytrack.android", "confirm_button"))
+        try {
+            device.setOrientationLeft()
+            device.waitForIdle()
+            device.setOrientationNatural()
+            Thread.sleep(3_000)
+            still(By.res("dev.holdmytrack.android", "month_navigation_previous")).click()
+            Thread.sleep(500)
+            device.findObjects(By.text("15")).first().click()
+            still(By.res("dev.holdmytrack.android", "confirm_button")).click()
+        } finally {
+            device.setOrientationNatural()
+        }
+        expect("a day picked after a rotation is taken", waitUntil { need(id("draw_date")).text.let { it != day && it.contains("15") } })
         still(id("draw_save")).click()
         expect("the editor closes", device.wait(Until.gone(id("draw_window")), TIMEOUT_MS))
         expect("the track lands", account.waitForTracks(1, 60_000))
@@ -94,7 +110,12 @@ class DrawFlowsTest {
         drawThree()
         device.pressBack()
         expect("Back closes the editor", device.wait(Until.gone(id("draw_window")), TIMEOUT_MS))
-        need(id("plans_new")).click()
+        // Closed, the editor must take nothing from the fields the platform fills in again.
+        device.setOrientationLeft()
+        device.waitForIdle()
+        device.setOrientationNatural()
+        device.waitForIdle()
+        still(id("plans_new")).click()
         still(By.res("android", "button1")).click()
         pick(3, of = 3)
     }
@@ -123,6 +144,22 @@ class DrawFlowsTest {
     }
 
     @Test
+    fun aPlaceFoundTakesThePointThere() {
+        openPlans()
+        still(id("plan_edit").descContains(SHORE)).click()
+        need(id("draw_name"))
+        pick(1, of = 3)
+        tapUntil({ still(id("place_search_button")) }) { device.hasObject(id("place_search_field")) }
+        need(id("place_search_field")).text = "Italy"
+        device.pressKeyCode(KeyEvent.KEYCODE_ENTER)
+        expect("a place found", device.wait(Until.hasObject(id("place_search_place")), TIMEOUT_MS))
+        retrying { need(id("place_search_place")).click() }
+        expect("the point goes along", device.wait(Until.hasObject(By.textContains("moved")), SHORT_MS))
+        apply()
+        still(id("draw_undo")).click()
+    }
+
+    @Test
     fun aRotationKeepsTheChangesToASavedPlan() {
         openPlans()
         still(id("plan_edit").descContains(SHORE)).click()
@@ -136,6 +173,9 @@ class DrawFlowsTest {
             expect("the point is still deleted", device.wait(Until.hasObject(By.textContains("of 2")), TIMEOUT_MS))
             still(id("draw_undo")).click()
             expect("and Undo brings it back", device.wait(Until.hasObject(By.textContains("of 3")), SHORT_MS))
+            apply()
+            expect("Apply works with the phone on its side", device.wait(Until.hasObject(By.textContains("of 2")), SHORT_MS))
+            still(id("draw_undo")).click()
             still(id("draw_grip")).click()
             Thread.sleep(500)
             // The fields come back where they were scrolled to.

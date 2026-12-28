@@ -96,6 +96,25 @@ class DrawSessionTest {
     }
 
     @Test
+    fun theSliderPicksTheNearestPointAndInsertTheLegItIsOn() {
+        assertEquals(listOf(0, 0, 1, 2, 2), listOf(1f, 1.4f, 1.6f, 2.8f, 3f).map { middle.slid(it).focused })
+        val insert = middle.with(EditTool.INSERT)
+        assertEquals(listOf(0, 0, 1, 1), listOf(1f, 1.9f, 2.1f, 3f).map { insert.slid(it).focused })
+    }
+
+    @Test
+    fun addPointTwiceInOnePlaceAddsOne() {
+        val near = Place(c.lon + 0.00001, c.lat)
+        assertEquals("on the last point", three, three.add(near, 5.0))
+        val along = DrawSession().add(a).add(x)
+        val moved = along.answered(mapOf(along.drawing.asks.single() to PathAnswer.Found(listOf(a, b))))
+        assertEquals(listOf(a, b), moved.points)
+        assertEquals("a path took the point off the dot, which hasn't moved", moved, moved.add(x, 5.0))
+        assertEquals("elsewhere it adds", 3, moved.add(c, 5.0).points.size)
+        assertEquals("undone, the same place is free again", 2, moved.undo().add(x, 5.0).points.size)
+    }
+
+    @Test
     fun deleteStaysPickedAndGoesBackAPoint() {
         val delete = three.edit(c).with(EditTool.DELETE)
         assertEquals(1, delete.apply().focused)

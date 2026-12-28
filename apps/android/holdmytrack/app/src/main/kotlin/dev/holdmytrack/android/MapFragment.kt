@@ -273,7 +273,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
     private val search = PlaceSearchController(
         map = { map },
         style = { style?.takeIf { overlaysAttached } },
-        fly = { box, landed -> views?.camera?.flyTo(box, onLanded = landed) },
+        fly = { box, landed -> views?.draw?.takeIf { it.isOpen }?.aimAt(box) ?: views?.camera?.flyTo(box, onLanded = landed) },
         followArea = { views?.area?.followArea() },
         chrome = { listOfNotNull(views?.topChrome, views?.sheet, view?.findViewById(R.id.draw_window)) },
     )
@@ -617,6 +617,8 @@ class MapFragment : Fragment(R.layout.fragment_map) {
             },
             onChanged = { onEditWindowChanged(editOpen()) },
             onPlanSaved = ::focusPlan,
+            free = { !isHidden && !editOpen() && !privacyEditing() && !export.isOpen && !search.isOpen },
+            onSteered = { locate.stopAiming() },
         )
         val chrome = ChromeInsets(findViewById(R.id.map_root), findViewById(R.id.top_bar), topChrome, notices.view, sheet, panel) { map }
         // Failures are reported here rather than only in logcat: a style or tile fetch that
@@ -1244,6 +1246,8 @@ class MapFragment : Fragment(R.layout.fragment_map) {
         // A search waiting to be read, or a Delete finishing, would read in the scope going now.
         v?.panel?.libraryTab?.destroy()
         v?.camera?.release()
+        v?.draw?.release()
+        locate.stopAiming()
         v?.panel?.syncTab?.destroy()
         layers.dismiss()
         v?.modes?.dismissFogLevel()

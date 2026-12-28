@@ -9,6 +9,7 @@ import dev.holdmytrack.android.net.PathLegJson
 import dev.holdmytrack.android.net.PlanWithDrawingJson
 import java.io.IOException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -77,10 +78,22 @@ class DrawSavingTest {
     }
 
     @Test
+    fun aSaveWhoseAnswerWasLostIsKnownByWhatItLeft() {
+        val d = DrawSaving.drawing(saved).move(2, Place(10.03, 50.0))
+        val form = DrawForm(" Loop ", "walk")
+        val sent = DrawSaving.change(saved, d, form, over = false)!!
+        val now = saved.copy(points = sent.points!!, legs = sent.legs!!, updatedAt = "2026-12-02T00:00:00Z")
+        assertTrue(DrawSaving.landed(now, d, form))
+        assertFalse("another drawing", DrawSaving.landed(saved, d, form))
+        assertFalse("another name", DrawSaving.landed(now.copy(name = "Ring"), d, form))
+        assertFalse("other legs", DrawSaving.landed(now.copy(legs = now.legs.reversed()), d, form))
+    }
+
+    @Test
     fun aDraftComesBackAsItWas() {
         val draft = Draft(
             Drawing(listOf(a, b, c, a), listOf(path, Leg.Along(PathKind.ROADS, miss = Miss.LIMITED), Leg.Gap)),
-            DrawForm("Loop", "run", today), Joining(null),
+            DrawForm("Loop", "run", today), Joining(null), mapOf(a to 600.0, c to 12.5),
         )
         val text = DraftStore.encode(DraftStore.DraftsFile("me", track = draft.toFile()))
         assertEquals(draft, DraftStore.decode(text, "me").track!!.toDraft())
