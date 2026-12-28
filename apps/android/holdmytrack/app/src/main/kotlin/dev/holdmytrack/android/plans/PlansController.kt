@@ -130,6 +130,8 @@ class PlansController(
     }
 
     fun deleted(id: String) {
+        // Never read, as in [saved].
+        if (plans == null) return refresh()
         asked++
         apply(plans.orEmpty().filter { it.id != id })
     }

@@ -7,6 +7,8 @@ import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import com.google.android.material.button.MaterialButtonToggleGroup
@@ -63,6 +65,9 @@ internal class DrawWindow(private val card: View, private val host: Host) {
         fun deliver(answer: DrawWindow.() -> Unit)
         fun onClosed()
         fun onPlanSaved(plan: Plan)
+
+        /** The plan [id] was deleted elsewhere. */
+        fun onPlanGone(id: String)
         fun onTrackSent(externalId: String)
     }
 
@@ -130,6 +135,15 @@ internal class DrawWindow(private val card: View, private val host: Host) {
 
     val isOpen: Boolean get() = card.isVisible
 
+    private var keyboard = false
+
+    /** The name is being typed. */
+    private var typing = false
+
+    /** The tools leave their room to the fields on a phone on its side, and above the keyboard while
+     *  the name is typed: a small phone has no height for both. */
+    private val showsTools: Boolean get() = !typing && (!sideways || fold.folded)
+
     init {
         // Its state is the session's: fields filled in by the platform while it's closed would pass for typing.
         card.isSaveFromParentEnabled = false
@@ -180,6 +194,8 @@ internal class DrawWindow(private val card: View, private val host: Host) {
             change(added)
         }
         retry.setOnClickListener {
+            // What's on its way is what was drawn when Save was tapped.
+            if (saving) return@setOnClickListener
             paths.retry()
             change(session.retry())
         }
@@ -195,6 +211,12 @@ internal class DrawWindow(private val card: View, private val host: Host) {
         stepOnHold(stepBack, -1)
         stepOnHold(stepForward, 1)
         nameField.doAfterTextChanged { edited { copy(name = it?.toString().orEmpty()) } }
+        nameField.setOnFocusChangeListener { _, _ -> typed() }
+        ViewCompat.setOnApplyWindowInsetsListener(card) { _, insets ->
+            keyboard = insets.isVisible(WindowInsetsCompat.Type.ime())
+            typed()
+            insets
+        }
         nameField.setOnEditorActionListener { _, action, _ ->
             if (action == EditorInfo.IME_ACTION_DONE) hideKeyboard()
             action == EditorInfo.IME_ACTION_DONE
@@ -323,6 +345,14 @@ internal class DrawWindow(private val card: View, private val host: Host) {
         host.show(at, emptyList(), animate = true)
     }
 
+    /** The keyboard came or went, or the name took or lost it. */
+    private fun typed() {
+        val now = keyboard && nameField.hasFocus()
+        if (now == typing) return
+        typing = now
+        if (isOpen) render()
+    }
+
     private fun folded() {
         if (fold.folded) hideKeyboard()
         if (sideways) render()
@@ -449,7 +479,6 @@ internal class DrawWindow(private val card: View, private val host: Host) {
     private fun render() {
         rendering = true
         val points = session.points
-        val showsTools = !sideways || fold.folded
         val adds = showsTools && session.mode == DrawMode.ADD
         top.isVisible = showsTools
         readout.isVisible = showsTools
@@ -497,8 +526,9 @@ internal class DrawWindow(private val card: View, private val host: Host) {
     private fun renderNote() {
         val miss = session.drawing.miss
         val finding = session.drawing.asks.isNotEmpty()
-        noteRow.isVisible = (finding || miss != null) && (!sideways || fold.folded)
+        noteRow.isVisible = (finding || miss != null) && showsTools
         retry.isVisible = !finding && miss?.transient == true
+        retry.isEnabled = !saving
         note.text = when {
             finding -> res.getString(R.string.draw_finding)
             miss == null -> ""
@@ -558,7 +588,10 @@ internal class DrawWindow(private val card: View, private val host: Host) {
         when ((result.exceptionOrNull() as? ApiException)?.code) {
             412 -> HoldMyTrackApi.planDrawing(was.id) { read -> host.deliver { turnedAway(read.getOrNull()) } }
             // Deleted meanwhile: made anew, so what was drawn isn't lost.
-            404 -> createPlan()
+            404 -> {
+                host.onPlanGone(was.id)
+                createPlan()
+            }
             else -> planAnswered(result)
         }
     }

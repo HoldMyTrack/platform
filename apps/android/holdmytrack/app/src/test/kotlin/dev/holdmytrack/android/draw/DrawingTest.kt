@@ -96,6 +96,16 @@ class DrawingTest {
     }
 
     @Test
+    fun aRouteOverTheAntimeridianStaysInOnePiece() {
+        val fiji = Drawing(listOf(Place(179.9, -17.0), Place(-179.9, -17.0), Place(-179.8, -17.1)), listOf(Leg.Straight, Leg.Straight))
+        val lons = fiji.line().map { it.lon }
+        assertEquals(179.9, lons.min(), 1e-9)
+        assertEquals(180.2, lons.max(), 1e-9)
+        assertEquals(listOf(a), Drawing(listOf(a)).line())
+        assertEquals(emptyList<Place>(), Drawing().line())
+    }
+
+    @Test
     fun aGapHasNoLength() {
         val gapped = Drawing(listOf(a, b, c), listOf(Leg.Straight, Leg.Gap))
         assertEquals(gapped.metersTo(1), gapped.meters, 0.0)

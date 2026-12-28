@@ -173,13 +173,13 @@ internal class DrawController(
         onPlanSaved.invoke(plan)
     }
 
+    override fun onPlanGone(id: String) = plans.deleted(id)
+
     override fun onTrackSent(externalId: String) = FileImports.followDrawn(context, externalId)
 
     /** Once the sheet has laid out, so the fit leaves room above it. */
     private fun frameAll(drawing: Drawing) {
-        val route = drawing.legs.indices.map { i -> drawing.legLine(i).map { doubleArrayOf(it.lon, it.lat) } }
-            .ifEmpty { listOf(drawing.points.map { doubleArrayOf(it.lon, it.lat) }) }
-        val box = PlanRules.box(route) ?: return
+        val box = PlanRules.box(listOf(drawing.line().map { doubleArrayOf(it.lon, it.lat) })) ?: return
         framing = true
         byHand = false
         // A flight to a place is given up, and the dot is left wherever the frame puts it.

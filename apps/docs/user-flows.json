@@ -124,7 +124,7 @@
        {"id": "draw-carry-on", "title": "A drawing left unfinished is carried on with", "states": ["plans"],
         "android": ["DrawFlowsTest.aDrawingLeftUnfinishedIsCarriedOnWith"], "ios": null},
        {"id": "change-route", "title": "A saved plan's route is changed, and a rotation keeps the changes", "states": ["plan-edit"],
-        "android": ["DrawFlowsTest.aSavedPlansRouteIsChanged", "DrawFlowsTest.aPlaceFoundTakesThePointThere", "DrawFlowsTest.aRouteIsReversedAndClearedAndBroughtBack", "DrawFlowsTest.aRouteAlongRoadsTakesPointsAndMovesThem", "DrawFlowsTest.aRotationKeepsTheChangesToASavedPlan"], "ios": null},
+        "android": ["DrawFlowsTest.aSavedPlansRouteIsChanged", "DrawFlowsTest.aPlaceFoundTakesThePointThere", "DrawFlowsTest.aRouteIsReversedAndClearedAndBroughtBack", "DrawFlowsTest.aRouteAlongRoadsTakesPointsAndMovesThem", "DrawFlowsTest.aRotationKeepsTheChangesToASavedPlan", "DrawFlowsTest.theNameStaysInSightWhileItsTyped"], "ios": null},
        {"id": "share-gpx", "title": "A plan is shared as a GPX file", "states": ["plan-focused", "plan-open-in"],
         "android": ["PlansFlowsTest.aPlanIsSharedAsGpx"], "ios": ["PlansTests.testAPlanIsSharedAsGPX"]},
        {"id": "directions", "title": "A plan opens as directions in a maps app", "states": ["plan-open-in"],

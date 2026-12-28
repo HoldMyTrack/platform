@@ -147,6 +147,16 @@ data class Drawing(val points: List<Place> = emptyList(), val legs: List<Leg> = 
         }
     }
 
+    /** The whole route as one line, its longitudes running on over the antimeridian: what a box around it is made of. */
+    fun line(): List<Place> {
+        val all = if (legs.isEmpty()) points else legs.indices.flatMap(::legLine)
+        var previous = all.firstOrNull()?.lon ?: return all
+        return all.map { p ->
+            previous += shortWay(p.lon - previous)
+            if (previous == p.lon) p else Place(previous, p.lat)
+        }
+    }
+
     /** Where halfway along the leg after point [index] is, or null with no leg there. */
     fun halfway(index: Int): Place? {
         if (index !in legs.indices) return null

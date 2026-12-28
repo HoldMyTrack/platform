@@ -305,6 +305,24 @@ class DrawFlowsTest {
         }
     }
 
+    /** The tools leave their room to the fields while the name is typed: on a small phone the two
+     *  don't fit above the keyboard. */
+    @Test
+    fun theNameStaysInSightWhileItsTyped() {
+        openPlans()
+        still(id("plan_edit").descContains(SHORE)).click()
+        need(id("draw_name"))
+        still(id("draw_mode_edit")).click()
+        need(id("draw_apply"))
+        val whole = still(id("draw_name")).visibleBounds.height()
+        still(id("draw_name")).click()
+        expect("the keyboard comes up", waitUntil(SHORT_MS) { keyboardShown() })
+        expect("the tools step aside", device.wait(Until.gone(id("draw_apply")), SHORT_MS))
+        assertEquals("the whole field shows", whole, still(id("draw_name")).visibleBounds.height())
+        device.pressBack()
+        expect("they come back with the keyboard gone", device.wait(Until.hasObject(id("draw_apply")), SHORT_MS))
+    }
+
     /** Three points joined straight, the map moved between them. */
     private fun drawThree() {
         still(id("draw_join_straight")).click()

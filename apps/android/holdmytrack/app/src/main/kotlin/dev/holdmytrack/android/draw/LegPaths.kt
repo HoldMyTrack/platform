@@ -2,13 +2,12 @@ package dev.holdmytrack.android.draw
 
 import dev.holdmytrack.android.net.ApiException
 import dev.holdmytrack.android.net.DrawnPointJson
-import dev.holdmytrack.android.net.HoldMyTrackApi
 import dev.holdmytrack.android.net.PathLegJson
 import dev.holdmytrack.android.net.PathLegRequestJson
 
 /**
  * Finds the paths a drawing's legs wait for, one at a time, since the server works on one leg per
- * account and turns away one that waits (root `docs/IMPLEMENTATION.md` §4.38). A server that can't
+ * account and turns away one that waits ([LegTurn]; root `docs/IMPLEMENTATION.md` §4.38). A server that can't
  * look paths up now is asked no more until [retry]: every waiting leg gets its refusal.
  */
 internal class LegPaths(
@@ -64,10 +63,10 @@ internal class LegPaths(
         asking = true
         val mine = round
         val snap = maxOf(snaps[ask.from] ?: 0.0, snaps[ask.to] ?: 0.0)
-        HoldMyTrackApi.pathLeg(
+        LegTurn.shared.ask(
             PathLegRequestJson(DrawnPointJson(ask.from.lat, ask.from.lon), DrawnPointJson(ask.to.lat, ask.to.lon), ask.kind.wire, snap),
+            wanted = { mine == round },
         ) { result ->
-            if (mine != round) return@pathLeg
             asking = false
             val answer = answer(result)
             known = known + (ask to answer)
