@@ -16,7 +16,10 @@ internal data class DrawState(
     val snaps: Map<Place, Double>,
     /** A save's answer is on its way. */
     val saving: Boolean,
-)
+) {
+    /** With [day] picked, unless it's already being saved with another. */
+    fun dated(day: String) = if (saving) this else copy(form = form.copy(date = day))
+}
 
 /** Carries the open editor over a rotation or a theme or language change, which rebuild the map, and
  *  hands it a save's answer that lands meanwhile. */

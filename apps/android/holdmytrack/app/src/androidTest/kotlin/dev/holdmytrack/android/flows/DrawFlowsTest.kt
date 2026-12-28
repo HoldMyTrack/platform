@@ -1,9 +1,18 @@
 package dev.holdmytrack.android.flows
 
+import android.os.SystemClock
 import android.view.KeyEvent
+import android.view.View
+import androidx.core.view.isVisible
+import androidx.fragment.app.DialogFragment
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Until
+import com.google.android.material.bottomnavigation.BottomNavigationView
+import dev.holdmytrack.android.MainActivity
+import dev.holdmytrack.android.R
 import dev.holdmytrack.android.draw.AimCamera
 import org.junit.After
 import org.junit.AfterClass
@@ -100,7 +109,9 @@ class DrawFlowsTest {
         expect("a day picked after a rotation is taken", waitUntil { need(id("draw_date")).text.let { it != day && it.contains("15") } })
         still(id("draw_save")).click()
         expect("the editor closes", device.wait(Until.gone(id("draw_window")), TIMEOUT_MS))
+        expect("a pop-up says it's saved", device.wait(Until.hasObject(id("pop_up_text").textContains("being processed")), SHORT_MS))
         expect("the track lands", account.waitForTracks(1, 60_000))
+        expect("and another that it's added", device.wait(Until.hasObject(id("pop_up_text").textContains("added")), TIMEOUT_MS))
     }
 
     @Test
@@ -321,6 +332,106 @@ class DrawFlowsTest {
         assertEquals("the whole field shows", whole, still(id("draw_name")).visibleBounds.height())
         device.pressBack()
         expect("they come back with the keyboard gone", device.wait(Until.hasObject(id("draw_apply")), SHORT_MS))
+    }
+
+    /** The editor comes back only once the map's style is in, seconds on a slow connection. */
+    @Test
+    fun nothingOpensOverAnEditorComingBack() {
+        changeAPlan()
+        beforeTheEditorIsBack { it.findViewById<View>(R.id.plans_new).performClick() }
+        // On through the time the map is there and its style isn't, until an editor opens.
+        val until = SystemClock.uptimeMillis() + SHORT_MS
+        var open = false
+        while (!open && SystemClock.uptimeMillis() < until) instrumentation.runOnMainSync {
+            val now = main() ?: return@runOnMainSync
+            open = now.findViewById<View>(R.id.draw_window).isVisible
+            if (!open) now.findViewById<View>(R.id.plans_new).performClick()
+        }
+        expect("the change is still there", device.wait(Until.hasObject(By.textContains("of 2")), TIMEOUT_MS))
+    }
+
+    @Test
+    fun anEditorComesBackWithTheMap() {
+        changeAPlan()
+        beforeTheEditorIsBack { it.findViewById<BottomNavigationView>(R.id.bottom_nav).selectedItemId = R.id.nav_you }
+        need(id("you_account"))
+        Thread.sleep(5_000)
+        need(id("nav_library")).click()
+        expect("the change is still there", device.wait(Until.hasObject(By.textContains("of 2")), TIMEOUT_MS))
+    }
+
+    @Test
+    fun aDayPickedBeforeTheEditorIsBackIsTaken() {
+        need(id("nav_library")).click()
+        still(id("library_sync")).click()
+        still(id("sync_draw")).click()
+        still(id("draw_join_straight")).click()
+        fold()
+        still(id("draw_add").text("Start here")).click()
+        need(id("draw_grip")).click()
+        still(id("draw_date")).click()
+        still(By.res(PACKAGE, "month_navigation_previous")).click()
+        Thread.sleep(500)
+        device.findObjects(By.text("15")).first().click()
+        expect("the 15th is picked", waitUntil(SHORT_MS) { need(By.res(PACKAGE, "mtrl_picker_header_selection_text")).text.contains("15") })
+        beforeTheEditorIsBack { activity ->
+            val picker = activity.supportFragmentManager.fragments.flatMap { it.childFragmentManager.fragments }.filterIsInstance<DialogFragment>().single()
+            picker.requireDialog().findViewById<View>(com.google.android.material.R.id.confirm_button).performClick()
+        }
+        expect("the day is taken", waitUntil { need(id("draw_date")).text.contains("15") })
+    }
+
+    @Test
+    fun aDrawingGivenUpIsGone() {
+        openPlans()
+        need(id("plans_new")).click()
+        drawThree()
+        device.pressBack()
+        expect("Back closes the editor", device.wait(Until.gone(id("draw_window")), TIMEOUT_MS))
+        start()
+        openPlans()
+        still(id("plans_new")).click()
+        // Start new.
+        still(By.res("android", "button2")).click()
+        still(id("draw_cancel")).click()
+        expect("Cancel closes the editor", device.wait(Until.gone(id("draw_window")), TIMEOUT_MS))
+        still(id("plans_new")).click()
+        need(id("draw_add").text("Start here"))
+    }
+
+    private fun changeAPlan() {
+        openPlans()
+        still(id("plan_edit").descContains(SHORE)).click()
+        need(id("draw_name"))
+        pick(1, of = 3)
+        still(id("draw_delete")).click()
+        apply()
+        expect("two points left", device.wait(Until.hasObject(By.textContains("of 2")), SHORT_MS))
+    }
+
+    /** The map's screen in front; on the main thread. */
+    private fun main() = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).filterIsInstance<MainActivity>().firstOrNull()
+
+    /** Makes the screen again, as a rotation does, and runs [act] on the new one before the map's
+     *  style is in, all on the main thread: from outside, the style would win. */
+    private fun beforeTheEditorIsBack(act: (MainActivity) -> Unit) {
+        val old = resumedActivity() as MainActivity
+        instrumentation.runOnMainSync(old::recreate)
+        var done = false
+        var early = false
+        val until = SystemClock.uptimeMillis() + SHORT_MS
+        while (!done && SystemClock.uptimeMillis() < until) {
+            instrumentation.runOnMainSync {
+                val now = main()?.takeIf { it !== old }
+                if (now != null) {
+                    done = true
+                    early = !now.findViewById<View>(R.id.draw_window).isVisible
+                    act(now)
+                }
+            }
+        }
+        expect("a new screen", done)
+        expect("without the editor yet", early)
     }
 
     /** Three points joined straight, the map moved between them. */

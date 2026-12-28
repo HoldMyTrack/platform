@@ -88,13 +88,22 @@ internal class DrawController(
     private var tilts = true
     private val kept = ViewModelProvider(fragment)[DrawKept::class.java]
 
+    /** An editor from before the view was made again is still to open: another would drop what it holds. */
+    private val comingBack: Boolean get() = !isOpen && kept.state != null
+
+    /** The style has been in since the view was made. */
+    private var styled = false
+
     init {
         root.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom -> if (bottom - top != oldBottom - oldTop && isOpen) root.post(::dotMoved) }
+        // Outlives a rotation, but its listener doesn't; at once, since OK can be tapped before the editor is back.
+        @Suppress("UNCHECKED_CAST")
+        (fragment.childFragmentManager.findFragmentByTag(DATE_PICKER) as? MaterialDatePicker<Long>)?.let(::followDate)
     }
 
     /** New plan or Draw a track: carries on with the one left unfinished, if the person wants. */
     fun startNew(kind: DrawKind) {
-        if (opening || isOpen) return
+        if (opening || isOpen || comingBack) return
         opening = true
         val from = panel().tab
         DraftStore.read(context, Session.email, kind) { draft ->
@@ -114,7 +123,7 @@ internal class DrawController(
     }
 
     fun edit(plan: Plan) {
-        if (opening || isOpen) return
+        if (opening || isOpen || comingBack) return
         opening = true
         val from = panel().tab
         HoldMyTrackApi.planDrawing(plan.id) { result ->
@@ -336,11 +345,17 @@ internal class DrawController(
     /** The style is (again) in. */
     fun onStyleReady() {
         if (isOpen) return draw(window.session)
-        val state = kept.state ?: return kept.attach(window)
+        styled = true
+        if (comingBack) comeBack() else kept.attach(window)
+    }
+
+    /** Opens the editor from before the view was made again, once the style is in and the map in
+     *  front: over another tab it would take the bottom bar and Back from it. */
+    fun comeBack() {
+        if (!styled || isOpen || fragment.isHidden) return
+        val state = kept.state ?: return
         open { window.restore(state) }
         plans.editingId = state.saved?.id
-        @Suppress("UNCHECKED_CAST")
-        (fragment.childFragmentManager.findFragmentByTag(DATE_PICKER) as? MaterialDatePicker<Long>)?.let(::followDate)
         // Last: a save's answer waiting here may close the editor.
         kept.attach(window)
     }
@@ -376,10 +391,12 @@ internal class DrawController(
         picker.show(fragment.childFragmentManager, DATE_PICKER)
     }
 
-    /** The picker outlives a rotation, but not its listener. */
     private fun followDate(picker: MaterialDatePicker<Long>) {
         picker.clearOnPositiveButtonClickListeners()
-        picker.addOnPositiveButtonClickListener { window.datePicked(Instant.ofEpochMilli(it).atOffset(ZoneOffset.UTC).toLocalDate().toString()) }
+        picker.addOnPositiveButtonClickListener {
+            val day = Instant.ofEpochMilli(it).atOffset(ZoneOffset.UTC).toLocalDate().toString()
+            if (comingBack) kept.state = kept.state?.dated(day) else window.datePicked(day)
+        }
     }
 
     private companion object {

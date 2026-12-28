@@ -7,6 +7,7 @@ import dev.holdmytrack.android.net.HoldMyTrackApi
 import dev.holdmytrack.android.net.NotificationTarget
 import dev.holdmytrack.android.net.SendBatch
 import dev.holdmytrack.android.net.Session
+import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -67,6 +68,9 @@ object Notifications {
     /** Newest first, as they stack. */
     var popUps: List<PopUp> = emptyList()
         private set
+
+    /** The id of the last of the app's own ([say]). */
+    private var said = 0L
 
     /** The rows showing their files. */
     var expanded: Set<Long> = emptySet()
@@ -168,6 +172,15 @@ object Notifications {
     }
 
     private fun AppNotification.heard() = NotificationRules.Heard(id, at.toEpochMilli(), announced.toEpochMilli(), new, quiet)
+
+    /** Pops [text] up as the app's own word, under what the server says next: not in the list, nor counted. */
+    fun say(text: String) {
+        val now = Instant.now()
+        // Below zero: the server's ids never are.
+        val own = AppNotification(--said, now, now.toString(), text, failed = false, read = true, new = false, quiet = false, target = null, items = emptyList())
+        popUp(own, passing = true)
+        changed()
+    }
 
     private fun popUp(n: AppNotification, passing: Boolean) {
         // Announced again, it takes its old pop-up's place.

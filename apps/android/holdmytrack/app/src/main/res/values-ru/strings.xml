@@ -1347,7 +1347,7 @@
     <string name="draw_needs_date">Чтобы сохранить, выберите дату.</string>
     <string name="draw_date_range">Выберите дату с 1970 года по сегодня.</string>
     <string name="draw_save_finding">Путь ещё ищется. Сохраните чуть позже.</string>
-    <string name="draw_track_sent">Сохранено. Трек обрабатывается, и уведомление сообщит, когда он готов.</string>
+    <string name="draw_track_sent">Сохранено. Трек обрабатывается.</string>
     <string name="draw_kept">Рисунок остался на этом телефоне.</string>
     <string name="draw_continue_title">Продолжить рисунок?</string>
     <string name="draw_continue_message">У вас есть несохранённый рисунок.</string>

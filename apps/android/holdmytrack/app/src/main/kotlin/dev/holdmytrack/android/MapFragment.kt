@@ -1199,6 +1199,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
         if (hidden) v.export.close()
         if (hidden) search.close()
         if (hidden) v.panel.syncTab.pause() else v.panel.syncTab.resume()
+        if (!hidden) v.draw.comeBack()
     }
 
     override fun onPause() {

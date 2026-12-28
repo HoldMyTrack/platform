@@ -1193,7 +1193,7 @@
     <string name="draw_needs_date">To save, pick a date.</string>
     <string name="draw_date_range">Pick a date from 1970 to today.</string>
     <string name="draw_save_finding">Still finding a path. Save again in a moment.</string>
-    <string name="draw_track_sent">Saved. It\'s being processed, and a notification will say when it\'s ready.</string>
+    <string name="draw_track_sent">Saved. It\'s being processed.</string>
     <string name="draw_kept">Your drawing is kept on this phone.</string>
     <string name="draw_continue_title">Continue your drawing?</string>
     <string name="draw_continue_message">You have a drawing that isn\'t saved yet.</string>

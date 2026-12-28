@@ -23,6 +23,7 @@ import dev.holdmytrack.android.net.ApiException
 import dev.holdmytrack.android.net.FailureText
 import dev.holdmytrack.android.net.HoldMyTrackApi
 import dev.holdmytrack.android.net.Plan
+import dev.holdmytrack.android.notifications.Notifications
 import dev.holdmytrack.android.net.PlanWithDrawingJson
 import dev.holdmytrack.android.net.Session
 import dev.holdmytrack.android.net.toPlan
@@ -241,6 +242,8 @@ internal class DrawWindow(private val card: View, private val host: Host) {
     fun openNew(kind: DrawKind, draft: Draft?) {
         this.kind = kind
         saved = null
+        // The one given up goes now, not with the first point of the next.
+        if (draft == null) DraftStore.write(context, account(), kind, null)
         begin(
             DrawSession(draft?.drawing?.retried() ?: Drawing(), joining = draft?.joining ?: Joining()),
             draft?.form ?: DrawForm(date = if (kind == DrawKind.TRACK) today() else ""),
@@ -574,7 +577,7 @@ internal class DrawWindow(private val card: View, private val host: Host) {
             host.deliver {
                 result.onSuccess {
                     DraftStore.write(context, account(), DrawKind.TRACK, null)
-                    say(R.string.draw_track_sent)
+                    Notifications.say(res.getString(R.string.draw_track_sent))
                     done()
                     host.onTrackSent(track.externalId)
                 }.onFailure { failed(it, R.string.edit_save_failed) }
