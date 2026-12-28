@@ -17,10 +17,10 @@ class RouteEditSessionTest {
     /** Five points a second apart along a meridian. */
     private val points = (0 until 5).map { RoutePoint(10.0, 50 + it * 0.001, 1000L * (it + 1)) }
 
-    private fun session(mode: RouteMode = RouteMode.SECTION, base: RouteEdit? = null, starts: List<Int> = listOf(0)) =
+    private fun session(mode: RouteMode = RouteMode.EDIT, base: RouteEdit? = null, starts: List<Int> = listOf(0)) =
         RouteEditSession(points, starts, base).apply { switch(mode) }
 
-    private fun point(tool: RouteTool, base: RouteEdit? = null) = session(RouteMode.POINT, base).apply { pick(tool) }
+    private fun point(tool: RouteTool, base: RouteEdit? = null) = session(base = base).apply { pick(tool) }
 
     private fun RouteEditSession.outcome() = RouteTools.outcome(state())
 
@@ -100,25 +100,31 @@ class RouteEditSessionTest {
     }
 
     @Test
-    fun `Point opens on the point nearest the dot, and each mode keeps its tool`() {
+    fun `a point tool starts nearest the dot, and the next one stays on its point`() {
         val s = session()
-        s.pick(RouteTool.BRIDGE)
-        s.switch(RouteMode.POINT, Place(10.0002, 50.0031))
+        s.pick(RouteTool.MOVE, Place(10.0002, 50.0031))
         assertEquals(3.0, s.state().at, 0.0)
-        assertEquals(RouteTool.MOVE, s.tool)
-        s.pick(RouteTool.SPLIT)
-        s.switch(RouteMode.SECTION)
-        assertEquals(RouteTool.BRIDGE, s.tool)
-        s.switch(RouteMode.POINT)
-        assertEquals(RouteTool.SPLIT, s.tool)
+        s.pick(RouteTool.DELETE, Place(10.0, 50.0))
+        assertEquals("not where the dot is", 3.0, s.state().at, 0.0)
+        s.pick(RouteTool.BRIDGE)
+        s.pick(RouteTool.SPLIT, Place(10.0, 50.001))
+        assertEquals("nearest the dot again", 1.0, s.state().at, 0.0)
+    }
+
+    @Test
+    fun `View keeps the tool, and a point tool starts anew after it`() {
+        val s = point(RouteTool.DELETE)
+        s.switch(RouteMode.VIEW)
+        assertFalse(s.onPoint)
+        s.switch(RouteMode.EDIT, Place(10.0, 50.001))
+        assertEquals(RouteTool.DELETE, s.tool)
+        assertEquals(1.0, s.state().at, 0.0)
     }
 
     @Test
     fun `only Move and Insert have the dot`() {
         val s = session()
-        assertFalse(s.aims)
-        s.switch(RouteMode.POINT)
-        assertEquals(listOf(true, true, false, false), listOf(RouteTool.ADD, RouteTool.MOVE, RouteTool.DELETE, RouteTool.SPLIT).map { s.pick(it); s.aims })
+        assertEquals(listOf(RouteTool.ADD, RouteTool.MOVE), RouteTool.entries.filter { s.pick(it); s.aims })
     }
 
     @Test
@@ -154,7 +160,7 @@ class RouteEditSessionTest {
 
     @Test
     fun `Insert puts nothing in a gap`() {
-        val s = session(RouteMode.POINT, starts = listOf(0, 3)).apply { pick(RouteTool.ADD) }
+        val s = session(starts = listOf(0, 3)).apply { pick(RouteTool.ADD) }
         s.setAt(2.6)
         assertNull(s.spot(s.state()))
         assertEquals(ToolOutcome.Reason(ToolReason.GAP), s.outcome())
@@ -168,7 +174,6 @@ class RouteEditSessionTest {
         bridged.setKnobs(0, 4)
         bridged.apply()
         for (s in listOf(bridged, session(base = bridged.pending))) {
-            s.switch(RouteMode.POINT)
             s.pick(RouteTool.ADD)
             s.aimedAt(Place(10.001, 50.002), REACH)
             s.apply()
@@ -200,7 +205,7 @@ class RouteEditSessionTest {
     fun `a carried point goes back when another, a tool or a mode is picked`() {
         val s = point(RouteTool.MOVE)
         for (leave in listOf({ s.step(1) }, { s.pick(RouteTool.DELETE) }, { s.switch(RouteMode.VIEW) }, { s.settle() })) {
-            s.switch(RouteMode.POINT)
+            s.switch(RouteMode.EDIT)
             s.pick(RouteTool.MOVE)
             s.aimedAt(Place(10.1, 50.0), REACH)
             assertTrue(s.carries)
@@ -236,7 +241,7 @@ class RouteEditSessionTest {
         assertEquals(ToolOutcome.Reason(ToolReason.SPLIT_USED), s.outcome())
         s.pick(RouteTool.MOVE)
         assertFalse("nor does the dot carry anything", s.aims)
-        s.switch(RouteMode.SECTION)
+        s.pick(RouteTool.CHOP)
         assertEquals(ToolOutcome.Reason(ToolReason.SPLIT_MADE), s.outcome())
         s.setKnobs(1, 3)
         assertEquals("the knobs wait too", 0 to 4, s.knobs())
@@ -271,7 +276,6 @@ class RouteEditSessionTest {
         assertEquals("no line joins the knobs", listOf("kept", "removed", "kept"), s.roles())
         s.setKnobs(1, 2)
         assertEquals("knobs on neighbours dim the segment between", listOf("kept", "removed", "kept"), s.roles())
-        s.switch(RouteMode.POINT)
         s.pick(RouteTool.DELETE)
         s.setAt(2.0)
         val delete = RouteEditShape.of(s.state().visible, s.state().starts, s.shown())

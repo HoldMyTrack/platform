@@ -32,8 +32,8 @@ import kotlin.math.roundToLong
 
 /**
  * The Edit window's buttons that work on the route (`docs/SPEC.md` FR-5.7, FR-5.9): one track's
- * recorded points and the edit already saved on them ([RouteEditSession]), the switch between View,
- * Point and Section, and the rows of the one picked. It renders the session and decides nothing;
+ * recorded points and the edit already saved on them ([RouteEditSession]), the switch between View and
+ * Edit, and the rows of the tool picked. It renders the session and decides nothing;
  * [Host] has the map. Nothing is sent from here: [pending] and [splitAt] are what the window's Save
  * sends.
  */
@@ -92,6 +92,7 @@ class RouteEditor(
     private val knob: Slider = find(R.id.edit_route_knob)
     private val back: Button = find(R.id.edit_route_step_back)
     private val forward: Button = find(R.id.edit_route_step_forward)
+    private val tools: LinearLayout = find(R.id.edit_route_tools)
     private val pointTools: MaterialButtonToggleGroup = find(R.id.edit_route_point_tools)
     private val sectionTools: MaterialButtonToggleGroup = find(R.id.edit_route_section_tools)
     private val about: TextView = find(R.id.edit_route_about)
@@ -135,10 +136,10 @@ class RouteEditor(
 
     init {
         if (sideways) laySideways()
-        fitWords(pointTools)
+        fitWords(listOf(sectionTools, pointTools))
         modes.addOnButtonCheckedListener { _, id, checked -> if (checked && !rendering) switch(MODES.entries.first { it.value == id }.key) }
         for (group in listOf(pointTools, sectionTools)) group.addOnButtonCheckedListener { _, id, checked ->
-            if (checked && !rendering) change { it.pick(TOOLS.entries.first { tool -> tool.value == id }.key) }
+            if (checked && !rendering) take { it.pick(TOOLS.entries.first { tool -> tool.value == id }.key, host.aimed()) }
         }
         range.stepSize = 1f
         range.addOnChangeListener { s, _, fromUser ->
@@ -169,16 +170,20 @@ class RouteEditor(
         whole.setOnClickListener { frame() }
     }
 
-    /** Large text may not fit [group]'s words on its one row: all of them get smaller together, rather than being cut. */
-    private fun fitWords(group: MaterialButtonToggleGroup) {
-        val buttons = group.children.filterIsInstance<Button>().toList()
+    /** Large text may not fit the words of one of [groups] on its row: those of all get smaller together, rather than being cut. */
+    private fun fitWords(groups: List<MaterialButtonToggleGroup>) {
+        val rows = groups.associateWith { it.children.filterIsInstance<Button>().toList() }
+        val buttons = rows.values.flatten()
         val full = buttons.first().textSize
-        group.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
-            if (right - left == oldRight - oldLeft) return@addOnLayoutChangeListener
-            val room = right - left - buttons.sumOf { it.paddingLeft + it.paddingRight }
-            val words = buttons.sumOf { ceil(it.paint.measureText(it.text.toString()) * full / it.textSize).toInt() }
-            val size = full * (room.toFloat() / words).coerceAtMost(1f)
-            group.post { for (button in buttons) button.setTextSize(TypedValue.COMPLEX_UNIT_PX, floor(size)) }
+        fun fit() {
+            val share = rows.minOf { (group, words) ->
+                val room = group.width - words.sumOf { it.paddingLeft + it.paddingRight }
+                room.toFloat() / words.sumOf { ceil(it.paint.measureText(it.text.toString()) * full / it.textSize).toInt() }
+            }
+            if (share > 0) for (button in buttons) button.setTextSize(TypedValue.COMPLEX_UNIT_PX, floor(full * share.coerceAtMost(1f)))
+        }
+        for (group in groups) group.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
+            if (right - left != oldRight - oldLeft) group.post { fit() }
         }
     }
 
@@ -186,16 +191,18 @@ class RouteEditor(
     private fun laySideways() {
         fun share(part: View, weight: Float) {
             part.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, weight).apply {
-                if (part === apply || part === about) marginStart = res.getDimensionPixelSize(R.dimen.hmt_space_12)
+                if (part === apply || part === about || part === pointTools) marginStart = res.getDimensionPixelSize(R.dimen.hmt_space_12)
             }
         }
         val act: LinearLayout = find(R.id.edit_route_act)
-        for (row in listOf(top, act)) row.orientation = LinearLayout.HORIZONTAL
+        for (row in listOf(top, act, tools)) row.orientation = LinearLayout.HORIZONTAL
         for (part in listOf(modes, steps)) share(part, 1f)
         act.removeView(about)
         find<LinearLayout>(R.id.edit_route_line).addView(about)
         share(about, 1f)
-        for (group in listOf(pointTools, sectionTools)) share(group, 3f)
+        share(sectionTools, 4f)
+        share(pointTools, 3f)
+        share(tools, 4f)
         share(apply, 1f)
     }
 
@@ -274,7 +281,7 @@ class RouteEditor(
     fun tapped(at: Place, reach: Double) {
         val s = session ?: return
         if (busy || s.mode == RouteMode.VIEW) return
-        if (s.tap(at, reach)) return change(shows = s.mode == RouteMode.POINT) {}
+        if (s.tap(at, reach)) return change(shows = s.onPoint) {}
         aimedAt(at)
         host.show(at, emptyList(), animate = true)
     }
@@ -289,11 +296,14 @@ class RouteEditor(
         render(draws = s.carries != carried || (s.spot(s.state()) == null) != lay)
     }
 
-    private fun switch(next: RouteMode) {
-        val was = session?.mode ?: return
-        change { it.switch(next, host.aimed()) }
-        // Point comes close to one; the other two are about the route around it.
-        if (was == RouteMode.POINT) frame()
+    private fun switch(next: RouteMode) = take { it.switch(next, host.aimed()) }
+
+    /** [step] picks the mode or the tool. A point tool comes close to its point; View and the range
+     *  tools are about the route around it. */
+    private fun take(step: (RouteEditSession) -> Unit) {
+        val was = session?.onPoint ?: return
+        change(step = step)
+        if (was && session?.onPoint == false) frame()
     }
 
     private fun step(dir: Int, held: Boolean) {
@@ -309,13 +319,13 @@ class RouteEditor(
 
     /** The section's knob last moved, brought into sight. */
     private fun revealKnob() {
-        val s = session?.takeIf { it.mode == RouteMode.SECTION } ?: return
+        val s = session?.takeIf { it.onSection } ?: return
         val visible = s.stretched.points
         val (lo, hi) = s.knobs(visible)
         visible.getOrNull(if (s.active == RangeKnob.LO) lo else hi)?.let { host.reveal(Place(it.lon, it.lat)) }
     }
 
-    /** Runs [step] on the session; with [shows], what Point then picks goes under the dot. */
+    /** Runs [step] on the session; with [shows], what a point tool then picks goes under the dot. */
     private fun change(shows: Boolean = true, animate: Boolean = true, step: (RouteEditSession) -> Unit) {
         val s = session ?: return
         if (busy) return
@@ -357,13 +367,13 @@ class RouteEditor(
         splitNote.text = s.splitAt?.let { res.getString(R.string.edit_route_split_note, clock(it)) }
         splitNote.isVisible = s.locked
         rendering = false
-        if (draws) host.draw(RouteEditShape.of(visible, state.starts, s.drawing(state, outcome), marksCurrent = s.mode == RouteMode.POINT))
+        if (draws) host.draw(RouteEditShape.of(visible, state.starts, s.drawing(state, outcome), marksCurrent = s.onPoint))
         host.drawDot()
     }
 
     private fun renderKnobs(s: RouteEditSession, state: ToolState, movable: Boolean) {
         val last = (state.visible.size - 1).toFloat()
-        val section = s.mode == RouteMode.SECTION
+        val section = s.onSection
         range.isVisible = section
         knob.isVisible = !section
         if (section) {
@@ -385,9 +395,9 @@ class RouteEditor(
     }
 
     private fun renderTools(s: RouteEditSession, outcome: ToolOutcome) {
-        pointTools.isVisible = s.mode == RouteMode.POINT
-        sectionTools.isVisible = s.mode == RouteMode.SECTION
-        (if (s.mode == RouteMode.POINT) pointTools else sectionTools).check(TOOLS.getValue(s.tool))
+        // One tool over the two rows: a row's own single selection knows nothing of the other's.
+        val picked = TOOLS.getValue(s.tool)
+        for (row in listOf(sectionTools, pointTools)) if (row.children.any { it.id == picked }) row.check(picked) else row.clearChecked()
         val why = (outcome as? ToolOutcome.Reason)?.reason
         apply.isEnabled = !busy && why == null
         val does = res.getString(
@@ -410,7 +420,7 @@ class RouteEditor(
         if (s.mode == RouteMode.VIEW) {
             return res.getQuantityString(R.plurals.draw_viewing, visible.size, visible.size, PanelFormat.distance(res, distances.last()))
         }
-        if (s.mode == RouteMode.SECTION) {
+        if (s.onSection) {
             val count = state.hi - state.lo + 1
             return res.getString(
                 R.string.edit_route_range_readout,
@@ -460,7 +470,7 @@ class RouteEditor(
     private companion object {
         /** How near its point the dot still counts as on it. */
         const val ON_POINT_DP = 3
-        val MODES = mapOf(RouteMode.VIEW to R.id.edit_mode_view, RouteMode.POINT to R.id.edit_mode_point, RouteMode.SECTION to R.id.edit_mode_section)
+        val MODES = mapOf(RouteMode.VIEW to R.id.edit_mode_view, RouteMode.EDIT to R.id.edit_mode_edit)
         val TOOLS = mapOf(
             RouteTool.ADD to R.id.edit_route_tool_add, RouteTool.MOVE to R.id.edit_route_tool_move,
             RouteTool.DELETE to R.id.edit_route_tool_delete, RouteTool.SPLIT to R.id.edit_route_tool_split,

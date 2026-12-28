@@ -518,10 +518,7 @@
     <string name="edit_route_processing">This track is still being processed</string>
     <string name="edit_route_no_original">This track\'s original recording isn\'t stored, so its route can\'t be edited</string>
     <string name="edit_route_bad_times">This route\'s points have no usable times, so it can\'t be edited</string>
-    <string name="edit_route_modes">View, one point or a section</string>
-    <string name="edit_mode_point">Point</string>
-    <string name="edit_mode_section">Section</string>
-    <string name="edit_route_section_tool">What to do with the section</string>
+    <string name="edit_route_modes">View or edit</string>
     <string name="photos_count">Photos · %1$d</string>
     <string name="edit_route_chop">Chop</string>
     <string name="edit_route_bridge">Bridge</string>

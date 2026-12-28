@@ -21,7 +21,7 @@ class RouteEditFlowsTest {
     /** Chop, Undo and Redo, then a Chop saved, then a Split saved: a second track. */
     @Test
     fun aChopAndASplitAreSaved() = withTrack { account, track ->
-        openRoute("edit_mode_section")
+        openRoute("chop")
         // Chop is the tool picked first, and with the whole track picked it waits.
         expect("Apply waits", !need(id("edit_route_apply")).isEnabled)
         expect("with a reason", need(id("edit_route_about")).text.contains(context.getString(R.string.edit_route_reason_whole_track)))
@@ -44,8 +44,7 @@ class RouteEditFlowsTest {
         expect("reprocessed", waitUntil(REPROCESS_MS) { account.distance(track)?.let { it < before } == true && account.waitForTracks(1, 0) })
 
         // Split at the point nearest the dot, on the whole route's middle: two tracks once both parts are processed.
-        openRoute("edit_mode_point")
-        retrying { still(id("edit_route_tool_split")).click() }
+        openRoute("split")
         if (!waitUntil(SHORT_MS) { need(id("edit_route_apply")).isEnabled }) repeat(2) { retrying { still(id("edit_route_step_forward")).click() } }
         apply()
         val note = context.getString(R.string.edit_route_split_note, "").substringBefore(" at ")
@@ -59,8 +58,7 @@ class RouteEditFlowsTest {
     @Test
     fun aBridgeAndABreakAreSaved() = withTrack { account, track ->
         val recorded = account.distance(track)!!
-        openRoute("edit_mode_section")
-        retrying { still(id("edit_route_tool_bridge")).click() }
+        openRoute("bridge")
         moveLowKnob(0.3)
         moveHighKnob(0.6)
         apply()
@@ -70,8 +68,7 @@ class RouteEditFlowsTest {
         expect("reprocessed", waitUntil(REPROCESS_MS) { account.distance(track)?.let { it < recorded } == true && account.waitForTracks(1, 0) })
         val bridged = account.distance(track)!!
 
-        openRoute("edit_mode_section")
-        retrying { still(id("edit_route_tool_break")).click() }
+        openRoute("break")
         moveLowKnob(0.3)
         moveHighKnob(0.6)
         apply()
@@ -85,7 +82,7 @@ class RouteEditFlowsTest {
      *  the map to move before another; Undo takes it back. */
     @Test
     fun insertAPointOnTheRoute() = withTrack { _, _ ->
-        openRoute("edit_mode_point")
+        openRoute("move")
         val before = points()
         retrying { still(id("edit_route_tool_add")).click() }
         expect("Apply on", waitUntil { need(id("edit_route_apply")).isEnabled })
@@ -95,7 +92,7 @@ class RouteEditFlowsTest {
         expect("moved on, it can insert again", waitUntil { need(id("edit_route_apply")).isEnabled })
         view()
         expect("a point more", waitUntil { points() == before + 1 })
-        still(id("edit_mode_section")).click()
+        still(id("edit_mode_edit")).click()
         retrying { need(id("edit_route_undo")).click() }
         view()
         expect("Undo takes it back", waitUntil { points() == before })
@@ -106,9 +103,8 @@ class RouteEditFlowsTest {
      *  back, Save asks for Apply first, and Reset has the moved point to take back. */
     @Test
     fun deleteAndMoveAPointOnTheMap() = withTrack { account, track ->
-        openRoute("edit_mode_point")
+        openRoute("delete")
         val before = points()
-        retrying { still(id("edit_route_tool_delete")).click() }
         val picked = need(id("edit_route_readout")).text
         retrying { still(id("edit_route_step_forward")).click() }
         expect("› steps to the next point", waitUntil { need(id("edit_route_readout")).text != picked })
@@ -139,7 +135,7 @@ class RouteEditFlowsTest {
     /** The map's own controls stay to find the way by, and folding the fields moves neither the map nor the dot. */
     @Test
     fun theSheetFoldsOverAStillMap() = withTrack { _, _ ->
-        openRoute("edit_mode_point")
+        openRoute("move")
         need(id("map_rail"))
         val readout = need(id("edit_route_readout")).text
         still(id("edit_grip")).click()
@@ -162,8 +158,8 @@ class RouteEditFlowsTest {
         }
     }
 
-    /** The only track focused, Edit opened on it, its fields folded away and [mode] picked. */
-    private fun openRoute(mode: String) {
+    /** The only track focused, Edit opened on it, its fields folded away and [tool] picked. */
+    private fun openRoute(tool: String) {
         expandSheet()
         if (!device.hasObject(id("track_actions"))) tapUntil({ need(id("track_text")) }) { device.hasObject(id("track_actions")) }
         // Edit waits for the track to be processed again after a save.
@@ -172,7 +168,8 @@ class RouteEditFlowsTest {
         tapUntil({ still(id("edit_grip")) }) { !device.hasObject(id("edit_name")) }
         // The camera onto the route.
         Thread.sleep(CAMERA_MS)
-        tapUntil({ still(id(mode)) }) { device.hasObject(id("edit_route_apply")) }
+        tapUntil({ still(id("edit_mode_edit")) }) { device.hasObject(id("edit_route_apply")) }
+        retrying { still(id("edit_route_tool_$tool")).click() }
         Thread.sleep(CAMERA_MS)
     }
 

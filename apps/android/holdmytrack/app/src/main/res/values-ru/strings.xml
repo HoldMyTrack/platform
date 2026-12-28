@@ -548,10 +548,7 @@
     <string name="edit_route_processing">Этот трек ещё обрабатывается</string>
     <string name="edit_route_no_original">Исходная запись этого трека не сохранена, поэтому маршрут нельзя редактировать</string>
     <string name="edit_route_bad_times">У точек этого маршрута нет пригодного времени, поэтому его нельзя редактировать</string>
-    <string name="edit_route_modes">Просмотр, одна точка или участок</string>
-    <string name="edit_mode_point">Точка</string>
-    <string name="edit_mode_section">Участок</string>
-    <string name="edit_route_section_tool">Что сделать с участком</string>
+    <string name="edit_route_modes">Посмотреть или изменить</string>
     <string name="photos_count">Фото · %1$d</string>
     <string name="edit_route_chop">Обрезать</string>
     <string name="edit_route_bridge">Соединить</string>

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The Edit window's buttons that work on the route (panel/RouteEditor), laid out as the drawing
-     editor's (include_draw_window): a switch between View, Point and Section with Undo, Redo and
+     editor's (include_draw_window): a switch between View and Edit with Undo, Redo and
      Reset, and the rows of the one picked. While the points are read, or when the route can't be
      edited, the note stands in their place. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
@@ -56,7 +56,7 @@
                     android:text="@string/draw_mode_view" />
 
                 <Button
-                    android:id="@+id/edit_mode_point"
+                    android:id="@+id/edit_mode_edit"
                     style="@style/Widget.HoldMyTrack.Button.ProfileToggle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -64,18 +64,7 @@
                     android:maxLines="1"
                     android:paddingStart="@dimen/hmt_space_6"
                     android:paddingEnd="@dimen/hmt_space_6"
-                    android:text="@string/edit_mode_point" />
-
-                <Button
-                    android:id="@+id/edit_mode_section"
-                    style="@style/Widget.HoldMyTrack.Button.ProfileToggle"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:maxLines="1"
-                    android:paddingStart="@dimen/hmt_space_6"
-                    android:paddingEnd="@dimen/hmt_space_6"
-                    android:text="@string/edit_mode_section" />
+                    android:text="@string/draw_mode_edit" />
             </com.google.android.material.button.MaterialButtonToggleGroup>
 
             <LinearLayout
@@ -214,98 +203,109 @@
                 android:gravity="center_vertical"
                 android:orientation="vertical">
 
-                <com.google.android.material.button.MaterialButtonToggleGroup
-                    android:id="@+id/edit_route_point_tools"
+                <!-- The web's two rows, or one on a phone on its side. -->
+                <LinearLayout
+                    android:id="@+id/edit_route_tools"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:contentDescription="@string/draw_tool"
-                    app:selectionRequired="true"
-                    app:singleSelection="true">
-                    <Button
-                        android:id="@+id/edit_route_tool_add"
-                        style="@style/Widget.HoldMyTrack.Button.ProfileToggle"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:maxLines="1"
-                        android:paddingStart="@dimen/hmt_space_6"
-                        android:paddingEnd="@dimen/hmt_space_6"
-                        android:text="@string/draw_insert" />
+                    android:baselineAligned="false"
+                    android:gravity="center_vertical"
+                    android:orientation="vertical">
 
-                    <Button
-                        android:id="@+id/edit_route_tool_move"
-                        style="@style/Widget.HoldMyTrack.Button.ProfileToggle"
-                        android:layout_width="wrap_content"
+                    <com.google.android.material.button.MaterialButtonToggleGroup
+                        android:id="@+id/edit_route_section_tools"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:maxLines="1"
-                        android:paddingStart="@dimen/hmt_space_6"
-                        android:paddingEnd="@dimen/hmt_space_6"
-                        android:text="@string/draw_move" />
+                        android:contentDescription="@string/draw_tool"
+                        app:selectionRequired="true"
+                        app:singleSelection="true">
+                        <Button
+                            android:id="@+id/edit_route_tool_chop"
+                            style="@style/Widget.HoldMyTrack.Button.ProfileToggle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:maxLines="1"
+                            android:paddingStart="@dimen/hmt_space_6"
+                            android:paddingEnd="@dimen/hmt_space_6"
+                            android:text="@string/edit_route_chop" />
 
-                    <Button
-                        android:id="@+id/edit_route_tool_delete"
-                        style="@style/Widget.HoldMyTrack.Button.ProfileToggle"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:maxLines="1"
-                        android:paddingStart="@dimen/hmt_space_6"
-                        android:paddingEnd="@dimen/hmt_space_6"
-                        android:text="@string/draw_delete" />
+                        <Button
+                            android:id="@+id/edit_route_tool_bridge"
+                            style="@style/Widget.HoldMyTrack.Button.ProfileToggle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:maxLines="1"
+                            android:paddingStart="@dimen/hmt_space_6"
+                            android:paddingEnd="@dimen/hmt_space_6"
+                            android:text="@string/edit_route_bridge" />
 
-                    <Button
-                        android:id="@+id/edit_route_tool_split"
-                        style="@style/Widget.HoldMyTrack.Button.ProfileToggle"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:maxLines="1"
-                        android:paddingStart="@dimen/hmt_space_6"
-                        android:paddingEnd="@dimen/hmt_space_6"
-                        android:text="@string/edit_route_split" />
-                </com.google.android.material.button.MaterialButtonToggleGroup>
+                        <Button
+                            android:id="@+id/edit_route_tool_break"
+                            style="@style/Widget.HoldMyTrack.Button.ProfileToggle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:maxLines="1"
+                            android:paddingStart="@dimen/hmt_space_6"
+                            android:paddingEnd="@dimen/hmt_space_6"
+                            android:text="@string/edit_route_break" />
 
-                <com.google.android.material.button.MaterialButtonToggleGroup
-                    android:id="@+id/edit_route_section_tools"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:contentDescription="@string/edit_route_section_tool"
-                    app:selectionRequired="true"
-                    app:singleSelection="true">
-                    <Button
-                        android:id="@+id/edit_route_tool_chop"
-                        style="@style/Widget.HoldMyTrack.Button.ProfileToggle"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:maxLines="1"
-                        android:paddingStart="@dimen/hmt_space_6"
-                        android:paddingEnd="@dimen/hmt_space_6"
-                        android:text="@string/edit_route_chop" />
+                        <Button
+                            android:id="@+id/edit_route_tool_split"
+                            style="@style/Widget.HoldMyTrack.Button.ProfileToggle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:maxLines="1"
+                            android:paddingStart="@dimen/hmt_space_6"
+                            android:paddingEnd="@dimen/hmt_space_6"
+                            android:text="@string/edit_route_split" />
+                    </com.google.android.material.button.MaterialButtonToggleGroup>
 
-                    <Button
-                        android:id="@+id/edit_route_tool_bridge"
-                        style="@style/Widget.HoldMyTrack.Button.ProfileToggle"
-                        android:layout_width="wrap_content"
+                    <com.google.android.material.button.MaterialButtonToggleGroup
+                        android:id="@+id/edit_route_point_tools"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:maxLines="1"
-                        android:paddingStart="@dimen/hmt_space_6"
-                        android:paddingEnd="@dimen/hmt_space_6"
-                        android:text="@string/edit_route_bridge" />
+                        android:layout_marginTop="@dimen/hmt_space_4"
+                        android:contentDescription="@string/draw_tool"
+                        app:selectionRequired="true"
+                        app:singleSelection="true">
+                        <Button
+                            android:id="@+id/edit_route_tool_add"
+                            style="@style/Widget.HoldMyTrack.Button.ProfileToggle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:maxLines="1"
+                            android:paddingStart="@dimen/hmt_space_6"
+                            android:paddingEnd="@dimen/hmt_space_6"
+                            android:text="@string/draw_insert" />
 
-                    <Button
-                        android:id="@+id/edit_route_tool_break"
-                        style="@style/Widget.HoldMyTrack.Button.ProfileToggle"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:maxLines="1"
-                        android:paddingStart="@dimen/hmt_space_6"
-                        android:paddingEnd="@dimen/hmt_space_6"
-                        android:text="@string/edit_route_break" />
-                </com.google.android.material.button.MaterialButtonToggleGroup>
+                        <Button
+                            android:id="@+id/edit_route_tool_move"
+                            style="@style/Widget.HoldMyTrack.Button.ProfileToggle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:maxLines="1"
+                            android:paddingStart="@dimen/hmt_space_6"
+                            android:paddingEnd="@dimen/hmt_space_6"
+                            android:text="@string/draw_move" />
+
+                        <Button
+                            android:id="@+id/edit_route_tool_delete"
+                            style="@style/Widget.HoldMyTrack.Button.ProfileToggle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:maxLines="1"
+                            android:paddingStart="@dimen/hmt_space_6"
+                            android:paddingEnd="@dimen/hmt_space_6"
+                            android:text="@string/draw_delete" />
+                    </com.google.android.material.button.MaterialButtonToggleGroup>
+                </LinearLayout>
 
                 <!-- What the tool does, and what Apply waits for. -->
                 <TextView
