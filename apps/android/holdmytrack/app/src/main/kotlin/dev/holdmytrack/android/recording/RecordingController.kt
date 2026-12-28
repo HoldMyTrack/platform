@@ -48,6 +48,8 @@ class RecordingController(
     private val onChanged: (active: Boolean, points: List<RecordedPoint>) -> Unit,
     /** The panel's tab: the camera follows on Tracks only. */
     private val tab: () -> PanelTab,
+    /** Whether a route is being drawn, which the camera belongs to. */
+    private val drawing: () -> Boolean,
     /** Whether the live track and the camera can be drawn yet: the style has loaded. */
     private val styleLoaded: () -> Boolean,
     private val map: () -> MapLibreMap?,
@@ -241,7 +243,7 @@ class RecordingController(
     }
 
     /** Whether the camera follows now ([FollowRules.follows]). */
-    val follows: Boolean get() = FollowRules.follows(isRecording, following, tab())
+    val follows: Boolean get() = FollowRules.follows(isRecording, following, tab(), drawing())
 
     /** [event] on the tab showing ([FollowRules.next]): the chrome follows, and following again,
      *  or Find my location while it follows, goes back to the latest position. */

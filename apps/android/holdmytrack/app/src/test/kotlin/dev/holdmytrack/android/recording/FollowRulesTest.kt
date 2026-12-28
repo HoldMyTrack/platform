@@ -42,6 +42,8 @@ class FollowRulesTest {
     @Test
     fun `Find my location is the toggle only on Tracks while recording`() {
         assertTrue(FollowRules.locateIsToggle(recording = true, tab = PanelTab.TRACKS))
+        assertFalse("it takes the dot there", FollowRules.locateIsToggle(recording = true, tab = PanelTab.TRACKS, drawing = true))
+        assertFalse("nor does the map leave the dot", FollowRules.follows(recording = true, following = true, tab = PanelTab.TRACKS, drawing = true))
         assertFalse(FollowRules.locateIsToggle(recording = false, tab = PanelTab.TRACKS))
         assertFalse(FollowRules.locateIsToggle(recording = true, tab = PanelTab.TRIPS))
     }

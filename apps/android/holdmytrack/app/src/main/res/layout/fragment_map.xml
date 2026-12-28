@@ -14,6 +14,14 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
+    <!-- The drawing editor's dot (draw/DrawController), over the map and under its chrome. -->
+    <dev.holdmytrack.android.draw.AimView
+        android:id="@+id/draw_aim"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:visibility="gone" />
+
     <!-- Photo markers (map/PhotoMarkers): views over the map, placed in code. The layer itself
          takes no touches, so the map pans and taps through it everywhere but on a marker. -->
     <FrameLayout
@@ -432,6 +440,9 @@
 
     <!-- The Edit window (include_edit_window, panel/EditTrackWindow), a sheet along the bottom. -->
     <include layout="@layout/include_edit_window" />
+
+    <!-- The drawing editor (include_draw_window, draw/DrawWindow), where the Edit window would be. -->
+    <include layout="@layout/include_draw_window" />
 
     <!-- The Private location editor (include_private_location_editor, panel/PrivateLocationEditor), where the
          Edit window would be. -->

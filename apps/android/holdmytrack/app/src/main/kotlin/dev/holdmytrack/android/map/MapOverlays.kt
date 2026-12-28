@@ -74,20 +74,20 @@ object MapOverlays {
      */
     private var tracksVersion = 0
 
-    /** A track is being edited (`RouteEditOverlay`): every other track and the bands step
-     *  aside for it, as the web's `setMapMode(…, editingRoute)` has them. */
-    private var editingRoute = false
-
     /** The Sync tab shows: the account's tracks and bands step aside, so the map draws only
      *  what's on offer (`SyncCandidatesOverlay`), not a slice of what's already synced. */
     private var syncing = false
+
+    /** A route is being drawn or edited, with the account's tracks faded under it or, unticked in Layers, none. */
+    private var drawing = false
+    private var underDrawing = true
 
     init {
         // The next account's map sets each again as it attaches.
         Session.onClear { _ ->
             trackTrip = null
-            editingRoute = false
             syncing = false
+            drawing = false
         }
     }
 
@@ -209,23 +209,31 @@ object MapOverlays {
         MapLayers.update(style) { it.copy(vars = it.vars + mapOf("hidden" to ids(hidden), "focused" to ids(selected))) }
     }
 
-    /** See [editingRoute]. */
-    fun setEditingRoute(style: Style, editing: Boolean, mode: MapMode) {
-        editingRoute = editing
-        setMode(style, mode)
-    }
-
     /** See [syncing]. */
     fun setSyncing(style: Style, on: Boolean, mode: MapMode) {
         syncing = on
         setMode(style, mode)
     }
 
-    /** [mode]'s view, labels included ([MapLayers]), the tracks stepping aside while a track is
-     *  edited or the Sync tab shows. */
-    fun setMode(style: Style, mode: MapMode) {
-        val aside = editingRoute || syncing
-        MapLayers.update(style) { it.copy(mode = mode, hiddenGroups = it.hiddenGroups + ("tracksAside" to if (aside) TRACK_GROUPS else emptySet())) }
+    /** See [drawing]; [tracks] is Show my tracks. */
+    fun setDrawing(style: Style?, on: Boolean, tracks: Boolean, mode: MapMode) {
+        drawing = on
+        underDrawing = tracks
+        setMode(style, mode)
+    }
+
+    /** [mode]'s view, labels included ([MapLayers]), the tracks stepping aside while the
+     *  Sync tab shows, and staying as faded lines under a route being drawn or edited. */
+    fun setMode(style: Style?, mode: MapMode) {
+        val aside = asideGroups(syncing, drawing, underDrawing)
+        MapLayers.update(style) { it.copy(mode = mode, quietTracks = drawing && underDrawing, hiddenGroups = it.hiddenGroups + ("tracksAside" to aside)) }
+    }
+
+    /** Which of [TRACK_GROUPS] step aside: a drawing asks for the tracks itself, wherever it was opened from. */
+    internal fun asideGroups(aside: Boolean, drawing: Boolean, tracks: Boolean): Set<String> {
+        val groups = if (aside) TRACK_GROUPS else emptySet()
+        if (!drawing) return groups
+        return if (tracks) groups + BAND_SOURCE_ID - TRACKS_SOURCE_ID else groups + BAND_SOURCE_ID + TRACKS_SOURCE_ID
     }
 
     /** [doc]'s `live` and `plans` groups alone on [style], before the session allows the rest: they

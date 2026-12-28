@@ -4,25 +4,27 @@ import android.annotation.SuppressLint
 import android.view.View
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
+import androidx.core.view.isVisible
 import dev.holdmytrack.android.R
-import dev.holdmytrack.android.map.MapMode
-import dev.holdmytrack.android.map.MapOverlays
+import dev.holdmytrack.android.draw.AimMap
+import dev.holdmytrack.android.draw.AimView
+import dev.holdmytrack.android.draw.Place
 import dev.holdmytrack.android.map.SpotsController
 import dev.holdmytrack.android.map.RouteEditOverlay
 import dev.holdmytrack.android.net.FailureText
 import dev.holdmytrack.android.net.Track
 import dev.holdmytrack.android.net.HoldMyTrackApi
-import dev.holdmytrack.android.net.RoutePoint
 import dev.holdmytrack.android.photos.PhotosController
+import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 
 /**
  * The two editors that open along the bottom of the map and hold it meanwhile: the Edit window
- * over the toolbar's target, with its Route tab's session, and the Private location editor. Back
- * closes each; a press on a Private location's handle or on a track point in Move point mode takes
- * the touch before the map pans.
+ * over the toolbar's target, its route's tools working through the dot in the middle of the map
+ * ([AimMap]), and the Private location editor. Back closes each; a press on a Private location's
+ * handle takes the touch before the map pans.
  */
 class EditController(
     private val root: View,
@@ -35,9 +37,14 @@ class EditController(
     private val style: () -> Style?,
     /** The style once the user layers are on it. */
     private val attached: () -> Style?,
-    private val mode: () -> MapMode,
-    /** Frames tracks between the chrome and the window. */
-    private val frame: (List<Track>) -> Unit,
+    /** Whether the drawing editor has the map. */
+    private val drawing: () -> Boolean,
+    /** Frames a box above the window, then says it has landed. */
+    frame: (DoubleArray, () -> Unit) -> Unit,
+    /** The camera is the route editor's: a recording isn't followed. */
+    private val onTakesCamera: () -> Unit,
+    /** The dot was taken somewhere by hand: a position still waited for isn't to move it. */
+    private val onSteered: () -> Unit,
     /** Where the Private location editor opens a new circle, between the top row and what covers the bottom. */
     openAreaCenterY: () -> Float,
     onPrivateLocationsChanged: () -> Unit,
@@ -47,20 +54,25 @@ class EditController(
     onPrivacyChanged: (open: Boolean) -> Unit,
     /** The window closed: [saved] when something was written, [editedTrack] when a route edit was applied. */
     private val onWindowClosed: (saved: Boolean, editedTrack: String?) -> Unit,
-) {
-    /** The track whose track the Route tab is editing, while it is. */
-    private var editingTrackId: String? = null
+) : RouteEditor.Host {
+    /** The track whose route is being edited, while it is: the map draws the editor's line in its place. */
+    var editingTrackId: String? = null
+        private set
+    private val density = root.resources.displayMetrics.density
+    private val dot: AimView = root.findViewById(R.id.draw_aim)
     private val windowView: View = root.findViewById(R.id.edit_window)
 
     val window: EditTrackWindow = EditTrackWindow(
         windowView,
-        onStartRoute = ::startRoute,
-        onDrawRoute = ::drawRoute,
+        route = this,
         onPickPhotos = photos::pick,
         onPhotoOverlay = photos::setOverlay,
-        onTabChanged = photos::render,
+        onModeChanged = photos::render,
         onClose = ::onClosed,
     )
+
+    /** The map under the dot, while a route is edited. */
+    val aim = AimMap(root, map, isOpen = { editingTrackId != null }, frame, onAimed = { window.routeEditor.aimedAt(it) }, onMoved = ::drawDot, onSteered)
 
     lateinit var privacy: PrivateLocationEditor
         private set
@@ -113,7 +125,8 @@ class EditController(
         fun next() {
             if (full.size == group.size) {
                 opening = false
-                openWindow(full)
+                // A drawing came back or was started while the tracks were read.
+                if (!drawing()) openWindow(full)
                 return
             }
             HoldMyTrackApi.track(group[full.size].id) { result ->
@@ -134,44 +147,67 @@ class EditController(
         panel().dismissPopups()
         panel().hold(true)
         window.open(group)
-        // The photos follow the window: its one track's, which its Photos tab manages.
+        if (window.routeEditor.isOpen) {
+            editingTrackId = group.single().id
+            spots.setEditing(true, hidden = false)
+            onTakesCamera()
+            aim.start()
+            dot.isVisible = true
+        }
+        // The photos follow the window: its one track's, which it manages.
         photos.refresh(force = false)
         closeWindowOnBack.isEnabled = true
         onWindowChanged(true)
     }
 
-    /** Takes the press before the map pans when it lands on a handle or a point. */
+    /** Takes the press before the map pans when it lands on a handle. */
     @SuppressLint("ClickableViewAccessibility")
     fun takeHandleDrags(mapView: MapView) {
         mapView.setOnTouchListener { _, event ->
-            when {
-                privacy.isShowing -> privacy.onMapTouch(event)
-                window.isOpen -> map()?.let { window.routeEditor.onMapTouch(event, it, mapView.resources.displayMetrics.density) } ?: false
-                else -> false
-            }
+            privacy.isShowing && privacy.onMapTouch(event)
         }
     }
 
-    /** The Route tab opened: the other tracks and the bands away, and the camera on this one. */
-    private fun startRoute(track: Track) {
-        editingTrackId = track.id
-        attached()?.let { MapOverlays.setEditingRoute(it, true, mode()) }
-        spots.setEditing(true)
-        // Once the Route tab has laid out, so the fit leaves room under the window as it now is.
-        windowView.post { frame(listOf(track)) }
+    override fun aimed(): Place? = aim.aimed()
+
+    override fun show(place: Place, neighbours: List<Place>, animate: Boolean) = aim.show(place, neighbours, animate)
+
+    override fun reveal(place: Place) = aim.reveal(place, windowView.top)
+
+    override fun frame(line: List<Place>) = aim.frameAll(line)
+
+    override fun metersPerDp(): Double = aim.metersPerDp()
+
+    override fun seesDot(): Boolean = aim.dot().y < windowView.top || !window.makeRoom()
+
+    override fun onPlaced() = onSteered()
+
+    override fun draw(shape: RouteEditShape?) {
+        val loaded = style() ?: return
+        if (shape == null) RouteEditOverlay.clear(loaded) else RouteEditOverlay.set(loaded, shape, density)
     }
 
-    /** The route editor's overlay: what Apply would do, or nothing. */
-    private fun drawRoute(shape: RouteEditShape?) {
-        val loaded = style() ?: return
-        if (shape == null) RouteEditOverlay.clear(loaded) else RouteEditOverlay.set(loaded, shape, windowView.resources.displayMetrics.density)
+    override fun drawDot() {
+        val editor = window.routeEditor
+        if (map() == null || !editor.aims) return dot.show(null, emptyList(), null)
+        dot.show(aim.dot(), editor.aimsFrom.mapNotNull(aim::screenOf), editor.spot?.let(aim::screenOf))
+    }
+
+    /** The style is (again) in: a new one has no route on it. */
+    fun onStyleReady() {
+        if (editingTrackId != null) window.routeEditor.redraw()
+    }
+
+    fun onMapTap(point: LatLng) {
+        if (editingTrackId != null) window.routeEditor.tapped(aim.placeOf(point), aim.metersPerDp() * AimMap.TAP_DP)
     }
 
     private fun onClosed(saved: Boolean, trackApplied: Boolean, photosSaved: Boolean) {
         photos.editClosed(photosSaved)
         val edited = editingTrackId?.also {
-            style()?.let(RouteEditOverlay::clear)
-            attached()?.let { loaded -> MapOverlays.setEditingRoute(loaded, false, mode()) }
+            aim.stop()
+            dot.isVisible = false
+            onSteered()
             spots.setEditing(false)
         }
         editingTrackId = null

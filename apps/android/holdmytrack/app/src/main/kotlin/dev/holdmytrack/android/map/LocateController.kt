@@ -11,6 +11,7 @@ import androidx.core.view.ViewCompat
 import androidx.fragment.app.Fragment
 import com.google.android.material.button.MaterialButton
 import dev.holdmytrack.android.R
+import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.location.LocationComponentActivationOptions
 import org.maplibre.android.location.modes.CameraMode
 import org.maplibre.android.maps.MapLibreMap
@@ -32,6 +33,8 @@ class LocateController(
     private val onMoved: () -> Unit,
     /** A tap while it's the follow toggle: the camera follows the recording again. */
     private val onFollow: () -> Unit,
+    /** Where the drawing editor wants the position, under its dot, or null while it's closed. */
+    private val aim: () -> ((LatLng, zoom: Double) -> Unit)?,
 ) {
     private lateinit var button: MaterialButton
 
@@ -87,10 +90,39 @@ class LocateController(
         }
         location.isLocationComponentEnabled = true
         onMoved()
+        if (aim() != null) {
+            stopAiming()
+            return aimAtFix(FIX_TRIES)
+        }
         location.setCameraMode(CameraMode.TRACKING, FLY_DURATION_MS, maxOf(instance.cameraPosition.zoom, LOCATE_ZOOM), null, null, null)
     }
 
+    /** The drawing editor has the camera: following the position would pull the map off its dot. */
+    fun stopTracking() {
+        val location = map()?.locationComponent ?: return
+        if (location.isLocationComponentActivated) location.cameraMode = CameraMode.NONE
+    }
+
+    /** Hands the editor the position once, as soon as there is a fix. */
+    private fun aimAtFix(tries: Int) {
+        val aim = aim() ?: return
+        val fix = map()?.locationComponent?.lastKnownLocation
+        if (fix != null) return aim(LatLng(fix.latitude, fix.longitude), LOCATE_ZOOM)
+        if (tries > 0) waiting = Runnable { aimAtFix(tries - 1) }.also { button.postDelayed(it, FIX_WAIT_MS) }
+    }
+
+    /** The fix [aimAtFix] waits for. */
+    private var waiting: Runnable? = null
+
+    /** The dot was taken elsewhere, or another tap asks anew: the position waited for isn't to move it. */
+    fun stopAiming() {
+        waiting?.let(button::removeCallbacks)
+        waiting = null
+    }
+
     private companion object {
+        const val FIX_WAIT_MS = 300L
+        const val FIX_TRIES = 50
         /** The minimum zoom: neighbourhood level. A closer zoom is kept. */
         const val LOCATE_ZOOM = 14.0
         const val FLY_DURATION_MS = 900L

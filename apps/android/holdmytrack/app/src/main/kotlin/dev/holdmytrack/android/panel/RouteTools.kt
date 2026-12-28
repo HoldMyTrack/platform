@@ -5,7 +5,7 @@ import dev.holdmytrack.android.net.RoutePoint
 import kotlin.math.cos
 import kotlin.math.floor
 
-/** One of the Route tab's tools (`docs/SPEC.md` FR-5.7, FR-5.9); [wire] is its name in the
+/** One of the route editor's tools (`docs/SPEC.md` FR-5.7, FR-5.9); [wire] is its name in the
  *  shared cases. */
 enum class RouteTool(val wire: String) {
     CHOP("chop"), BRIDGE("bridge"), BREAK("break"), SPLIT("split"), ADD("add"), MOVE("move"), DELETE("delete");
@@ -83,7 +83,7 @@ data class ToolDrawing(
 }
 
 /**
- * The Route tab's tools: which knobs each takes, where its knob goes, and what Apply would do —
+ * The route editor's tools: which knobs each takes, where its knob goes, and what Apply would do —
  * the web's `routeTools.ts`; all three run `testdata/client-rules/edit-route-{step,nearest,tap-knob,tool}.json`.
  * A knob's position counts points along the visible route, so a stationary stretch isn't squashed
  * into a pixel; Add point's `i + f` is a fraction f of the way from point i to the next.

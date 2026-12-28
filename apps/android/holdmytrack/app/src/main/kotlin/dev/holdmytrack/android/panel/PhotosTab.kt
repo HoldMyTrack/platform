@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Paint
+import android.graphics.Rect
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -45,9 +46,9 @@ import java.util.concurrent.Executors
 import kotlin.math.roundToInt
 
 /**
- * The Edit window's Photos tab (`apps/docs/SPEC.md` FR-2.10), the web's `PhotosTab.tsx`: the track's
+ * The Edit window's photos (`apps/docs/SPEC.md` FR-2.10), the web's `PhotosTab.tsx`: the track's
  * photos as a list, each with Edit and Delete, and Add photos. Nothing here is written until the
- * window's Save ([save]); Cancel throws it all away. The tab edits [draft] ([PhotoDraft]), and the
+ * window's Save ([save]); Cancel throws it all away. This edits [draft] ([PhotoDraft]), and the
  * list and the map ([onOverlay]) show the photos as Save would leave them.
  *
  * Every photo has a place on the track. Add prepares each picked photo ([PhotoPrep]) and asks
@@ -63,7 +64,7 @@ class PhotosTab(
     private val onPick: () -> Unit,
     /** How the map should show the draft, or null for the saved photos as they are. */
     private val onOverlay: (PhotoMarkerOverlay?) -> Unit,
-    /** The draft changed — the window's tab label and dot follow it. */
+    /** The draft changed — the window's count follows it. */
     private val onChange: () -> Unit,
 ) {
     private val context = root.context
@@ -75,7 +76,6 @@ class PhotosTab(
     private val error: TextView = root.findViewById(R.id.photos_error)
     private val failuresView: TextView = root.findViewById(R.id.photos_failures)
     private val note: TextView = root.findViewById(R.id.photos_note)
-    private val scroll: MaxHeightScrollView = root.findViewById(R.id.photos_scroll)
     private val list: LinearLayout = root.findViewById(R.id.photos_list)
     private val waitingView: View = root.findViewById(R.id.photos_waiting)
     private val waitingThumb: ImageView = root.findViewById(R.id.photos_waiting_thumb)
@@ -101,7 +101,7 @@ class PhotosTab(
     var photosSaved = false
         private set
 
-    /** Whether this tab is the one showing — only then does it draw the draft on the map. */
+    /** Whether the map shows the photos, and so the draft: not while it's the route's tools'. */
     var active = false
         set(value) {
             field = value
@@ -154,13 +154,11 @@ class PhotosTab(
             draft.waiting.firstOrNull()?.let { waitingAt = it.key to fraction }
             render()
         }
-        // The web's min(360px, 45dvh).
-        scroll.maxHeight = minOf((LIST_MAX_DP * res.displayMetrics.density).toInt(), (res.displayMetrics.heightPixels * 0.45).toInt())
     }
 
     /**
-     * The tab first opened on [opened]: its track is read for the slider. The session lasts
-     * until [close], so switching tabs loses nothing.
+     * The window opened on [opened]: its track is read for the slider. The session lasts
+     * until [close].
      */
     fun open(opened: Track) {
         if (track?.id == opened.id) {
@@ -463,7 +461,7 @@ class PhotosTab(
         renderOverlay(rows, waiting)
     }
 
-    /** The map shows the photos as Save would leave them, while this tab shows. */
+    /** The map shows the photos as Save would leave them, while [active]. */
     private fun renderOverlay(rows: List<DraftRow>, waiting: NewPhoto?) {
         val t = route
         if (!active || t == null) {
@@ -548,7 +546,7 @@ class PhotosTab(
                 val id = row?.id ?: return@setOnClickListener
                 editingId = if (editingId == id) null else id
                 render()
-                if (editingId == id) view.post { scroll.smoothScrollTo(0, view.top) }
+                if (editingId == id) view.post { view.requestRectangleOnScreen(Rect(0, 0, view.width, view.height)) }
             }
             delete.setOnClickListener {
                 when (val r = row) {
@@ -643,7 +641,6 @@ class PhotosTab(
         const val MAX_CAPTION = 500
         /** The slider's steps — fine enough that a step on a long route is a few metres. */
         const val STEPS = 1000
-        const val LIST_MAX_DP = 360
         const val DELETED_ALPHA = 0.45f
 
         /** Preparing photos is decoding and re-encoding them: off the main thread, one at a time. */

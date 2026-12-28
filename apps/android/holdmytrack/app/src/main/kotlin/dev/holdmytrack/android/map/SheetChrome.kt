@@ -18,6 +18,8 @@ class SheetChrome(
     private val sessionReady: () -> Boolean,
     private val mode: () -> MapMode,
     private val editOpen: () -> Boolean,
+    /** A route is being drawn or edited. */
+    private val drawing: () -> Boolean,
     private val privacyEditing: () -> Boolean,
     /** The sheet came to rest or its head changed height. */
     private val onSheetMoved: () -> Unit,
@@ -28,6 +30,7 @@ class SheetChrome(
     private val sheet: View = view.findViewById(R.id.tracks_sheet)
     private val summaryHead: View = view.findViewById(R.id.panel_summary_head)
     private val rail: View = view.findViewById(R.id.map_rail)
+    private val export: View = view.findViewById(R.id.export_panel)
 
     /** Back closes an open sheet before it leaves the map. */
     val collapseOnBack = object : OnBackPressedCallback(false) {
@@ -58,10 +61,11 @@ class SheetChrome(
         endSelectingOnBack.isEnabled = MapChromeRules.selectionShown(sheet.isVisible, panel.selecting, panel.tab, editOpen())
     }
 
-    /** The rail (Layers, Find my location), hidden while an editor is open over the map. */
+    /** The rail ([MapChromeRules.railShown]). */
     fun renderRail() {
         val editing = editOpen() || privacyEditing()
-        rail.isVisible = MapChromeRules.railShown(editing)
+        rail.isVisible = MapChromeRules.railShown(editing, drawing())
+        export.isVisible = !drawing()
         if (editing) dismissLayers()
     }
 

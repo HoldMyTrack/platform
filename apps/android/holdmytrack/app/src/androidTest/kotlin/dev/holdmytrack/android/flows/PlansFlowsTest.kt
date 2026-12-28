@@ -63,8 +63,8 @@ class PlansFlowsTest {
     fun aPlanIsRenamedThenDeleted() {
         focus(SHORE)
         action("plan_edit").click()
-        need(id("plan_sheet_name")).text = "Shoreway"
-        retrying { still(By.text("Save").enabled(true)).click() }
+        need(id("draw_name")).text = "Shoreway"
+        retrying { still(id("draw_save").enabled(true)).click() }
         need(id("plan_name").text("Shoreway"))
         assertEquals(listOf("Shoreway" to "Cycling", "Towpath day" to "Walking"), account.plans())
         action("plan_delete", "Shoreway").click()

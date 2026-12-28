@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A Route tab action's label: ink, faint while there's nothing it can do, the strong accent
+<!-- A small button's label: ink, faint while there's nothing it can do, the strong accent
      while a toggle is on. -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:color="@color/hmt_ink_faint" android:state_enabled="false" />

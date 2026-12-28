@@ -99,7 +99,7 @@ The shared client's interceptors apply to the map's requests too:
 - **Google** asks Credential Manager for an ID token for the server's *web* client id, the audience the server checks. A picker failure in development is almost always a missing Android OAuth client for the debug key's SHA-1, reported as a generic error or as no Google account available; logcat names the exception (`GoogleFailure`).
 - **Facebook** runs the server's flow in a Custom Tab (root `docs/IMPLEMENTATION.md` §4.9). The verifier, for sign-up as for Facebook, is saved before the tab opens, since the process can die behind it. `OAuthRedirectActivity`, exported and without UI, receives `holdmytrack://oauth` and, only while no session is held and a verifier under an hour old is saved, forwards it with `CLEAR_TOP | SINGLE_TOP`, which closes the tab and keeps `SignInActivity` unexported. Since any app can fire that link, only a redeemed code uses the verifier up; a forged `?error=` shows an error and the real redirect still lands (`OAuthRedirectRule`).
 
-**The phone keys its own state by the account's email**: recordings and the live journal (§5), hidden Sync rows, the plans and the pin (§3.4), the Health Connect switch, the last Load (§4.2), the last recording type and the closed empty-map notice. The demo account shares the empty key, harmless since it can't sync. Account deletion clears the recordings, hidden rows, switch, last Load and closed notice before clearing the session, so a new account with the same address starts clean (`settings/AccountDeletion`).
+**The phone keys its own state by the account's email**: recordings and the live journal (§5), hidden Sync rows, the plans and the pin (§3.4), unfinished drawings (§3.7), the Health Connect switch, the last Load (§4.2), the last recording type and the closed empty-map notice. The demo account shares the empty key, harmless since it can't sync. Account deletion clears the recordings, hidden rows, switch, last Load and closed notice before clearing the session, so a new account with the same address starts clean (`settings/AccountDeletion`).
 
 **The You tab's Language save resends the whole profile**, because the settings endpoint replaces Name, Country and Timezone with Language. How a sign-in applies the account's language is `settings/AppLanguage`.
 
@@ -132,7 +132,7 @@ The split follows the web's: `MapSession` holds the area and Dates or the Trip s
 
 - **The list follows the map, never the app's own flights**: `CameraFramer` marks each camera move it makes, the opening view and every fit, and `AreaController.onCameraIdle` skips the settle that ends one (`consumeAppFlight`), or focusing a row would shrink the list to that row's route; a gesture that cancels a flight clears the mark. Dates' flight asks about where it lands itself, since that may be the view already asked about.
 - **The area's rows are slim** (`GET /v2/tracks/area`): `EditController.open` reads each track in full (`GET /v2/tracks/{id}`) before the window opens, for the description, the route's edit and the photos.
-- **Touch order**: a tap asks `MapSpots.spotAt` first unless an editor holds the map, so a spot's tap never focuses a track under it. Move point's drags and the Private location handle are taken in a touch listener on the `MapView`, which runs before MapLibre's gestures (the web's `dragPan.disable()`). Photo markers are views, so their taps never reach the map.
+- **Touch order**: a tap asks `MapSpots.spotAt` first unless an editor holds the map, so a spot's tap never focuses a track under it. The Private location handle is taken in a touch listener on the `MapView`, which runs before MapLibre's gestures (the web's `dragPan.disable()`). Photo markers are views, so their taps never reach the map.
 - **Plans are drawn from the phone's copy** (`plans/PlanStore`, a file with the plans as last read and the pin), and a read of the server only replaces it, so a failed one leaves them on the map. It is dropped with the session (`Session.onClear`), and an answer that arrives after belongs to nobody. `PlansController` decides what is drawn and what a tap means through `PlanRules`; the overlay is on the export's list of what stays out.
 - **Edits run one request at a time**: parallel deletes raced each other's coverage re-render. A group edit resends each track's own name and description, since the endpoint replaces them, and skips saves already sent on a retry.
 - **Pending**: a row entering or leaving Pending refetches the routes and starts the coverage watch, and while one is, the Pending check is polled (root `docs/IMPLEMENTATION.md` §4.2.5).
@@ -153,6 +153,34 @@ The web's design (root `docs/IMPLEMENTATION.md` §4.3.3).
 
 - **The Layers, Places and Fog level menus are `PopupWindow`s, windows above the overlay** (`map/MenuPopup`): held for the tour they're shown neither focusable nor touchable, and one the user had open is taken over as held, so it closes after the step, or the tap on the tour's Next would only dismiss them. Layers and Places are capped at 40% of the screen so they can't cover the card. Fog's level menu hangs from its mode button, so the tour holds it only once Fog is the mode (`TourSteps.menuMoves`), and only once the document has levels, retrying as they arrive. The menus are windows of their own, so `MapFragment` closes them with its view and when the export opens.
 - **A tab or a sheet still settling has no target yet**: a step whose views don't appear within 30 frames is skipped in the direction of travel.
+
+### 3.7 The drawing editor and the Edit window
+
+Both editors work through one fixed dot: `draw/AimMap` holds the map under it for each, and `draw/FoldingFields` folds each one's fields. The Edit window's route is a `RouteEditSession` over `RouteTools`, whose rules are the shared cases', in place of the `DrawSession` below: a recording has times and stretches, and its edit is stored by time.
+
+- **A recording has thousands of points**, so the dot's moves never redraw the route: `RouteEditor.aimedAt` redraws it only when a point is first carried off or put back, and `AimView` draws the lines to the dot over the map.
+- **The map leaves the edited track out of the account's** (`MapFragment.tracksHidden`), or its line as stored would lie under the one being edited.
+
+`draw/DrawController` puts the editor over the map for a new plan, a saved plan or a new track. `Drawing` and `DrawSession` are the web's drawing (root `docs/IMPLEMENTATION.md` §4.39): values replaced by every change, `DrawSession` holding the mode, the tool, the point picked and what Apply would do. `DrawWindow` renders one session and decides nothing.
+
+```mermaid
+flowchart LR
+    map[Map moved by hand] -->|aimedAt| S[DrawSession]
+    sheet[Buttons, slider, fields] --> S
+    paths[LegPaths: one lookup at a time] -->|answered| S
+    S --> W[DrawWindow and the overlay]
+    S --> K[DrawKept: over a rotation]
+    S --> D[DraftStore: a new drawing, on disk]
+```
+
+- **The dot's place comes from the map's height alone** (`AimCamera.dotY`), never from the sheet's, so folding the fields moves neither the dot nor the map. The unfolded fields may cover it on a low screen, where Add point and Apply fold them first.
+- **Only the user's own moves aim**: a flight the editor makes to a picked point must not carry that point along. A place chosen by a tap, a search or Find my location goes through `aimAt`, which counts as such a move.
+- **What outlives the map's view goes through `DrawKept`**: the open session, and a save's answer, which is delivered to the editor on screen, or it would reach the released one and leave the new one waiting. `DrawController.release` stops the old editor's lookups, or a late path would write its older drawing over the draft. The editor is back only once the map's style is in and the map in front, seconds after a rotation on a slow connection, so whatever can happen before then has to ask `comingBack`, or it works on an editor that isn't there and what `DrawKept` holds is lost.
+- **One path lookup is out at a time for the whole app** (`LegTurn`), because the server works on past a caller that left and turns away an account's next leg after a short wait. An editor rebuilt by a rotation waits for the lookup the old one left, or a slow leg would come back straight.
+- **The tools hide while the name is typed**: on a small phone they and the header fill the room above the keyboard, and the field shrinks to nothing.
+- **A save sent again can be refused as made from an older version because the first one arrived.** `DrawSaving.landed` compares the plan as the server has it with what was sent before the app says it was changed somewhere else.
+- **The account's tracks fade by restyling their own layer** (`MapLayers.State.quietTracks`), where the web draws one of its own (root `docs/IMPLEMENTATION.md` §4.39): here the document's look is put back only by `MapLayers.apply`, so there is no loop to avoid.
+- **A draft keeps how far each point may be from a path**, as the web's does. Without it a leg asked for later uses the server's least distance, and a point placed zoomed out finds no path.
 
 ## 4. Sync engine
 

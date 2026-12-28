@@ -26,7 +26,7 @@ import org.maplibre.android.maps.MapLibreMap
  * it with. A tap on the picture opens it too. Opened on a group
  * (photos taken at one spot, which no zoom separates), it steps through it with ‹ › and
  * "2 of 5", staying anchored at the group's first photo so it doesn't jump between them.
- * Changing a photo is the Edit window's Photos tab's job, not this.
+ * Changing a photo is the Edit window's job, not this.
  *
  * [onChange] says which photo is showing — its marker is drawn larger meanwhile — or null once
  * the popup closes.

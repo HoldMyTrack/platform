@@ -22,17 +22,43 @@
         android:orientation="vertical"
         android:visibility="gone">
 
-        <!-- Upload: files, once (UploadActivity). -->
-        <Button
-            android:id="@+id/sync_upload"
-            style="@style/Widget.HoldMyTrack.Button.Outlined"
-            android:layout_width="wrap_content"
+        <!-- Upload: files, once (UploadActivity). Draw a track: on the map (draw/DrawWindow). -->
+        <LinearLayout
+            android:id="@+id/sync_upload_row"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginStart="@dimen/hmt_space_16"
             android:layout_marginTop="@dimen/hmt_space_8"
             android:layout_marginEnd="@dimen/hmt_space_16"
-            android:text="@string/sync_upload_title"
-            app:icon="@drawable/ic_upload" />
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/sync_upload"
+                android:maxLines="1"
+                android:paddingStart="@dimen/hmt_space_12"
+                android:paddingEnd="@dimen/hmt_space_12"
+                style="@style/Widget.HoldMyTrack.Button.Outlined"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="wrap_content"
+                android:text="@string/sync_upload_title"
+                app:icon="@drawable/ic_upload"
+                app:iconGravity="textStart" />
+
+            <Button
+                android:id="@+id/sync_draw"
+                android:maxLines="1"
+                android:paddingStart="@dimen/hmt_space_12"
+                android:paddingEnd="@dimen/hmt_space_12"
+                style="@style/Widget.HoldMyTrack.Button.Outlined"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/hmt_space_8"
+                android:text="@string/draw_track"
+                app:icon="@drawable/ic_pencil"
+                app:iconGravity="textStart" />
+        </LinearLayout>
 
         <TextView
             android:id="@+id/sync_upload_hint"

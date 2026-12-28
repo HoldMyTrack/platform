@@ -40,8 +40,9 @@ object MapChromeRules {
     fun coverageNoticeShown(rendering: Boolean, mode: MapMode, sessionReady: Boolean): Boolean =
         rendering && mode != MapMode.NORMAL && sessionReady
 
-    /** The rail (Layers, Find my location), hidden while an editor is open. */
-    fun railShown(editing: Boolean): Boolean = !editing
+    /** The rail (Layers, Find my location) and the place search, hidden while an editor is open,
+     *  but for one [drawing] or editing a route, which finds its way by them. */
+    fun railShown(editing: Boolean, drawing: Boolean = false): Boolean = !editing || drawing
 
     /** The bottom bar and the record button over it, gone while the Edit window, the Private
      *  location editor or the image export has the screen: a tab or a recording would start

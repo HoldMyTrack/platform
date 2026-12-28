@@ -34,6 +34,9 @@ class LayersMenu(
     private val onShown: (Boolean) -> Unit,
     private val satellite: () -> Boolean?,
     private val onSatellite: (Boolean) -> Unit,
+    /** Show my tracks ([MapDrawTracks]), or null while no route is drawn, which leaves it out. */
+    private val tracks: () -> Boolean?,
+    private val onTracks: (Boolean) -> Unit,
     /** Roads is picked ([MapRoads]). */
     private val roads: () -> Boolean,
     private val onRoads: (Boolean) -> Unit,
@@ -102,6 +105,12 @@ class LayersMenu(
             isVisible = on != null
             isChecked = on == true
             setOnClickListener { onSatellite(isChecked) }
+        }
+        content.findViewById<MaterialSwitch>(R.id.layers_my_tracks).apply {
+            val on = tracks()
+            isVisible = on != null
+            isChecked = on == true
+            setOnClickListener { onTracks(isChecked) }
         }
         content.findViewById<CheckBox>(R.id.layers_roads).apply {
             isChecked = roads()

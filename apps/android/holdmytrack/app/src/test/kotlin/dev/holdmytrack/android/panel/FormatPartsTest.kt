@@ -16,4 +16,10 @@ class FormatPartsTest {
     fun `a figure with no space is left as it is`() {
         assertEquals("43m", FormatParts.whole("43m"))
     }
+
+    @Test
+    fun `a short move reads in meters or feet`() {
+        assertEquals(listOf(true, false), listOf(999.9, 1000.0).map { FormatParts.readsShort(it, imperial = false) })
+        assertEquals(listOf(true, false), listOf(304.0, 305.0).map { FormatParts.readsShort(it, imperial = true) })
+    }
 }

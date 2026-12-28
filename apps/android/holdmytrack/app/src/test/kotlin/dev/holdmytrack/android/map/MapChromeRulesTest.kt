@@ -68,6 +68,7 @@ class MapChromeRulesTest {
         assertFalse(MapChromeRules.selectionShown(sheetVisible = true, selecting = true, PanelTab.TRACKS, editOpen = true))
         assertTrue(MapChromeRules.railShown(editing = false))
         assertFalse(MapChromeRules.railShown(editing = true))
+        assertTrue("drawing finds its way by it", MapChromeRules.railShown(editing = true, drawing = true))
     }
 
     @Test

@@ -8,6 +8,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.double
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -63,6 +64,18 @@ class TestAccount private constructor(val email: String, val password: String, p
     /** The account's plans, each name with its type, newest first. */
     fun plans(): List<Pair<String, String>> = call("GET", "/v2/plans", null)!!.jsonArray.map { it.jsonObject }
         .map { it["name"]!!.jsonPrimitive.content to it["track_type"]!!.jsonPrimitive.content }
+
+    /** The length of the plan named [name]. */
+    fun planMeters(name: String): Double = call("GET", "/v2/plans", null)!!.jsonArray.map { it.jsonObject }
+        .first { it["name"]!!.jsonPrimitive.content == name }["distance_meters"]!!.jsonPrimitive.double
+
+    /** Where the plan named [name] starts, lon and lat. */
+    fun planStart(name: String): List<Double> = call("GET", "/v2/plans", null)!!.jsonArray.map { it.jsonObject }
+        .first { it["name"]!!.jsonPrimitive.content == name }["route"]!!.jsonArray[0].jsonArray[0].jsonArray.map { it.jsonPrimitive.double }
+
+    /** How many places the route of the plan named [name] goes through. */
+    fun planVertices(name: String): Int = call("GET", "/v2/plans", null)!!.jsonArray.map { it.jsonObject }
+        .first { it["name"]!!.jsonPrimitive.content == name }["route"]!!.jsonArray.sumOf { it.jsonArray.size }
 
     /** Each Trip's track ids, by its name. */
     fun trips(): Map<String, List<String>> =

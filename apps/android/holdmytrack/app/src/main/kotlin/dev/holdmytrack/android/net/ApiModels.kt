@@ -246,12 +246,14 @@ data class Plan(
 
 internal fun PlanJson.toPlan() = Plan(id, name, trackType, distanceMeters, route.map { line -> line.map { doubleArrayOf(it[0], it[1]) } })
 
+internal fun PlanWithDrawingJson.toPlan() = PlanJson(id, name, trackType, distanceMeters, route).toPlan()
+
 internal fun Plan.toJson() = PlanJson(id, name, trackType, distanceMeters, route.map { line -> line.map { it.toList() } })
 
 /**
  * One vertex of a track's display route, as `GET /v2/tracks/{id}/route-metrics`
  * measures it: its speed from the vertex before, and its moment ([timeS], epoch seconds) —
- * what the Photos tab's slider turns a place on the track into (`docs/SPEC.md` FR-15.4).
+ * what the photo editor's slider turns a place on the track into (`docs/SPEC.md` FR-15.4).
  */
 data class TrackMetricPoint(
     val lon: Double,

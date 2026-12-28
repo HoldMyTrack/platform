@@ -4,13 +4,9 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.PointF
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.toColorInt
-import android.graphics.RectF
 import dev.holdmytrack.android.panel.RouteEditShape
-import org.maplibre.android.geometry.LatLng
-import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.layers.CircleLayer
@@ -30,7 +26,7 @@ import org.maplibre.geojson.Point
  * Apply adds and a split's second part in blue, every point as a small ring (faded where it would
  * go), the knobs (the one ‹ and › move larger), a point Apply puts somewhere new and one it
  * deletes. One GeoJSON source, its layers filtered on a `role` property, under the basemap's
- * labels. While it's up `MapOverlays` hides every other track, as the web does.
+ * labels. The account's other tracks lie faded under it (`MapOverlays.setDrawing`).
  */
 object RouteEditOverlay {
 
@@ -40,16 +36,14 @@ object RouteEditOverlay {
     private const val ADDED_LAYER_ID = "route-edit-added"
     private const val POINTS_LAYER_ID = "route-edit-points"
     private const val KNOBS_LAYER_ID = "route-edit-knobs"
+    private const val CURRENT_LAYER_ID = "route-edit-current"
     private const val GHOST_LAYER_ID = "route-edit-ghost"
     private const val CROSS_LAYER_ID = "route-edit-cross"
     private const val CROSS_IMAGE = "route-edit-cross"
 
-    private const val ACCENT = "#b07e2e"
-    private const val ADDED = "#2b6cb0"
+    const val ACCENT = "#b07e2e"
+    const val ADDED = "#2b6cb0"
     private const val DELETED = "#c53030"
-
-    /** How far from a tap a point still counts as tapped — the web's click tolerance, in dp. */
-    private const val TAP_TOLERANCE_DP = 12f
 
     fun ensure(style: Style, density: Float) {
         if (style.getSource(SOURCE_ID) == null) style.addSource(GeoJsonSource(SOURCE_ID))
@@ -111,6 +105,15 @@ object RouteEditOverlay {
                 PropertyFactory.circleStrokeWidth(2.5f),
             ),
         )
+        // Over the labels, so no name hides the point the next step is about.
+        if (style.getLayer(CURRENT_LAYER_ID) == null) style.addLayer(
+            CircleLayer(CURRENT_LAYER_ID, SOURCE_ID).withFilter(role("current")).withProperties(
+                PropertyFactory.circleRadius(11f),
+                PropertyFactory.circleColor(ADDED),
+                PropertyFactory.circleStrokeColor("#ffffff"),
+                PropertyFactory.circleStrokeWidth(3.5f),
+            ),
+        )
         // On top, not under the labels: the first symbol layer is what other overlays go under.
         if (style.getLayer(CROSS_LAYER_ID) == null) style.addLayer(
             SymbolLayer(CROSS_LAYER_ID, SOURCE_ID).withFilter(role("cross")).withProperties(
@@ -156,11 +159,10 @@ object RouteEditOverlay {
         }
         for ((p, removed) in shape.points) {
             features += point(p.lon, p.lat, "point").apply {
-                addNumberProperty("t", p.t)
                 addBooleanProperty("removed", removed)
             }
         }
-        for ((p, active) in shape.knobs) features += point(p.lon, p.lat, "knob").apply { addBooleanProperty("active", active) }
+        for ((p, active) in shape.knobs) features += point(p.lon, p.lat, if (active && shape.marksCurrent) "current" else "knob").apply { addBooleanProperty("active", active) }
         shape.ghost?.let { (lon, lat) -> features += point(lon, lat, "ghost") }
         shape.cross?.let { features += point(it.lon, it.lat, "cross") }
         source.setGeoJson(FeatureCollection.fromFeatures(features))
@@ -168,18 +170,5 @@ object RouteEditOverlay {
 
     fun clear(style: Style) {
         style.getSourceAs<GeoJsonSource>(SOURCE_ID)?.setGeoJson(FeatureCollection.fromFeatures(emptyList()))
-    }
-
-    /** The time of the drawn point nearest a touch at [screen] on the map view, within a small
-     *  tolerance — Move point's press — or null for a touch on none. */
-    fun pointAt(map: MapLibreMap, screen: PointF, density: Float): Long? {
-        val r = TAP_TOLERANCE_DP * density
-        val hits = map.queryRenderedFeatures(RectF(screen.x - r, screen.y - r, screen.x + r, screen.y + r), POINTS_LAYER_ID)
-        return hits.mapNotNull { hit ->
-            val t = hit.getNumberProperty("t")?.toLong() ?: return@mapNotNull null
-            val geometry = hit.geometry() as? Point ?: return@mapNotNull null
-            val p: PointF = map.projection.toScreenLocation(LatLng(geometry.latitude(), geometry.longitude()))
-            t to (p.x - screen.x) * (p.x - screen.x) + (p.y - screen.y) * (p.y - screen.y)
-        }.minByOrNull { it.second }?.first
     }
 }

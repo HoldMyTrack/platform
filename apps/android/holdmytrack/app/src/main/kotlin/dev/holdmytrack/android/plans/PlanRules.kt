@@ -118,8 +118,9 @@ object PlanRules {
         PanelTab.TRIPS, PanelTab.LIBRARY, PanelTab.SYNC -> null
     }
 
-    /** [plans] with [saved] in its row's place. */
-    fun withSaved(plans: List<Plan>, saved: Plan): List<Plan> = plans.map { if (it.id == saved.id) saved else it }
+    /** [plans] with [saved] in its row's place, or first when it's new, as the server lists them. */
+    fun withSaved(plans: List<Plan>, saved: Plan): List<Plan> =
+        if (plans.any { it.id == saved.id }) plans.map { if (it.id == saved.id) saved else it } else listOf(saved) + plans
 
     private const val EARTH_RADIUS_M = 6_371_008.8
 }

@@ -108,6 +108,13 @@ object FileImports {
         if (!watching) start()
     }
 
+    /** A track drawn on the map was accepted: it lands as a file does. */
+    fun followDrawn(context: Context, externalId: String) {
+        forAccount(context, Session.email)
+        owner = Session.email
+        watch(externalId)
+    }
+
     private fun start() {
         watching = true
         failures = 0

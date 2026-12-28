@@ -89,6 +89,8 @@ class SyncTab(
     private val onSynced: () -> Unit,
     /** A row was hidden, brought back or deleted: what's waiting to be sent changed. */
     private val onWaitingChanged: () -> Unit,
+    /** Draw a track. */
+    private val onDraw: () -> Unit,
 ) {
     private val res = content.resources
     private val store = RecordedTrackStore(activity)
@@ -122,7 +124,7 @@ class SyncTab(
     private val foot: View = LayoutInflater.from(activity).inflate(R.layout.include_sync_foot, list, false)
     private val listNote: TextView = foot.findViewById(R.id.sync_list_note)
     private val showHiddenButton: Button = foot.findViewById(R.id.sync_show_hidden)
-    private val upload: View = content.findViewById(R.id.sync_upload)
+    private val upload: View = content.findViewById(R.id.sync_upload_row)
 
     private val rows = SyncRowAdapter(
         SyncRowActions(
@@ -198,7 +200,8 @@ class SyncTab(
             showHidden = !showHidden
             render()
         }
-        upload.setOnClickListener { activity.startActivity(Intent(activity, UploadActivity::class.java)) }
+        content.findViewById<View>(R.id.sync_upload).setOnClickListener { activity.startActivity(Intent(activity, UploadActivity::class.java)) }
+        content.findViewById<View>(R.id.sync_draw).setOnClickListener { onDraw() }
         recordingsRetry.setOnClickListener { RecordingSends.send(activity, retry = true) }
         for (link in listOf(head.findViewById<View>(R.id.sync_source_access), sourceSettings)) {
             link.setOnClickListener { activity.startActivity(Intent(activity, SyncActivity::class.java)) }

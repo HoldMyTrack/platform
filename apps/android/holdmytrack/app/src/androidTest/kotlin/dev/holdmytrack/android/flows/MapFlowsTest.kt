@@ -42,10 +42,9 @@ import java.util.regex.Pattern
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
 class MapFlowsTest {
 
-    /** Edit over two tracks: a tap on the dimmed Route tab says why under the tabs and leaves
-     *  the Track tab open. Its rows are unchecked again for the next flow. */
+    /** Edit over two tracks has the fields alone, and says why their routes can't be edited. Its rows are unchecked again for the next flow. */
     @Test
-    fun a_aDimmedEditTabSaysWhyOnATap() {
+    fun a_editOverTwoTracksSaysWhyTheirRoutesCant() {
         signIn()
         expandSheet()
         atLeast(id("track_tile_target"), 2)
@@ -53,17 +52,16 @@ class MapFlowsTest {
             tapUntil({ device.findObjects(id("track_tile_target"))[row] }) { checkedRows() > row }
         }
         try {
-            tapUntil({ still(id("panel_edit")) }) { device.hasObject(id("edit_tab_route")) }
-            need(id("edit_tab_route")).click()
+            tapUntil({ still(id("panel_edit")) }) { device.hasObject(id("edit_type")) }
             val reason = context.getString(R.string.edit_route_check_one)
-            expect("the Route tab's reason", device.wait(Until.hasObject(id("edit_tab_blocked").text(reason)), TIMEOUT_MS))
-            need(id("edit_track_panel"))
+            expect("the reason in the tools' place", device.wait(Until.hasObject(id("edit_route_note").text(reason)), TIMEOUT_MS))
+            expect("and no tools", !device.hasObject(id("edit_route_mode")))
         } finally {
             // Out of Edit and nothing checked, whatever failed, so the next flow starts as before;
             // a cleanup that fails too leaves the first failure the one reported.
             runCatching {
                 device.findObject(id("edit_cancel"))?.click()
-                device.wait(Until.gone(id("edit_tab_route")), TIMEOUT_MS)
+                device.wait(Until.gone(id("edit_window")), TIMEOUT_MS)
                 expandSheet()
                 while (checkedRows() > 0) {
                     val checked = checkedRows()

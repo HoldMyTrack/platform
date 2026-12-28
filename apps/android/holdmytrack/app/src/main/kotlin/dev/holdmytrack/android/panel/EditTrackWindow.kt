@@ -1,40 +1,40 @@
 package dev.holdmytrack.android.panel
 
+import android.content.res.Configuration
 import android.view.View
+import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.TextView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
-import androidx.appcompat.widget.TooltipCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.isVisible
 import dev.holdmytrack.android.R
+import dev.holdmytrack.android.draw.FoldingFields
 import dev.holdmytrack.android.map.PhotoMarkerOverlay
 import dev.holdmytrack.android.net.FailureText
 import dev.holdmytrack.android.net.Track
 import dev.holdmytrack.android.net.ApiException
 import dev.holdmytrack.android.net.HoldMyTrackApi
 import dev.holdmytrack.android.net.Photo
-import dev.holdmytrack.android.net.RoutePoint
 import dev.holdmytrack.android.recording.TrackTypePicker
 import dev.holdmytrack.android.recording.RecordingTypes
 import dev.holdmytrack.android.recording.TypeCount
 import dev.holdmytrack.android.recording.TypeSearch
 
 /**
- * The Edit window, after the web's `apps/web/src/ui/EditTrackWindow.tsx` (`docs/SPEC.md`
- * FR-5.5, FR-5.7, FR-15): a card over the top of the map, opened from the Tracks
- * toolbar's Edit over its target, with three tabs behind one Save and Cancel.
+ * The Edit window (`docs/SPEC.md` FR-5.5, FR-5.7, FR-15), opened from the Tracks toolbar's Edit over
+ * its target: a sheet along the bottom of the map, as the drawing editor's is, behind one Save and
+ * Cancel.
  *
- *  - **Track**: one track edits Type, Name and Description; several edit Type only —
- *    Name and Description have nothing to set consistently across different tracks, so
- *    they're disabled with a note saying why rather than silently skipped.
- *  - **Route** ([RouteEditor]): one track with a finished track, else dimmed, a tap saying
- *    why under the tabs.
- *    Opening it the first time starts the map's track session ([onStartRoute]: the other
- *    tracks away, the camera on this one), which lasts until the window closes.
- *  - **Photos** ([PhotosTab]): one track with a track, else dimmed like Route. Its
- *    changes are a draft, like the route edit, written by the same Save.
+ *  - **The fields** fold away ([FoldingFields]). One track has Name, Type, Description and its
+ *    photos ([PhotosTab]); several have Type only, since the others have nothing to set
+ *    consistently across different tracks: they're disabled with a note saying why.
+ *  - **The route's tools** ([RouteEditor]) stay under them, for one track whose route can be
+ *    edited; otherwise the reason stands in their place.
  *
  * Save writes what changed — the fields first (one `PATCH /v2/tracks/{id}` each, one after
  * another, a group's resending each track's own name and description), then the photos,
@@ -45,16 +45,14 @@ import dev.holdmytrack.android.recording.TypeSearch
  */
 class EditTrackWindow(
     private val card: View,
-    /** The Route tab opened on [Track] for the first time. */
-    private val onStartRoute: (Track) -> Unit,
-    /** The route editor's overlay — see [RouteEditor]. */
-    onDrawRoute: (RouteEditShape?) -> Unit,
+    /** The map under the route's tools — see [RouteEditor]. */
+    route: RouteEditor.Host,
     /** Add photos: open the system photo picker, and hand what's picked to [photosTab]. */
     onPickPhotos: () -> Unit,
-    /** The Photos tab's draft on the map — see [PhotosTab]. */
+    /** The photos' draft on the map — see [PhotosTab]. */
     onPhotoOverlay: (PhotoMarkerOverlay?) -> Unit,
-    /** The tab showing changed — the map hides the photos while the Route tab has it. */
-    private val onTabChanged: () -> Unit,
+    /** The route's tools took the map or gave it back: the photos are off it meanwhile. */
+    private val onModeChanged: () -> Unit,
     /** Called once the window closes: whether anything was written, whether that included a
      *  route edit, which leaves the track Pending until its reprocess lands, and whether any
      *  photo was written, so the map reads them again. */
@@ -75,34 +73,36 @@ class EditTrackWindow(
     private val error: TextView = card.findViewById(R.id.edit_error)
     private val cancel: Button = card.findViewById(R.id.edit_cancel)
     private val save: Button = card.findViewById(R.id.edit_save)
-    private val tabTrack: TextView = card.findViewById(R.id.edit_tab_track)
-    private val tabRoute: TextView = card.findViewById(R.id.edit_tab_route)
-    private val routeDot: View = card.findViewById(R.id.edit_tab_route_dot)
-    private val tabPhotos: TextView = card.findViewById(R.id.edit_tab_photos)
-    private val photosCount: TextView = card.findViewById(R.id.edit_tab_photos_count)
-    private val photosDot: View = card.findViewById(R.id.edit_tab_photos_dot)
-    private val tabBlocked: TextView = card.findViewById(R.id.edit_tab_blocked)
-    private val trackPanel: View = card.findViewById(R.id.edit_track_panel)
-    private val routePanel: View = card.findViewById(R.id.edit_route_panel)
+    private val photosTitle: TextView = card.findViewById(R.id.edit_photos_title)
+    private val photosBlocked: TextView = card.findViewById(R.id.edit_photos_blocked)
     private val photosPanel: View = card.findViewById(R.id.edit_photos_panel)
+    private val scroll: MaxHeightScrollView = card.findViewById(R.id.edit_scroll)
+    private val fold = FoldingFields(card.findViewById(R.id.edit_header), card.findViewById(R.id.edit_grip), card.findViewById(R.id.edit_fields), scroll, onChange = ::folded)
 
-    /** The Route tab's editor — `MapFragment` hands it Delete point's map taps. */
-    val routeEditor = RouteEditor(routePanel, onDrawRoute) { renderTabs() }
+    /** On its side a phone has no height for the fields and the tools at once: it shows one or the other. */
+    private val sideways = res.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
-    /** The Photos tab — `MapFragment` hands it the saved photos and what the picker returns. */
+    /** Something is being typed: a small phone has no height for the tools above the keyboard too. */
+    private var typing = false
+
+    /** The route's tools, which take the map's taps and moves. */
+    val routeEditor: RouteEditor = RouteEditor(card.findViewById(R.id.edit_route_panel), route, ::routeChanged)
+
+    /** The photos — `MapFragment` hands it the saved photos and what the picker returns. */
     val photosTab = PhotosTab(photosPanel, onPickPhotos, onPhotoOverlay) {
-        renderTabs()
+        renderPhotos()
+        showAdded()
         // A change to the photos answers whatever Save last refused about them.
         if (!saving) showError(null)
     }
 
-    private var tab = EditTab.TRACK
-    private var trackStarted = false
+    /** Whether the route's tools had the map when last told ([onModeChanged]). */
+    private var worked = false
 
-    /** Why the Route tab can't open, or null when it can. */
-    private var trackUnavailable: String? = null
+    /** How many new photos the window last showed ([showAdded]). */
+    private var added = 0
 
-    /** Why the Photos tab can't open, or null when it can. */
+    /** Why photos can't be added, or null when they can. */
     private var photosUnavailable: String? = null
     private var tracks: List<Track> = emptyList()
     private var known: List<TypeCount> = emptyList()
@@ -131,9 +131,9 @@ class EditTrackWindow(
     val isOpen: Boolean
         get() = card.visibility == View.VISIBLE
 
-    /** The Route tab is the one showing — the photos are off the map meanwhile. */
+    /** The route's tools have the map — the photos are off it meanwhile. */
     val showingRoute: Boolean
-        get() = isOpen && tab == EditTab.ROUTE
+        get() = isOpen && routeEditor.works
 
     /** The one track the window is open on, or null for a group. */
     val single: Track?
@@ -142,73 +142,60 @@ class EditTrackWindow(
     init {
         typeField.setOnClickListener { openTypePicker() }
         typeLayout.setEndIconOnClickListener { openTypePicker() }
-        cancel.setOnClickListener { back() }
+        cancel.setOnClickListener { cancel() }
         save.setOnClickListener { save() }
-        tabTrack.setOnClickListener { showTab(EditTab.TRACK) }
-        tabRoute.setOnClickListener { showTab(EditTab.ROUTE) }
-        tabPhotos.setOnClickListener { showTab(EditTab.PHOTOS) }
+        nameField.setOnEditorActionListener { _, action, _ ->
+            if (action == EditorInfo.IME_ACTION_DONE) hideKeyboard()
+            action == EditorInfo.IME_ACTION_DONE
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(card) { _, insets ->
+            typing = insets.isVisible(WindowInsetsCompat.Type.ime())
+            renderRoom()
+            insets
+        }
     }
 
-    /** A tab that can't be used says why under the tabs, and the open one stays. */
-    private fun showTab(next: EditTab) {
-        val reason = EditAvailability.tapped(next, route = trackUnavailable, photos = photosUnavailable)
-        tabBlocked.text = reason
-        tabBlocked.visibility = if (reason != null) View.VISIBLE else View.GONE
-        if (reason != null) return
-        tab = next
-        if (next == EditTab.ROUTE) {
-            val single = tracks.single()
-            if (!trackStarted) {
-                trackStarted = true
-                onStartRoute(single)
-            }
-            routeEditor.open(single)
-        } else {
-            routeEditor.hide()
-        }
-        if (next == EditTab.PHOTOS) photosTab.open(tracks.single())
-        photosTab.active = next == EditTab.PHOTOS
-        hideKeyboard()
-        renderTabs()
-        onTabChanged()
+    private fun folded() {
+        if (fold.folded) hideKeyboard()
+        renderRoom()
     }
 
-    /** The selected tab underlined, the others dimmed; one that can't apply dimmer still,
-     *  saying why on a long press and in its description, as the web's disabled tab and its
-     *  title. It stays enabled, so a tap reaches [showTab] and says why too. */
-    private fun renderTabs() {
-        val unavailable = mapOf(EditTab.ROUTE to trackUnavailable, EditTab.PHOTOS to photosUnavailable)
-        for ((view, which) in listOf(tabTrack to EditTab.TRACK, tabRoute to EditTab.ROUTE, tabPhotos to EditTab.PHOTOS)) {
-            val selected = tab == which
-            if (selected) view.setBackgroundResource(R.drawable.bg_panel_tab_selected) else view.background = null
-            view.alpha = when {
-                selected -> 1f
-                unavailable[which] != null -> DISABLED_TAB_ALPHA
-                else -> UNSELECTED_TAB_ALPHA
-            }
-            view.isSelected = selected
-        }
-        tabRoute.contentDescription = trackUnavailable?.let { res.getString(R.string.edit_tab_route) + ". " + it }
-            ?: if (routeEditor.changed) res.getString(R.string.edit_route_unsaved) else null
-        TooltipCompat.setTooltipText(tabRoute, trackUnavailable)
-        routeDot.visibility = if (routeEditor.changed) View.VISIBLE else View.GONE
+    /** The tools show unless the fields need their room. */
+    private fun renderRoom() {
+        routeEditor.hidden = routeEditor.isOpen && (typing || (sideways && !fold.folded))
+    }
 
-        val photosChanged = !photosTab.draft.isEmpty
+    /** Folds the fields when they're over the map's dot; false when there was nothing to fold. */
+    fun makeRoom(): Boolean {
+        if (fold.folded) return false
+        fold.set(true)
+        return true
+    }
+
+    /** Photos just added are under the other fields: the window scrolls to them. */
+    private fun showAdded() {
+        val now = photosTab.draft.added.size
+        if (now > added) scroll.post { scroll.smoothScrollTo(0, photosTitle.top) }
+        added = now
+    }
+
+    private fun routeChanged() {
+        if (!saving) showError(null)
+        if (routeEditor.works == worked) return
+        worked = routeEditor.works
+        photosTab.active = photosUnavailable == null && !worked
+        onModeChanged()
+    }
+
+    /** The photos' heading with how many Save would leave, and why none can be added. */
+    private fun renderPhotos() {
+        val single = tracks.size == 1
         val count = photosTab.count
-        tabPhotos.contentDescription = photosUnavailable?.let { res.getString(R.string.photos_tab) + ". " + it }
-            ?: listOfNotNull(
-                res.getString(if (photosChanged) R.string.photos_unsaved else R.string.photos_tab),
-                count.takeIf { it > 0 }?.toString(),
-            ).joinToString(", ")
-        TooltipCompat.setTooltipText(tabPhotos, photosUnavailable)
-        photosCount.text = count.toString()
-        photosCount.visibility = if (photosUnavailable == null && count > 0) View.VISIBLE else View.GONE
-        photosCount.alpha = tabPhotos.alpha
-        photosDot.visibility = if (photosChanged) View.VISIBLE else View.GONE
-
-        trackPanel.visibility = if (tab == EditTab.TRACK) View.VISIBLE else View.GONE
-        routePanel.visibility = if (tab == EditTab.ROUTE) View.VISIBLE else View.GONE
-        photosPanel.visibility = if (tab == EditTab.PHOTOS) View.VISIBLE else View.GONE
+        photosTitle.isVisible = single
+        photosTitle.text = if (count > 0) res.getString(R.string.photos_count, count) else res.getString(R.string.photos_tab)
+        photosBlocked.isVisible = single && photosUnavailable != null
+        photosBlocked.text = photosUnavailable
+        photosPanel.isVisible = single && photosUnavailable == null
     }
 
     /**
@@ -254,20 +241,27 @@ class EditTrackWindow(
         nameLayout.isEnabled = single != null
         descriptionLayout.isEnabled = single != null
         multiNote.visibility = if (single == null) View.VISIBLE else View.GONE
-        trackUnavailable = EditAvailability.track(group)?.let { res.getString(blockMessage(it, R.string.edit_route_check_one)) }
-        photosUnavailable = EditAvailability.photos(group)?.let { res.getString(blockMessage(it, R.string.photos_check_one)) }
-        trackStarted = false
-        tab = EditTab.TRACK
-        tabBlocked.visibility = View.GONE
+        val blocked = EditAvailability.track(group)
+        photosUnavailable = EditAvailability.photos(group)?.let { res.getString(blockMessage(it)) }
+        worked = false
+        added = 0
         showError(null)
         renderBusy()
-        renderTabs()
+        renderPhotos()
         card.visibility = View.VISIBLE
+        scroll.scrollTo(0, 0)
+        if (single == null || blocked != null) routeEditor.openBlocked(blocked?.let { res.getString(blockMessage(it)) }) else routeEditor.open(single)
+        if (single != null && photosUnavailable == null) {
+            photosTab.open(single)
+            photosTab.active = true
+        }
+        // On its side the phone starts on the tools, when there are any.
+        fold.set(sideways && routeEditor.isOpen, animate = false)
+        renderRoom()
     }
 
-    /** [block]'s message; [checkOne] is the tab's own for a group. */
-    private fun blockMessage(block: EditBlock, checkOne: Int): Int = when (block) {
-        EditBlock.CHECK_ONE -> checkOne
+    private fun blockMessage(block: EditBlock): Int = when (block) {
+        EditBlock.CHECK_ONE -> R.string.edit_route_check_one
         EditBlock.PENDING -> R.string.edit_route_processing
         EditBlock.PRIVATE -> R.string.track_private_note
         EditBlock.NO_ORIGINAL -> R.string.edit_route_no_original
@@ -284,8 +278,14 @@ class EditTrackWindow(
         finish(trackApplied = false)
     }
 
-    /** Cancel and Back: closes, asking first while anything in the window is unsaved. */
+    /** Back: a point carried off and not applied goes back first, then as Cancel. */
     fun back() {
+        if (!saving && routeEditor.carries) return routeEditor.letGo()
+        cancel()
+    }
+
+    /** Closes, asking first while anything in the window is unsaved. */
+    private fun cancel() {
         if (saving) return
         if (photosTab.draft.isEmpty && !routeEditor.changed && fieldWrites().isEmpty()) {
             close()
@@ -314,6 +314,7 @@ class EditTrackWindow(
     )
 
     private fun save() {
+        if (routeEditor.carries) return showError(res.getString(R.string.draw_needs_apply))
         val type = trackType.trim()
         val name = nameField.text?.toString().orEmpty().trim()
         val description = descriptionField.text?.toString().orEmpty()
@@ -326,13 +327,15 @@ class EditTrackWindow(
         }
         if (invalid != null) {
             showError(invalid)
-            showTab(EditTab.TRACK)
+            fold.set(false)
+            scroll.scrollTo(0, 0)
             return
         }
         // Every new photo needs its place before anything is written, and a caption in bounds.
         photosTab.invalid()?.let {
             showError(it)
-            showTab(EditTab.PHOTOS)
+            fold.set(false)
+            scroll.post { scroll.smoothScrollTo(0, photosTitle.top) }
             return
         }
         val writes = fieldWrites()
@@ -368,7 +371,7 @@ class EditTrackWindow(
         }
     }
 
-    /** The photo draft, once the fields are in — when the Photos tab changed anything. */
+    /** The photo draft, once the fields are in — when they changed. */
     private fun savePhotos() {
         val single = tracks.singleOrNull()
         if (single == null || photosTab.draft.isEmpty) {
@@ -394,7 +397,7 @@ class EditTrackWindow(
         }
     }
 
-    /** The route edit, once the fields and photos are in — when the Route tab changed anything. */
+    /** The route edit, once the fields and photos are in — when it changed. */
     private fun saveRoute() {
         val single = tracks.singleOrNull()
         if (single == null || !routeEditor.changed) {
@@ -477,7 +480,5 @@ class EditTrackWindow(
         const val MAX_TYPE = TrackTypePicker.MAX_LENGTH
         const val MAX_NAME = 200
         const val MAX_DESCRIPTION = 2000
-        const val UNSELECTED_TAB_ALPHA = 0.45f
-        const val DISABLED_TAB_ALPHA = 0.3f
     }
 }
