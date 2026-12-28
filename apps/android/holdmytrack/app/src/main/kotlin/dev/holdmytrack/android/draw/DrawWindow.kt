@@ -1,9 +1,11 @@
 package dev.holdmytrack.android.draw
 
+import android.content.res.Configuration
 import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.Button
+import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
@@ -73,6 +75,9 @@ internal class DrawWindow(private val card: View, private val host: Host) {
     private val save: Button = find(R.id.draw_save)
     private val undo: Button = find(R.id.draw_undo)
     private val redo: Button = find(R.id.draw_redo)
+    private val steps: View = find(R.id.draw_steps)
+    private val reverse: Button = find(R.id.draw_reverse)
+    private val clear: Button = find(R.id.draw_clear)
     private val readout: TextView = find(R.id.draw_readout)
     private val noteRow: View = find(R.id.draw_note_row)
     private val note: TextView = find(R.id.draw_note)
@@ -80,6 +85,7 @@ internal class DrawWindow(private val card: View, private val host: Host) {
     private val add: Button = find(R.id.draw_add)
     private val modes: MaterialButtonToggleGroup = find(R.id.draw_mode)
     private val editing: Button = find(R.id.draw_mode_edit)
+    private val top: LinearLayout = find(R.id.draw_top)
     private val joinGroup: MaterialButtonToggleGroup = find(R.id.draw_join)
     private val viewing: Button = find(R.id.draw_mode_view)
     private val whole: Button = find(R.id.draw_whole_route)
@@ -99,7 +105,10 @@ internal class DrawWindow(private val card: View, private val host: Host) {
     private val about: TextView = find(R.id.draw_about)
     private val error: TextView = find(R.id.draw_error)
     private val scroll: MaxHeightScrollView = find(R.id.draw_scroll)
-    private val fold = FoldingFields(find(R.id.draw_header), find(R.id.draw_grip), find(R.id.draw_fields), scroll, onFold = ::hideKeyboard)
+    private val fold = FoldingFields(find(R.id.draw_header), find(R.id.draw_grip), find(R.id.draw_fields), scroll, onChange = ::folded)
+
+    /** On its side a phone has no height for the fields and the tools at once: it shows one or the other. */
+    private val sideways = res.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     private var kind = DrawKind.PLAN
 
@@ -124,10 +133,16 @@ internal class DrawWindow(private val card: View, private val host: Host) {
     init {
         // Its state is the session's: fields filled in by the platform while it's closed would pass for typing.
         card.isSaveFromParentEnabled = false
+        if (sideways) {
+            top.orientation = LinearLayout.HORIZONTAL
+            for (part in listOf(modes, steps)) part.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
         cancel.setOnClickListener { cancel() }
         save.setOnClickListener { save(over = false) }
         undo.setOnClickListener { show(session.undo()) }
         redo.setOnClickListener { show(session.redo()) }
+        reverse.setOnClickListener { show(session.reverse()) }
+        clear.setOnClickListener { show(session.clear()) }
         modes.addOnButtonCheckedListener { _, id, checked ->
             if (checked && !rendering) show(
                 when (id) {
@@ -230,7 +245,7 @@ internal class DrawWindow(private val card: View, private val host: Host) {
         if (state.session.mode == DrawMode.EDIT) showPicked() else state.under?.let { host.show(it, emptyList(), animate = true) }
     }
 
-    private fun begin(session: DrawSession, form: DrawForm, folded: Boolean = false, snaps: Map<Place, Double> = emptyMap()) {
+    private fun begin(session: DrawSession, form: DrawForm, folded: Boolean = sideways, snaps: Map<Place, Double> = emptyMap()) {
         paths.clear(snaps)
         this.form = form
         saving = false
@@ -306,6 +321,11 @@ internal class DrawWindow(private val card: View, private val host: Host) {
         if (!session.aims) return
         aimedAt(at)
         host.show(at, emptyList(), animate = true)
+    }
+
+    private fun folded() {
+        if (fold.folded) hideKeyboard()
+        if (sideways) render()
     }
 
     private fun onPoint() = host.metersPerDp() * ON_POINT_DP
@@ -429,22 +449,29 @@ internal class DrawWindow(private val card: View, private val host: Host) {
     private fun render() {
         rendering = true
         val points = session.points
-        val adds = session.mode == DrawMode.ADD
+        val showsTools = !sideways || fold.folded
+        val adds = showsTools && session.mode == DrawMode.ADD
+        top.isVisible = showsTools
+        readout.isVisible = showsTools
         cancel.isEnabled = !saving
         save.isEnabled = !saving
         save.setText(if (saving) R.string.edit_saving else R.string.edit_save)
         undo.isEnabled = session.canUndo && !saving
         redo.isEnabled = session.canRedo && !saving
+        reverse.isEnabled = session.canReverse && !saving
+        clear.isEnabled = session.canClear && !saving
+        // They change the route, which View only shows.
+        steps.isVisible = session.mode != DrawMode.VIEW
         modes.check(MODES.getValue(session.mode))
-        viewing.isEnabled = points.isNotEmpty()
-        whole.isVisible = session.mode == DrawMode.VIEW
-        editing.isEnabled = points.isNotEmpty()
+        viewing.isEnabled = session.canView
+        whole.isVisible = showsTools && session.mode == DrawMode.VIEW
+        editing.isEnabled = session.canEdit
         joinGroup.isVisible = adds
         joinGroup.check(JOINS.getValue(session.joining.kind))
         add.isVisible = adds
         add.setText(if (points.isEmpty()) R.string.draw_start_here else R.string.draw_add_point)
         add.isEnabled = !saving
-        editRows.isVisible = session.mode == DrawMode.EDIT
+        editRows.isVisible = showsTools && session.mode == DrawMode.EDIT
         tools.check(TOOLS.getValue(session.tool))
         insert.isEnabled = session.canInsert
         // A new point sits between two, and so does the knob.
@@ -470,7 +497,7 @@ internal class DrawWindow(private val card: View, private val host: Host) {
     private fun renderNote() {
         val miss = session.drawing.miss
         val finding = session.drawing.asks.isNotEmpty()
-        noteRow.isVisible = finding || miss != null
+        noteRow.isVisible = (finding || miss != null) && (!sideways || fold.folded)
         retry.isVisible = !finding && miss?.transient == true
         note.text = when {
             finding -> res.getString(R.string.draw_finding)

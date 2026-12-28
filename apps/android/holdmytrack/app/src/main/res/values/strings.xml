@@ -75,6 +75,7 @@
     <string name="layers_master">Show layers</string>
     <string name="layers_master_empty">Pick roads or paths first</string>
     <string name="layers_satellite">Satellite</string>
+    <string name="layers_my_tracks">Show my tracks</string>
     <string name="layers_map">Map</string>
     <string name="layers_roads">Roads</string>
     <string name="layers_paths">Paths</string>
@@ -1165,6 +1166,8 @@
     <string name="draw_insert_hint">A point is here already. Move along the route.</string>
     <string name="draw_needs_apply">To save, apply the move or pick another point.</string>
     <string name="draw_redo">Redo</string>
+    <string name="draw_reverse">Reverse</string>
+    <string name="draw_clear">Clear</string>
     <string name="draw_add_point">Add point</string>
     <string name="draw_add_elsewhere">Move the map to where the next point goes, then add it.</string>
     <string name="draw_start_here">Start here</string>

@@ -38,6 +38,10 @@ data class DrawSession(
     val points: List<Place> get() = drawing.points
     val canUndo: Boolean get() = past.isNotEmpty()
     val canRedo: Boolean get() = future.isNotEmpty()
+    val canView: Boolean get() = points.size > 1
+    val canEdit: Boolean get() = points.isNotEmpty()
+    val canReverse: Boolean get() = points.size > 1
+    val canClear: Boolean get() = points.isNotEmpty()
     val canInsert: Boolean get() = drawing.legs.any { it != Leg.Gap }
 
     private fun on(tool: EditTool) = mode == DrawMode.EDIT && this.tool == tool
@@ -109,7 +113,7 @@ data class DrawSession(
 
     /** Edit route, on the point nearest [near] and ready to move it. */
     fun edit(near: Place?): DrawSession {
-        if (mode == DrawMode.EDIT || points.isEmpty()) return this
+        if (mode == DrawMode.EDIT || !canEdit) return this
         return copy(mode = DrawMode.EDIT, tool = EditTool.MOVE, addedAt = null).focus(near?.let(drawing::nearest) ?: points.lastIndex)
     }
 
@@ -117,7 +121,7 @@ data class DrawSession(
     fun adding(): DrawSession = copy(mode = DrawMode.ADD, aim = null)
 
     /** View, the route as it is; what wasn't applied is dropped. */
-    fun viewing(): DrawSession = if (points.isEmpty()) this else copy(mode = DrawMode.VIEW, aim = null)
+    fun viewing(): DrawSession = if (!canView) this else copy(mode = DrawMode.VIEW, aim = null)
 
     fun with(tool: EditTool): DrawSession =
         if (tool == this.tool || (tool == EditTool.INSERT && !canInsert)) this else copy(tool = tool).focus(focused)
@@ -158,6 +162,14 @@ data class DrawSession(
         // The dot is on the new point, so nothing waits until it's taken on.
         else -> spot!!.let { changed(drawing.insert(it)).copy(focused = it.leg + 1, aim = null) }
     }
+
+    /** The whole route the other way, the same point or leg still picked. */
+    fun reverse(): DrawSession =
+        if (!canReverse) this
+        else changed(drawing.reversed()).copy(addedAt = null).focus((if (on(EditTool.INSERT)) drawing.legs.lastIndex else points.lastIndex) - focused)
+
+    /** Every point gone, to start again. */
+    fun clear(): DrawSession = if (!canClear) this else changed(Drawing()).copy(addedAt = null).fitted(0)
 
     fun undo(): DrawSession = if (!canUndo) this else restored(past.last(), past.dropLast(1), listOf(drawing) + future)
     fun redo(): DrawSession = if (!canRedo) this else restored(future.first(), past + drawing, future.drop(1))

@@ -144,6 +144,120 @@ class DrawFlowsTest {
     }
 
     @Test
+    fun aButtonWithNothingToWorkOnIsDisabled() {
+        openPlans()
+        need(id("plans_new")).click()
+        val route = listOf("draw_mode_view", "draw_mode_edit", "draw_undo", "draw_redo", "draw_reverse", "draw_clear")
+        fun enabled() = route.filter { still(id(it)).isEnabled }
+        assertEquals("nothing drawn", emptyList<String>(), enabled())
+        fold()
+        still(id("draw_add").text("Start here")).click()
+        expect("one point", device.wait(Until.hasObject(id("draw_clear").enabled(true)), SHORT_MS))
+        assertEquals("one point to edit or clear, none to look at", listOf("draw_mode_edit", "draw_undo", "draw_clear"), enabled())
+        still(id("draw_mode_edit")).click()
+        expect("nowhere to insert", !still(id("draw_insert")).isEnabled)
+    }
+
+    @Test
+    fun aRouteIsReversedAndClearedAndBroughtBack() {
+        openPlans()
+        still(id("plan_edit").descContains(SHORE)).click()
+        need(id("draw_name"))
+        expect("View changes nothing", !device.hasObject(id("draw_steps")))
+        pick(1, of = 3)
+        still(id("draw_reverse")).click()
+        expect("the first point is the last", device.wait(Until.hasObject(By.textContains("Point 3 of 3")), SHORT_MS))
+        still(id("draw_clear")).click()
+        need(id("draw_add").text("Start here"))
+        still(id("draw_undo").enabled(true)).click()
+        need(id("draw_add").text("Add point"))
+        // Show my tracks is offered only while drawing.
+        still(id("layers_button")).click()
+        need(id("layers_my_tracks").checked(true)).click()
+        need(id("layers_my_tracks").checked(false)).click()
+        need(id("layers_my_tracks").checked(true))
+        device.pressBack()
+        val before = account.planStart(SHORE)
+        retrying { still(id("draw_save").enabled(true)).click() }
+        expect("the editor closes", device.wait(Until.gone(id("draw_window")), TIMEOUT_MS))
+        expect("the plan starts at its other end", waitUntil { account.planStart(SHORE) != before })
+        tapUntil({ still(id("layers_button")) }) { device.hasObject(id("layers_roads")) }
+        expect("gone from Layers", !device.hasObject(id("layers_my_tracks")))
+        device.pressBack()
+    }
+
+    @Test
+    fun aRouteAlongRoadsTakesPointsAndMovesThem() {
+        openPlans()
+        still(id("plan_edit").descContains(SHORE)).click()
+        need(id("draw_name"))
+        pick(3, of = 3)
+        still(id("draw_mode_add")).click()
+        still(id("draw_join_roads")).click()
+        pan(250, 200)
+        still(id("draw_add").enabled(true)).click()
+        found()
+        still(id("draw_save").enabled(true)).click()
+        expect("the editor closes", device.wait(Until.gone(id("draw_window")), TIMEOUT_MS))
+        expect("the new leg bends along roads", waitUntil { account.planVertices(SHORE) > 6 })
+        val along = account.planMeters(SHORE)
+
+        still(id("plan_edit").descContains(SHORE)).click()
+        need(id("draw_name"))
+        pick(4, of = 4)
+        still(id("draw_step_back")).click()
+        expect("the leg's start", device.wait(Until.hasObject(By.textContains("Point 3 of 4")), SHORT_MS))
+        still(id("draw_insert")).click()
+        expect("Insert goes on the leg", device.wait(Until.hasObject(By.textContains("between 3 and 4")), SHORT_MS))
+        Thread.sleep(500)
+        apply()
+        still(id("draw_save").enabled(true)).click()
+        expect("the editor closes again", device.wait(Until.gone(id("draw_window")), TIMEOUT_MS))
+        assertEquals("a point put on the route leaves its shape", along, account.planMeters(SHORE), 1.0)
+
+        still(id("plan_edit").descContains(SHORE)).click()
+        need(id("draw_name"))
+        pick(5, of = 5)
+        pan(-150, 150)
+        apply()
+        found()
+        still(id("draw_save").enabled(true)).click()
+        expect("saved with the end moved", device.wait(Until.gone(id("draw_window")), TIMEOUT_MS))
+        expect("the route is another length", waitUntil { kotlin.math.abs(account.planMeters(SHORE) - along) > 5 })
+        expect("and still bends", account.planVertices(SHORE) > 6)
+    }
+
+    /** The paths asked for are in, with none missed. */
+    private fun found() {
+        Thread.sleep(1_000)
+        expect("the path is looked up", device.wait(Until.gone(By.textContains("Finding a path")), TIMEOUT_MS))
+        expect("and found", !device.hasObject(id("draw_note")))
+    }
+
+    @Test
+    fun aRecordingCarriesOnWhileATrackIsDrawn() {
+        walking {
+            need(id("record_button")).click()
+            need(id("recording_status"))
+            try {
+                tapUntil({ still(id("nav_library")) }) { device.hasObject(id("library_sync")) }
+                tapUntil({ still(id("library_sync")) }) { device.hasObject(id("sync_draw")) }
+                still(id("sync_draw")).click()
+                drawThree()
+                still(id("draw_save").enabled(true)).click()
+                expect("the editor closes", device.wait(Until.gone(id("draw_window")), TIMEOUT_MS))
+                expect("the track lands", account.waitForTracks(1, 60_000))
+                still(id("nav_tracks")).click()
+                need(id("recording_status"))
+            } finally {
+                need(id("recording_status_stop")).click()
+                need(By.res("android", "button1")).click()
+                expect("the recording ends", device.wait(Until.gone(id("recording_status")), TIMEOUT_MS))
+            }
+        }
+    }
+
+    @Test
     fun aPlaceFoundTakesThePointThere() {
         openPlans()
         still(id("plan_edit").descContains(SHORE)).click()
@@ -151,8 +265,11 @@ class DrawFlowsTest {
         pick(1, of = 3)
         tapUntil({ still(id("place_search_button")) }) { device.hasObject(id("place_search_field")) }
         need(id("place_search_field")).text = "Italy"
-        device.pressKeyCode(KeyEvent.KEYCODE_ENTER)
-        expect("a place found", device.wait(Until.hasObject(id("place_search_place")), TIMEOUT_MS))
+        // An Enter sent before the field takes keys is lost.
+        expect("a place found", (1..4).any {
+            device.pressKeyCode(KeyEvent.KEYCODE_ENTER)
+            device.wait(Until.hasObject(id("place_search_place")), TIMEOUT_MS / 3)
+        })
         retrying { need(id("place_search_place")).click() }
         expect("the point goes along", device.wait(Until.hasObject(By.textContains("moved")), SHORT_MS))
         apply()
@@ -177,10 +294,12 @@ class DrawFlowsTest {
             expect("Apply works with the phone on its side", device.wait(Until.hasObject(By.textContains("of 2")), SHORT_MS))
             still(id("draw_undo")).click()
             still(id("draw_grip")).click()
-            Thread.sleep(500)
-            // The fields come back where they were scrolled to.
-            repeat(3) { need(id("draw_scroll")).visibleBounds.run { device.swipe(centerX(), top + 10, centerX(), bottom - 10, 20) } }
+            // No room for both: the fields take the tools' place.
+            expect("the tools step aside", device.wait(Until.gone(id("draw_apply")), SHORT_MS))
             assertEquals("Turned", still(id("draw_name")).text)
+            expect("all of the field is in sight", need(id("draw_name")).visibleBounds.height() > 40 * context.resources.displayMetrics.density)
+            still(id("draw_grip")).click()
+            need(id("draw_apply"))
         } finally {
             device.setOrientationNatural()
         }

@@ -53,6 +53,10 @@ data class Spot(val leg: Int, val before: Int, val at: Place)
  */
 data class Drawing(val points: List<Place> = emptyList(), val legs: List<Leg> = emptyList()) {
 
+    /** The same line drawn the other way. */
+    fun reversed(): Drawing =
+        Drawing(points.reversed(), legs.reversed().map { if (it is Leg.Along) it.copy(path = it.path?.reversed()) else it })
+
     /** [point] at the end, joined by [leg]; nothing when it's where the last one is. */
     fun add(point: Place, leg: Leg): Drawing = when {
         points.lastOrNull() == point -> this

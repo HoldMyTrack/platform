@@ -615,7 +615,10 @@ class MapFragment : Fragment(R.layout.fragment_map) {
                 recording.onEvent(FollowRules.Event.FLOWN)
                 locate.stopTracking()
             },
-            onChanged = { onEditWindowChanged(editOpen()) },
+            onChanged = {
+                layers.setDrawing(drawing())
+                onEditWindowChanged(editOpen())
+            },
             onPlanSaved = ::focusPlan,
             free = { !isHidden && !editOpen() && !privacyEditing() && !export.isOpen && !search.isOpen },
             onSteered = { locate.stopAiming() },

@@ -62,7 +62,7 @@ Where the Android app differs from what both apps do (`apps/docs/SPEC.md`), and 
 ### FR-2.9 The bottom bar
 
 - Back from another tab goes to Tracks, from Sync to Library, and from Tracks leaves the app. On a page opened from You, Back first returns to the page under it, then to You.
-- Delete account also deletes the account's Health Connect switch and last read.
+- Delete account also deletes the account's Health Connect switch, last read and unfinished drawings.
 
 ### FR-2.10 Photos
 
@@ -76,6 +76,13 @@ Where the Android app differs from what both apps do (`apps/docs/SPEC.md`), and 
 ### FR-2.15 Plans
 
 - Directions open in Google Maps, or in the browser without it.
+- **Drawing.** New plan, and Edit on a plan, open an editor over the map; Library › Sync's Draw a track (FR-3.5) opens the same one for a journey already made, which becomes a drawn track (`docs/SPEC.md` FR-3.8) with a date and no times. A recording under way continues. The demo account can't draw.
+- A dot stays at one place on the screen and the map moves under it. A point goes where the dot is, and a tap on the map, a search or Find my location brings a place to it.
+- A new point is joined to the last one along trails, bike paths or roads, or by a straight line (`docs/SPEC.md` FR-5.13). A leg with no path is straight, and a note says why.
+- Move, Insert and Delete show what they would do and change the route only on Apply. Insert puts a point on the route and leaves its shape. Reverse and Clear change the whole route at once. Every change can be undone.
+- Nothing is saved before Save. Closing the editor asks before dropping changes to a saved plan. An unfinished new drawing, one plan and one track per account, is kept on the phone to carry on with, until it is saved, a new one is started or the account signs out.
+- The account's tracks lie faded under the drawing, or not at all with Show my tracks off in Layers, which the phone remembers.
+- A plan saved somewhere else after it was opened isn't replaced unasked.
 
 ## 5. FR-3 — Sync and Imports
 

@@ -69,6 +69,14 @@ class TestAccount private constructor(val email: String, val password: String, p
     fun planMeters(name: String): Double = call("GET", "/v2/plans", null)!!.jsonArray.map { it.jsonObject }
         .first { it["name"]!!.jsonPrimitive.content == name }["distance_meters"]!!.jsonPrimitive.double
 
+    /** Where the plan named [name] starts, lon and lat. */
+    fun planStart(name: String): List<Double> = call("GET", "/v2/plans", null)!!.jsonArray.map { it.jsonObject }
+        .first { it["name"]!!.jsonPrimitive.content == name }["route"]!!.jsonArray[0].jsonArray[0].jsonArray.map { it.jsonPrimitive.double }
+
+    /** How many places the route of the plan named [name] goes through. */
+    fun planVertices(name: String): Int = call("GET", "/v2/plans", null)!!.jsonArray.map { it.jsonObject }
+        .first { it["name"]!!.jsonPrimitive.content == name }["route"]!!.jsonArray.sumOf { it.jsonArray.size }
+
     /** Each Trip's track ids, by its name. */
     fun trips(): Map<String, List<String>> =
         call("GET", "/v2/trips", null)!!.jsonObject["trips"]!!.jsonArray.map { it.jsonObject }.associate { trip ->

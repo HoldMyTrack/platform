@@ -234,6 +234,8 @@ class ChromeInsets(
             chrome = chrome,
             // Its buttons are under the fields, so fields kept taller than the screen has room for push them off it.
             min = if (open.bar == null) min else min.coerceAtMost(screen - placement.margin - systemBarInsetTop - chrome).coerceAtLeast(0),
+            // The drawing editor's stop under its dot is its limit, and they fold away for more of the map.
+            fraction = if (open.bar == null) EditorPlacement.MAX_HEIGHT_FRACTION else 1f,
         )
     }
 

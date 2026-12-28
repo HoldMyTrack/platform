@@ -314,12 +314,37 @@ class UiShotsTest {
             need(id("plan_edit")).click()
             need(id("draw_name")); putKeyboardAway(); settle()
             shot("plan-edit")
+            editor("")
             device.pressBack(); settle()
             tab("nav_tracks"); settle(4_000)
             shot("plan-pinned")
+            tab("nav_you")
+            need(id("you_plans")).click(); settle(4_000)
+            need(id("plans_new")).click()
+            need(id("draw_name")); settle()
+            shot("draw-new")
+            device.pressBack(); settle()
+            device.executeShellCommand("settings put system font_scale 1.3"); settle(4_000)
+            need(id("plan_edit")).click()
+            need(id("draw_name")); putKeyboardAway(); settle()
+            shot("plan-edit-large")
+            editor("-large")
+            device.pressBack(); settle()
         } finally {
+            device.executeShellCommand("settings put system font_scale 1.0")
             account.delete()
         }
+    }
+
+    /** The editor's modes on a saved plan, its fields folded. */
+    private fun editor(suffix: String) {
+        need(id("draw_grip")).click(); settle()
+        shot("draw-view$suffix")
+        need(id("draw_mode_add")).click(); settle()
+        shot("draw-add$suffix")
+        need(id("draw_mode_edit")).click(); settle()
+        need(id("draw_insert")).click(); settle()
+        shot("draw-edit$suffix")
     }
 
     private val failed = mutableListOf<String>()

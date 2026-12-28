@@ -18,6 +18,37 @@ class DrawSessionTest {
     private val middle = three.edit(b)
 
     @Test
+    fun eachModeWaitsForWhatItWorksOn() {
+        val one = straight.add(a)
+        assertEquals(listOf(false, true, true), listOf(straight, one, three).map { it.canEdit })
+        assertEquals("one point is no route to look at", listOf(false, false, true), listOf(straight, one, three).map { it.canView })
+        assertEquals(DrawMode.ADD, one.viewing().mode)
+        assertEquals(listOf(false, false, true), listOf(straight, one, three).map { it.canReverse })
+        assertEquals(listOf(false, true, true), listOf(straight, one, three).map { it.canClear })
+    }
+
+    @Test
+    fun reverseTurnsTheRouteAndKeepsWhatIsPicked() {
+        val path = DrawSession().add(a).add(c)
+        val along = path.answered(mapOf(path.drawing.asks.single() to PathAnswer.Found(listOf(a, x, c))))
+        assertEquals(listOf(c, a), along.reverse().points)
+        assertEquals(along.drawing.legLine(0).reversed(), along.reverse().drawing.legLine(0))
+        assertEquals("the same point", a, three.edit(a).reverse().let { it.points[it.focused] })
+        assertEquals("the same leg", 1, three.edit(a).with(EditTool.INSERT).reverse().focused)
+        assertEquals("a move not applied is dropped", null, middle.aimedAt(x, 5.0).reverse().aim)
+        assertEquals(three.drawing, three.reverse().undo().drawing)
+    }
+
+    @Test
+    fun clearStartsAgainAndUndoBringsTheRouteBack() {
+        val cleared = middle.clear()
+        assertTrue(cleared.points.isEmpty())
+        assertEquals(DrawMode.ADD, cleared.mode)
+        assertEquals("the same place can be drawn on", 1, cleared.add(c, 5.0).points.size)
+        assertEquals(three.drawing, cleared.undo().drawing)
+    }
+
+    @Test
     fun editRouteOpensOnThePointNearestTheDot() {
         assertEquals("not before there's a point", DrawMode.ADD, straight.edit(a).mode)
         assertEquals(1, middle.focused)

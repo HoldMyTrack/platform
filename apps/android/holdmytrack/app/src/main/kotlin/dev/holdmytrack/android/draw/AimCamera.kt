@@ -21,7 +21,7 @@ object AimCamera {
     private const val DOT_PART = 0.36f
 
     /** The folded sheet at its tallest and room over it for the dot. */
-    private const val FOLDED_DP = 360
+    private const val FOLDED_DP = 412
 
     /** The map kept clear on each side of the dot. */
     const val DOT_ROOM_DP = 32

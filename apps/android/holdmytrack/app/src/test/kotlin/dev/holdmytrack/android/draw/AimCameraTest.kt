@@ -44,7 +44,8 @@ class AimCameraTest {
     @Test
     fun theDotStaysOverTheFoldedSheet() {
         assertEquals("on a phone", 0.36f * 2400, AimCamera.dotY(2400f, 2.6f), 0.01f)
-        assertEquals("on its side", 51f, AimCamera.dotY(411f, 1f), 0.01f)
+        assertEquals("on a low one", 228f, AimCamera.dotY(640f, 1f), 0.01f)
+        assertEquals("on its side", 32f, AimCamera.dotY(411f, 1f), 0.01f)
         assertEquals("never off the top", 32f, AimCamera.dotY(300f, 1f), 0.01f)
     }
 }

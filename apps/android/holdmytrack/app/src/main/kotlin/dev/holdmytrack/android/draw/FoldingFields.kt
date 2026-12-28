@@ -30,7 +30,7 @@ object FoldRules {
  * header or tapping its grip. [frame] is as tall as is left showing, [fields] in it keeping their
  * own height, so they slide under the buttons instead of being laid out again.
  */
-internal class FoldingFields(private val header: View, private val grip: View, private val frame: View, private val fields: View, private val onFold: () -> Unit) {
+internal class FoldingFields(private val header: View, private val grip: View, private val frame: View, private val fields: View, private val onChange: () -> Unit) {
     var folded = false
         private set
     private val density = frame.resources.displayMetrics.density
@@ -59,7 +59,7 @@ internal class FoldingFields(private val header: View, private val grip: View, p
         val changed = folded != next
         folded = next
         grip.contentDescription = grip.resources.getString(if (next) R.string.draw_unfold else R.string.draw_fold)
-        if (changed && next) onFold()
+        if (changed) onChange()
         if (!animate || header.width == 0) return rest()
         val from = if (frame.isVisible) frame.height else 0
         val to = if (next) 0 else full()

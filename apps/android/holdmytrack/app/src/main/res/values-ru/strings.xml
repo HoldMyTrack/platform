@@ -78,6 +78,7 @@
     <string name="layers_master">Показывать слои</string>
     <string name="layers_master_empty">Сначала выберите дороги или тропы</string>
     <string name="layers_satellite">Спутник</string>
+    <string name="layers_my_tracks">Показывать мои треки</string>
     <string name="layers_map">Карта</string>
     <string name="layers_roads">Дороги</string>
     <string name="layers_paths">Тропы и дорожки</string>
@@ -1319,6 +1320,8 @@
     <string name="draw_insert_hint">Здесь уже есть точка. Двигайтесь вдоль маршрута.</string>
     <string name="draw_needs_apply">Чтобы сохранить, примените сдвиг или выберите другую точку.</string>
     <string name="draw_redo">Вернуть</string>
+    <string name="draw_reverse">Развернуть</string>
+    <string name="draw_clear">Очистить</string>
     <string name="draw_add_point">Добавить точку</string>
     <string name="draw_add_elsewhere">Сдвиньте карту туда, где будет следующая точка, и добавьте её.</string>
     <string name="draw_start_here">Начать здесь</string>

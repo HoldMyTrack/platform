@@ -163,17 +163,18 @@
         android:paddingStart="@dimen/hmt_space_16"
         android:paddingEnd="@dimen/hmt_space_16"
         android:paddingBottom="@dimen/hmt_space_8">
+        <!-- One under the other, or side by side on a phone on its side, where the height is short (DrawWindow). -->
         <LinearLayout
+            android:id="@+id/draw_top"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:baselineAligned="false"
             android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:orientation="vertical">
             <com.google.android.material.button.MaterialButtonToggleGroup
                 android:id="@+id/draw_mode"
-                android:layout_width="0dp"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
                 android:contentDescription="@string/draw_mode"
                 app:selectionRequired="true"
                 app:singleSelection="true">
@@ -209,28 +210,52 @@
                     android:paddingStart="@dimen/hmt_space_6"
                     android:paddingEnd="@dimen/hmt_space_6"
                     android:text="@string/draw_mode_edit" />
-
             </com.google.android.material.button.MaterialButtonToggleGroup>
 
-            <Button
-                android:id="@+id/draw_undo"
-                style="@style/Widget.HoldMyTrack.Button.RowIcon"
-                android:layout_width="wrap_content"
+            <!-- What acts on the whole route, the web's .draw-steps. -->
+            <LinearLayout
+                android:id="@+id/draw_steps"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:contentDescription="@string/edit_route_undo"
-                android:tooltipText="@string/edit_route_undo"
-                app:icon="@drawable/ic_undo_2"
-                app:iconTint="@color/edit_route_quiet_text" />
+                android:layout_marginTop="@dimen/hmt_space_4"
+                android:baselineAligned="false"
+                android:orientation="horizontal">
+                <Button
+                    android:id="@+id/draw_undo"
+                    style="@style/Widget.HoldMyTrack.Button.DrawStep"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/edit_route_undo"
+                    app:icon="@drawable/ic_undo_2" />
 
-            <Button
-                android:id="@+id/draw_redo"
-                style="@style/Widget.HoldMyTrack.Button.RowIcon"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:contentDescription="@string/draw_redo"
-                android:tooltipText="@string/draw_redo"
-                app:icon="@drawable/ic_redo_2"
-                app:iconTint="@color/edit_route_quiet_text" />
+                <Button
+                    android:id="@+id/draw_redo"
+                    style="@style/Widget.HoldMyTrack.Button.DrawStep"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/draw_redo"
+                    app:icon="@drawable/ic_redo_2" />
+
+                <Button
+                    android:id="@+id/draw_reverse"
+                    style="@style/Widget.HoldMyTrack.Button.DrawStep"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/draw_reverse"
+                    app:icon="@drawable/ic_arrow_left_right" />
+
+                <Button
+                    android:id="@+id/draw_clear"
+                    style="@style/Widget.HoldMyTrack.Button.DrawStep.Danger"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/draw_clear"
+                    app:icon="@drawable/ic_trash_2" />
+            </LinearLayout>
         </LinearLayout>
 
         <com.google.android.material.button.MaterialButtonToggleGroup

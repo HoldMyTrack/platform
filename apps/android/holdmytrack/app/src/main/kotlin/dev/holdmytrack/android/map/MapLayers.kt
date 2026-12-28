@@ -50,11 +50,24 @@ object MapLayers {
         val queries: Map<String, String> = emptyMap(),
         /** The Fog level the control locked ([FogLevels]), drawn at every zoom; null follows the zoom. */
         val fogLevel: String? = null,
+        /** The tracks drawn thin and faded under a drawing, one line each ([MapOverlays.setDrawing]). */
+        val quietTracks: Boolean = false,
     ) {
         /** What the next account starts from: the device's choices (mode, satellite, switches,
          *  Places categories) without the last account's tracks, captures, Fog pick and lock. */
-        fun withoutAccount(): State = copy(vars = vars - ACCOUNT_VARS, hiddenGroups = emptyMap(), queries = emptyMap(), fogLevel = null)
+        fun withoutAccount(): State = copy(vars = vars - ACCOUNT_VARS, hiddenGroups = emptyMap(), queries = emptyMap(), fogLevel = null, quietTracks = false)
+
+        /** What the track line takes over the document's look while [quietTracks], the web's `drawTracks.ts`:
+         *  its own color, since a grey reads as one more road. */
+        fun quietLook(): Map<String, JsonElement> =
+            if (!quietTracks) emptyMap()
+            else mapOf("line-width" to JsonPrimitive(QUIET_WIDTH), "line-opacity" to JsonPrimitive(if (satellite) QUIET_OPACITY_SATELLITE else QUIET_OPACITY))
     }
+
+    private const val QUIET_WIDTH = 2
+    private const val QUIET_OPACITY = 0.65
+    private const val QUIET_OPACITY_SATELLITE = 0.75
+    private const val TRACKS_GROUP = "tracks"
 
     /** The vars holding the account's own ids ([MapOverlays.setTrackCap], [MapOverlays.setTrackFilter],
      *  [MapSpots], [FogPlaces], [PlansOverlay]). */
@@ -201,7 +214,8 @@ object MapLayers {
             // What a layer is added with holds until this first runs; from then the view, the
             // switch and the hidden groups decide.
             val base = ((props["visibility"] as? JsonPrimitive)?.content ?: Property.VISIBLE) == Property.VISIBLE
-            val shown = base && (spec.toggle == null || state.toggles[spec.toggle] == true) && group.id !in hidden
+            val shown = base && (spec.toggle == null || state.toggles[spec.toggle] == true) && group.id !in hidden &&
+                (!state.quietTracks || group.id != TRACKS_GROUP || spec.id == MapOverlays.TRACKS_LAYER_ID)
             layer.setProperties(PropertyFactory.visibility(if (shown) Property.VISIBLE else Property.NONE))
             ranges[spec.id]?.let { range ->
                 if (layer.minZoom != range.start) layer.setMinZoom(range.start)
@@ -212,6 +226,12 @@ object MapLayers {
                     spec.filter?.let { setFilter(layer, Expression.raw(MapLayersDoc.bind(it, names, state.vars, doc.vars).toString())) }
                 } else {
                     spec.properties[name]?.let { value -> property(name, MapLayersDoc.bind(value, names, state.vars, doc.vars))?.let { layer.setProperties(it) } }
+                }
+            }
+            if (spec.id == MapOverlays.TRACKS_LAYER_ID) {
+                val quiet = state.quietLook()
+                for (name in listOf("line-width", "line-opacity")) {
+                    (quiet[name] ?: props[name] ?: spec.properties[name])?.let { property(name, it) }?.let { layer.setProperties(it) }
                 }
             }
         }
