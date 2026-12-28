@@ -1171,7 +1171,7 @@ object HoldMyTrackApi {
         }
     }
 
-    /** `photo_needs_place` as its own exception, so the Photos tab can tell it from a failure. */
+    /** `photo_needs_place` as its own exception, so the photo editor can tell it from a failure. */
     private fun needsPlace(failure: Throwable): Throwable =
         if (failure is ApiException && failure.code == 422 && failure.errorCode == "photo_needs_place") {
             PhotoNeedsPlaceException(failure.message.orEmpty())

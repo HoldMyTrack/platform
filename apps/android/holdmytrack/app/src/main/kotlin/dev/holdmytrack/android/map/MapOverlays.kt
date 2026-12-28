@@ -74,15 +74,11 @@ object MapOverlays {
      */
     private var tracksVersion = 0
 
-    /** A track is being edited (`RouteEditOverlay`): every other track and the bands step
-     *  aside for it, as the web's `setMapMode(…, editingRoute)` has them. */
-    private var editingRoute = false
-
     /** The Sync tab shows: the account's tracks and bands step aside, so the map draws only
      *  what's on offer (`SyncCandidatesOverlay`), not a slice of what's already synced. */
     private var syncing = false
 
-    /** A route is being drawn, with the account's tracks faded under it or, unticked in Layers, none. */
+    /** A route is being drawn or edited, with the account's tracks faded under it or, unticked in Layers, none. */
     private var drawing = false
     private var underDrawing = true
 
@@ -90,7 +86,6 @@ object MapOverlays {
         // The next account's map sets each again as it attaches.
         Session.onClear { _ ->
             trackTrip = null
-            editingRoute = false
             syncing = false
             drawing = false
         }
@@ -214,12 +209,6 @@ object MapOverlays {
         MapLayers.update(style) { it.copy(vars = it.vars + mapOf("hidden" to ids(hidden), "focused" to ids(selected))) }
     }
 
-    /** See [editingRoute]. */
-    fun setEditingRoute(style: Style, editing: Boolean, mode: MapMode) {
-        editingRoute = editing
-        setMode(style, mode)
-    }
-
     /** See [syncing]. */
     fun setSyncing(style: Style, on: Boolean, mode: MapMode) {
         syncing = on
@@ -233,10 +222,10 @@ object MapOverlays {
         setMode(style, mode)
     }
 
-    /** [mode]'s view, labels included ([MapLayers]), the tracks stepping aside while a track is
-     *  edited or the Sync tab shows, and staying as faded lines under a drawing. */
+    /** [mode]'s view, labels included ([MapLayers]), the tracks stepping aside while the
+     *  Sync tab shows, and staying as faded lines under a route being drawn or edited. */
     fun setMode(style: Style?, mode: MapMode) {
-        val aside = asideGroups(editingRoute || syncing, drawing, underDrawing)
+        val aside = asideGroups(syncing, drawing, underDrawing)
         MapLayers.update(style) { it.copy(mode = mode, quietTracks = drawing && underDrawing, hiddenGroups = it.hiddenGroups + ("tracksAside" to aside)) }
     }
 

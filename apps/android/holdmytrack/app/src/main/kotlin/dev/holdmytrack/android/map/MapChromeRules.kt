@@ -41,7 +41,7 @@ object MapChromeRules {
         rendering && mode != MapMode.NORMAL && sessionReady
 
     /** The rail (Layers, Find my location) and the place search, hidden while an editor is open,
-     *  but for the [drawing] one, which finds its way by them. */
+     *  but for one [drawing] or editing a route, which finds its way by them. */
     fun railShown(editing: Boolean, drawing: Boolean = false): Boolean = !editing || drawing
 
     /** The bottom bar and the record button over it, gone while the Edit window, the Private

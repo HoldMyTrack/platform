@@ -8,6 +8,7 @@ import android.net.Uri
 import android.provider.MediaStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.Until
 import dev.holdmytrack.android.R
 import org.junit.AfterClass
@@ -53,7 +54,7 @@ class PhotoFlowsTest {
         tapUntil({ still(id("photo_popup_close")) }) { !device.hasObject(id("photo_popup")) }
     }
 
-    /** A photo picked for the track in Edit's Photos tab: placed by the server or by hand,
+    /** A photo picked for the track in the Edit window: placed by the server or by hand,
      *  captioned, saved, listed when Edit opens again, then deleted through Save. */
     @Test
     fun aPhotoAddedThroughSaveSurvivesAReload() {
@@ -63,7 +64,7 @@ class PhotoFlowsTest {
             account.add(SAMPLE, account.sample(SAMPLE))
             photo = savePhoto()
             signIn(account)
-            openPhotosTab()
+            openPhotos()
             expect("Add photos waits for the track", waitUntil { need(id("photos_add")).isEnabled })
             tapUntil({ still(id("photos_add")) }) { device.hasObject(By.pkg(PICKER)) }
             // The system's picker: the newest photo is the one saved above.
@@ -71,14 +72,17 @@ class PhotoFlowsTest {
             expect("back from the picker", device.wait(Until.gone(By.pkg(PICKER)), TIMEOUT_MS))
 
             // Placed by the server, or waiting for its place on the track: the slider's middle.
-            expect("placed or waiting", waitUntil { device.hasObject(id("photo_row_title")) || device.hasObject(id("photos_waiting_place")) })
-            if (device.hasObject(id("photos_waiting_place"))) {
+            expect("placed or waiting", waitUntil { device.hasObject(id("photo_row_title")) || device.hasObject(id("photos_waiting")) })
+            if (device.hasObject(id("photos_waiting"))) {
+                scrollFields(id("photos_waiting_place"))
                 val slider = boundsInApp(R.id.photos_waiting_slider)
                 device.click(slider.centerX(), slider.centerY())
                 retrying { still(id("photos_waiting_place")).click() }
             }
-            need(id("photo_row_title"))
+            scrollFields(id("photo_row_title"))
+            scrollFields(id("photo_row_edit"))
             tapUntil({ still(id("photo_row_edit")) }) { device.hasObject(id("photo_row_caption")) }
+            scrollFields(id("photo_row_caption"))
             retrying { need(id("photo_row_caption")).text = CAPTION }
             retrying { still(id("edit_save")).click() }
             expect("Save closes the window", device.wait(Until.gone(id("edit_window")), TIMEOUT_MS))
@@ -86,10 +90,11 @@ class PhotoFlowsTest {
             expect("the caption saved", waitUntil { account.photoCaptions(track) == listOf(CAPTION) })
 
             // Open again: the saved photo is listed.
-            openPhotosTab()
-            expect("listed again", device.wait(Until.hasObject(By.text(CAPTION)), TIMEOUT_MS))
+            openPhotos()
+            scrollFields(By.text(CAPTION))
 
             // Deleted through Save: gone from the account.
+            scrollFields(id("photo_row_delete"))
             tapUntil({ still(id("photo_row_delete")) }) { device.hasObject(id("photo_row_undo")) }
             retrying { still(id("edit_save")).click() }
             expect("Save closes the window", device.wait(Until.gone(id("edit_window")), TIMEOUT_MS))
@@ -125,14 +130,26 @@ class PhotoFlowsTest {
         return Rect(left, top, right, bottom)
     }
 
-    /** Edit's Photos tab on the only track. */
-    private fun openPhotosTab() {
+    /** Edit on the only track, its photos in sight. */
+    private fun openPhotos() {
         if (!device.hasObject(id("track_actions"))) {
             expandSheet()
             tapUntil({ need(id("track_text")) }) { device.hasObject(id("track_actions")) }
         }
-        tapUntil({ still(id("panel_edit")) }) { device.hasObject(id("edit_tab_photos")) }
-        tapUntil({ still(id("edit_tab_photos")) }) { device.hasObject(id("photos_add")) }
+        tapUntil({ still(id("panel_edit")) }) { device.hasObject(id("edit_window")) }
+        // Under the other fields, which scroll.
+        scrollFields(id("photos_add"))
+    }
+
+    /** Scrolls the Edit window's fields until [selector] is in sight. */
+    private fun scrollFields(selector: BySelector) {
+        repeat(SCROLLS) {
+            if (device.hasObject(selector)) return
+            val fields = still(id("edit_scroll")).visibleBounds
+            device.swipe(fields.centerX(), fields.bottom - fields.height() / 8, fields.centerX(), fields.top + fields.height() / 8, SCROLL_STEPS)
+            device.waitForIdle()
+        }
+        need(selector)
     }
 
     /** A plain JPEG in Pictures, the newest photo the picker lists. */
@@ -158,6 +175,8 @@ class PhotoFlowsTest {
         const val SAMPLE = "west-side.gpx"
         const val CAPTION = "From Android"
         const val PHOTO_W = 640
+        const val SCROLLS = 6
+        const val SCROLL_STEPS = 30
         const val PHOTO_H = 480
         /** The system's photo picker, by the module that ships it. */
         val PICKER: Pattern = Pattern.compile("com\\.(google\\.)?android\\.(providers\\.media\\.module|photopicker)")

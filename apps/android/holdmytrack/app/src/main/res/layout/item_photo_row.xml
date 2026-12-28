@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One Photos tab row (panel/PhotosTab, the web's .photos-tab__row): the thumbnail, the caption
+<!-- One photo row (panel/PhotosTab, the web's .photos-tab__row): the thumbnail, the caption
      or "Photo n", the time of its place on the route with New, Changed or Will be deleted, then
      Edit and Delete — or Keep this photo on one marked for deletion. Open, the slider and the
      caption under it, and Done. -->

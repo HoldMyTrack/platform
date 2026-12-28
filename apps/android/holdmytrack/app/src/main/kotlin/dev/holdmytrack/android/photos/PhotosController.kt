@@ -54,10 +54,10 @@ class PhotosController(
     /** A forced [refresh] came while the map had no view ([PhotoRefresh]). */
     private var owed = false
 
-    /** The Photos tab's unsaved changes as they alter the markers, while it shows. */
+    /** The photo editor's unsaved changes as they alter the markers, while it shows. */
     private var overlay: PhotoMarkerOverlay? = null
 
-    /** What's picked goes to the Photos tab to prepare and place. */
+    /** What's picked goes to the photo editor to prepare and place. */
     private val picker = fragment.registerForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
         editWindow()?.takeIf { it.isOpen }?.photosTab?.add(uris)
     }
@@ -68,12 +68,12 @@ class PhotosController(
         popup = PhotoPopup(root.findViewById(R.id.photo_popup), top) { render() }
     }
 
-    /** The Photos tab's Add photos. */
+    /** The photo editor's Add photos. */
     fun pick() {
         picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
     }
 
-    /** The Photos tab's unsaved changes moved. */
+    /** The photo editor's unsaved changes moved. */
     fun setOverlay(next: PhotoMarkerOverlay?) {
         overlay = next
         render()
@@ -103,7 +103,7 @@ class PhotosController(
 
     /**
      * The photos for the scope now: read when the scope moves, or with [force] when they may have
-     * changed (a Photos tab save, a reprocess, a Trip's members). A new scope starts empty rather
+     * changed (a photo editor save, a reprocess, a Trip's members). A new scope starts empty rather
      * than showing the last one's while it loads.
      */
     fun refresh(force: Boolean) {
@@ -149,8 +149,8 @@ class PhotosController(
         }
     }
 
-    /** The markers: the scope's photos on their tracks, with the Photos tab's unsaved changes
-     *  merged in. Not while the Route tab has the map, nor for a hidden route. */
+    /** The markers: the scope's photos on their tracks, with the photo editor's unsaved changes
+     *  merged in. Not while the route's tools have the map, nor for a hidden route. */
     fun render() {
         if (!::markers.isInitialized) return
         val shown = PhotoMarkerScope.shown(scope, editWindow()?.showingRoute == true, mapHidden())

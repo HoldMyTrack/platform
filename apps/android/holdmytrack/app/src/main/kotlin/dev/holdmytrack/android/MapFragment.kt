@@ -9,6 +9,7 @@ import android.graphics.RectF
 import android.os.Bundle
 import android.util.Log
 import android.view.View
+import dev.holdmytrack.android.draw.AimMap
 import dev.holdmytrack.android.draw.DrawController
 import dev.holdmytrack.android.draw.DrawKind
 import dev.holdmytrack.android.imports.FileImports
@@ -136,6 +137,9 @@ class MapFragment : Fragment(R.layout.fragment_map) {
         val imagery: SatelliteWatch,
     ) {
         val editWindow: EditTrackWindow get() = edit.window
+
+        /** The map under the dot of the editor open, if it's one with a dot. */
+        val aim: AimMap? get() = if (draw.isOpen) draw.aim else edit.aim.takeIf { edit.editingTrackId != null }
     }
 
     private var views: Views? = null
@@ -243,7 +247,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
      *  it had been there ([show]); a tab set on the map since drops it. */
     private var pendingTab: PanelTab? = null
 
-    /** Photos on the map: the scope's markers, their popup and the Photos tab's picker. */
+    /** Photos on the map: the scope's markers, their popup and the photo editor's picker. */
     private val photos = PhotosController(
         this,
         focused = { MapChromeRules.photosFocus(tab, panelState.focused) },
@@ -266,7 +270,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
         style = { style },
         onMoved = { views?.camera?.moved() },
         onFollow = { recording.onEvent(FollowRules.Event.LOCATE) },
-        aim = { views?.draw?.takeIf { it.isOpen }?.let { it::aimAt } },
+        aim = { views?.aim?.let { it::aimAt } },
     )
 
     /** Points of interest: the shown places, their badges and popup, and capture mode. */
@@ -274,9 +278,9 @@ class MapFragment : Fragment(R.layout.fragment_map) {
     private val search = PlaceSearchController(
         map = { map },
         style = { style?.takeIf { overlaysAttached } },
-        fly = { box, landed -> views?.draw?.takeIf { it.isOpen }?.aimAt(box) ?: views?.camera?.flyTo(box, onLanded = landed) },
+        fly = { box, landed -> views?.aim?.aimAt(box) ?: views?.camera?.flyTo(box, onLanded = landed) },
         followArea = { views?.area?.followArea() },
-        chrome = { listOfNotNull(views?.topChrome, views?.sheet, view?.findViewById(R.id.draw_window)) },
+        chrome = { listOfNotNull(views?.topChrome, views?.sheet, view?.findViewById(R.id.draw_window), view?.findViewById(R.id.edit_window)) },
     )
 
     /** The style's flavor and language, the Layers menu's roads, paths and satellite, and the Places menu's places. */
@@ -398,7 +402,8 @@ class MapFragment : Fragment(R.layout.fragment_map) {
     /** Whether the Edit window or the drawing editor is open over the map. */
     private fun editOpen() = views?.editWindow?.isOpen == true || drawing()
 
-    private fun drawing() = views?.draw?.isOpen == true
+    /** Whether a route is being drawn or edited, with the map's own controls to find the way by. */
+    private fun drawing() = views?.aim != null
 
     /** The fragment's own views, found the way an Activity finds its own. */
     private fun <T : View> findViewById(id: Int): T = requireView().findViewById(id)
@@ -587,12 +592,13 @@ class MapFragment : Fragment(R.layout.fragment_map) {
             panel = { panel },
             photos = photos,
             spots = spots,
-            drawing = ::drawing,
+            drawing = { views?.draw?.isOpen == true },
             map = { map },
             style = { style },
             attached = { style?.takeIf { overlaysAttached } },
-            mode = { mode },
-            frame = { camera.flyTo(it) },
+            frame = { box, landed -> camera.flyTo(box, onLanded = landed) },
+            onTakesCamera = ::giveCamera,
+            onSteered = { locate.stopAiming() },
             openAreaCenterY = {
                 val editor = findViewById<View>(R.id.private_editor)
                 val top = findViewById<View>(R.id.top_bar).bottom
@@ -613,15 +619,8 @@ class MapFragment : Fragment(R.layout.fragment_map) {
             plans = plans,
             spots = spots,
             frame = { box, landed -> camera.flyTo(box, onLanded = landed) },
-            onTakesCamera = {
-                recording.onEvent(FollowRules.Event.FLOWN)
-                locate.stopTracking()
-            },
-            onChanged = {
-                layers.setDrawing(drawing())
-                recording.render()
-                onEditWindowChanged(editOpen())
-            },
+            onTakesCamera = ::giveCamera,
+            onChanged = { onEditWindowChanged(editOpen()) },
             onPlanSaved = ::focusPlan,
             free = { !isHidden && !editOpen() && !privacyEditing() && !export.isOpen && !search.isOpen },
             clear = { !isHidden && !editOpen() && !privacyEditing() && !export.isOpen },
@@ -693,7 +692,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
             instance.addOnCameraMoveListener {
                 spots.onCameraMove()
                 photos.onCameraMove()
-                draw.onCameraMove()
+                views?.aim?.onCameraMove()
             }
             instance.addOnCameraIdleListener { photos.onCameraIdle() }
             spots.onMapReady(view, instance, layers.shownSpots())
@@ -705,7 +704,8 @@ class MapFragment : Fragment(R.layout.fragment_map) {
             instance.addOnCameraMoveStartedListener { reason ->
                 if (CameraMoves.byUser(reason)) {
                     camera.moved()
-                    draw.onGesture()
+                    draw.aim.onGesture()
+                    edit.aim.onGesture()
                 }
             }
             recording.watchGestures(instance)
@@ -753,6 +753,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
         recording.render()
         plans.draw()
         views?.draw?.onStyleReady()
+        views?.edit?.onStyleReady()
     }
 
     /** Asks for the layers document again: at style load, and when the account's tile version
@@ -839,7 +840,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
             MapOverlays.attach(loaded, doc, mode, session.dates, layers.satelliteDrawn(loaded), tripId)
             // The bike-path layers attach just added start hidden.
             layers.applyPaths(loaded)
-            MapOverlays.setTrackFilter(loaded, panelState.mapHidden(filtersApply), highlighted)
+            MapOverlays.setTrackFilter(loaded, tracksHidden(), highlighted)
             spots.attach(loaded, layers.shownSpots())
             search.attach(loaded, requireContext())
             overlaysAttached = true
@@ -883,9 +884,18 @@ class MapFragment : Fragment(R.layout.fragment_map) {
         views?.edit?.open(group)
     }
 
-    /** The Edit window opened or closed: the chrome steps aside for it or comes back. */
+    /** An editor takes the camera: a recording isn't followed, nor the phone's place. */
+    private fun giveCamera() {
+        recording.onEvent(FollowRules.Event.FLOWN)
+        locate.stopTracking()
+    }
+
+    /** The Edit window or the drawing editor opened or closed: the chrome steps aside for it or comes back. */
     private fun onEditWindowChanged(@Suppress("UNUSED_PARAMETER") open: Boolean) {
         val v = views ?: return
+        layers.setDrawing(drawing())
+        renderTracks()
+        recording.render()
         v.chrome.placeEditors()
         renderSheet()
         renderBottomBar()
@@ -945,10 +955,17 @@ class MapFragment : Fragment(R.layout.fragment_map) {
         views?.modes?.render()
     }
 
+    /** What the map leaves out: a route being edited too, which its editor draws. */
+    private fun tracksHidden() = panelState.mapHidden(filtersApply) + setOfNotNull(views?.edit?.editingTrackId)
+
+    private fun renderTracks() {
+        style?.takeIf { overlaysAttached }?.let { MapOverlays.setTrackFilter(it, tracksHidden(), highlighted) }
+    }
+
     /** Applies the panel's hidden set, filters, Pending rows and selection to the track layers,
      *  the bands and the sheet's head. */
     private fun applyTrackFilter() {
-        style?.takeIf { overlaysAttached }?.let { MapOverlays.setTrackFilter(it, panelState.mapHidden(filtersApply), highlighted) }
+        renderTracks()
         bands.update(refetch = false)
         photos.refresh(force = false)
         renderSheet()
@@ -992,9 +1009,9 @@ class MapFragment : Fragment(R.layout.fragment_map) {
             edit.privacy.onMapTap(point)
             return true
         }
-        // The Edit window's group mustn't change under it; a tap only moves the Route tab's knob.
+        // The Edit window's group mustn't change under it; a tap is only for its route.
         if (editWindow.isOpen) {
-            editWindow.routeEditor.tapped(point.longitude, point.latitude)
+            edit.onMapTap(point)
             return true
         }
         val box = tapBox(instance, point)
@@ -1090,7 +1107,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
         val doc = layersDoc ?: return
         MapOverlays.attach(loaded, doc, mode, session.dates, layers.satelliteDrawn(loaded), tripId, MapOverlays.EXPORT_EXCLUDED)
         layers.applyPaths(loaded)
-        MapOverlays.setTrackFilter(loaded, panelState.mapHidden(filtersApply), highlighted)
+        MapOverlays.setTrackFilter(loaded, tracksHidden(), highlighted)
         bands.drawn?.let { MapOverlays.setRouteBands(loaded, it) }
     }
 

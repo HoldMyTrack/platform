@@ -17,7 +17,7 @@ import dev.holdmytrack.android.photos.ScreenPoint
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
 
-/** One marker: a saved photo — [thumbPath], its thumbnail's API path — or one the Photos tab
+/** One marker: a saved photo — [thumbPath], its thumbnail's API path — or one the photo editor
  *  is placing before it's uploaded, with its local [thumb]. */
 data class PhotoMarkerItem(
     val id: String,
@@ -28,7 +28,7 @@ data class PhotoMarkerItem(
     val thumb: Bitmap? = null,
 )
 
-/** How the Photos tab's unsaved changes alter the markers: photos moved or added ([upserts],
+/** How the photo editor's unsaved changes alter the markers: photos moved or added ([upserts],
  *  replacing a saved one with the same id), photos to be deleted ([hidden]), and the one in
  *  hand ([activeId], drawn larger and never grouped). */
 data class PhotoMarkerOverlay(
@@ -67,7 +67,7 @@ class PhotoMarkers(private val layer: FrameLayout, private val onOpen: (List<Str
     private val markers = LinkedHashMap<String, PhotoMarkerView>()
 
     /** What to show: [items] in route order, the one open or in hand ([activeId]) drawn larger,
-     *  and [loneId] — the photo the Photos tab is moving — kept out of every group. */
+     *  and [loneId] — the photo the photo editor is moving — kept out of every group. */
     fun set(instance: MapLibreMap?, items: List<PhotoMarkerItem>, activeId: String?, loneId: String?) {
         map = instance
         this.items = items
