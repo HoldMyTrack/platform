@@ -7,8 +7,8 @@ import androidx.core.widget.NestedScrollView
 
 /**
  * A scroll view as tall as its content up to [maxHeight], then scrolling — the web's
- * `max-height` with `overflow-y: auto`. The Photos tab's list sits in it, inside the Edit
- * window's own scroll view, so a long list never pushes the map out of sight. Null is no cap.
+ * `max-height` with `overflow-y: auto`. An editor's fields sit in it, so they never push the
+ * map out of sight. Null is no cap.
  */
 class MaxHeightScrollView @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) :
     NestedScrollView(context, attrs) {

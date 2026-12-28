@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Edit window's Photos tab (panel/PhotosTab), after the web's PhotosTab.tsx: Add photos and
-     how far preparing has got, an error line and the files that failed, the photo waiting for a
-     place — its thumbnail, a slider along the route, Remove and Place here — then the list,
-     capped in height so the map, where the photo being moved is drawn, stays in sight. -->
+<!-- The Edit window's photos (panel/PhotosTab), under its fields: Add photos and how far preparing
+     has got, an error line and the files that failed, the photo waiting for a place (its
+     thumbnail, a slider along the route, Remove and Place here), then the list, which scrolls with
+     the fields. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/edit_photos_panel"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginTop="@dimen/hmt_space_12"
+    android:layout_marginTop="@dimen/hmt_space_4"
     android:orientation="vertical"
     android:visibility="gone">
 
@@ -161,16 +161,10 @@
         android:visibility="gone"
         tools:text="No photos yet." />
 
-    <dev.holdmytrack.android.panel.MaxHeightScrollView
-        android:id="@+id/photos_scroll"
+    <LinearLayout
+        android:id="@+id/photos_list"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="@dimen/hmt_space_4">
-
-        <LinearLayout
-            android:id="@+id/photos_list"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical" />
-    </dev.holdmytrack.android.panel.MaxHeightScrollView>
+        android:layout_marginTop="@dimen/hmt_space_4"
+        android:orientation="vertical" />
 </LinearLayout>

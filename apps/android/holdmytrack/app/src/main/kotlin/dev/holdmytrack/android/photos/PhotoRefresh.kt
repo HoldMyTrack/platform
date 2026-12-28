@@ -1,7 +1,7 @@
 package dev.holdmytrack.android.photos
 
 /**
- * When [PhotosController.refresh] reads the scope's photos again. A forced refresh (a Photos tab
+ * When [PhotosController.refresh] reads the scope's photos again. A forced refresh (a photo editor
  * save, a reprocess, a Trip's members) that comes while the map has no view is owed, and the first
  * refresh with a view then reads, even for the same scope.
  */

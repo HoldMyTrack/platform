@@ -18,7 +18,7 @@ class SheetChrome(
     private val sessionReady: () -> Boolean,
     private val mode: () -> MapMode,
     private val editOpen: () -> Boolean,
-    /** The drawing editor is the one open. */
+    /** A route is being drawn or edited. */
     private val drawing: () -> Boolean,
     private val privacyEditing: () -> Boolean,
     /** The sheet came to rest or its head changed height. */

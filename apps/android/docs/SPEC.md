@@ -53,11 +53,17 @@ Where the Android app differs from what both apps do (`apps/docs/SPEC.md`), and 
 
 ### FR-2.7 Tracks panel
 
+- **Edit.** One track opens a sheet with its name, type, description and photos, which fold away, and its route's tools under them. Several tracks, or one whose route can't be edited, have the fields alone, with the reason.
+- The route has three modes. View shows it as it will be saved and changes nothing. Point works on one point: Move carries it with the map under a dot that stays at one place on the screen, Insert adds one on the route nearest the dot, Delete takes it out and Split divides the track there. Section works on the part between two knobs, with Chop, Bridge and Break.
+- Move, like every tool, changes the route only on Apply, and Save asks for Apply while a point is carried. Redo brings back what Undo took. Back puts a carried point back before it closes the sheet.
+- The account's other tracks lie faded under the route, or not at all with Show my tracks off in Layers (FR-2.15). The map's search, Layers, Places and Find my location stay.
+- An edit not saved is lost when the phone is rotated.
 - Back drops the Private location editor's draft too.
 
 ### FR-2.8 Spots
 
 - Back ends capture too.
+- Ticked places stay on the map while a route is edited.
 
 ### FR-2.9 The bottom bar
 
@@ -66,6 +72,7 @@ Where the Android app differs from what both apps do (`apps/docs/SPEC.md`), and 
 
 ### FR-2.10 Photos
 
+- The photos are under the Edit sheet's other fields, not on a tab. The map shows them while the route is on View.
 - Added photos come from Android's photo picker, which strips their location (§9).
 - Back asks before throwing unsaved changes away, as Cancel does.
 

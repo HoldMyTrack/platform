@@ -22,7 +22,7 @@ class PhotoMarkerScopeTest {
     }
 
     @Test
-    fun `the Photos tab's unsaved changes are merged in`() {
+    fun `the photo editor's unsaved changes are merged in`() {
         val moved = PhotoMarkerItem("p", 25.0, 60.0, null)
         val added = PhotoMarkerItem("new", 26.0, 61.0, null)
         val overlay = PhotoMarkerOverlay(upserts = listOf(moved, added), hidden = setOf("q"), activeId = "new")
@@ -31,7 +31,7 @@ class PhotoMarkerScopeTest {
     }
 
     @Test
-    fun `markers hide on the Route tab and for a hidden route`() {
+    fun `markers hide while the route's tools work and for a hidden route`() {
         assertTrue(PhotoMarkerScope.shown("track:a", showingRoute = false, mapHidden = emptySet()))
         assertFalse(PhotoMarkerScope.shown("track:a", showingRoute = true, mapHidden = emptySet()))
         assertFalse(PhotoMarkerScope.shown("track:a", showingRoute = false, mapHidden = setOf("a")))

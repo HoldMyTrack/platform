@@ -63,6 +63,10 @@ object PanelFormat {
     fun distance(res: Resources, meters: Double?): String =
         if (meters == null) EM_DASH else withUnit(res, FormatParts.distance(meters, RecordingFormat.imperial()))
 
+    /** How far a point was moved ([FormatParts.readsShort]). */
+    fun movedDistance(res: Resources, meters: Double): String =
+        if (FormatParts.readsShort(meters, RecordingFormat.imperial())) RecordingFormat.altitude(res, meters) else distance(res, meters)
+
     fun totalDistance(res: Resources, meters: Double): String = withUnit(res, FormatParts.totalDistance(meters, RecordingFormat.imperial()))
 
     fun duration(res: Resources, seconds: Long?): String = when (val parts = seconds?.let(FormatParts::duration)) {

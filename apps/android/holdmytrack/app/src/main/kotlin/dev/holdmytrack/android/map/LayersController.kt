@@ -157,7 +157,7 @@ class LayersController(
 
     private var drawing = false
 
-    /** The drawing editor opened or closed: the account's tracks fade under it. */
+    /** A route's editor opened or closed: the account's tracks fade under it. */
     fun setDrawing(on: Boolean) {
         drawing = on
         MapOverlays.setDrawing(style()?.takeIf { attached() }, on, MapDrawTracks.isOn(context), mode())

@@ -132,7 +132,7 @@ The split follows the web's: `MapSession` holds the area and Dates or the Trip s
 
 - **The list follows the map, never the app's own flights**: `CameraFramer` marks each camera move it makes, the opening view and every fit, and `AreaController.onCameraIdle` skips the settle that ends one (`consumeAppFlight`), or focusing a row would shrink the list to that row's route; a gesture that cancels a flight clears the mark. Dates' flight asks about where it lands itself, since that may be the view already asked about.
 - **The area's rows are slim** (`GET /v2/tracks/area`): `EditController.open` reads each track in full (`GET /v2/tracks/{id}`) before the window opens, for the description, the route's edit and the photos.
-- **Touch order**: a tap asks `MapSpots.spotAt` first unless an editor holds the map, so a spot's tap never focuses a track under it. Move point's drags and the Private location handle are taken in a touch listener on the `MapView`, which runs before MapLibre's gestures (the web's `dragPan.disable()`). Photo markers are views, so their taps never reach the map.
+- **Touch order**: a tap asks `MapSpots.spotAt` first unless an editor holds the map, so a spot's tap never focuses a track under it. The Private location handle is taken in a touch listener on the `MapView`, which runs before MapLibre's gestures (the web's `dragPan.disable()`). Photo markers are views, so their taps never reach the map.
 - **Plans are drawn from the phone's copy** (`plans/PlanStore`, a file with the plans as last read and the pin), and a read of the server only replaces it, so a failed one leaves them on the map. It is dropped with the session (`Session.onClear`), and an answer that arrives after belongs to nobody. `PlansController` decides what is drawn and what a tap means through `PlanRules`; the overlay is on the export's list of what stays out.
 - **Edits run one request at a time**: parallel deletes raced each other's coverage re-render. A group edit resends each track's own name and description, since the endpoint replaces them, and skips saves already sent on a retry.
 - **Pending**: a row entering or leaving Pending refetches the routes and starts the coverage watch, and while one is, the Pending check is polled (root `docs/IMPLEMENTATION.md` §4.2.5).
@@ -154,7 +154,12 @@ The web's design (root `docs/IMPLEMENTATION.md` §4.3.3).
 - **The Layers, Places and Fog level menus are `PopupWindow`s, windows above the overlay** (`map/MenuPopup`): held for the tour they're shown neither focusable nor touchable, and one the user had open is taken over as held, so it closes after the step, or the tap on the tour's Next would only dismiss them. Layers and Places are capped at 40% of the screen so they can't cover the card. Fog's level menu hangs from its mode button, so the tour holds it only once Fog is the mode (`TourSteps.menuMoves`), and only once the document has levels, retrying as they arrive. The menus are windows of their own, so `MapFragment` closes them with its view and when the export opens.
 - **A tab or a sheet still settling has no target yet**: a step whose views don't appear within 30 frames is skipped in the direction of travel.
 
-### 3.7 The drawing editor
+### 3.7 The drawing editor and the Edit window
+
+Both editors work through one fixed dot: `draw/AimMap` holds the map under it for each, and `draw/FoldingFields` folds each one's fields. The Edit window's route is a `RouteEditSession` over `RouteTools`, whose rules are the shared cases', in place of the `DrawSession` below: a recording has times and stretches, and its edit is stored by time.
+
+- **A recording has thousands of points**, so the dot's moves never redraw the route: `RouteEditor.aimedAt` redraws it only when a point is first carried off or put back, and `AimView` draws the lines to the dot over the map.
+- **The map leaves the edited track out of the account's** (`MapFragment.tracksHidden`), or its line as stored would lie under the one being edited.
 
 `draw/DrawController` puts the editor over the map for a new plan, a saved plan or a new track. `Drawing` and `DrawSession` are the web's drawing (root `docs/IMPLEMENTATION.md` §4.39): values replaced by every change, `DrawSession` holding the mode, the tool, the point picked and what Apply would do. `DrawWindow` renders one session and decides nothing.
 

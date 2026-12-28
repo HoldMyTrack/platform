@@ -5,7 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** The Edit window's Track and Photos tabs (root `docs/SPEC.md` FR-5.7, FR-15.1). */
+/** Whether the Edit window can change the route and the photos (root `docs/SPEC.md` FR-5.7, FR-15.1). */
 class EditAvailabilityTest {
 
     private fun track(id: String = "a", routeEdit: String? = null, photos: String? = null) = Track(
@@ -15,7 +15,7 @@ class EditAvailabilityTest {
     )
 
     @Test
-    fun `the Track tab needs one track the server allows`() {
+    fun `the route needs one track the server allows`() {
         assertEquals(EditBlock.CHECK_ONE, EditAvailability.track(emptyList()))
         assertEquals(EditBlock.CHECK_ONE, EditAvailability.track(listOf(track(), track("b"))))
         assertEquals(EditBlock.PENDING, EditAvailability.track(listOf(track(routeEdit = "pending"))))
@@ -31,13 +31,5 @@ class EditAvailabilityTest {
         assertEquals(EditBlock.CHECK_ONE, EditAvailability.photos(listOf(track(), track("b"))))
         assertEquals(EditBlock.PRIVATE, EditAvailability.photos(listOf(track(photos = "private"))))
         assertNull(EditAvailability.photos(listOf(track(routeEdit = "pending"))))
-    }
-
-    @Test
-    fun `a tap on a blocked tab gives its own reason and the Track tab always opens`() {
-        assertEquals("one", EditAvailability.tapped(EditTab.ROUTE, route = "one", photos = "photos"))
-        assertEquals("photos", EditAvailability.tapped(EditTab.PHOTOS, route = "one", photos = "photos"))
-        assertNull(EditAvailability.tapped(EditTab.TRACK, route = "one", photos = "photos"))
-        assertNull(EditAvailability.tapped<String>(EditTab.ROUTE, route = null, photos = "photos"))
     }
 }

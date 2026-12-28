@@ -41,15 +41,15 @@ class ChromeInsets(
         val window: View,
         val header: View,
         val scroll: MaxHeightScrollView,
-        /** Buttons under the fields that stay put as well: the drawing editor's, which shares the map
-         *  with the rail and covers it as the Tracks sheet does. */
+        /** Buttons under the fields that stay put as well: the drawing editor's and the Edit window's, which share the map
+         *  with the rail and cover it as the Tracks sheet does. */
         val bar: View? = null,
     )
 
     /** The Edit window, the drawing editor and the Private location editor. */
     private val sheets = listOf(
         Sheet(root.findViewById(R.id.draw_window), root.findViewById(R.id.draw_header), root.findViewById(R.id.draw_scroll), root.findViewById(R.id.draw_bar)),
-        Sheet(root.findViewById(R.id.edit_window), root.findViewById(R.id.edit_header), root.findViewById(R.id.edit_scroll)),
+        Sheet(root.findViewById(R.id.edit_window), root.findViewById(R.id.edit_header), root.findViewById(R.id.edit_scroll), root.findViewById(R.id.edit_bar)),
         Sheet(root.findViewById(R.id.private_editor), root.findViewById(R.id.private_editor_header), root.findViewById(R.id.private_editor_scroll)),
     )
     private val topStart: View = root.findViewById(R.id.top_start)

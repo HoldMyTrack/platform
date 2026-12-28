@@ -209,8 +209,8 @@ internal class DrawWindow(private val card: View, private val host: Host) {
             override fun onStopTrackingTouch(slider: Slider) = slideTo(slider.value)
         })
         slider.setLabelFormatter { (session.slid(it).focused + 1).toString() }
-        stepOnHold(stepBack, -1)
-        stepOnHold(stepForward, 1)
+        stepBack.stepOnHold { held -> show(session.focus(session.focused - 1), animate = !held) }
+        stepForward.stepOnHold { held -> show(session.focus(session.focused + 1), animate = !held) }
         nameField.doAfterTextChanged { edited { copy(name = it?.toString().orEmpty()) } }
         nameField.setOnFocusChangeListener { _, _ -> typed() }
         ViewCompat.setOnApplyWindowInsetsListener(card) { _, insets ->
@@ -438,30 +438,13 @@ internal class DrawWindow(private val card: View, private val host: Host) {
 
     private fun today() = DateFilter.today(Session.timezone)
 
-    /** ‹ and ›: a tap moves one point, a hold goes on. */
-    private fun stepOnHold(button: Button, by: Int) {
-        fun step(animate: Boolean) = show(session.focus(session.focused + by), animate)
-        button.setOnClickListener { step(animate = true) }
-        button.setOnLongClickListener {
-            val again = object : Runnable {
-                override fun run() {
-                    if (!button.isPressed || !button.isEnabled) return
-                    step(animate = false)
-                    button.postDelayed(this, HOLD_STEP_MS)
-                }
-            }
-            again.run()
-            true
-        }
-    }
-
     /** What the camera's moves change: how far the next point is, and what Apply would do. */
     fun renderReadout() {
         val d = session.drawing
         val spot = session.spot
         val aim = session.aim
         apply.isEnabled = !saving && session.canApply
-        fun point(text: Int, meters: Double) = res.getString(text, session.focused + 1, d.points.size, PanelFormat.distance(res, meters))
+        fun point(text: Int, meters: Double, written: String = PanelFormat.distance(res, meters)) = res.getString(text, session.focused + 1, d.points.size, written)
         readout.text = when {
             session.mode == DrawMode.VIEW ->
                 res.getQuantityString(R.plurals.draw_viewing, d.points.size, d.points.size, PanelFormat.distance(res, d.meters))
@@ -475,7 +458,7 @@ internal class DrawWindow(private val card: View, private val host: Host) {
                 if (spot == null) res.getString(R.string.draw_insert_hint) else res.getString(R.string.draw_inserting, spot.leg + 1, spot.leg + 2)
             session.tool == EditTool.DELETE -> point(R.string.draw_readout_point, d.metersTo(session.focused))
             aim == null -> point(R.string.draw_move_hint, d.metersTo(session.focused))
-            else -> point(R.string.draw_moving, Drawing.meters(d.points[session.focused], aim))
+            else -> Drawing.meters(d.points[session.focused], aim).let { point(R.string.draw_moving, it, PanelFormat.movedDistance(res, it)) }
         }
     }
 
@@ -674,7 +657,6 @@ internal class DrawWindow(private val card: View, private val host: Host) {
     private companion object {
         /** How far from a path a point still means it, on screen: the web's SNAP_PX. */
         const val SNAP_DP = 24
-        const val HOLD_STEP_MS = 90L
         /** How near a point the dot still counts as on it. */
         const val ON_POINT_DP = 3
         val JOINS = mapOf(

@@ -34,6 +34,9 @@ object FormatParts {
     /** A track's distance: always one decimal, never grouped. */
     fun distance(meters: Double, imperial: Boolean) = DistanceParts(converted(meters, imperial), 1, 1, false, unit(imperial))
 
+    /** Whether how far a point was moved reads in meters or feet, being below 1 km or 1,000 feet: one decimal of the longer unit would say 0.0. */
+    fun readsShort(meters: Double, imperial: Boolean) = if (imperial) meters < METERS_PER_MILE * 1000 / 5280 else meters < 1000
+
     /** An end of the DISTANCE filter's band: whole units as the filter moves in them, and one
      *  decimal for an end that isn't whole (a band set in the other units). */
     fun distanceBand(meters: Double, imperial: Boolean) = DistanceParts(converted(meters, imperial), 0, 1, false, unit(imperial))

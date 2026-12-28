@@ -61,8 +61,7 @@ class TracksFlowsTest {
         expect("but can pin one", need(id("plan_pin")).isEnabled)
     }
 
-    /** Edit renames one track and gives it a new type; two checked grey out Name and say why on
-     *  a dimmed tab; Delete takes one row off the list. */
+    /** Edit renames one track and gives it a new type; two checked grey out Name and say why; Delete takes one row off the list. */
     @Test
     fun editAndDeleteOnAFreshAccount() {
         signIn(account)
@@ -89,15 +88,13 @@ class TracksFlowsTest {
         expandSheet()
         need(id("track_title").text(RENAMED))
 
-        // Two checked: Edit greys out Name and says why on a tap on the dimmed Route tab.
+        // Two checked: Edit greys out Name and says why in the route tools' place.
         for (row in 0..1) {
             tapUntil({ device.findObjects(id("track_tile_target"))[row] }) { checkedRows() > row }
         }
         tapUntil({ still(id("panel_edit")) }) { device.hasObject(id("edit_multi_note")) }
         expect("Name off for two", !need(id("edit_name")).isEnabled)
-        expect("no reason before a tap", !device.hasObject(id("edit_tab_blocked")))
-        need(id("edit_tab_route")).click()
-        need(id("edit_tab_blocked"))
+        need(id("edit_route_note").text(context.getString(R.string.edit_route_check_one)))
         expect("the sheet away while Edit is open", !device.hasObject(id("panel_handle")))
         retrying { still(id("edit_cancel")).click() }
         expect("Edit closed", device.wait(Until.gone(id("edit_multi_note")), TIMEOUT_MS))
