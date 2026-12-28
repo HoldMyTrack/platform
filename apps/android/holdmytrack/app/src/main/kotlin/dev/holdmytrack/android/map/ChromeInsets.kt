@@ -8,6 +8,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import dev.holdmytrack.android.R
+import dev.holdmytrack.android.draw.AimCamera
 import dev.holdmytrack.android.panel.MaxHeightScrollView
 import dev.holdmytrack.android.panel.TracksPanel
 import dev.holdmytrack.android.ui.sides
@@ -213,19 +214,26 @@ class ChromeInsets(
         val screen = root.height.takeIf { it > 0 } ?: res.displayMetrics.heightPixels
         // The bottom of the top row and every notice and banner under it, in the map's own
         // coordinates.
-        val top = maxOf(bottomIn(if (open.bar == null) topChrome else topStart), systemBarInsetTop) + space
+        val chromeBottom = maxOf(bottomIn(if (open.bar == null) topChrome else topStart), systemBarInsetTop) + space
+        // The drawing editor's fields stop under its dot, except while they're typed in.
+        val density = res.displayMetrics.density
+        val top = if (open.bar == null || keyboard > 0) chromeBottom
+        else maxOf(chromeBottom, (AimCamera.dotY(screen.toFloat(), density) + AimCamera.DOT_ROOM_DP * density).toInt())
         val placement = EditorPlacement.sheet(gesture, keyboard)
         val window = open.window
         setBottomMargin(window, placement.margin)
         if (window.paddingBottom != placement.padding) {
             window.setPadding(window.paddingLeft, window.paddingTop, window.paddingRight, placement.padding)
         }
+        val chrome = open.header.height + (open.bar?.height ?: 0) + placement.padding
+        val min = (EditorPlacement.MIN_SCROLL_DP * res.displayMetrics.density).toInt()
         open.scroll.maxHeight = EditorPlacement.scrollCap(
             res.displayMetrics.heightPixels,
             room = screen - placement.margin - top,
             // The scroll's own padding sits inside its capped height.
-            chrome = open.header.height + (open.bar?.height ?: 0) + placement.padding,
-            min = (EditorPlacement.MIN_SCROLL_DP * res.displayMetrics.density).toInt(),
+            chrome = chrome,
+            // Its buttons are under the fields, so fields kept taller than the screen has room for push them off it.
+            min = if (open.bar == null) min else min.coerceAtMost(screen - placement.margin - systemBarInsetTop - chrome).coerceAtLeast(0),
         )
     }
 

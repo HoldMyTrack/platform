@@ -4,7 +4,7 @@ import dev.holdmytrack.android.net.RoutePoint
 import dev.holdmytrack.android.panel.RouteEditShape
 
 /** A drawing as the route editor's overlay draws one: a leg waiting for its path dashed, as is one
- *  Apply replaces, and a knob at each point, the current one larger and in blue, the one Delete takes out crossed, or small rings past [MAX_KNOBS] of them. */
+ *  Apply replaces, and a knob at each point, the current one larger and in blue, the one Delete takes out crossed and none on View, or small rings past [MAX_KNOBS] of them. */
 object DrawShape {
     private const val MAX_KNOBS = 150
 
@@ -20,7 +20,7 @@ object DrawShape {
         return RouteEditShape(
             lines = lines,
             points = points.map { it to false },
-            knobs = points.filterIndexed { i, _ -> i != deleted && (i == current || points.size <= MAX_KNOBS) }.map { it to (it.t.toInt() == current) },
+            knobs = points.filterIndexed { i, _ -> i != deleted && session.mode != DrawMode.VIEW && (i == current || points.size <= MAX_KNOBS) }.map { it to (it.t.toInt() == current) },
             ghost = null,
             cross = points.getOrNull(deleted),
             marksCurrent = true,

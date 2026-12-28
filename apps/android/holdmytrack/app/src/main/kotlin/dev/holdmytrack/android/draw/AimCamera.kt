@@ -13,6 +13,19 @@ import kotlin.math.tan
 /** Where the camera looks for a place to sit under the editor's dot, which is above the middle of
  *  the map view since the sheet covers its bottom. For a map with no tilt. */
 object AimCamera {
+    /** Where down a map [height] tall the dot stays, whatever the sheet does: a little over the
+     *  middle, for the fields to unfold under it, and above the folded sheet on a low screen. */
+    fun dotY(height: Float, density: Float): Float =
+        minOf(height * DOT_PART, height - FOLDED_DP * density).coerceAtLeast(DOT_ROOM_DP * density)
+
+    private const val DOT_PART = 0.36f
+
+    /** The folded sheet at its tallest and room over it for the dot. */
+    private const val FOLDED_DP = 360
+
+    /** The map kept clear on each side of the dot. */
+    const val DOT_ROOM_DP = 32
+
     private const val TILE_DP = 512.0
 
     /** The camera's target that puts [place] [dx], [dy] dp right of and below the view's middle,

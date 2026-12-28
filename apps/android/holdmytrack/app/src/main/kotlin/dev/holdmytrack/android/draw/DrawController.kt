@@ -34,9 +34,9 @@ import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
 
 /**
- * The drawing editor on the map: [DrawWindow] along the bottom, the dot ([AimView]) in the middle
- * of the map left above it, and the route under the dot. The dot moves as the sheet changes height
- * and the camera follows, so the place under it stays; a pinch zooms about it.
+ * The drawing editor on the map: [DrawWindow] along the bottom, the dot ([AimView]) over it and the
+ * route under the dot. The dot keeps its place on the screen and the map its own as the sheet folds
+ * over them ([AimCamera.dotY]); a pinch zooms about the dot.
  */
 internal class DrawController(
     private val fragment: Fragment,
@@ -57,9 +57,6 @@ internal class DrawController(
     private val context = root.context
     private val density = root.resources.displayMetrics.density
     private val card: View = root.findViewById(R.id.draw_window)
-    private val topChrome: View = root.findViewById(R.id.top_chrome)
-    private val topBar: View = root.findViewById(R.id.top_bar)
-    private val topStart: View = root.findViewById(R.id.top_start)
     private val aim: AimView = root.findViewById(R.id.draw_aim)
     private val window = DrawWindow(card, this)
 
@@ -72,7 +69,7 @@ internal class DrawController(
     /** A plan or a draft is being read, so a second tap opens nothing. */
     private var opening = false
 
-    /** The place under the dot, kept there as the sheet changes height. */
+    /** The place under the dot, kept there as the map's own height changes. */
     private var under: Place? = null
 
     /** Where a flight is taking the dot, and its zoom, until it lands or a finger takes over. */
@@ -86,7 +83,7 @@ internal class DrawController(
     private val kept = ViewModelProvider(fragment)[DrawKept::class.java]
 
     init {
-        card.addOnLayoutChangeListener { _, _, top, _, _, _, oldTop, _, _ -> if (top != oldTop && isOpen) root.post(::dotMoved) }
+        root.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom -> if (bottom - top != oldBottom - oldTop && isOpen) root.post(::dotMoved) }
     }
 
     /** New plan or Draw a track: carries on with the one left unfinished, if the person wants. */
@@ -179,11 +176,11 @@ internal class DrawController(
         root.post { if (isOpen) frame(box) { framing = false } else framing = false }
     }
 
-    /** The bottom of the top row's start: the rail at its end is taller, and the dot is clear of it. */
-    private fun mapTop() = topChrome.top + topBar.top + topStart.bottom
+    private fun dot() = PointF(root.width / 2f, AimCamera.dotY(root.height.toFloat(), density))
 
-    /** Where the dot is: the middle of the map between the top row and the sheet. */
-    private fun dot() = PointF(root.width / 2f, (mapTop() + card.top) / 2f)
+    override fun showsDot() = dot().y < card.top
+
+    override fun frame(drawing: Drawing) = frameAll(drawing)
 
     override fun aimed(): Place? = goal?.first ?: underDot()
 
@@ -204,7 +201,7 @@ internal class DrawController(
         framing = false
         byHand = false
         under = place
-        // The sheet may be about to change height, which moves the dot.
+        // The map may be about to change height, which moves the dot.
         if (animate) root.post(::fly) else {
             goal = null
             instance.moveCamera(CameraUpdateFactory.newCameraPosition(camera(instance, place, zoom)))
@@ -306,7 +303,7 @@ internal class DrawController(
     private fun drawDot() {
         val instance = map()
         val session = window.session
-        if (instance == null || !isOpen || !session.aims || card.top - mapTop() < MIN_MAP_DP * density) return aim.show(null, emptyList(), null)
+        if (instance == null || !isOpen || !session.aims) return aim.show(null, emptyList(), null)
         val at = dot()
         val centre = underDot()?.lon ?: 0.0
         fun onScreen(place: Place) = instance.projection.toScreenLocation(LatLng(place.lat, centre + Drawing.shortWay(place.lon - centre)))
@@ -333,8 +330,5 @@ internal class DrawController(
 
         /** How near a point a tap still means it: half a 48dp target. */
         const val TAP_DP = 24
-
-        /** The least map the dot shows in. */
-        const val MIN_MAP_DP = 48
     }
 }

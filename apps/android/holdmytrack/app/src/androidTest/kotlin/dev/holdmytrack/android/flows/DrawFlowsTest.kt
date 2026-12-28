@@ -3,6 +3,7 @@ package dev.holdmytrack.android.flows
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Until
+import dev.holdmytrack.android.draw.AimCamera
 import org.junit.After
 import org.junit.AfterClass
 import org.junit.Assert.assertEquals
@@ -51,12 +52,18 @@ class DrawFlowsTest {
         expect("‹ picks the one before", device.wait(Until.hasObject(By.textContains("Point 2 of 3")), SHORT_MS))
         still(id("draw_insert")).click()
         expect("Insert goes on the next leg", device.wait(Until.hasObject(By.textContains("between 2 and 3")), SHORT_MS))
+        // Caught on its way there, the map would leave the dot nearest the corner, where a point already is.
+        Thread.sleep(500)
         pan(0, 200)
         apply()
         still(id("draw_move")).click()
         expect("the new point is picked", device.wait(Until.hasObject(By.textContains("Point 3 of 4")), SHORT_MS))
         still(id("draw_undo")).click()
         expect("Undo takes it back", device.wait(Until.hasObject(By.textContains("of 3")), SHORT_MS))
+        still(id("draw_mode_view")).click()
+        expect("View has nothing to do to the route", device.wait(Until.gone(id("draw_apply")), SHORT_MS))
+        need(By.textContains("3 points"))
+        still(id("draw_whole_route")).click()
         still(id("draw_mode_add")).click()
         still(id("draw_add").text("Add point"))
         still(id("draw_save")).click()
@@ -172,10 +179,10 @@ class DrawFlowsTest {
         expect("point $n is picked", device.wait(Until.hasObject(By.textContains("Point $n of $of")), SHORT_MS))
     }
 
-    /** Taps the middle of the map left between the top row and the sheet, where the dot is. */
+    /** Taps where the dot is. */
     private fun tapDot() {
-        val top = device.findObject(id("place_search_panel")).visibleBounds.bottom
-        device.click(device.displayWidth / 2, (top + device.findObject(id("draw_window")).visibleBounds.top) / 2)
+        val height = device.findObject(id("draw_window")).visibleBounds.bottom.toFloat()
+        device.click(device.displayWidth / 2, AimCamera.dotY(height, context.resources.displayMetrics.density).toInt())
     }
 
     /** Drags the map by [dx], [dy], within the strip the sheet leaves. */

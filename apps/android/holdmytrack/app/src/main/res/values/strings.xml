@@ -1145,9 +1145,15 @@
     <string name="draw_title_track">New track</string>
     <string name="draw_fold">Fold the settings away</string>
     <string name="draw_unfold">Show the settings</string>
-    <string name="draw_mode">Add points or edit the route</string>
-    <string name="draw_mode_add">Add points</string>
-    <string name="draw_mode_edit">Edit route</string>
+    <string name="draw_mode">View, add points or edit</string>
+    <string name="draw_mode_view">View</string>
+    <string name="draw_whole_route">Show whole route</string>
+    <plurals name="draw_viewing">
+        <item quantity="one">%1$d point · %2$s</item>
+        <item quantity="other">%1$d points · %2$s</item>
+    </plurals>
+    <string name="draw_mode_add">Add</string>
+    <string name="draw_mode_edit">Edit</string>
     <string name="draw_join">How the next point is joined</string>
     <string name="draw_joining_bike">Bike</string>
     <string name="draw_joining_straight">Straight</string>
@@ -1156,7 +1162,7 @@
     <string name="draw_move_hint">Point %1$d of %2$d · %3$s. Move the map to carry it.</string>
     <string name="draw_moving">Point %1$d of %2$d · moved %3$s</string>
     <string name="draw_inserting" tools:ignore="PluralsCandidate">New point between %1$d and %2$d</string>
-    <string name="draw_insert_hint">Move the map along the route to place a point.</string>
+    <string name="draw_insert_hint">A point is here already. Move along the route.</string>
     <string name="draw_needs_apply">To save, apply the move or pick another point.</string>
     <string name="draw_redo">Redo</string>
     <string name="draw_add_point">Add point</string>

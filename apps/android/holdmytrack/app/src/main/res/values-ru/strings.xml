@@ -1297,7 +1297,15 @@
     <string name="draw_title_track">Новый трек</string>
     <string name="draw_fold">Свернуть настройки</string>
     <string name="draw_unfold">Показать настройки</string>
-    <string name="draw_mode">Добавить точки или изменить маршрут</string>
+    <string name="draw_mode">Посмотреть, добавить точки или изменить</string>
+    <string name="draw_mode_view">Просмотр</string>
+    <string name="draw_whole_route">Показать весь маршрут</string>
+    <plurals name="draw_viewing">
+        <item quantity="one">%1$d точка · %2$s</item>
+        <item quantity="few">%1$d точки · %2$s</item>
+        <item quantity="many">%1$d точек · %2$s</item>
+        <item quantity="other">%1$d точки · %2$s</item>
+    </plurals>
     <string name="draw_mode_add">Добавить</string>
     <string name="draw_mode_edit">Изменить</string>
     <string name="draw_join">Как соединить следующую точку</string>
@@ -1308,7 +1316,7 @@
     <string name="draw_move_hint">Точка %1$d из %2$d · %3$s. Двигайте карту.</string>
     <string name="draw_moving">Точка %1$d из %2$d · сдвиг %3$s</string>
     <string name="draw_inserting">Новая точка между %1$d и %2$d</string>
-    <string name="draw_insert_hint">Двигайте карту вдоль маршрута.</string>
+    <string name="draw_insert_hint">Здесь уже есть точка. Двигайтесь вдоль маршрута.</string>
     <string name="draw_needs_apply">Чтобы сохранить, примените сдвиг или выберите другую точку.</string>
     <string name="draw_redo">Вернуть</string>
     <string name="draw_add_point">Добавить точку</string>

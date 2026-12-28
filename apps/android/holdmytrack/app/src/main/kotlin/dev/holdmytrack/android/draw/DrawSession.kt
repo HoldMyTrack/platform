@@ -3,8 +3,8 @@ package dev.holdmytrack.android.draw
 /** What the drawing becomes once saved. */
 enum class DrawKind { PLAN, TRACK }
 
-/** The sheet's two halves: points added at the end, or the route drawn so far changed. */
-enum class DrawMode { ADD, EDIT }
+/** What the sheet is for: looking at the route, adding points at its end, or changing it. */
+enum class DrawMode { VIEW, ADD, EDIT }
 
 /** What Apply does on Edit route: a new point on the route, the point picked moved, or taken out. */
 enum class EditTool { INSERT, MOVE, DELETE }
@@ -41,13 +41,14 @@ data class DrawSession(
     /** The point drawn as the current one, or -1: the one picked, or the last, which the next joins. */
     val current: Int
         get() = when {
+            mode == DrawMode.VIEW -> -1
             mode == DrawMode.ADD -> points.lastIndex
             tool == EditTool.INSERT && spot != null -> -1
             else -> focused
         }
 
     /** Whether the map's dot shows. */
-    val aims: Boolean get() = !on(EditTool.DELETE)
+    val aims: Boolean get() = mode != DrawMode.VIEW && !on(EditTool.DELETE)
 
     /** Where the dot belongs on Edit route. */
     val dotAt: Place? get() = if (mode == DrawMode.EDIT) aim ?: points.getOrNull(focused) else null
@@ -55,7 +56,7 @@ data class DrawSession(
     /** The points beside what the tool works on. */
     val neighbours: List<Place>
         get() = when {
-            mode == DrawMode.ADD -> emptyList()
+            mode != DrawMode.EDIT -> emptyList()
             tool == EditTool.INSERT -> listOfNotNull(points.getOrNull(focused), points.getOrNull(focused + 1))
             else -> listOfNotNull(points.getOrNull(focused - 1), points.getOrNull(focused + 1))
         }
@@ -93,13 +94,13 @@ data class DrawSession(
         else -> this
     }
 
-    /** A tap at [at] on the map, [reach] meters being how near a point it still means it: Edit route
+    /** A tap at [at] on the map while adding or editing, [reach] meters being how near a point it still means it: Edit route
      *  with that point picked, or null for a tap that brings its place under the dot. Insert has no
      *  point to pick, so every tap does. */
     fun tapped(at: Place, reach: Double): DrawSession? {
-        if (on(EditTool.INSERT)) return null
+        if (mode == DrawMode.VIEW || on(EditTool.INSERT)) return null
         val hit = drawing.nearest(at)?.takeIf { Drawing.meters(points[it], at) <= reach } ?: return null
-        return (if (mode == DrawMode.ADD) edit(at) else this).focus(hit)
+        return (if (mode == DrawMode.EDIT) this else edit(at)).focus(hit)
     }
 
     /** Edit route, on the point nearest [near] and ready to move it. */
@@ -110,6 +111,9 @@ data class DrawSession(
 
     /** Add points; what wasn't applied is dropped. */
     fun adding(): DrawSession = copy(mode = DrawMode.ADD, aim = null)
+
+    /** View, the route as it is; what wasn't applied is dropped. */
+    fun viewing(): DrawSession = if (points.isEmpty()) this else copy(mode = DrawMode.VIEW, aim = null)
 
     fun with(tool: EditTool): DrawSession =
         if (tool == this.tool || (tool == EditTool.INSERT && !canInsert)) this else copy(tool = tool).focus(focused)

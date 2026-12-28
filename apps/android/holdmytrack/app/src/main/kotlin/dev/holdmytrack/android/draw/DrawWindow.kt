@@ -6,7 +6,6 @@ import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.TextView
 import androidx.core.view.isVisible
-import androidx.core.widget.NestedScrollView
 import androidx.core.widget.doAfterTextChanged
 import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -22,6 +21,7 @@ import dev.holdmytrack.android.net.HoldMyTrackApi
 import dev.holdmytrack.android.net.Plan
 import dev.holdmytrack.android.net.PlanWithDrawingJson
 import dev.holdmytrack.android.net.Session
+import dev.holdmytrack.android.panel.MaxHeightScrollView
 import dev.holdmytrack.android.panel.PanelFormat
 import dev.holdmytrack.android.panel.TrackTypes
 import dev.holdmytrack.android.recording.TrackTypePicker
@@ -41,6 +41,12 @@ internal class DrawWindow(private val card: View, private val host: Host) {
 
         /** Brings [place] under the dot, near enough to tell it from its [neighbours]. */
         fun show(place: Place, neighbours: List<Place>, animate: Boolean)
+
+        /** Whether the sheet leaves the dot in sight. */
+        fun showsDot(): Boolean
+
+        /** Brings all of [drawing] in sight above the sheet. */
+        fun frame(drawing: Drawing)
 
         /** The session changed: the route and the dot are drawn again. */
         fun draw(session: DrawSession)
@@ -68,6 +74,8 @@ internal class DrawWindow(private val card: View, private val host: Host) {
     private val modes: MaterialButtonToggleGroup = find(R.id.draw_mode)
     private val editing: Button = find(R.id.draw_mode_edit)
     private val joinGroup: MaterialButtonToggleGroup = find(R.id.draw_join)
+    private val viewing: Button = find(R.id.draw_mode_view)
+    private val whole: Button = find(R.id.draw_whole_route)
     private val editRows: View = find(R.id.draw_edit_rows)
     private val tools: MaterialButtonToggleGroup = find(R.id.draw_tool)
     private val insert: Button = find(R.id.draw_insert)
@@ -83,7 +91,7 @@ internal class DrawWindow(private val card: View, private val host: Host) {
     private val dateLayout: TextInputLayout = find(R.id.draw_date_layout)
     private val about: TextView = find(R.id.draw_about)
     private val error: TextView = find(R.id.draw_error)
-    private val scroll: NestedScrollView = find(R.id.draw_scroll)
+    private val scroll: MaxHeightScrollView = find(R.id.draw_scroll)
     private val fold = FoldingFields(find(R.id.draw_header), find(R.id.draw_grip), find(R.id.draw_fields), scroll, onFold = ::hideKeyboard)
 
     private var kind = DrawKind.PLAN
@@ -112,7 +120,13 @@ internal class DrawWindow(private val card: View, private val host: Host) {
         undo.setOnClickListener { show(session.undo()) }
         redo.setOnClickListener { show(session.redo()) }
         modes.addOnButtonCheckedListener { _, id, checked ->
-            if (checked && !rendering) show(if (id == R.id.draw_mode_edit) session.edit(host.aimed()) else session.adding())
+            if (checked && !rendering) show(
+                when (id) {
+                    R.id.draw_mode_edit -> session.edit(host.aimed())
+                    R.id.draw_mode_view -> session.viewing()
+                    else -> session.adding()
+                },
+            )
         }
         joinGroup.addOnButtonCheckedListener { _, id, checked ->
             if (checked && !rendering) join(JOINS.entries.first { it.value == id }.key)
@@ -121,12 +135,16 @@ internal class DrawWindow(private val card: View, private val host: Host) {
             if (checked && !rendering) show(session.with(TOOLS.entries.first { it.value == id }.key))
         }
         apply.setOnClickListener {
-            if (!session.canApply) return@setOnClickListener
+            if (!session.canApply || !seesDot()) return@setOnClickListener
             (session.spot?.at ?: session.aim)?.let(paths::placed)
             tick(it)
             show(session.apply())
         }
+        whole.setOnClickListener {
+            host.frame(session.drawing)
+        }
         add.setOnClickListener {
+            if (!seesDot()) return@setOnClickListener
             val at = host.aimed() ?: return@setOnClickListener
             val added = session.add(at)
             // Still on the last point.
@@ -161,6 +179,13 @@ internal class DrawWindow(private val card: View, private val host: Host) {
         dateLayout.setEndIconOnClickListener { pickDate() }
     }
 
+    /** Nothing is placed unseen: with the sheet over the dot, it folds instead. */
+    private fun seesDot(): Boolean {
+        if (host.showsDot()) return true
+        fold.set(true)
+        return false
+    }
+
     private fun tick(view: View) = view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
 
     /** A new drawing of [kind], or [draft] carried on with. */
@@ -177,7 +202,7 @@ internal class DrawWindow(private val card: View, private val host: Host) {
     fun openPlan(plan: PlanWithDrawingJson) {
         kind = DrawKind.PLAN
         saved = plan
-        begin(DrawSession(DrawSaving.drawing(plan)), DrawForm(plan.name, plan.trackType))
+        begin(DrawSession(DrawSaving.drawing(plan)).viewing(), DrawForm(plan.name, plan.trackType))
     }
 
     /** What [restore] opens again; null while closed, or while a save's answer is on its way. */
@@ -359,6 +384,8 @@ internal class DrawWindow(private val card: View, private val host: Host) {
         apply.isEnabled = !saving && session.canApply
         fun point(text: Int, meters: Double) = res.getString(text, session.focused + 1, d.points.size, PanelFormat.distance(res, meters))
         readout.text = when {
+            session.mode == DrawMode.VIEW ->
+                res.getQuantityString(R.plurals.draw_viewing, d.points.size, d.points.size, PanelFormat.distance(res, d.meters))
             session.mode == DrawMode.ADD -> {
                 val at = host.aimed()
                 val last = d.points.lastOrNull()
@@ -382,14 +409,16 @@ internal class DrawWindow(private val card: View, private val host: Host) {
         save.setText(if (saving) R.string.edit_saving else R.string.edit_save)
         undo.isEnabled = session.canUndo && !saving
         redo.isEnabled = session.canRedo && !saving
-        modes.check(if (adds) R.id.draw_mode_add else R.id.draw_mode_edit)
+        modes.check(MODES.getValue(session.mode))
+        viewing.isEnabled = points.isNotEmpty()
+        whole.isVisible = session.mode == DrawMode.VIEW
         editing.isEnabled = points.isNotEmpty()
         joinGroup.isVisible = adds
         joinGroup.check(JOINS.getValue(session.joining.kind))
         add.isVisible = adds
         add.setText(if (points.isEmpty()) R.string.draw_start_here else R.string.draw_add_point)
         add.isEnabled = !saving
-        editRows.isVisible = !adds
+        editRows.isVisible = session.mode == DrawMode.EDIT
         tools.check(TOOLS.getValue(session.tool))
         insert.isEnabled = session.canInsert
         // A new point sits between two, and so does the knob.
@@ -540,6 +569,7 @@ internal class DrawWindow(private val card: View, private val host: Host) {
             PathKind.TRAILS to R.id.draw_join_trails, PathKind.BIKE to R.id.draw_join_bike,
             PathKind.ROADS to R.id.draw_join_roads, null to R.id.draw_join_straight,
         )
+        val MODES = mapOf(DrawMode.VIEW to R.id.draw_mode_view, DrawMode.ADD to R.id.draw_mode_add, DrawMode.EDIT to R.id.draw_mode_edit)
         val TOOLS = mapOf(EditTool.INSERT to R.id.draw_insert, EditTool.MOVE to R.id.draw_move, EditTool.DELETE to R.id.draw_delete)
     }
 }

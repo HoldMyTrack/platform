@@ -83,6 +83,19 @@ class DrawSessionTest {
     }
 
     @Test
+    fun viewShowsTheRouteAndNothingToDo() {
+        val viewing = middle.with(EditTool.DELETE).viewing()
+        assertEquals(DrawMode.VIEW, viewing.mode)
+        assertEquals("no point stands out", -1, viewing.current)
+        assertFalse(viewing.aims)
+        assertFalse(viewing.canApply)
+        assertNull("a tap picks nothing", viewing.tapped(b, 50.0))
+        assertEquals("a move not applied is dropped", three.points, middle.aimedAt(x, 5.0).viewing().points)
+        assertEquals("Edit starts afresh", EditTool.MOVE, viewing.edit(b).tool)
+        assertEquals("nothing to view yet", DrawMode.ADD, straight.viewing().mode)
+    }
+
+    @Test
     fun deleteStaysPickedAndGoesBackAPoint() {
         val delete = three.edit(c).with(EditTool.DELETE)
         assertEquals(1, delete.apply().focused)
