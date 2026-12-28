@@ -99,6 +99,13 @@ async function holdAnswers(p, matching) {
   };
 }
 
+/** `promise`, or an error saying `what` once `ms` have passed. */
+function within(promise, ms, what) {
+  let timer;
+  const late = new Promise((_, reject) => (timer = setTimeout(() => reject(new Error(what)), ms)));
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer));
+}
+
 /** Holds every write to a track until `now()`, then refuses it. */
 async function holdSaves() {
   let now;
@@ -1792,9 +1799,12 @@ describe('map flows', () => {
     const asked = [];
     const answer = {};
     const held = Object.fromEntries(['trails', 'bike'].map((kind) => [kind, new Promise((resolve) => (answer[kind] = resolve))]));
+    let sawBike;
+    const bikeAsked = new Promise((resolve) => (sawBike = resolve));
     await page.route('**/v2/path-legs', async (route) => {
       const { from, to, kind } = route.request().postDataJSON();
       asked.push(kind);
+      if (kind === 'bike') sawBike();
       await held[kind];
       const path = [[from.lon, from.lat], [(from.lon + to.lon) / 2, from.lat + 0.01], [to.lon, to.lat]];
       return route.fulfill({ json: { result: 'found', path } });
@@ -1880,8 +1890,12 @@ describe('map flows', () => {
         });
         window.__gapWatch.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
       });
+      assert.deepEqual(asked, ['trails']);
       answer.trails();
-      await page.waitForTimeout(1200);
+      // Drawing the map without a GPU can hold the page up for seconds.
+      await within(bikeAsked, 20_000, 'Bike paths were never asked for');
+      // Long enough for a break in the wait to show.
+      await page.waitForTimeout(600);
       assert.deepEqual(asked, ['trails', 'bike']);
       assert.equal(await page.evaluate(() => (window.__gapWatch.disconnect(), window.__gaps)), 0);
       answer.bike();
@@ -1918,6 +1932,11 @@ describe('map flows', () => {
       // The split's moment isn't on a whole second, and each part's duration is cut to one.
       assert.ok([599, 600].includes(seconds[0] + seconds[1]), `the parts share the split point: ${seconds}`);
       assert.ok(parts.every((a) => a.distance_meters > 500), JSON.stringify(parts.map((a) => a.distance_meters)));
+    } catch (err) {
+      // Before the stub goes: the screenshot every failure leaves is taken after it, when a late lookup has reached the server.
+      console.error('asked for', asked, 'panel:', await panel.innerText().catch(String));
+      await page.screenshot({ path: new URL('./screenshots/flows-bridge-failed.png', import.meta.url).pathname }).catch(() => {});
+      throw err;
     } finally {
       await page.unroute('**/v2/path-legs');
       for (const { id } of await added()) await call('DELETE', `/tracks/${id}`);
