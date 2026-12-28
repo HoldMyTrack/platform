@@ -750,6 +750,33 @@
         <item name="android:insetBottom">0dp</item>
     </style>
 
+    <!-- An action on the whole route in the drawing editor, the web's .draw-steps__step: its icon over
+         its name, plain, faint while disabled. -->
+    <style name="Widget.HoldMyTrack.Button.DrawStep" parent="Widget.Material3.Button.TextButton">
+        <item name="shapeAppearance">@style/ShapeAppearance.HoldMyTrack.ExtraSmall</item>
+        <item name="android:textAppearance">@style/TextAppearance.HoldMyTrack.BodySmall</item>
+        <item name="android:textColor">@color/draw_step</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+        <item name="iconTint">@color/draw_step</item>
+        <item name="iconGravity">top</item>
+        <item name="iconSize">18dp</item>
+        <item name="iconPadding">@dimen/hmt_space_2</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:paddingStart">@dimen/hmt_space_2</item>
+        <item name="android:paddingEnd">@dimen/hmt_space_2</item>
+        <item name="android:paddingTop">@dimen/hmt_space_4</item>
+        <item name="android:paddingBottom">@dimen/hmt_space_4</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+    </style>
+
+    <style name="Widget.HoldMyTrack.Button.DrawStep.Danger">
+        <item name="android:textColor">@color/draw_step_danger</item>
+        <item name="iconTint">@color/draw_step_danger</item>
+    </style>
+
     <!-- A type chip over the Sync list (item_sync_type_chip), on .profile__toggle-btn's colours:
          ticked, accent-filled with on-accent text and a check; otherwise the surface with an ink
          20% border. Material's checked tint alone is the faint secondary container, which can't

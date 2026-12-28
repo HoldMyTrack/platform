@@ -15,6 +15,7 @@ class EditorPlacementTest {
     fun `an editor takes part of the screen, or what the keyboard leaves, its fields down to one field`() {
         // The whole sheet within 55% of the screen: its header and paddings come off the fields.
         assertEquals(1320 - 200, EditorPlacement.scrollCap(screen = 2400, room = 2000, chrome = 200, min = 252))
+        assertEquals(1450 - 200, EditorPlacement.scrollCap(screen = 2400, room = 1450, chrome = 200, min = 252, fraction = 1f))
         assertEquals(1000 - 200, EditorPlacement.scrollCap(screen = 2400, room = 1000, chrome = 200, min = 252))
         // A short screen with the keyboard up, or a large font: one field still shows.
         assertEquals(252, EditorPlacement.scrollCap(screen = 2400, room = 150, chrome = 200, min = 252))

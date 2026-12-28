@@ -2,6 +2,7 @@
 <!-- The Plans tab (panel/PlansTab), opened from You: how many plans there are and how long
      together, then a row each. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/panel_plans_content"
     android:layout_width="match_parent"
@@ -9,19 +10,34 @@
     android:orientation="vertical"
     android:visibility="gone">
 
-    <TextView
-        android:id="@+id/plans_summary"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="@drawable/bg_row_divider"
-        android:accessibilityLiveRegion="polite"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
         android:paddingStart="@dimen/hmt_space_16"
-        android:paddingTop="@dimen/hmt_space_4"
-        android:paddingEnd="@dimen/hmt_space_16"
-        android:paddingBottom="@dimen/hmt_space_8"
-        android:textColor="@color/hmt_ink_meta"
-        android:textSize="@dimen/hmt_text_sm"
-        tools:text="3 plans · 74.8 km" />
+        android:paddingEnd="@dimen/hmt_space_8">
+
+        <TextView
+            android:id="@+id/plans_summary"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:accessibilityLiveRegion="polite"
+            android:textColor="@color/hmt_ink_meta"
+            android:textSize="@dimen/hmt_text_sm"
+            tools:text="3 plans · 74.8 km" />
+
+        <!-- Draws a new one on the map (draw/DrawWindow). -->
+        <Button
+            android:id="@+id/plans_new"
+            style="@style/Widget.HoldMyTrack.Button.Text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/plan_new"
+            app:icon="@drawable/ic_plus" />
+    </LinearLayout>
 
     <TextView
         android:id="@+id/plans_note"

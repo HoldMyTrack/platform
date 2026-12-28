@@ -39,7 +39,7 @@ class CameraFramer(
     private val topChrome: View = view.findViewById(R.id.top_chrome)
     private val banner: View = view.findViewById(R.id.capture_banner)
     private val sheet: View = view.findViewById(R.id.tracks_sheet)
-    private val editors: List<View> = listOf(R.id.edit_window, R.id.private_editor).map { view.findViewById(it) }
+    private val editors: List<View> = listOf(R.id.edit_window, R.id.draw_window, R.id.private_editor).map { view.findViewById(it) }
     private val density = view.resources.displayMetrics.density
 
     /** Whether the opening view has run this session. Once only: framing on every resume would

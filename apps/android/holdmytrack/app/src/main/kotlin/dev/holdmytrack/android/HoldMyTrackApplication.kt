@@ -9,6 +9,7 @@ import dev.holdmytrack.android.map.MapLayersSource
 import dev.holdmytrack.android.net.HoldMyTrackApi
 import dev.holdmytrack.android.net.Session
 import dev.holdmytrack.android.panel.TrackTypes
+import dev.holdmytrack.android.draw.DraftStore
 import dev.holdmytrack.android.plans.PlanStore
 import dev.holdmytrack.android.settings.AppTheme
 import dev.holdmytrack.android.ui.KeyboardsBack
@@ -39,6 +40,7 @@ class HoldMyTrackApplication : Application() {
         HoldMyTrackApi.initImageCache(this)
         MapLayersSource.warm(this)
         PlanStore.init(this)
+        DraftStore.init(this)
         AppOutdated.init(this)
         TrackTypes.init(this)
         // Before any screen inflates, so the first one already has the chosen theme's colors.

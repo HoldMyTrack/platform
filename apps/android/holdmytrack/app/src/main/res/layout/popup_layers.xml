@@ -45,6 +45,14 @@
             android:text="@string/layers_satellite"
             android:visibility="gone" />
 
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/layers_my_tracks"
+            style="@style/Widget.HoldMyTrack.LayersOption.Switch"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/layers_my_tracks"
+            android:visibility="gone" />
+
         <View
             android:layout_width="match_parent"
             android:layout_height="1dp"

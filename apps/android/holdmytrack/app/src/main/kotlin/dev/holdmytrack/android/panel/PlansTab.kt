@@ -34,10 +34,14 @@ class PlansTab(
     private val share: PlanShare,
     /** A row was tapped: the map frames the plan. */
     private val onFocus: (Plan) -> Unit,
+    /** New plan, and a row's Edit: the drawing editor. */
+    onNew: () -> Unit,
+    private val onEdit: (Plan) -> Unit,
 ) {
     private val context = sheet.context
     private val res = context.resources
     private val summary: TextView = sheet.findViewById(R.id.plans_summary)
+    private val newPlan: View = sheet.findViewById(R.id.plans_new)
     private val note: TextView = sheet.findViewById(R.id.plans_note)
     private val list: RecyclerView = sheet.findViewById(R.id.plans_list)
     private val adapter = Rows()
@@ -54,6 +58,7 @@ class PlansTab(
         list.layoutManager = LinearLayoutManager(context)
         list.adapter = adapter
         list.itemAnimator = null
+        newPlan.setOnClickListener { onNew() }
     }
 
     /** The tab came to the front: the plans are read again, since the web may have changed them. */
@@ -83,6 +88,7 @@ class PlansTab(
         } else {
             res.getString(R.string.plans_title)
         }
+        newPlan.isVisible = !Session.isDemo
         note.isVisible = !any
         note.text = plans.error ?: res.getString(if (all == null) R.string.panel_loading else R.string.plans_empty)
         note.setTextColor(context.getColor(if (plans.error != null) R.color.hmt_danger else R.color.panel_ink_50))
@@ -163,7 +169,7 @@ class PlansTab(
             holder.pin.setImageResource(if (row.pinned) R.drawable.ic_pin_off else R.drawable.ic_pin)
             action(holder.pin, if (row.pinned) R.string.plan_unpin_target else R.string.plan_pin_target, row) { plans.togglePin(it.id) }
             action(holder.open, R.string.plan_open_target, row) { plan -> OpenPlanSheet.show(context, plan, share).let { dismissOpen = it::dismiss } }
-            action(holder.edit, R.string.plan_edit_target, row) { plan -> PlanSheet.edit(context, plan, plans::saved).let { dismissOpen = it::dismiss } }
+            action(holder.edit, R.string.plan_edit_target, row) { onEdit(it) }
             action(holder.delete, R.string.plan_delete_target, row, ::confirmDelete)
             // The demo account sees both, disabled, saying why, as on a Trip's folder.
             if (Session.isDemo) {

@@ -46,6 +46,8 @@ class LayersController(
             onShown = ::setShown,
             satellite = { if (satelliteAvailable) MapSatellite.isOn(context) else null },
             onSatellite = ::setSatellite,
+            tracks = { if (drawing) MapDrawTracks.isOn(context) else null },
+            onTracks = ::setTracksUnderDrawing,
             roads = { MapRoads.isOn(context) },
             onRoads = ::setRoads,
             legend = { style()?.let(MapLayers::doc)?.group("bike-paths")?.legend.orEmpty() },
@@ -151,6 +153,19 @@ class LayersController(
     private fun setPlacesShown(on: Boolean) {
         MapPlacesSwitch.set(context, on)
         spots.show(shownSpots())
+    }
+
+    private var drawing = false
+
+    /** The drawing editor opened or closed: the account's tracks fade under it. */
+    fun setDrawing(on: Boolean) {
+        drawing = on
+        MapOverlays.setDrawing(style()?.takeIf { attached() }, on, MapDrawTracks.isOn(context), mode())
+    }
+
+    private fun setTracksUnderDrawing(on: Boolean) {
+        MapDrawTracks.set(context, on)
+        setDrawing(drawing)
     }
 
     private fun setSatellite(on: Boolean) {

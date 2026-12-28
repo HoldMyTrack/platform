@@ -22,9 +22,9 @@ object EditorPlacement {
      *  otherwise it reaches the screen's edge, its padding as tall as the [gesture] bar. */
     fun sheet(gesture: Int, keyboard: Int): Sheet = if (keyboard > 0) Sheet(keyboard, 0) else Sheet(0, gesture)
 
-    /** An editor's scroll cap: the sheet within [MAX_HEIGHT_FRACTION] of [screen], or within
+    /** An editor's scroll cap: the sheet within [fraction] of [screen], or within
      *  the [room] left between the top row and its bottom margin, less its [chrome] (the header
      *  and paddings around the fields); never below [min]. */
-    fun scrollCap(screen: Int, room: Int, chrome: Int, min: Int): Int =
-        (minOf((screen * MAX_HEIGHT_FRACTION).toInt(), room) - chrome).coerceAtLeast(min)
+    fun scrollCap(screen: Int, room: Int, chrome: Int, min: Int, fraction: Float = MAX_HEIGHT_FRACTION): Int =
+        (minOf((screen * fraction).toInt(), room) - chrome).coerceAtLeast(min)
 }

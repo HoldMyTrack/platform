@@ -76,6 +76,7 @@ object HoldMyTrackApi {
     private val CONNECT_TIMEOUT = Duration.ofSeconds(10)
     /** The longest wait for the next bytes of a response, the first included: a slow server query ends here. */
     private val READ_TIMEOUT = Duration.ofSeconds(10)
+    private val PATH_READ_TIMEOUT = Duration.ofSeconds(30)
     /** The longest wait for one write of the request body to go out. */
     private val WRITE_TIMEOUT = Duration.ofSeconds(10)
     /** [uploadClient]'s write timeout: a 16 MiB file over a slow connection. */
@@ -356,6 +357,9 @@ object HoldMyTrackApi {
      * hold one of them for minutes. The same connections and interceptors otherwise.
      */
     private val waitingClient: OkHttpClient by lazy { client.newBuilder().dispatcher(Dispatcher()).build() }
+
+    /** A leg along paths can take the path server 20 s. */
+    private val pathClient: OkHttpClient by lazy { client.newBuilder().readTimeout(PATH_READ_TIMEOUT).build() }
 
     /** The server's `maxKnownIDs`: one `POST /v2/sync/known` asks about at most this many. */
     private const val MAX_KNOWN_IDS = 5000
@@ -1316,10 +1320,30 @@ object HoldMyTrackApi {
         call(request, { text -> decode<List<PlanJson>>(text).map { it.toPlan() } }, onResult)
     }
 
-    /** `PATCH /v2/plans/{id}` — the name, the type or both; a null one stays as it is. */
-    fun updatePlan(id: String, name: String?, trackType: String?, onResult: (Result<Plan>) -> Unit) {
-        val request = Request.Builder().url(v2("plans", id)).patch(jsonBody(PlanPatchJson(name, trackType))).build()
-        call(request, { text -> decode<PlanJson>(text).toPlan() }, onResult)
+    /** `GET /v2/plans/{id}` — the plan with its drawing, to open it again. */
+    internal fun planDrawing(id: String, onResult: (Result<PlanWithDrawingJson>) -> Unit) {
+        call(Request.Builder().url(v2("plans", id)).build(), { decode<PlanWithDrawingJson>(it) }, onResult)
+    }
+
+    /** `POST /v2/plans` — a new plan. */
+    internal fun createPlan(plan: PlanCreateJson, onResult: (Result<Plan>) -> Unit) {
+        call(Request.Builder().url(v2("plans")).post(jsonBody(plan)).build(), { decode<PlanJson>(it).toPlan() }, onResult)
+    }
+
+    /** `PATCH /v2/plans/{id}` — what [change] has; the rest stays as it is. A `412` when the plan was
+     *  saved after the one the change was made from. */
+    internal fun updatePlan(id: String, change: PlanPatchJson, onResult: (Result<Plan>) -> Unit) {
+        call(Request.Builder().url(v2("plans", id)).patch(jsonBody(change)).build(), { decode<PlanJson>(it).toPlan() }, onResult)
+    }
+
+    /** `POST /v2/tracks/drawn` — queued as a track; [uploadStatus] says how it went. */
+    internal fun createDrawnTrack(track: DrawnTrackJson, onResult: (Result<Unit>) -> Unit) {
+        call(Request.Builder().url(v2("tracks", "drawn")).post(jsonBody(track)).build(), { }, onResult)
+    }
+
+    /** `POST /v2/path-legs` — one leg's way along paths. An account's legs are worked on one at a time. */
+    internal fun pathLeg(ask: PathLegRequestJson, onResult: (Result<PathLegJson>) -> Unit) {
+        callOn(pathClient, Request.Builder().url(v2("path-legs")).post(jsonBody(ask)).build(), { decode<PathLegJson>(it) }, onResult)
     }
 
     /** `DELETE /v2/plans/{id}`. */
@@ -1469,8 +1493,10 @@ object HoldMyTrackApi {
         }, onResult)
     }
 
-    private fun <T> call(request: Request, parse: (String) -> T, onResult: (Result<T>) -> Unit) {
-        client.newCall(request).enqueue(object : Callback {
+    private fun <T> call(request: Request, parse: (String) -> T, onResult: (Result<T>) -> Unit) = callOn(client, request, parse, onResult)
+
+    private fun <T> callOn(on: OkHttpClient, request: Request, parse: (String) -> T, onResult: (Result<T>) -> Unit) {
+        on.newCall(request).enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) {
                 deliver(Result.failure(e))
             }

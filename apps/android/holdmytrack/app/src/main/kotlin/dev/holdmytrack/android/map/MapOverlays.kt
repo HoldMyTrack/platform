@@ -82,12 +82,17 @@ object MapOverlays {
      *  what's on offer (`SyncCandidatesOverlay`), not a slice of what's already synced. */
     private var syncing = false
 
+    /** A route is being drawn, with the account's tracks faded under it or, unticked in Layers, none. */
+    private var drawing = false
+    private var underDrawing = true
+
     init {
         // The next account's map sets each again as it attaches.
         Session.onClear { _ ->
             trackTrip = null
             editingRoute = false
             syncing = false
+            drawing = false
         }
     }
 
@@ -221,11 +226,25 @@ object MapOverlays {
         setMode(style, mode)
     }
 
+    /** See [drawing]; [tracks] is Show my tracks. */
+    fun setDrawing(style: Style?, on: Boolean, tracks: Boolean, mode: MapMode) {
+        drawing = on
+        underDrawing = tracks
+        setMode(style, mode)
+    }
+
     /** [mode]'s view, labels included ([MapLayers]), the tracks stepping aside while a track is
-     *  edited or the Sync tab shows. */
-    fun setMode(style: Style, mode: MapMode) {
-        val aside = editingRoute || syncing
-        MapLayers.update(style) { it.copy(mode = mode, hiddenGroups = it.hiddenGroups + ("tracksAside" to if (aside) TRACK_GROUPS else emptySet())) }
+     *  edited or the Sync tab shows, and staying as faded lines under a drawing. */
+    fun setMode(style: Style?, mode: MapMode) {
+        val aside = asideGroups(editingRoute || syncing, drawing, underDrawing)
+        MapLayers.update(style) { it.copy(mode = mode, quietTracks = drawing && underDrawing, hiddenGroups = it.hiddenGroups + ("tracksAside" to aside)) }
+    }
+
+    /** Which of [TRACK_GROUPS] step aside: a drawing asks for the tracks itself, wherever it was opened from. */
+    internal fun asideGroups(aside: Boolean, drawing: Boolean, tracks: Boolean): Set<String> {
+        val groups = if (aside) TRACK_GROUPS else emptySet()
+        if (!drawing) return groups
+        return if (tracks) groups + BAND_SOURCE_ID - TRACKS_SOURCE_ID else groups + BAND_SOURCE_ID + TRACKS_SOURCE_ID
     }
 
     /** [doc]'s `live` and `plans` groups alone on [style], before the session allows the rest: they

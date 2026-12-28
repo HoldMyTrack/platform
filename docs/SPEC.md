@@ -141,7 +141,7 @@ Every provider: a provider-only account has no password and can set one through 
 - At once: every session ends, the provider links and every unused reset, verification or app sign-in link stop working, nothing can sign in, and the email is free for a new account. An Apple link's access is revoked at Apple too (FR-1.11).
 - Within minutes: tracks and originals, tiles, photos, Trips, plans, Private locations, captures, the record of imports, data downloads, avatar and settings are deleted. A file being processed finishes first, and an object-storage outage holds the deletion until storage is back, so nothing is left behind.
 - Backups keep the data for up to 8 weeks. Trip copies others accepted stay theirs (FR-13.8).
-- The Android and iOS apps also clear the account's unsynced recordings on that phone, and the web its unsaved drawings (FR-3.9) in the browser it was deleted in. An unverified account deletes on the web by verifying first, or by email (FR-9.2).
+- The Android and iOS apps also clear the account's unsynced recordings and unsaved drawings on that phone, and the web its unsaved drawings (FR-3.9) in the browser it was deleted in. An unverified account deletes on the web by verifying first, or by email (FR-9.2).
 
 ### FR-1.13 Download your data
 
@@ -858,7 +858,7 @@ A route drawn before the journey, to follow later: a drawing (FR-3.8) with a nam
 - The Plans tab, between Trips and Privacy, lists the plans, newest first. While it is open, Normal mode draws them all over the tracks, which keep their look; Fog doesn't, and a map image (FR-4.7) never does, since Private locations don't cut them.
 - Focusing a plan, by its row or its line, flies the map to all of it. One thing is Focused at a time, a plan or a track.
 - Open in… opens Google Maps or Apple Maps in a new tab, with directions to a plan's start from where the person is, by whatever way of travel the maps app picks, or along the plan: through its two ends and three points between them, asked to travel as its type does. Along the plan, Apple Maps gets the points between only for a plan to drive, and isn't offered for any other plan that ends near its start. The maps app finds its own way, so its route can differ from the plan. Open in… also downloads the plan's GPX file (FR-18.1), which keeps the route as drawn.
-- A plan can be opened again in Draw or deleted. Its route changes only on the web, on a screen wider than 768 px, and stays as it was until saved. A change left unsaved in that browser comes back when the plan is opened, unless the plan was saved again since: the change is then dropped, and a pop-up says so. Draw a plan brings back only an unsaved new plan. A change to a plan saved somewhere else after it was opened isn't saved over it unasked: it can replace that version or become a new plan. One with a gap in it can't be opened in Draw.
+- A plan can be opened again in Draw or deleted. Its route changes on the web, on a screen wider than 768 px, or in the Android app (`apps/android/docs/SPEC.md` FR-2.15), and stays as it was until saved. A change left unsaved in that browser comes back when the plan is opened, unless the plan was saved again since: the change is then dropped, and a pop-up says so. Draw a plan brings back only an unsaved new plan. A change to a plan saved somewhere else after it was opened isn't saved over it unasked: it can replace that version or become a new plan. One with a gap in it can't be opened in Draw.
 
 ## 21. Non-Functional Requirements (summary)
 
