@@ -19,6 +19,7 @@ import com.google.android.material.textfield.TextInputLayout
 import dev.holdmytrack.android.R
 import dev.holdmytrack.android.map.DateFilter
 import dev.holdmytrack.android.map.DatesSheet
+import dev.holdmytrack.android.imports.FileImports
 import dev.holdmytrack.android.net.ApiException
 import dev.holdmytrack.android.net.FailureText
 import dev.holdmytrack.android.net.HoldMyTrackApi
@@ -69,7 +70,6 @@ internal class DrawWindow(private val card: View, private val host: Host) {
 
         /** The plan [id] was deleted elsewhere. */
         fun onPlanGone(id: String)
-        fun onTrackSent(externalId: String)
     }
 
     private val context = card.context
@@ -573,17 +573,25 @@ internal class DrawWindow(private val card: View, private val host: Host) {
         if (kind == DrawKind.PLAN) return createPlan()
         busy(true)
         val track = DrawSaving.track(session.drawing, form)
+        val by = account()
         HoldMyTrackApi.createDrawnTrack(track) { result ->
+            if (result.isSuccess && by == account()) {
+                savedNew(DrawKind.TRACK)
+                FileImports.followDrawn(context, track.externalId)
+            }
             host.deliver {
                 result.onSuccess {
-                    DraftStore.write(context, account(), DrawKind.TRACK, null)
+                    savedNew(DrawKind.TRACK)
                     Notifications.say(res.getString(R.string.draw_track_sent))
                     done()
-                    host.onTrackSent(track.externalId)
                 }.onFailure { failed(it, R.string.edit_save_failed) }
             }
         }
     }
+
+    /** The draft goes as the answer lands, since the screen may be gone for good, and again on the
+     *  editor that takes the answer: one restored meanwhile has kept it anew. */
+    private fun savedNew(kind: DrawKind) = DraftStore.write(context, account(), kind, null)
 
     // What an answer runs may be on another window than the one that asked (Host.deliver).
 
@@ -608,12 +616,17 @@ internal class DrawWindow(private val card: View, private val host: Host) {
 
     private fun createPlan() {
         busy(true)
-        HoldMyTrackApi.createPlan(DrawSaving.plan(session.drawing, form)) { result -> host.deliver { planAnswered(result) } }
+        val new = saved == null
+        val by = account()
+        HoldMyTrackApi.createPlan(DrawSaving.plan(session.drawing, form)) { result ->
+            if (new && result.isSuccess && by == account()) savedNew(DrawKind.PLAN)
+            host.deliver { planAnswered(result) }
+        }
     }
 
     private fun planAnswered(result: Result<Plan>) {
         result.onSuccess { plan ->
-            if (saved == null) DraftStore.write(context, account(), DrawKind.PLAN, null)
+            if (saved == null) savedNew(DrawKind.PLAN)
             done()
             host.onPlanSaved(plan)
         }.onFailure { failed(it, R.string.plan_save_failed) }

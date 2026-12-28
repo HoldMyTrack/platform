@@ -36,6 +36,8 @@ class EditController(
     /** The style once the user layers are on it. */
     private val attached: () -> Style?,
     private val mode: () -> MapMode,
+    /** Whether the drawing editor has the map. */
+    private val drawing: () -> Boolean,
     /** Frames tracks between the chrome and the window. */
     private val frame: (List<Track>) -> Unit,
     /** Where the Private location editor opens a new circle, between the top row and what covers the bottom. */
@@ -113,7 +115,8 @@ class EditController(
         fun next() {
             if (full.size == group.size) {
                 opening = false
-                openWindow(full)
+                // A drawing came back or was started while the tracks were read.
+                if (!drawing()) openWindow(full)
                 return
             }
             HoldMyTrackApi.track(group[full.size].id) { result ->

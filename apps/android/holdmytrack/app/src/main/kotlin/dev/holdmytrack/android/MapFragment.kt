@@ -547,7 +547,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
             }, onNew = { views?.draw?.startNew(DrawKind.PLAN) }, onEdit = { views?.draw?.edit(it) }),
             download = trackDownload,
         )
-        val camera = CameraFramer(view, panel, map = { map }, following = { recording.follows }, tripOpen = { tripId != null }, emptyShown = { views?.notices?.shown == MapNotice.EMPTY }, sheetTop = { views?.area?.datesSheetTop() }, onEmpty = ::onEmptyChecked, onFlight = { recording.onEvent(FollowRules.Event.FLOWN) })
+        val camera = CameraFramer(view, panel, map = { map }, following = { recording.follows || drawing() }, tripOpen = { tripId != null }, emptyShown = { views?.notices?.shown == MapNotice.EMPTY }, sheetTop = { views?.area?.datesSheetTop() }, onEmpty = ::onEmptyChecked, onFlight = { recording.onEvent(FollowRules.Event.FLOWN) })
         val area = AreaController(
             this,
             sheet,
@@ -587,6 +587,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
             panel = { panel },
             photos = photos,
             spots = spots,
+            drawing = ::drawing,
             map = { map },
             style = { style },
             attached = { style?.takeIf { overlaysAttached } },
@@ -623,6 +624,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
             },
             onPlanSaved = ::focusPlan,
             free = { !isHidden && !editOpen() && !privacyEditing() && !export.isOpen && !search.isOpen },
+            clear = { !isHidden && !editOpen() && !privacyEditing() && !export.isOpen },
             onSteered = { locate.stopAiming() },
         )
         val chrome = ChromeInsets(findViewById(R.id.map_root), findViewById(R.id.top_bar), topChrome, notices.view, sheet, panel) { map }
@@ -910,6 +912,8 @@ class MapFragment : Fragment(R.layout.fragment_map) {
 
     private fun renderBottomBar() {
         host?.setBottomBarShown(MapChromeRules.bottomBarShown(editOpen(), privacyEditing(), views?.export?.isOpen == true))
+        // What was over the map may have closed: a drawing waiting for that comes back, once it's done closing.
+        views?.let { v -> v.mapView.post(v.draw::comeBack) }
     }
 
     private fun onEditClosed(saved: Boolean, editedTrack: String?) {

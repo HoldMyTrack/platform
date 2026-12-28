@@ -1,5 +1,6 @@
 package dev.holdmytrack.android.flows
 
+import android.content.Intent
 import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.View
@@ -21,6 +22,10 @@ import org.junit.Before
 import org.junit.BeforeClass
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapView
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /** The drawing editor, end to end against the dev stack: a plan and a track drawn with the dot, a
  *  drawing carried on with, and a saved plan's route changed. Legs are straight, so no test waits
@@ -48,7 +53,7 @@ class DrawFlowsTest {
     @Test
     fun aPlanIsDrawnPointByPointAndSaved() {
         openPlans()
-        need(id("plans_new")).click()
+        still(id("plans_new")).click()
         drawThree()
         // On the point just placed, still under the dot.
         still(id("draw_add")).click()
@@ -117,7 +122,7 @@ class DrawFlowsTest {
     @Test
     fun aDrawingLeftUnfinishedIsCarriedOnWith() {
         openPlans()
-        need(id("plans_new")).click()
+        still(id("plans_new")).click()
         drawThree()
         device.pressBack()
         expect("Back closes the editor", device.wait(Until.gone(id("draw_window")), TIMEOUT_MS))
@@ -157,7 +162,7 @@ class DrawFlowsTest {
     @Test
     fun aButtonWithNothingToWorkOnIsDisabled() {
         openPlans()
-        need(id("plans_new")).click()
+        still(id("plans_new")).click()
         val route = listOf("draw_mode_view", "draw_mode_edit", "draw_undo", "draw_redo", "draw_reverse", "draw_clear")
         fun enabled() = route.filter { still(id(it)).isEnabled }
         assertEquals("nothing drawn", emptyList<String>(), enabled())
@@ -384,7 +389,7 @@ class DrawFlowsTest {
     @Test
     fun aDrawingGivenUpIsGone() {
         openPlans()
-        need(id("plans_new")).click()
+        still(id("plans_new")).click()
         drawThree()
         device.pressBack()
         expect("Back closes the editor", device.wait(Until.gone(id("draw_window")), TIMEOUT_MS))
@@ -397,6 +402,70 @@ class DrawFlowsTest {
         expect("Cancel closes the editor", device.wait(Until.gone(id("draw_window")), TIMEOUT_MS))
         still(id("plans_new")).click()
         need(id("draw_add").text("Start here"))
+    }
+
+    /** The answer comes to a process the recording service would keep, its screen gone for good. */
+    @Test
+    fun aDrawingSavedAsTheAppIsLeftIsNotOfferedAgain() {
+        openPlans()
+        still(id("plans_new")).click()
+        drawThree()
+        need(id("draw_grip")).click()
+        need(id("draw_name")).text = "Left at once"
+        instrumentation.runOnMainSync {
+            val screen = main()!!
+            screen.findViewById<View>(R.id.draw_save).performClick()
+            screen.finish()
+        }
+        expect("the plan is saved", waitUntil { account.plans().any { it.first == "Left at once" } })
+        start()
+        openYou()
+        need(id("you_plans")).click()
+        still(id("plans_new")).click()
+        need(id("draw_add").text("Start here"))
+    }
+
+    @Test
+    fun theMapStillTiltsAfterARotationWhileDrawing() {
+        openPlans()
+        still(id("plans_new")).click()
+        need(id("draw_add"))
+        beforeTheEditorIsBack { }
+        still(id("draw_cancel")).click()
+        expect("the editor closes", device.wait(Until.gone(id("draw_window")), TIMEOUT_MS))
+        expect("the map tilts", onMap { it.uiSettings.isTiltGesturesEnabled })
+    }
+
+    @Test
+    fun theMapStaysWhereItIsDrawnOnAsTheFirstTrackComes() {
+        openPlans()
+        still(id("plans_new")).click()
+        still(id("draw_join_straight")).click()
+        fold()
+        pan(250, 150)
+        Thread.sleep(2_000)
+        val before = onMap { it.cameraPosition.target!! }
+        account.add("west-side.gpx", account.sample("west-side.gpx"))
+        goHome()
+        context.startActivity(context.packageManager.getLaunchIntentForPackage(PACKAGE)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        need(id("draw_add"))
+        Thread.sleep(5_000)
+        val after = onMap { it.cameraPosition.target!! }
+        assertEquals(before.latitude, after.latitude, 0.01)
+        assertEquals(before.longitude, after.longitude, 0.01)
+    }
+
+    private fun <T : Any> onMap(read: (MapLibreMap) -> T): T {
+        lateinit var value: T
+        val ready = CountDownLatch(1)
+        instrumentation.runOnMainSync {
+            main()!!.findViewById<MapView>(R.id.map_view).getMapAsync {
+                value = read(it)
+                ready.countDown()
+            }
+        }
+        expect("the map answers", ready.await(10, TimeUnit.SECONDS))
+        return value
     }
 
     private fun changeAPlan() {

@@ -12,7 +12,6 @@ import com.google.android.material.datepicker.DateValidatorPointBackward
 import com.google.android.material.datepicker.MaterialDatePicker
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dev.holdmytrack.android.R
-import dev.holdmytrack.android.imports.FileImports
 import dev.holdmytrack.android.map.CameraFramer
 import dev.holdmytrack.android.map.DateFilter
 import dev.holdmytrack.android.map.RouteEditOverlay
@@ -57,6 +56,8 @@ internal class DrawController(
     private val onPlanSaved: (Plan) -> Unit,
     /** Whether the person is still where the editor opens: on the map, with nothing else over it. */
     private val free: () -> Boolean,
+    /** Whether the map is in front with no other editor or export over it. */
+    private val clear: () -> Boolean,
     /** The dot was taken somewhere by hand: a position still waited for isn't to move it. */
     private val onSteered: () -> Unit,
 ) : DrawWindow.Host {
@@ -85,7 +86,6 @@ internal class DrawController(
 
     /** A finger moves the map, or let it go gliding. */
     private var byHand = false
-    private var tilts = true
     private val kept = ViewModelProvider(fragment)[DrawKept::class.java]
 
     /** An editor from before the view was made again is still to open: another would drop what it holds. */
@@ -148,7 +148,6 @@ internal class DrawController(
         panel().hold(true)
         spots.setEditing(true, hidden = false)
         onTakesCamera()
-        tilts = instance.uiSettings.isTiltGesturesEnabled
         instance.uiSettings.isTiltGesturesEnabled = false
         goal = null
         under = null
@@ -161,7 +160,7 @@ internal class DrawController(
     override fun onClosed() {
         map()?.uiSettings?.run {
             focalPoint = null
-            isTiltGesturesEnabled = tilts
+            isTiltGesturesEnabled = true
         }
         goal = null
         framing = false
@@ -183,8 +182,6 @@ internal class DrawController(
     }
 
     override fun onPlanGone(id: String) = plans.deleted(id)
-
-    override fun onTrackSent(externalId: String) = FileImports.followDrawn(context, externalId)
 
     /** Once the sheet has laid out, so the fit leaves room above it. */
     private fun frameAll(drawing: Drawing) {
@@ -346,13 +343,16 @@ internal class DrawController(
     fun onStyleReady() {
         if (isOpen) return draw(window.session)
         styled = true
-        if (comingBack) comeBack() else kept.attach(window)
+        if (comingBack) return comeBack()
+        // MapLibre carries its settings into the next view: off, if an editor was open that isn't coming back.
+        map()?.uiSettings?.isTiltGesturesEnabled = true
+        kept.attach(window)
     }
 
-    /** Opens the editor from before the view was made again, once the style is in and the map in
-     *  front: over another tab it would take the bottom bar and Back from it. */
+    /** Opens the editor from before the view was made again, once the style is in and [clear]:
+     *  over another tab or editor it would take the bottom bar and Back from it. */
     fun comeBack() {
-        if (!styled || isOpen || fragment.isHidden) return
+        if (released || !styled || isOpen || !clear()) return
         val state = kept.state ?: return
         open { window.restore(state) }
         plans.editingId = state.saved?.id
