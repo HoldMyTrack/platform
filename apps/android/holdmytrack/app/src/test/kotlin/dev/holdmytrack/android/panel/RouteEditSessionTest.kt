@@ -122,6 +122,19 @@ class RouteEditSessionTest {
     }
 
     @Test
+    fun `the map goes back to the whole route after a point, and from View when it was all in sight`() {
+        val s = session()
+        assertTrue(s.reframes(RouteMode.VIEW, wasOnPoint = false, sawAll = true))
+        assertFalse("a part looked at closely stays", s.reframes(RouteMode.VIEW, wasOnPoint = false, sawAll = false))
+        assertTrue(s.reframes(RouteMode.EDIT, wasOnPoint = true, sawAll = false))
+        assertFalse("another range tool", s.reframes(RouteMode.EDIT, wasOnPoint = false, sawAll = true))
+        s.pick(RouteTool.MOVE)
+        assertFalse("a point tool comes to its point", s.reframes(RouteMode.VIEW, wasOnPoint = false, sawAll = true))
+        s.switch(RouteMode.VIEW)
+        assertTrue(s.reframes(RouteMode.EDIT, wasOnPoint = true, sawAll = false))
+    }
+
+    @Test
     fun `only Move and Insert have the dot`() {
         val s = session()
         assertEquals(listOf(RouteTool.ADD, RouteTool.MOVE), RouteTool.entries.filter { s.pick(it); s.aims })

@@ -6,6 +6,7 @@ import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.core.view.isVisible
 import dev.holdmytrack.android.R
+import dev.holdmytrack.android.draw.AimCamera
 import dev.holdmytrack.android.draw.AimMap
 import dev.holdmytrack.android.draw.AimView
 import dev.holdmytrack.android.draw.Place
@@ -72,7 +73,7 @@ class EditController(
     )
 
     /** The map under the dot, while a route is edited. */
-    val aim = AimMap(root, map, isOpen = { editingTrackId != null }, frame, onAimed = { window.routeEditor.aimedAt(it) }, onMoved = ::drawDot, onSteered)
+    val aim = AimMap(root, map, AimCamera.EDIT_FOLDED_DP, isOpen = { editingTrackId != null }, frame, onAimed = { window.routeEditor.aimedAt(it) }, onMoved = ::drawDot, onSteered)
 
     lateinit var privacy: PrivateLocationEditor
         private set
@@ -173,6 +174,8 @@ class EditController(
     override fun show(place: Place, neighbours: List<Place>, animate: Boolean) = aim.show(place, neighbours, animate)
 
     override fun reveal(place: Place) = aim.reveal(place, windowView.top)
+
+    override fun sees(line: List<Place>): Boolean = aim.sees(line, windowView.top)
 
     override fun frame(line: List<Place>) = aim.frameAll(line)
 

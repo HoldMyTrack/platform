@@ -54,6 +54,9 @@ class RouteEditor(
         /** Brings [place] into sight, if it isn't. */
         fun reveal(place: Place)
 
+        /** Whether all of [line] is in sight above the sheet. */
+        fun sees(line: List<Place>): Boolean
+
         /** Brings all of [line] into sight above the sheet. */
         fun frame(line: List<Place>)
 
@@ -298,12 +301,13 @@ class RouteEditor(
 
     private fun switch(next: RouteMode) = take { it.switch(next, host.aimed()) }
 
-    /** [step] picks the mode or the tool. A point tool comes close to its point; View and the range
-     *  tools are about the route around it. */
+    /** [step] picks the mode or the tool. */
     private fun take(step: (RouteEditSession) -> Unit) {
-        val was = session?.onPoint ?: return
+        val s = session ?: return
+        val (was, wasOnPoint) = s.mode to s.onPoint
+        val sawAll = was == RouteMode.VIEW && host.sees(line(s))
         change(step = step)
-        if (was && session?.onPoint == false) frame()
+        if (s.reframes(was, wasOnPoint, sawAll)) frame()
     }
 
     private fun step(dir: Int, held: Boolean) {
@@ -313,9 +317,10 @@ class RouteEditor(
 
     /** All of the route as edited. */
     private fun frame() {
-        val points = session?.stretched?.points ?: return
-        host.frame(Drawing(points.map { Place(it.lon, it.lat) }).line())
+        host.frame(line(session ?: return))
     }
+
+    private fun line(s: RouteEditSession): List<Place> = Drawing(s.stretched.points.map { Place(it.lon, it.lat) }).line()
 
     /** The section's knob last moved, brought into sight. */
     private fun revealKnob() {

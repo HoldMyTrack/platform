@@ -152,6 +152,13 @@ class RouteEditSession(
      *  tool starts at the point nearest [near], and one after another stays on the same point. */
     fun pick(next: RouteTool, near: Place? = null) = take(near) { tool = next }
 
+    /** Whether the map goes back to all of the route once the mode or the tool changed from [was],
+     *  in hand at one point if [wasOnPoint]. A point tool came close to its point. Edit's sheet is
+     *  taller than View's, so a route that was all in sight ([sawAll]) is brought back above it, and
+     *  a part looked at closely stays. */
+    fun reframes(was: RouteMode, wasOnPoint: Boolean, sawAll: Boolean): Boolean =
+        !onPoint && (wasOnPoint || (was == RouteMode.VIEW && mode == RouteMode.EDIT && sawAll))
+
     private fun take(near: Place?, change: () -> Unit) {
         val was = onPoint
         change()
