@@ -1,15 +1,14 @@
 import { legLine, legMeters, lineMeters, shortWay, type Drawing, type LegMode, type LngLat } from './drawing.ts';
 
 /**
- * Draw's tools (DrawPanel.tsx): two that draw, and three for one point, which a saved track has too
- * (`SPEC.md` FR-5.7, editing.ts).
+ * Draw's tools (DrawPanel.tsx): two that draw, picked by how the next point is joined (joins.ts),
+ * and three for one point, which a saved track has too (`SPEC.md` FR-5.7, editing.ts).
  * One click or drag on the map is the whole change, so it is made at once. What changes a section or
  * makes two tracks of one waits until the track is saved. Pure functions, no React.
  */
 export type DrawTool = LegMode | 'add' | 'move' | 'delete';
 
-export const DRAW_TOOLS: readonly DrawTool[] = ['paths', 'freehand'];
-export const POINT_TOOLS: readonly DrawTool[] = ['add', 'move', 'delete'];
+export const POINT_TOOLS = ['add', 'move', 'delete'] as const satisfies readonly DrawTool[];
 
 export function isDrawTool(tool: DrawTool): tool is LegMode {
   return tool === 'paths' || tool === 'freehand';

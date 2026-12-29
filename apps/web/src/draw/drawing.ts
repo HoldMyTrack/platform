@@ -6,9 +6,9 @@ import { haversineM } from '../geo.ts';
  * render it and send it actions.
  *
  * Leg `i` joins point `i` to point `i + 1`. A leg takes the mode picked when its end point was
- * added, and a Follow paths leg the kind of path picked, so switching either changes the next leg only.
+ * added, and a leg along paths the kind of path picked, so switching either changes the next leg only.
  *
- * A Follow paths leg waits for its path until the server answers (useLegPaths.ts, `withAnswers`).
+ * A leg along paths waits for its path until the server answers (useLegPaths.ts, `withAnswers`).
  * It then holds the path itself, so Undo brings the old one back without asking again.
  */
 
@@ -22,11 +22,11 @@ export interface LngLat {
 /** A path's positions, `[lon, lat]` as the server sends them. */
 export type Path = readonly (readonly [number, number])[];
 
-/** Why a Follow paths leg has no path, and is drawn and saved straight: none joins its points, they
+/** Why a leg along paths has no path, and is drawn and saved straight: none joins its points, they
  *  are too far apart, or the path server is off, busy or out of this hour's asks. */
 export type Miss = 'no_path' | 'too_long' | 'unavailable' | 'limited';
 
-/** A Follow paths leg with neither `path` nor `miss` is waiting. */
+/** A leg along paths with neither `path` nor `miss` is waiting. */
 export type Leg = PathsLeg | { mode: 'freehand' };
 
 /** `kind` is the server's name for what it follows (pathKinds.ts). */

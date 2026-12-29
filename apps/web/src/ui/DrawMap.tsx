@@ -61,8 +61,8 @@ export function DrawMap({ map, state, dispatch, tools, isDemo, restored, plan, l
   const ring = tool === 'add' && touched ? pointAt(drawing, touched.at) : tool === 'move' && touched?.to ? touched.to : null;
   const deleted = tool === 'delete' && touched ? (drawing.points[touched.at] ?? null) : null;
   const end = drawing.points[drawing.points.length - 1];
-  const reachKm = PATH_KINDS.find((k) => k.id === state.nextKind)?.max_km;
-  const data: DrawLayerData = { drawing: preview ?? drawing, before: preview ? drawing : null, ring, deleted, reach: tool === 'paths' && end && reachKm ? { from: end, meters: reachKm * 1000, label: t('draw.reach') } : null };
+  const kind = PATH_KINDS.find((k) => k.id === state.nextKind);
+  const data: DrawLayerData = { drawing: preview ?? drawing, before: preview ? drawing : null, ring, deleted, reach: tool === 'paths' && end && kind ? { from: end, meters: kind.max_km * 1000, label: t('draw.reach', { kind: kind.label }) } : null };
 
   const step = state.past.length;
   // The handlers read the latest values here, so a drag survives the re-renders it causes.

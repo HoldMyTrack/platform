@@ -9,7 +9,7 @@ import { askKey, pathAsks, snapOf, transient, withAnswers, withSnaps, type Answe
 const PREVIEW_REST_MS = 400;
 
 /**
- * Finds the paths of the Follow paths legs waiting for one, the drawing's before the preview's.
+ * Finds the paths of the legs along paths waiting for one, the drawing's before the preview's.
  * One at a time, since the server works on one leg per account and turns away one that waits
  * (IMPLEMENTATION.md §4.38). An answer goes to every drawing waiting for it, Undo's included. A
  * server that can't look paths up now is asked no more until Try again: every waiting leg gets

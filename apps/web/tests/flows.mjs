@@ -1398,7 +1398,7 @@ describe('map flows', () => {
       await panel.getByRole('button', { name: 'Undo' }).click();
       await page.waitForFunction((t) => document.querySelector('.draw-panel__stats').textContent === t, drawn);
       assert.equal(await panel.getByText('Your unsaved drawing is back.').count(), 0);
-      await panel.getByRole('button', { name: 'Follow paths' }).click();
+      await panel.getByRole('radio', { name: 'Roads' }).click();
       // The circle is as far as the kind of path picked goes.
       const across = () => page.evaluate(() => {
         const { features } = window.__holdmytrack.getSource('draw').serialize().data;
@@ -1437,12 +1437,19 @@ describe('map flows', () => {
       });
       const gone = lengths.indexOf(0);
       assert.ok(gone > 0 && lengths.every((l, i) => (i < gone ? Math.abs(l - lengths[0]) <= 1 : l === 0)), String(lengths));
-      await panel.getByRole('button', { name: 'Freehand' }).click();
+      await panel.getByRole('radio', { name: 'Straight' }).click();
       await page.evaluate(() => window.__holdmytrack.jumpTo({ center: [-81.7, 41.45], zoom: 12 }));
 
       // A point's tool acts at once, and Undo takes it back.
       const points = (n) => page.locator('.draw-panel__stats', { hasText: new RegExp(`(?<!\\d)${n} points?`) }).waitFor();
       const undo = panel.getByRole('button', { name: 'Undo' });
+      const joins = panel.getByRole('radiogroup', { name: 'How the next point is joined' });
+      assert.deepEqual(await joins.getByRole('radio').allTextContents(), ['Trails', 'Bike paths', 'Roads', 'Straight']);
+      assert.equal(await joins.getByRole('radio', { checked: true }).textContent(), 'Straight');
+      await panel.getByRole('button', { name: 'Delete point' }).click();
+      assert.equal(await joins.getByRole('radio', { checked: true }).count(), 0, 'a point tool in hand presses no join');
+      await joins.getByRole('radio', { name: 'Bike paths' }).click();
+      assert.equal(await panel.getByRole('button', { name: 'Delete point' }).getAttribute('aria-pressed'), 'false', 'picking a join goes back to drawing');
       await panel.getByRole('button', { name: 'Delete point' }).click();
       await click(330, -140); // off every point
       await points(4);
@@ -1528,7 +1535,7 @@ describe('map flows', () => {
     assert.equal(await panel.getByRole('radio', { name: 'A route to take' }).getAttribute('aria-checked'), 'true');
     assert.equal(await panel.getByLabel('Date').count(), 0);
     // The other choice brings the date, and keeps what is drawn.
-    await panel.getByRole('button', { name: 'Freehand' }).click();
+    await panel.getByRole('radio', { name: 'Straight' }).click();
     await click(-120, 0);
     await click(0, 60);
     await panel.getByRole('radio', { name: 'A journey I made' }).click();
@@ -1880,7 +1887,7 @@ describe('map flows', () => {
       assert.equal(await panel.getByRole('button', { name: 'Undo' }).isDisabled(), true);
 
       await tool('bridge');
-      await panel.getByRole('radio', { name: 'Along paths' }).click();
+      await panel.getByRole('radio', { name: 'Trails' }).click();
       await panel.getByTestId('path-status').getByText(orSlow('Finding a path…')).waitFor();
       assert.equal(await page.locator('.draw-waiting--shown .draw-waiting__leg').count(), 1);
       assert.equal(await apply.isDisabled(), true);
@@ -2384,7 +2391,7 @@ describe('map flows', () => {
       await p.locator('.draw-panel').waitFor();
     };
     const draw = async (p, points) => {
-      await p.getByRole('button', { name: 'Freehand' }).click();
+      await p.getByRole('radio', { name: 'Straight' }).click();
       const box = await p.locator('.maplibregl-canvas').boundingBox();
       for (let i = 0; i < points; i++) {
         // Apart in time and place, or two clicks are a double one.

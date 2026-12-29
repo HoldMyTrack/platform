@@ -26,7 +26,7 @@ export function saveBlocker(d: Drawing, form: DrawForm, today: string): MessageK
   return null;
 }
 
-/** The line as Save sends it. A Follow paths leg with no path goes as freehand, as it's drawn. */
+/** The line as Save sends it. A leg along paths with no path goes as freehand, as it's drawn. */
 function lineBody(d: Drawing): Pick<DrawnTrackBody, 'points' | 'legs'> {
   return {
     points: d.points.map((p) => ({ lat: p.lat, lon: p.lng })),
