@@ -32,8 +32,8 @@ class CaptureFlowsTest {
                 // Find my location flies to the place, its badge under the map's centre.
                 retrying { still(id("locate_button")).click() }
                 Thread.sleep(CAMERA_MS)
-                val map = need(id("map_view")).visibleBounds
-                tapUntil({ need(id("map_view")).also { device.click(map.centerX(), map.centerY()) } }) {
+                // One tap a try, at the map's centre: two in a row zoom it instead.
+                tapUntil({ need(id("map_view")) }) {
                     device.hasObject(id("spot_popup_capture"))
                 }
 
