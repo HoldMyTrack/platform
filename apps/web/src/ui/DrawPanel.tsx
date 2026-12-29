@@ -89,15 +89,15 @@ export function DrawPanel({ session, today, isDemo, onPlanSaved }: DrawPanelProp
         </button>
       </div>
 
-      <div className="draw-panel__stats">
-        <span className="draw-panel__distance">{formatDistance(drawingMeters(drawing), unitSystem)}</span>
-        <span className="draw-panel__counts">
-          {tn('draw.points', drawing.points.length)}
-          {straight > 0 && ` · ${tn('draw.straight_legs', straight)}`}
-        </span>
-      </div>
-
       <div className="draw-panel__body" inert={sending}>
+        <div className="draw-panel__stats">
+          <span className="draw-panel__distance">{formatDistance(drawingMeters(drawing), unitSystem)}</span>
+          <span className="draw-panel__counts">
+            {tn('draw.points', drawing.points.length)}
+            {straight > 0 && ` · ${tn('draw.straight_legs', straight)}`}
+          </span>
+        </div>
+
         {restored && (
           <p className="draw-panel__note" role="status">
             <Info size={16} aria-hidden="true" />

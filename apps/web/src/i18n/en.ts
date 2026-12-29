@@ -601,6 +601,8 @@ export const en = {
   'photos.photo_n': 'Photo {n}',
   'photos.edit': 'Edit',
   'photos.full_size': 'Full size',
+  'photos.not_added.one': "{n} photo couldn't be added",
+  'photos.not_added.other': "{n} photos couldn't be added",
   'photos.preparing': 'Preparing {n} of {total}…',
   'photos.remove': 'Remove',
   'photos.place_here': 'Place here',

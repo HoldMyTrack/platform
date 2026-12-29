@@ -64,7 +64,6 @@
   flex-wrap: wrap;
   align-items: baseline;
   gap: var(--fm-space-4) var(--fm-space-12);
-  margin: var(--fm-space-12) var(--fm-space-16) 0;
   padding: var(--fm-space-12) var(--fm-space-16);
   border-radius: var(--fm-radius-lg);
   background: var(--fm-surface-tint);
@@ -439,6 +438,10 @@
   text-align: right;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.panel-section__summary--problem {
+  color: var(--fm-danger);
 }
 
 .panel-section__chevron {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { createPortal } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { X } from 'lucide-react';
 import type { EditTool } from '../draw/editing.ts';
@@ -18,7 +18,7 @@ import { TrackTypePicker } from './TrackTypePicker.tsx';
 import { useAccountTypes } from './useAccountTypes.ts';
 import { ConfirmDialog } from './ConfirmDialog.tsx';
 import { formatStartedAt, formatTrackType } from './format.ts';
-import { EditPhotos } from './EditPhotos.tsx';
+import { EditPhotos, type PhotoNews } from './EditPhotos.tsx';
 import { PanelSection } from './PanelSection.tsx';
 import { sectionSummary, toggledSection, type PanelSectionId } from './panelSections.ts';
 import { t, tn } from '../i18n/index.ts';
@@ -133,6 +133,7 @@ export function EditPanel({
   const [description, setDescription] = useState(single?.description ?? '');
   const { loaded: routePoints, error: routeError } = useRoutePoints(single, routeAttempt);
   const session = useRouteSession(single, routePoints, tool);
+  const routeLoading = routeAttempt > 0 && !session && routeError === null;
   const routePending = session?.change ?? null;
   const [saving, setSaving] = useState(false);
   // A split that would leave a part inside a Private location (FR-5.9): the server's
@@ -142,6 +143,7 @@ export function EditPanel({
   // Photos still being prepared (EditPhotos's Add): Save would leave the rest of the batch
   // behind, and Cancel would drop it without asking.
   const [preparing, setPreparing] = useState(false);
+  const [photoNews, setPhotoNews] = useState<PhotoNews | null>(null);
   // Each track's fields as an earlier Save in this window wrote them — what the server holds
   // now, where the `tracks` prop still has what the window opened with. A retry after a later
   // failure compares against these, and a Cancel still reports them so the list picks them up.
@@ -242,12 +244,19 @@ export function EditPanel({
     if (session.resettable) session.reset();
   }, [session, resetWanted]);
 
+  const trackRef = useRef<HTMLElement>(null);
+  const photosRef = useRef<HTMLElement>(null);
+
   async function save() {
     // Nothing is written until every section's input passes (editSave.ts).
     const problem = saveProblem({ trackType, name, description, mixedTypes, photoDraft });
     if (problem) {
       setError(t(problem.key, problem.vars));
-      if (single) showSection(problem.section);
+      if (single) {
+        // Shown at once, to be scrolled to: a waiting photo is at the top of a list that can be long.
+        flushSync(() => showSection(problem.section));
+        (problem.section === 'photos' ? photosRef : trackRef).current?.scrollIntoView({ block: 'start' });
+      }
       return;
     }
     setSaving(true);
@@ -390,15 +399,14 @@ export function EditPanel({
           </button>
         </div>
 
-        {single && routeUnavailable === null && <EditRouteStats session={session} track={single} />}
-
         <div className="draw-panel__body" inert={saving}>
           {single ? (
             <>
-              <PanelSection title={t('draw.group.track')} summary={sectionSummary([formatTrackType(trackType), name])} open={section === 'track'} onToggle={() => toggle('track')} testId="edit-section-track">
+              {routeUnavailable === null && <EditRouteStats session={session} track={single} />}
+              <PanelSection title={t('draw.group.track')} summary={sectionSummary([formatTrackType(trackType), name])} open={section === 'track'} onToggle={() => toggle('track')} ref={trackRef} testId="edit-section-track">
                 {fields}
               </PanelSection>
-              <PanelSection title={t('photos.group')} summary={photoCount > 0 ? String(photoCount) : ''} open={section === 'photos'} onToggle={() => toggle('photos')} testId="edit-section-photos">
+              <PanelSection title={t('photos.group')} summary={photoNews?.text ?? (photoCount > 0 ? String(photoCount) : '')} problem={photoNews?.problem ?? false} open={section === 'photos'} onToggle={() => toggle('photos')} ref={photosRef} testId="edit-section-photos">
                 {photosUnavailable === null ? (
                   <EditPhotos
                     track={single}
@@ -409,20 +417,21 @@ export function EditPanel({
                     shown={tool === null}
                     busy={saving}
                     onPreparingChange={setPreparing}
+                    onNews={setPhotoNews}
                     onOverlay={photos.onOverlay}
                   />
                 ) : (
                   <p className="draw-group__about">{photosUnavailable}</p>
                 )}
               </PanelSection>
-              <PanelSection title={t('draw.group.line')} open={section === 'route'} onToggle={() => toggle('route')} testId="edit-section-route">
+              <PanelSection title={t('draw.group.line')} summary={routeError ?? (routeLoading ? t('edit_route.loading') : '')} problem={routeError !== null} open={section === 'route'} onToggle={() => toggle('route')} testId="edit-section-route">
                 <EditRouteTools
                   session={session}
                   tool={tool}
                   onPick={pickTool}
                   unavailable={routeUnavailable}
                   error={routeError}
-                  loading={routeAttempt > 0 && !session && routeError === null}
+                  loading={routeLoading}
                   busy={saving}
                 />
                 {session && (

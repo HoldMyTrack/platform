@@ -2045,6 +2045,23 @@ describe('map flows', () => {
       assert.match(await panel.getByTestId('edit-section-photos').textContent(), /Photos1$/);
       await panel.getByTestId('edit-save').click();
       await panel.getByTestId('photo-place-here').waitFor({ timeout: 5_000 });
+      // With Photos open but scrolled past the waiting photo, Save brings it back into view.
+      const scrolled = await panel.locator('.draw-panel__body').evaluate((body) => {
+        const pad = body.appendChild(document.createElement('div'));
+        pad.className = 'test-pad';
+        pad.style.cssText = 'flex: none; height: 2000px';
+        body.scrollTop = 2000;
+        return body.scrollTop;
+      });
+      assert.ok(scrolled > 1000, `scrolled ${scrolled}`);
+      await panel.getByTestId('edit-save').click();
+      await page.waitForFunction(() => document.querySelector('.draw-panel__body').scrollTop < 400);
+      await page.evaluate(() => document.querySelector('.test-pad').remove());
+      // A photo that can't be added is said on the closed section too.
+      await panel.getByTestId('photo-input').setInputFiles({ name: 'broken.png', mimeType: 'image/png', buffer: Buffer.from('not a picture') });
+      await openSection(panel, 'edit-section-track');
+      await panel.getByTestId('edit-section-photos').getByText("1 photo couldn't be added").waitFor({ timeout: 10_000 });
+      await openSection(panel, 'edit-section-photos');
       await panel.getByTestId('photo-slider').fill('500');
       await marker.waitFor({ timeout: 5_000 });
       await panel.getByTestId('photo-place-here').click();
@@ -2393,6 +2410,16 @@ describe('map flows', () => {
       await panel.waitFor({ state: 'detached' });
       await settle();
       assert.equal(listed.length, 2);
+
+      // On a small phone the sections keep room to scroll in.
+      await page.setViewportSize({ width: 375, height: 553 });
+      await page.locator('.tracks-panel__edit').click();
+      await panel.waitFor();
+      const room = (await panel.locator('.draw-panel__body').boundingBox()).height;
+      assert.ok(room > 110, `${room} px for the sections`);
+      await page.screenshot({ path: new URL('./screenshots/flows-edit-small-phone.png', import.meta.url).pathname });
+      await close.click();
+      await panel.waitFor({ state: 'detached' });
 
       // Held sideways, the sheet scrolls to everything in it.
       await page.setViewportSize({ width: 667, height: 375 });

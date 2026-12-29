@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { ImagePlus, Pencil, Trash2, Undo2 } from 'lucide-react';
 import { API_BASE_URL, checkPhotoPlace, getTrackRouteMetrics, PhotoNeedsPlaceError, type Track, type Photo } from '../api.ts';
-import { t } from '../i18n/index.ts';
+import { t, tn } from '../i18n/index.ts';
 import type { PhotoMarkerItem, PhotoMarkerOverlay } from '../map/photos.ts';
 import { formatClockTime } from './format.ts';
 import { draftRows, waitingPhotos, type NewPhoto, type PhotoDraft } from './photoDraft.ts';
@@ -11,6 +11,11 @@ import { MAX_PHOTO_CAPTION_LEN } from '../limits.ts';
 
 /** The slider's steps — fine enough that a step on a long route is a few metres. */
 const SLIDER_STEPS = 1000;
+
+export interface PhotoNews {
+  text: string;
+  problem: boolean;
+}
 
 interface EditPhotosProps {
   track: Track;
@@ -26,6 +31,8 @@ interface EditPhotosProps {
   busy: boolean;
   /** Add is preparing picked photos — the window holds its Save and Cancel until it's done. */
   onPreparingChange: (preparing: boolean) => void;
+  /** What the section's heading says while it is closed: photos being prepared, or what went wrong. */
+  onNews: (news: PhotoNews | null) => void;
   /** How the map should show the draft: photos moved, added or deleted, and the one in hand. */
   onOverlay: (overlay: PhotoMarkerOverlay | null) => void;
 }
@@ -43,7 +50,7 @@ interface EditPhotosProps {
  * its caption. The slider walks the track as drawn (photoRoute.ts) and the photo moves along the
  * map with it; a place is kept as the moment at that point.
  */
-export function EditPhotos({ track, photos, error, draft, setDraft, shown, busy, onPreparingChange, onOverlay }: EditPhotosProps) {
+export function EditPhotos({ track, photos, error, draft, setDraft, shown, busy, onPreparingChange, onNews, onOverlay }: EditPhotosProps) {
   const input = useRef<HTMLInputElement>(null);
   const [route, setRoute] = useState<PhotoRoute | null>(null);
   const [routeError, setRouteError] = useState<string | null>(null);
@@ -234,6 +241,13 @@ export function EditPhotos({ track, photos, error, draft, setDraft, shown, busy,
     return () => onPreparingChange(false);
   }, [picking, onPreparingChange]);
 
+  const preparing = progress && t('photos.preparing', { n: progress.done + 1, total: progress.total });
+  const wrong = failures.length > 0 ? tn('photos.not_added', failures.length) : (error ?? routeError);
+  useEffect(() => {
+    onNews(preparing ? { text: preparing, problem: false } : wrong ? { text: wrong, problem: true } : null);
+    return () => onNews(null);
+  }, [preparing, wrong, onNews]);
+
   return (
     <div className="edit-photos" data-testid="edit-photos">
       <div className="edit-photos__head">
@@ -254,9 +268,9 @@ export function EditPhotos({ track, photos, error, draft, setDraft, shown, busy,
           }}
           data-testid="photo-input"
         />
-        {picking && (
+        {preparing && (
           <span className="edit-photos__status" role="status">
-            {t('photos.preparing', { n: progress.done + 1, total: progress.total })}
+            {preparing}
           </span>
         )}
       </div>
