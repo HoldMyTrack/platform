@@ -106,6 +106,9 @@ function within(promise, ms, what) {
   return Promise.race([promise, late]).finally(() => clearTimeout(timer));
 }
 
+/** `text`, or what takes its place 5 seconds into a lookup: a page drawing its map without a GPU can freeze for longer. */
+const orSlow = (text) => new RegExp(`${text}|This can take 20 seconds`);
+
 /** Holds every write to a track until `now()`, then refuses it. */
 async function holdSaves() {
   let now;
@@ -1348,10 +1351,10 @@ describe('map flows', () => {
       let answer;
       held = new Promise((resolve) => (answer = resolve));
       await click(60, 130);
-      await status.getByText('Finding a path…').waitFor();
+      await status.getByText(orSlow('Finding a path…')).waitFor();
       assert.ok(await panel.getByText('To save, pick a date.').isVisible(), 'what is missing stays said');
       await click(-140, 90);
-      await status.getByText('Finding paths: 2 left').waitFor();
+      await status.getByText(orSlow('Finding paths: 2 left')).waitFor();
       assert.equal((await status.boundingBox()).height, height, 'the tools stay where they are');
       assert.equal(await page.locator('.draw-waiting--shown .draw-waiting__leg').count(), 2);
       const running = () => page.locator('.draw-waiting__line').first().evaluate((el) => getComputedStyle(el).animationName);
@@ -1876,7 +1879,7 @@ describe('map flows', () => {
 
       await tool('bridge');
       await panel.getByRole('radio', { name: 'Along paths' }).click();
-      await panel.getByTestId('path-status').getByText('Finding a path…').waitFor();
+      await panel.getByTestId('path-status').getByText(orSlow('Finding a path…')).waitFor();
       assert.equal(await page.locator('.draw-waiting--shown .draw-waiting__leg').count(), 1);
       assert.equal(await apply.isDisabled(), true);
       await page.screenshot({ path: new URL('./screenshots/flows-bridge-finding.png', import.meta.url).pathname });
