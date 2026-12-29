@@ -56,7 +56,7 @@ class NotificationFlowsTest {
         tapUntil({ still(id("nav_tracks")) }) { device.hasObject(id("mode_bar")) }
         firstRead()
         goHome()
-        account.add("west-side.gpx", account.sample("west-side.gpx"))
+        account.addNotified("west-side.gpx", account.sample("west-side.gpx"))
         comeBack()
         need(id("pop_up_text"))
         expect("a success goes by itself", device.wait(Until.gone(id("pop_up_text")), TIMEOUT_MS))
@@ -112,7 +112,7 @@ class NotificationFlowsTest {
         tapUntil({ still(id("nav_library")) }) { device.hasObject(id("library_search")) }
         firstRead()
         goHome()
-        account.add("west-side.gpx", account.sample("west-side.gpx"))
+        account.addNotified("west-side.gpx", account.sample("west-side.gpx"))
         comeBack()
         tapUntil({ still(id("library_search")) }) { keyboardShown() }
         Thread.sleep(OUTLASTS_A_SUCCESS_MS)

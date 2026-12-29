@@ -238,11 +238,17 @@ fun start(tourSeen: Boolean = true) {
     // Every old screen finished first, not only the one on top, which may be Privacy or Sign in
     // over the map: an old map's onStop, coming after a new one's onStart, would unhook what the
     // new one has just hooked up, such as the recording service's listener.
-    val before = liveActivities()
-    instrumentation.runOnMainSync { before.forEach(Activity::finish) }
-    expect("the old screens gone", waitUntil { liveActivities().none { it in before } })
+    // Finished again each time and gone for two readings: a screen an old one was still opening,
+    // as the map does Sign in, comes late and would pass for the new one.
+    var gone = 0
+    expect("the old screens gone", waitUntil {
+        val old = liveActivities()
+        instrumentation.runOnMainSync { old.forEach(Activity::finish) }
+        gone = if (old.isEmpty()) gone + 1 else 0
+        gone >= 2
+    })
     MainActivity.openAfresh(context)
-    expect("the app started afresh", waitUntil { resumedActivity().let { it != null && it !in before } })
+    expect("the app started afresh", waitUntil { resumedActivity() != null })
 }
 
 /** The app's activities not yet destroyed. */
