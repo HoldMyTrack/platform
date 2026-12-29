@@ -25,7 +25,7 @@ HoldMyTrack is a **modular monolith** on PostgreSQL/PostGIS, fed by three indepe
 | Privacy applied **at ingest** | Fog maps point at people's homes; render-time filtering leaks through any downstream bug — [ADR-0002](adr/0002-privacy-applied-at-ingest.md); hidden areas are user-chosen Private locations — `VISION.md` §7, `SPEC.md` FR-7.1 |
 | **Three independent ingest paths** | No single provider can revoke the product (`VISION.md` §4.1) |
 | **Planet-wide basemap**, not a regional extract | Users are everywhere; a regional extract makes a blank map the default outside one metro |
-| **Country/Region zoom tiers are live vector tiles**, not a second raster pyramid | Their cost scales with a fixed ~250-country/~4,600-region boundary set, not with a user's history — `IMPLEMENTATION.md` §4.2.4 |
+| **The Country, Region, County and City zoom tiers are live vector tiles**, not a second raster pyramid | Their cost scales with a fixed set of boundaries, not with a user's history — `IMPLEMENTATION.md` §4.2.4 |
 | **Web pages are server-rendered HTML**; React for the map page and Library's island | Each page is a layout with a few per-user values; every page gets a real URL, one shared header and no map bundle to load — [ADR-0012](adr/0012-server-rendered-pages-react-for-the-map.md) |
 | **The mobile apps show the site's own pages** where nothing native is needed | A native copy of a server-rendered page is a second implementation kept in step by hand — [ADR-0042](adr/0042-mobile-apps-show-the-sites-pages.md) |
 | **One OpenAPI file is the JSON API's contract**, held to by the server's tests | The server, the web and Android each wrote the same shapes by hand with nothing checking them; tests check the JSON sent, which generated server types can't — `IMPLEMENTATION.md` §4.31 |
@@ -40,6 +40,7 @@ flowchart LR
     subgraph Clients
         browser["Browser<br/>server-rendered pages + React map app<br/>file upload (Path 3)"]
         android["Android app<br/>Kotlin · MapLibre Native<br/>Health Connect sync, GPS recording (Path 2)"]
+        ios["iOS app<br/>Swift · MapLibre Native<br/>Apple Health sync, GPS recording (Path 2)"]
         bcache[("Browser HTTP cache<br/>map tiles, keyed by tile version")]
         acache[("MapLibre Native cache<br/>map tiles, keyed by tile version")]
     end
@@ -48,7 +49,7 @@ flowchart LR
         api["api<br/>Go binary, serve mode<br/>/v2/* API · tracks + fog tiles · pages"]
         worker["worker<br/>same binary, work mode<br/>ingest · fog rendering"]
         brouter["brouter<br/>BRouter on our copy of its map data<br/>paths for drawing"]
-        pg[("PostgreSQL 16 + PostGIS<br/>all tables + job queue ·<br/>users.map_version")]
+        pg[("PostgreSQL + PostGIS<br/>all tables + job queue ·<br/>users.map_version")]
     end
     subgraph CF["Cloudflare"]
         edge["CDN edge<br/>tiles.holdmytrack.com (proxied)"]
@@ -57,8 +58,10 @@ flowchart LR
     end
     browser -.->|"tiles with ?cv=<br/>(hit: no request)"| bcache
     android -.->|"tiles with ?cv=<br/>(hit: no request)"| acache
+    ios -.->|"tiles with ?cv=<br/>(hit: no request)"| acache
     browser -->|"HTTPS holdmytrack.com<br/>(DNS-only, not proxied)"| caddy
     android -->|"HTTPS /v2/* · /tiles/v1/*"| caddy
+    ios -->|"HTTPS /v2/* · /tiles/v1/*"| caddy
     caddy --> api
     api -->|queries · enqueue| pg
     api -->|one leg at a time| brouter
@@ -67,6 +70,7 @@ flowchart LR
     worker -->|get raw · put PNGs| priv
     browser -->|basemap range reads| edge
     android -->|basemap range reads| edge
+    ios -->|basemap range reads| edge
     edge --> pub
 ```
 
@@ -90,18 +94,18 @@ The API, tracks and fog tiles and every page come from one origin through Caddy.
 
 ## 2. Technical Stack
 
-* **Backend**: **Go** for the API and the workers. The deciding factor is the `.FIT` parser: Path 3 is the unconditional ingest path (`VISION.md` §4.1), and it needs streaming binary decode of tens of thousands of records per file. Go also carries PostGIS tile serving under concurrency and the raster fog pipeline from one static binary. Routing is stdlib `net/http`'s `ServeMux`. Postgres access is `pgx/v5` with no ORM, because the PostGIS geometry queries would fight one. Migrations run through a small embedded runner (`services/server/internal/db`); `services/server/README.md` says why not a library.
-* **Database**: PostgreSQL 16 + PostGIS 3.7.
+* **Backend**: **Go** for the API and the workers. The deciding factor is the `.FIT` parser: Path 3 is the unconditional ingest path (`VISION.md` §4.1), and it needs streaming binary decode of tens of thousands of records per file. Go also carries PostGIS tile serving under concurrency and the raster fog pipeline from one static binary. Routing is stdlib `net/http`'s `ServeMux`. Postgres access is `pgx` with no ORM, because the PostGIS geometry queries would fight one. Migrations run through a small embedded runner (`services/server/internal/db`); `services/server/README.md` says why not a library.
+* **Database**: PostgreSQL + PostGIS.
 * **Job queue**: Postgres table with `FOR UPDATE SKIP LOCKED`.
-* **Frontend (web)**: server-rendered pages with Go's `html/template` (`services/server/internal/web`), one layout and header, `<details>` menus and plain form POSTs, no JavaScript by default (ADR-0012). The map page is the React app, and Library a React island in a server page sharing its components: React 19, TypeScript, Vite 8, **MapLibre GL JS** driven directly because the layer stack is imperatively ordered; no SSR framework, since the map has no SEO surface. Verified versions (2026-09): `maplibre-gl` 6.9.0, `pmtiles` 4.5.0, `@protomaps/basemaps` 5.7.2. The web app is also an ingest client: it owns Path 3 and the no-signup demo.
+* **Frontend (web)**: server-rendered pages with Go's `html/template` (`services/server/internal/web`), one layout and header, `<details>` menus and plain form POSTs, no JavaScript by default (ADR-0012). The map page is the React app, and Library a React island in a server page sharing its components: React, TypeScript, Vite, **MapLibre GL JS** driven directly because the layer stack is imperatively ordered; no SSR framework, since the map has no SEO surface. The web app is also an ingest client: it owns Path 3 and the no-signup demo.
 * **Mobile**: native **Kotlin** on Android (§3) and **Swift** on iOS (§4). Health Connect's and HealthKit's route APIs are native-only, so a cross-platform framework would need native modules for what matters most. Android came first as the more constrained platform (`VISION.md` §4.1), so the sync contract iOS inherits is designed against the harder case. Client rules are written in each language, held equal by shared test cases (ADR-0049).
 * **Basemap**: self-hosted **Protomaps** planet build, served from `tiles.holdmytrack.com` to Production and local dev alike (`IMPLEMENTATION.md` §5.4, `docs/DEPLOY.md` §5). Self-hosting is three artifacts: the `.pmtiles` archive, the font glyph PBFs and the sprite sheet; production must not hotlink the last two from `protomaps.github.io`. **Satellite imagery** is the one tile source not self-hosted: optional, off unless a deployment configures a provider (`IMPLEMENTATION.md` §4.26).
 * **Path server**: **BRouter** in its own container, for drawing along mapped paths (`IMPLEMENTATION.md` §4.38). It routes the planet on foot, by bike and by car from 10 GB of files read off disk, in 512 MB of memory.
-* **Object storage**: Cloudflare **R2**, for zero egress: the basemap and its assets, raw ingest payloads, fog rasters, avatars, and photos as a resized copy and a thumbnail, never the original (ADR-0024). Locally **RustFS** stands in, reached through `minio-go/v7`, which is built for S3-compatible endpoints and pulls in far less than the AWS SDK.
+* **Object storage**: Cloudflare **R2**, for zero egress: the basemap and its assets, raw ingest payloads, fog rasters, avatars, and photos as a resized copy and a thumbnail, never the original (ADR-0024). Locally **RustFS** stands in, reached through `minio-go`, which is built for S3-compatible endpoints and pulls in far less than the AWS SDK.
 
 ### 2.1 Two map documents, three renderers
 
-`buildStyle()` in the web client (`apps/web/src/map/style.ts`) is pure and DOM-free, and is the single definition of the map style. It drives MapLibre GL JS on the web, MapLibre Native on mobile, and a headless export renderer if one is ever built (`IMPLEMENTATION.md` §5.5). **The API serves it as a document** instead of each client reimplementing it, since three hand-kept copies of a 71-layer style would diverge.
+`buildStyle()` in the web client (`apps/web/src/map/style.ts`) is pure and DOM-free, and is the single definition of the map style. It drives MapLibre GL JS on the web, MapLibre Native on mobile, and a headless export renderer if one is ever built (`IMPLEMENTATION.md` §5.5). **The API serves it as a document** instead of each client reimplementing it, since three hand-kept copies of a style with dozens of layers would diverge.
 
 `GET /v2/map/style/{flavor}` (`services/server/internal/mapstyle`) answers with that document. The Go side holds no style definition: `apps/web/scripts/build-style.mjs` renders `buildStyle()` to one JSON file per label language and flavor, embedded with `go:embed` and picked by `?lang=`, and `npm run verify:style` fails on drift. Asset URLs carry a placeholder origin filled from `BASEMAP_ORIGIN` per request, so one artifact serves a bundled archive and a CDN alike. The satellite source is filled from `SATELLITE_*` or removed. The endpoint is unauthenticated, since the document carries no per-user data, and answers `If-None-Match` with `304`, so a phone re-fetches ~100 KB only when the document changed. The web builds both documents in-process: a round trip before first paint buys nothing.
 
@@ -115,4 +119,4 @@ Path 2 for Health Connect (`VISION.md` §4.1), a map viewer on the same accounts
 
 ## 4. iOS app
 
-The same map viewer and GPS recording as Android, in Swift, and Path 2 for HealthKit (`VISION.md` §4.1), still to come (`apps/ios/docs/ROADMAP.md`). Its shape, key decisions and stack are `apps/ios/docs/ARCHITECTURE.md`.
+The same map viewer and GPS recording as Android, in Swift, and Path 2 for HealthKit (`VISION.md` §4.1). Its shape, key decisions and stack are `apps/ios/docs/ARCHITECTURE.md`.

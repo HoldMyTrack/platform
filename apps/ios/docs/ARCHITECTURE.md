@@ -2,7 +2,7 @@
 
 > **Scope note.** The app's shape, the decisions that set it and its stack. Where it sits among the system's parts is root `docs/ARCHITECTURE.md` §1.2; what is left to build is `ROADMAP.md`.
 
-The iOS app is to be Path 2 for HealthKit (`docs/VISION.md` §4.1), a map viewer on the same accounts and documents as the web, and GPS recording that submits straight to the server (`docs/IMPLEMENTATION.md` §4.0.4), as the Android app is. Native where the platform is the point, and the site's own pages in a `WKWebView` for the rest (ADR-0042). So far it is one Xcode project with the app, its visual language and both languages, and the `HoldMyTrackCore` package for what needs no UIKit: sign-in, the map with its Tracks and Trips panel, the You tab, Privacy and Upload.
+The iOS app is Path 2 for HealthKit (`docs/VISION.md` §4.1), a map viewer on the same accounts and documents as the web, and GPS recording that submits straight to the server (`docs/IMPLEMENTATION.md` §4.0.4), as the Android app is. Native where the platform is the point, and the site's own pages in a `WKWebView` for the rest (ADR-0042). It is one Xcode project with the app, and the `HoldMyTrackCore` package for what needs no UIKit.
 
 ## 1. Key decisions
 
@@ -25,7 +25,7 @@ Settled by the owner on 2026-10-24; the plan's steps cite them by number. A chan
 
 ## 2. Stack
 
-* **Build**: Xcode 26 or later, as CI's macOS runner has, Swift 6. On the host, not in a container: Xcode, the simulator and the device HealthKit testing needs live there (`apps/ios/README.md`).
-* **Map**: MapLibre Native iOS 6.31.0 through Swift Package Manager at that exact version, which reads `pmtiles://` (since 6.10.0), so the served style (root `docs/ARCHITECTURE.md` §2.1) is consumed unmodified.
+* **Build**: Swift, in Xcode. On the host, not in a container: Xcode, the simulator and the device HealthKit testing needs live there (`apps/ios/README.md`).
+* **Map**: MapLibre Native iOS through Swift Package Manager, pinned to an exact version in the Xcode project, which reads `pmtiles://`, so the served style (root `docs/ARCHITECTURE.md` §2.1) is consumed unmodified.
 * **UI**: UIKit, with the web's palette, scales and typefaces (Inter, Fraunces, Source Serif 4) and Android's Lucide icons, written into the project by `scripts/make-design.py`.
 * **Network**: `URLSession`, with no client library.

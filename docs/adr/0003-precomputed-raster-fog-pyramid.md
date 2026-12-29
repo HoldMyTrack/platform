@@ -25,6 +25,6 @@ Slippy tiles were kept as the coverage grid (not H3), specifically because they 
 ## Consequences
 
 - Reading the fog for any tile is one stored PNG, traced into vector outlines per request in a fraction of a millisecond (`IMPLEMENTATION.md` §4.2), instead of a live geometry union: the render-time cost this decision was built to avoid.
-- The real cost moved to ingest and storage instead: every new track requires a real rendering pass over the tiles it touches, and every touched tile's bitmap persists indefinitely (measured at a few KB per mostly-empty tile, megabytes per active user — `IMPLEMENTATION.md` §4.2's own "Volume" note).
+- The real cost moved to ingest and storage instead: every new track requires a real rendering pass over the tiles it touches, and every touched tile's bitmap persists indefinitely (measured in `PERFORMANCE.md`, "Tile size").
 - Filtering the fog by date range or hidden tracks can't read a precomputed aggregate, which is why masks are kept per track (`IMPLEMENTATION.md` §4.2.3), a direct downstream consequence of choosing a precomputed aggregate in the first place.
 - A raster mask can't be queried or reasoned about the way vector geometry could (e.g., "which specific track covered this pixel" isn't answerable from the bitmap alone) — the per-track masks above recover that, by keeping the masks split per track rather than merged into one aggregate per user.

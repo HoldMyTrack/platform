@@ -14,19 +14,19 @@ The pages coming next make the pattern worse, not better: Contacts, a Cloud-inte
 
 **HoldMyTrack is a web app made of real HTML pages.** The Go server renders every page from `html/template` templates (`services/server/internal/web`, embedded in the binary), all sharing one layout and one header template. The header's menus are `<details>` dropdowns, and its Sign out is a form POST, so a page needs no JavaScript to navigate or sign out.
 
-**React is kept for the map page**, where it earns its place: the map, the Tracks panel, filters, the date-range picker and export are one tightly interactive WebGL surface. A page that needs the map app's own components mounts them as a React island under its server-rendered header, as Library does (`SPEC.md` FR-17.1): its list uses the Tracks panel's filters, Check all and delete dialog, so the two can't drift. Import moved out of the header into the Tracks panel (its Sync tab) as part of this, because the header becomes shared page chrome, not a toolbar for the map.
+**React is kept for the map page**, where it earns its place: the map, the Tracks panel, filters, the date-range picker and export are one tightly interactive WebGL surface. A page that needs the map app's own components mounts them as a React island under its server-rendered header, as Library does (`SPEC.md` FR-17.1): its list uses the Tracks panel's filters, Check all and delete dialog, so the two can't drift. Uploading is the header's Upload menu, a plain script on every page that tells the map what came in (`IMPLEMENTATION.md` §4.19).
 
 ## Alternatives considered
 
 - **Keep one React app and give it a client-side router.** Fixes refresh and Back for Profile and Settings, but not the rest: every page still downloads the map bundle, renders blank until its API calls land, and needs a second static copy for anything a crawler or a signed-out visitor should read. The header stays split between React and whatever the static pages use.
 - **Static pages with a small script that fills in the per-user values.** Works for a signed-in avatar in the header, but every page becomes a hand-written fetch-and-patch script — a second, framework-less client to maintain beside React — and still renders without its data first.
-- **A server-side-rendering JavaScript framework (Next.js, Remix, Astro).** Would render pages on the server too, but as a second server runtime (Node) beside the Go API, contradicting §1.1's one language, one deployable. The pages here are forms and lists, well within `html/template`.
+- **A server-side-rendering JavaScript framework (Next.js, Remix, Astro).** Would render pages on the server too, but as a second server runtime (Node) beside the Go API, contradicting `ARCHITECTURE.md` §1.1's one language, one deployable. The pages here are forms and lists, well within `html/template`.
 
 ## Consequences
 
 - Every page has a URL, and refresh and Back behave like any other website. A signed-out visitor, a crawler and a signed-in user get the same page with a different header, with no bundle to download first.
 - The header exists once, as the template; the map page is served by Go with the header around the React mount point.
-- Pages are rendered per request with the session looked up, so they are sent `Cache-Control: no-store`. They cost one session query each, the same as any API call.
+- Pages are rendered per request with the session looked up, so they are sent `Cache-Control: no-store`, at one session query each, the same as any API call. A page that is the same for every signed-out visitor, such as About, is cacheable for five minutes when signed out.
 - Plain form POSTs remove the barrier the JSON API relied on against cross-site request forgery (a cross-site form can't send a JSON body or a PATCH/DELETE). Every page form is behind an Origin/Referer check against `APP_BASE_URL`, on top of the session cookie's `SameSite=Lax`.
 - The Go server now serves HTML, so page changes are server changes: templates and their stylesheet live in `services/server/internal/web`, not `apps/web`. Dev reads them from disk (`WEB_DEV_DIR`) so editing one needs no image rebuild, and Vite's dev server proxies the page paths to Go so dev keeps one origin like production.
 - Interactivity on the rendered pages is plainer than React's: a native `<select>` rather than a typeahead picker, an SVG `<title>` rather than a hover tooltip. Where a page needs more, a small script (or a React island) can be added to that page alone; the default is none.

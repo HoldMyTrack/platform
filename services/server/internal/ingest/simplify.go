@@ -11,7 +11,7 @@ import (
 // one per point) and returns the surviving vertices' coordinates and stretches, in order. A
 // stretch of one point has no line, so none of its points survive (trajectorySQL).
 //
-// Why this isn't just "simplify the LineStringM directly": PostGIS 3.6's
+// Why this isn't just "simplify the LineStringM directly": PostGIS's
 // ST_SimplifyPreserveTopology drops the M ordinate entirely — verified directly against
 // this stack (`SELECT GeometryType(ST_SimplifyPreserveTopology(<a LineStringM>, tol))`
 // returns plain LINESTRING, not LINESTRING M), not assumed from documentation. Simplifying

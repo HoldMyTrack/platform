@@ -11,7 +11,7 @@ docker compose up                            # http://localhost:5173
 docker compose run --rm web npm run basemap  # cut/re-cut the .pmtiles extract
 ```
 
-The basemap archive, a 326 MB build artifact, is not tracked in git. `npm run basemap` needs the `pmtiles` CLI (`go-pmtiles` v1.31.2) on `PATH`; the Docker image carries it, so the `docker compose run` form above needs no host install. Set `DRY_RUN=1` to see the tile count and archive size without downloading anything.
+The basemap archive, a 326 MB build artifact, is not tracked in git. `npm run basemap` needs the `pmtiles` CLI (`go-pmtiles`, at the version `Dockerfile` pins) on `PATH`; the Docker image carries it, so the `docker compose run` form above needs no host install. Set `DRY_RUN=1` to see the tile count and archive size without downloading anything.
 
 Working directly in this directory also works:
 
@@ -28,7 +28,7 @@ npm run dev
 | `npm run dev` | Vite dev server; serves the archive from `public/` over range requests |
 | `npm run build` | Typecheck, then build to `dist/` (~346 MB, the archive copied in) |
 | `npm run verify:map` | Headless Playwright checks against the dev server (`tests/smoke.mjs`, `tests/flows.mjs`) |
-| `npm run verify:build` | The same checks against the production bundle |
+| `npm run verify:build` | Headless checks of the production bundle (`tests/build.mjs`) |
 | `npm run basemap` | Re-cut the `.pmtiles` extract |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run lint` | ESLint over `src/`: hook rules and JSX accessibility; a rule `eslint.config.js` lists as a warning has hits left to fix |
@@ -60,7 +60,7 @@ src/ui/                    # TracksPanel, the editing panel and the rest of the 
 
 ## Three things that are easy to break
 
-**`style.ts` must stay pure and DOM-free.** No React, no `window`: `npm run build:style` renders it in Node for the API to serve (`docs/ARCHITECTURE.md` §2.1). That is why `buildStyle` takes an `origin` argument instead of reading `window.location`, since MapLibre 6 rejects relative sprite URLs.
+**`style.ts` must stay pure and DOM-free.** No React, no `window`: `npm run build:style` renders it in Node for the API to serve (`docs/ARCHITECTURE.md` §2.1). That is why `buildStyle` takes an `origin` argument instead of reading `window.location`, since MapLibre rejects relative sprite URLs.
 
 **Fog and route layers go *beneath* the basemap's labels.** Fog painted over labels buries every place name and reads as a rendering bug. `applyLayers.ts` places the layers document's groups there, and `beneathBasemapLabels` gives the same point to the client's own overlays: the first basemap label, not the first symbol layer, which is the routes' arrows.
 

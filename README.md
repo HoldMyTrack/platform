@@ -10,11 +10,11 @@ Live at [holdmytrack.com](https://holdmytrack.com), with a no-signup demo accoun
 
 Each feature links to the part of [`docs/SPEC.md`](docs/SPEC.md) that defines its behavior.
 
-- **Bring in what you choose.** GPX, FIT and TCX files, plus Health Connect sync and GPS recording from the Android app, through one ingest pipeline. Nothing comes in that you didn't pick, and a hint marks a likely second copy ([FR-3](docs/SPEC.md#5-fr-3--track-upload--ingestion)).
+- **Bring in what you choose.** GPX, FIT and TCX files, plus Health Connect and Apple Health sync and GPS recording in the apps, through one ingest pipeline. Nothing comes in that you didn't pick, and a hint marks a likely second copy ([FR-3](docs/SPEC.md#5-fr-3--track-upload--ingestion)).
 - **Every track in one Library.** Sort, filter and search every track you keep, apart from the map, and download any of them as GPX, so your tracks outlive the apps that recorded them ([FR-17](docs/SPEC.md#19-fr-17--library)).
 - **One map, two views.** Every track drawn together, and Fog of War, which clears wherever you have ever been. Pick a track and it is colored by pace ([FR-4](docs/SPEC.md#6-fr-4--map-visualization)).
 - **Somewhere new, close to home.** The fog shows which streets, parks and trails nearby you haven't been to.
-- **Points of interest.** Playgrounds, dog parks, monuments, viewpoints, waterfalls and historic sites from OpenStreetMap, with what OSM knows about each; the Android app captures one when you stand in it for 30 seconds ([FR-14](docs/SPEC.md#16-fr-14--spots)).
+- **Points of interest.** Playgrounds, dog parks, monuments, viewpoints, waterfalls and historic sites from OpenStreetMap, with what OSM knows about each; the apps capture one when you stand in it for 30 seconds ([FR-14](docs/SPEC.md#16-fr-14--spots)).
 - **Trips.** Hand-picked sets of tracks, such as a multi-day hike, a holiday or a race weekend, each with its own name, map and totals ([FR-13](docs/SPEC.md#15-fr-13--trips)).
 - **Plans.** Routes drawn on the web or in the Android app before the journey, shown over your tracks and downloaded as GPX to follow ([FR-18](docs/SPEC.md#20-fr-18--plans)).
 - **Photos.** Your photos on a track, placed on the route by capture time and adjustable while editing the track, shown on the focused route and across a Trip; kept as a resized copy, never the original ([FR-15](docs/SPEC.md#17-fr-15--track-photos)).
@@ -32,6 +32,7 @@ holdmytrack/
 ├── codecov.yml                  # Go, TypeScript, Kotlin and Swift coverage reporting; informational, never a merge gate
 ├── .github/workflows/ci.yml     # each test suite on push and PR when its files change (docs/DEVELOPMENT.md, "CI")
 ├── .github/workflows/contract.yml # fails a PR whose API contract change breaks installed clients
+├── .github/workflows/ios.yml    # the iOS tests, lint and Release build, started by hand (docs/DEVELOPMENT.md, "CI")
 ├── ops/alloy/config.alloy       # the alloy service's log and metrics shipping to Grafana Cloud (docs/DEPLOY.md §13)
 ├── ops/grafana/                 # alert rules (apply.py) and dashboard pushed to the Grafana stack (docs/DEPLOY.md §13)
 ├── .env.example                 # Compose interpolation only — never VITE_*
@@ -47,6 +48,8 @@ holdmytrack/
 │   ├── boundaries-extract.sh    # cuts the country and region outlines file from Overture with DuckDB, off the server (docs/DEPLOY.md §6)
 │   ├── boundaries-extract.sql   # the query boundaries-extract.sh runs
 │   ├── boundaries-ocean.sql     # the sea it cuts, from OpenStreetMap's coastline
+│   ├── boundaries-lakes.sql     # the large lakes it cuts, from Overture
+│   ├── boundaries-water.sql     # the inland water it cuts out of land no county covers
 │   ├── lib/osm-download.sh      # the OSM download and checksum both OSM extract scripts share
 │   ├── brouter-segments.sh      # loads or refreshes the path server's map data, on the server (docs/DEPLOY.md §6)
 │   ├── dev-whole-world.sh       # gives the local dev stack the whole world's data (docs/DEVELOPMENT.md)
@@ -56,10 +59,12 @@ holdmytrack/
 │   ├── check-file-size.sh       # warns when a change grows a file past the soft size limit
 │   ├── check-contract-break.sh  # the breaking-change check against the base branch contract.yml runs (docs/DEVELOPMENT.md, "CI")
 │   ├── check-contract-release.sh # the same against each release production still lets in (docs/DEPLOY.md §10)
+│   ├── ui-compare.py            # puts both apps' screenshots side by side on one page, for make ui-compare
+│   ├── with-android-emulator.sh # runs a command with an Android device, starting an emulator when none is attached
 │   └── loadtest-sampler.sh      # samples a deployment's CPU, memory and job queue during a load test (docs/PERFORMANCE.md)
 ├── docs/
 │   ├── VISION.md                # product, market, funding, milestones
-│   ├── ARCHITECTURE.md          # system architecture, key decisions, stack, the Android app's shape
+│   ├── ARCHITECTURE.md          # system architecture, key decisions, stack, where each app sits
 │   ├── IMPLEMENTATION.md        # schema, workflows, each feature's own detail
 │   ├── SPEC.md                  # observable behavior, FR-N.M, independent of the above
 │   ├── ROADMAP.md               # the remaining-work checklist
@@ -68,6 +73,7 @@ holdmytrack/
 │   ├── DEPLOY.md                # the production deployment runbook
 │   ├── PERFORMANCE.md           # how to run a load test or benchmark, and the latest result per area
 │   └── DPIA.md                  # the data protection impact assessment
+├── testdata/                    # cases every client's tests read; client-rules/ holds the shared rules' (ADR-0049)
 ├── AGENTS.md                    # orientation for coding agents
 ├── brand/                       # logo.svg, the mark's master; make_icons.py renders every logo and icon from it, the README's included; play/ and app-store/ hold the store listings' screenshots
 │   └── play/                    # the Play store listing per language: feature-graphic.png and the phone screenshots uploaded (phone-NN-<what>.png); source/ holds shoot.mjs, which retakes the raw captures, and render.mjs, which draws the callouts
@@ -76,7 +82,7 @@ holdmytrack/
 │   ├── docs/SPEC.md             # what both apps do; each app's docs/SPEC.md holds only where it differs
 │   ├── docs/ui-states.json      # the screens both apps must keep alike, for make ui-compare
 │   ├── docs/user-flows.json     # what a person does in the apps, with each app's UI test per flow
-│   ├── ios/                     # Swift. In-app GPS recording, HealthKit planned; own docs/, whose ROADMAP.md is its plan
+│   ├── ios/                     # Swift. HealthKit sync + in-app GPS recording; own docs/, whose ROADMAP.md is its plan
 │   └── web/                     # the React map app (pages are server-rendered by services/server)
 │       ├── Dockerfile  .dockerignore  docker/entrypoint.sh
 │       ├── package.json  tsconfig.json  vite.config.ts
@@ -93,7 +99,8 @@ holdmytrack/
         ├── cmd/holdmytrack/     # main.go: serve / work / migrate
         ├── cmd/loadtest/        # the load-test driver docs/PERFORMANCE.md's sessions run
         ├── cmd/delayproxy/      # adds object-storage latency to the dev stack, for render measurements
-        ├── internal/            # config, db, fog, geo, httpapi, i18n, ingest, mail, mapstyle, parse, spots, storage, tilemath, web, worker
+        ├── cmd/make-testing-files/ # generates the end-to-end suites' sample files
+        ├── internal/            # one package per concern, each described in its package comment
         └── migrations/          # embedded *.sql, applied in order by `cmd/holdmytrack migrate`
 ```
 

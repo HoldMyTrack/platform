@@ -192,7 +192,7 @@ They differ only in how bytes arrive; from §4.1 step 2 on the code is shared (`
 ```mermaid
 flowchart LR
     P1["Path 1: provider webhook<br/>(not built)"] --> PS[["provider_sync job"]]
-    P2["Path 2: Health Connect,<br/>in-app recording"] --> SY["POST /v2/sync/tracks<br/>id = record id"]
+    P2["Path 2: Health Connect, HealthKit,<br/>in-app recording"] --> SY["POST /v2/sync/tracks<br/>id = record id"]
     P3["Path 3: .gpx .fit .tcx"] --> UP["POST /v2/tracks/upload<br/>id = sha256(bytes)"]
     DR["Drawing"] --> DT["POST /v2/tracks/drawn<br/>id = the client's"]
     DT --> CK
@@ -205,7 +205,7 @@ flowchart LR
 ```
 
 - **Path 1** is a design only (`VISION.md` §4.1): webhook receivers answer at once and enqueue, and the backfill at connect is a separate, resumable, rate-limited job (§5.1).
-- **Path 2** on Android: Health Connect routes written by other apps can't be read in the background (`ConsentRequired` even with "Always allow", checked on a device), so sync is foreground-only. Don't build a background route sync: it would bring in tracks with nothing to draw. Samsung Health exposes no routes at all.
+- **Path 2** on Android: Health Connect routes written by other apps can't be read in the background (`ConsentRequired` even with "Always allow", checked on a device), so sync is foreground-only. Don't build a background route sync: it would bring in tracks with nothing to draw. Samsung Health exposes no routes at all. The iOS side, over HealthKit, is `apps/ios/docs/IMPLEMENTATION.md` §4.
 
 **All three are idempotent on `(user_id, source, external_id)`**, under concurrent duplicates too. The check at receive time is a fast path; the guarantee is `idx_tracks_dedupe` plus the persist step's `ON CONFLICT DO NOTHING` (§4.1 step 6).
 
@@ -468,7 +468,7 @@ sequenceDiagram
 
 **Facebook** is **never linked by email**, since Facebook doesn't say the email is verified: an email already in use is refused and a new account starts unverified. A Facebook link made under a victim's address doesn't survive the victim taking the account over: Google's and Apple's unverified branch drops it, so does a password reset of an unverified account (`resetPassword`), and a first verification needs the code typed in a session of the account, which only its linked Facebook or a reset can start. Both takeovers end sessions, app handoffs and reset links in their transaction (`endSignIns`). In an app the redirect carries a code, not a session (RFC 8252), because any app can register `holdmytrack://`: without the verifier a code is worthless, and a wrong guess burns it. Meta's SDK was rejected for its default event logging and advertising-ID collection. `resolveFacebookUser`'s new-account path has no automated test.
 
-**Apple** is linked by verified email like Google. Three traps: the client secret is an ES256 JWT this server signs per request with the Sign in with Apple key (`appleClientSecret`); asking for the name and email makes Apple answer with a cross-site `form_post`, so its round-trip cookie is `SameSite=None` and `crossSiteAPIWrite` lets Apple's origin post the callback, which only the state check then trusts; and Apple accepts only an `https://` return URL on a registered domain, so the flow can't complete against a local stack. The name arrives only in the first authorization's `user` field. The iOS app is to post its authorization code to `POST /v2/auth/apple/token`, exchanged under the bundle ID, so no token a client sent needs its signature checked. The refresh token is kept with the client id it was issued to (§3.17), and `closeAccount` revokes it once the deletion commits, logging a failure. Apple's notifications are JWTs checked against its published keys (`jwks.go`, shared with Google's Android tokens).
+**Apple** is linked by verified email like Google. Three traps: the client secret is an ES256 JWT this server signs per request with the Sign in with Apple key (`appleClientSecret`); asking for the name and email makes Apple answer with a cross-site `form_post`, so its round-trip cookie is `SameSite=None` and `crossSiteAPIWrite` lets Apple's origin post the callback, which only the state check then trusts; and Apple accepts only an `https://` return URL on a registered domain, so the flow can't complete against a local stack. The name arrives only in the first authorization's `user` field. The iOS app posts its authorization code to `POST /v2/auth/apple/token`, exchanged under the bundle ID, so no token a client sent needs its signature checked. The refresh token is kept with the client id it was issued to (§3.17), and `closeAccount` revokes it once the deletion commits, logging a failure. Apple's notifications are JWTs checked against its published keys (`jwks.go`, shared with Google's Android tokens).
 
 **Credentials**: a deployment serves app and API from one origin, so the API allows the dev and test origins (`devOrigins`) only when `APP_BASE_URL` is on localhost. MapLibre's tile fetches bypass `api.ts`, so `requestCredentials.ts` adds credentials only for the API's own origin; the basemap CDN and imagery would refuse a credentialed request. The test suites' cookie trap is in `DEVELOPMENT.md`.
 

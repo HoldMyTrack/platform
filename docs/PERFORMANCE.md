@@ -76,33 +76,33 @@ The production VPS (2 vCPU, 4 GB), 21 accounts, driven from a laptop about 45 ms
 - Purge: the first run's 21 accounts, five of them with about 1,000 tracks, were gone within 5 minutes of `cleanup`. The heavy account's waited for its render, then hung 51 minutes on an object delete with no timeout until the worker restarted (#1008), and took 42 minutes after it for about 450,000 objects.
 
 Earlier findings behind current choices:
-- 2026-10-08: the API saturated at about 6 views/s decoding, colouring and encoding each Fog and Heatmap tile per request, which led to serving stored bytes. One first-in-first-out worker left another account's upload waiting over 55 minutes, which led to the fair worker (`IMPLEMENTATION.md` §4.1). Renders ran at about 1.3 tiles/s on sequential object-store round trips, which led to running them side by side (`IMPLEMENTATION.md` §4.2).
+- 2026-10-08: the API saturated at about 6 views/s decoding, colouring and encoding each raster tile per request, which led to serving stored bytes. One first-in-first-out worker left another account's upload waiting over 55 minutes, which led to the fair worker (`IMPLEMENTATION.md` §4.1). Renders ran at about 1.3 tiles/s on sequential object-store round trips, which led to running them side by side (`IMPLEMENTATION.md` §4.2).
 - 2026-10-09, `c040021`: once tiles were served from stored bytes, Postgres ran out first, at 110–145% CPU on the live Country, Region and Tracks tiles.
 - 2026-10-09, `7d013f0`: redrawing 835 tracks' masks one at a time took about 0.4 s each, nearly all R2 round trips, which led to masks in Postgres and redraws side by side.
 - 2026-10-09, `f3f28d2`: a probe sent while four accounts' renders held all four worker loops waited 7 min 35 s, which led to the render lane.
-- 2026-10-10, `535cec9`: the same three scenarios before Fog vector tiles and Heatmap counts: Fog p95 0.67 s at 200 people, import ingested in 11 minutes and rendered 25 minutes later.
+- 2026-10-10, `535cec9`: the same three scenarios before Fog vector tiles: Fog p95 0.67 s at 200 people, import ingested in 11 minutes and rendered 25 minutes later.
 - 2026-10-22, `9a298d5a`: the browse ramp held 69.6 views/s at 200 people with every p95 under 0.82 s and Postgres at 18–39% CPU, before the County and City levels.
 - 2026-12-04, `d3d5c4a7`: the same browse ramp served 26 views/s at 200 people with every p95 near 7 s, Postgres at 166% CPU. Each Country and Region outline counted its explored places by reading every place under it: the world's Country tile took 450 ms on an idle server and 5.2 s beside the import's renders, 4.7 s of it counting. That led to counting the visited places per parent once per tile (#1005), 20 ms for the same tile on an idle server.
 
 ### Render round trips — 2026-10-10, dev stack
 
-A tile's object-store round trips run side by side (`internal/fog`'s package comment, Rendering): its Fog and Heatmap PUTs together, a pyramid tile's children read in one query and fetched together. With `delayproxy` and two render loops, re-rendering two 1,000-track accounts in full (7,813 and 8,134 z14 tiles plus pyramid) took 152 / 180 s against 365 / 423 s before. Served tiles were byte-identical between builds.
+A tile's object-store round trips run side by side (`internal/fog`'s package comment, Rendering): a pyramid tile's children read in one query and fetched together. With `delayproxy` and two render loops, re-rendering two 1,000-track accounts in full (7,813 and 8,134 z14 tiles plus pyramid) took 152 / 180 s against 365 / 423 s before. Served tiles were byte-identical between builds.
 - 2026-10-09: rendering sixteen tiles at a time took the Vietnam track's render from 780 s to 52 s. Redrawing a 1,000-track account's masks in parallel took 37 s against 311 s, and purging it 36 s against 225 s.
 - 2026-10-10: moving masks into Postgres alone made a full render about 10% faster; the tile's own round trips were the rest.
 
 ### Tile size — 2026-10-09, dev stack
 
-The choice of 128 px Fog and Heatmap tiles (`IMPLEMENTATION.md` §4.2). One seeded account redrawn at both sizes and screenshotted at zoom 10, 13 and 16.
+The choice of 128 px Fog tiles (`IMPLEMENTATION.md` §4.2). One seeded account redrawn at both sizes and screenshotted at zoom 10, 13 and 16.
 
 | Per tile, laptop | 64 px | 128 px |
 | :-- | :-- | :-- |
-| Composite Fog / Heatmap | 6.8 / 13 µs | 27 / 65 µs |
+| Composite Fog | 6.8 µs | 27 µs |
 | A pyramid step | 7.8 µs | 31 µs |
 | A stored mask, average | about 275 bytes | 616 bytes |
 
 - At zoom 10 the 64 px routes merged where they ran close; at 128 px they stayed apart. At zoom 13 the 128 px lines followed their roads where 64 px drew a staircase.
 - 300 random jittery walks all drew at 128 px with `minStepPx` at half a pixel; without that skip, GPS jitter while standing still made segments too short to stroke (`fog.minStepPx`).
-- 512 px composited Fog in 1.1 ms and Heatmap in 3.3 ms and stored about 5 times the bytes of 128 px; 256 px looked the same as 512.
+- 512 px composited Fog in 1.1 ms and stored about 5 times the bytes of 128 px; 256 px looked the same as 512.
 
 ### Country and Region tiles — 2026-10-09, dev stack
 
@@ -119,23 +119,6 @@ What keeping clipped outlines per tile (`admin_tile_geoms`, `IMPLEMENTATION.md` 
 ### Bike-path tiles — 2026-10-10, dev stack
 
 `bikePathsQuery` in `psql` over downtown Cleveland with the Ohio extract (16,208 ways, `IMPLEMENTATION.md` §4.24), warm: at z9 a 13.6 KB tile took 140 ms with lines stored in WGS 84 and reprojected per request, 2.2 ms stored in Web Mercator; at z13, 1.2 ms against 0.5 ms. The table stores Web Mercator. No region denser than Ohio was measured.
-
-### Heatmap as pass counts — 2026-10-15, dev stack
-
-Storing the Heatmap as pass counts drawn as MapLibre heatmap circles against the rendered raster, on three accounts, with object-store requests read off `r2_ops`; panning on a Pixel 10a held 60 fps with either.
-
-| Measure | Raster | Counts |
-| :-- | :-- | :-- |
-| Full re-render, 1,339 z14 tiles | 3.4 / 3.6 s | 3.4 / 3.7 s |
-| Five uploads replayed, object-store requests | 316 / 522 | 316 / 520 |
-| Stored Heatmap, z14 / zoomed out | 1,041 / 753 KB | 679 / 634 KB |
-
-- Counting a z14 tile with three tracks takes 136 µs, the narrowing done as a row pass and a column pass.
-- A heat-points tile takes 3–6 ms to serve from z9, mostly the object read, and is up to 51 KB at z15 over a dense area. Up to z8, cells counted from mask rows took 11–25 ms a tile.
-
-### Heat-points tiles encoded in Go — 2026-10-15, dev stack
-
-Encoding heat-points tiles in Go in place of `ST_AsMVT`, `browse -mode heatmap` over 8 seeded accounts, before and after. At 100 and 200 people a tile's database transactions fell from about 2.8 to 2.1, with p50 / p95 unchanged at 3 / 6–9 ms and database CPU within 3 points: the round trip removed was cheap. One of the two left is the session lookup.
 
 ### Fog as vector tiles — 2026-10-15, dev stack
 
