@@ -102,6 +102,7 @@ export function useEditWindow(listed: readonly Track[]): EditWindowState {
     return editingId;
   }, [editingId]);
 
+  const single = tracks?.length === 1 ? tracks[0]! : null;
   return {
     ids,
     open,
@@ -109,8 +110,8 @@ export function useEditWindow(listed: readonly Track[]): EditWindowState {
     toolInHand,
     setToolInHand,
     tracks,
-    routeBlocker: editRouteBlocker(tracks),
-    photosBlocker: editPhotosBlocker(tracks),
+    routeBlocker: editRouteBlocker(single),
+    photosBlocker: editPhotosBlocker(single),
     openFor,
     startRoute,
     close,

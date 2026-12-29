@@ -45,15 +45,11 @@ export function DrawTools({ state, dispatch, tools }: DrawToolsProps) {
 
   return (
     <>
-      <fieldset className="draw-group">
-        <legend className="draw-group__title">{t('draw.group.draw')}</legend>
+      <div className="draw-tools__joins">
         <JoinRow label={t('draw.join')} value={isDrawTool(tool) ? joinOf(tool, state.nextKind) : null} onPick={pickJoin} />
         {isDrawTool(tool) && <p className="draw-group__about">{t(tool === 'paths' ? 'draw.about.paths' : 'draw.about.freehand')}</p>}
-      </fieldset>
-      <fieldset className="draw-group">
-        <legend className="draw-group__title">{t('draw.group.edit')}</legend>
-        <ToolList tools={POINT_TOOLS} looks={POINT_TOOL} value={tool} onPick={tools.pick} disabled={drawing.points.length === 0} />
-      </fieldset>
+      </div>
+      <ToolList tools={POINT_TOOLS} looks={POINT_TOOL} value={tool} onPick={tools.pick} disabled={drawing.points.length === 0} />
     </>
   );
 }

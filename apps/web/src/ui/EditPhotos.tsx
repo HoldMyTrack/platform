@@ -22,8 +22,6 @@ interface EditPhotosProps {
   setDraft: Dispatch<SetStateAction<PhotoDraft>>;
   /** Whether the map shows the photos, with this section's changes: not with a route tool in hand. */
   shown: boolean;
-  /** A photo is being added or placed, which needs the map: a route tool in hand is put down. */
-  onUse: () => void;
   /** The window is saving: nothing here can change meanwhile. */
   busy: boolean;
   /** Add is preparing picked photos — the window holds its Save and Cancel until it's done. */
@@ -45,7 +43,7 @@ interface EditPhotosProps {
  * its caption. The slider walks the track as drawn (photoRoute.ts) and the photo moves along the
  * map with it; a place is kept as the moment at that point.
  */
-export function EditPhotos({ track, photos, error, draft, setDraft, shown, onUse, busy, onPreparingChange, onOverlay }: EditPhotosProps) {
+export function EditPhotos({ track, photos, error, draft, setDraft, shown, busy, onPreparingChange, onOverlay }: EditPhotosProps) {
   const input = useRef<HTMLInputElement>(null);
   const [route, setRoute] = useState<PhotoRoute | null>(null);
   const [routeError, setRouteError] = useState<string | null>(null);
@@ -217,10 +215,7 @@ export function EditPhotos({ track, photos, error, draft, setDraft, shown, onUse
           max={SLIDER_STEPS}
           value={Math.round(fraction * SLIDER_STEPS)}
           disabled={!route || busy}
-          onChange={(event) => {
-            onUse();
-            onChange(Number(event.target.value) / SLIDER_STEPS);
-          }}
+          onChange={(event) => onChange(Number(event.target.value) / SLIDER_STEPS)}
           data-testid="photo-slider"
         />
       </label>
@@ -255,7 +250,6 @@ export function EditPhotos({ track, photos, error, draft, setDraft, shown, onUse
           onChange={(event) => {
             const files = Array.from(event.target.files ?? []);
             event.target.value = '';
-            if (files.length > 0) onUse();
             void add(files);
           }}
           data-testid="photo-input"
@@ -349,10 +343,7 @@ export function EditPhotos({ track, photos, error, draft, setDraft, shown, onUse
                       title={t('photos.edit')}
                       aria-pressed={isEditing}
                       disabled={!route || busy}
-                      onClick={() => {
-                        onUse();
-                        setEditingId(isEditing ? null : row.id);
-                      }}
+                      onClick={() => setEditingId(isEditing ? null : row.id)}
                       data-testid="photo-edit"
                     >
                       <Pencil size={16} aria-hidden="true" />

@@ -11,29 +11,32 @@ import { useLeaveWarning } from './useLeaveWarning.ts';
 import { useWindowFocus } from './useWindowFocus.ts';
 import { deletePhoto, saveTrackRouteEdit, SplitHidesPartError, updateTrack, updatePhoto, uploadPhoto, type Track, type TrackDetail, type Photo } from '../api.ts';
 import type { PhotoMarkerOverlay } from '../map/photos.ts';
-import { draftIsEmpty, draftSize, EMPTY_DRAFT, isoSeconds, type PhotoDraft } from './photoDraft.ts';
+import { draftIsEmpty, draftRows, draftSize, EMPTY_DRAFT, isoSeconds, type PhotoDraft, waitingPhotos } from './photoDraft.ts';
 import { fieldWrites, saveProblem, type TrackFields } from './editSave.ts';
 import { MAX_TRACK_DESCRIPTION_LEN, MAX_TRACK_NAME_LEN, MAX_TRACK_TYPE_LEN } from '../limits.ts';
 import { TrackTypePicker } from './TrackTypePicker.tsx';
 import { useAccountTypes } from './useAccountTypes.ts';
 import { ConfirmDialog } from './ConfirmDialog.tsx';
-import { formatStartedAt } from './format.ts';
+import { formatStartedAt, formatTrackType } from './format.ts';
 import { EditPhotos } from './EditPhotos.tsx';
+import { PanelSection } from './PanelSection.tsx';
+import { sectionSummary, toggledSection, type PanelSectionId } from './panelSections.ts';
 import { t, tn } from '../i18n/index.ts';
 
 /**
  * Editing saved tracks (`SPEC.md` FR-5.5, FR-5.7, FR-15; IMPLEMENTATION.md §4.7.7): Draw's panel
- * over the toolbar's target, in place of the Tracks panel, with one Save for its sections.
+ * over the toolbar's target, in place of the Tracks panel, with one Save for its sections,
+ * of which one is open at a time.
  *
- *  - **Track**: name, type and description. Several tracks take a type alone, and the other two
- *    fields say why they are off.
- *  - **Edit**: the tools for one track's route (EditRouteTools.tsx, EditRouteMap.tsx), nothing added
+ *  - **Track**: name, type and description. Several tracks have only these, with no sections, and
+ *    take a type alone; the other two fields say why they are off.
+ *  - **Route**: the tools for one track's route (EditRouteTools.tsx, EditRouteMap.tsx), nothing added
  *    past its ends. The first one picked asks for the points and has MapView hide the other tracks;
  *    the session then lasts until the panel closes.
  *  - **Photos**: EditPhotos.tsx, over one track. Its changes are a draft kept here (photoDraft.ts).
  *
  * The route and the photos share the map: with a tool in hand it is the route's, and the photos are
- * off it. The panel opens with none in hand; picking the one in hand again, or using a photo, puts it down.
+ * off it. The panel opens with none in hand; picking the one in hand again, or leaving Route, puts it down.
  *
  * Save writes the fields, then the photos, then the route, each only if it changed. When one fails
  * after others landed, the panel stays with the error and a retry writes the rest; `onClose` still
@@ -44,10 +47,10 @@ interface EditPanelProps {
   map: MapLibreMap;
   /** At least one — the checked group, whatever its size. */
   tracks: TrackDetail[];
-  /** Why the route tools are off, or null when `tracks` is one editable track. */
+  /** Why one track's route tools are off, or null. */
   routeUnavailable: string | null;
   onStartRoute: (track: Track) => void;
-  /** Why photos can't be added, or null when `tracks` is one track with a track. */
+  /** Why photos can't be added to one track, or null. */
   photosUnavailable: string | null;
   /** The single track's saved photos — MapView owns them, since they're also its markers —
    *  and where to report how the draft changes the markers. */
@@ -101,6 +104,7 @@ export function EditPanel({
 }: EditPanelProps) {
   const single = tracks.length === 1 ? tracks[0]! : null;
   const [tool, setTool] = useState<EditTool | null>(null);
+  const [section, setSection] = useState<PanelSectionId | null>('track');
   const [routeAttempt, setRouteAttempt] = useState(0);
   const [resetWanted, setResetWanted] = useState(false);
   const [photoDraft, setPhotoDraft] = useState<PhotoDraft>(EMPTY_DRAFT);
@@ -208,7 +212,12 @@ export function EditPanel({
     },
     [onToolInHand],
   );
-  const putToolDown = useCallback(() => hold(null), [hold]);
+  /** The route and the photos share the map's clicks, so a tool stays in hand only while Route is open. */
+  function showSection(next: PanelSectionId | null) {
+    setSection(next);
+    if (next !== 'route' && tool !== null) hold(null);
+  }
+  const toggle = (clicked: PanelSectionId) => showSection(toggledSection(section, clicked));
   function openRoute() {
     if (!single || session || (routeAttempt > 0 && routeError === null)) return;
     if (routeAttempt === 0) onStartRoute(single);
@@ -218,10 +227,11 @@ export function EditPanel({
     hold(next === tool ? null : next);
     openRoute();
   }
-  // Reset before a tool was picked opens the route first.
+  // Reset before a tool was picked opens the route first, in its section, which says how that goes.
   function reset() {
     if (session) session.reset();
     else {
+      showSection('route');
       setResetWanted(true);
       openRoute();
     }
@@ -231,16 +241,13 @@ export function EditPanel({
     setResetWanted(false);
     if (session.resettable) session.reset();
   }, [session, resetWanted]);
-  const trackRef = useRef<HTMLFieldSetElement>(null);
-  const photosRef = useRef<HTMLFieldSetElement>(null);
 
   async function save() {
     // Nothing is written until every section's input passes (editSave.ts).
     const problem = saveProblem({ trackType, name, description, mixedTypes, photoDraft });
     if (problem) {
       setError(t(problem.key, problem.vars));
-      const section = problem.section === 'photos' ? photosRef : trackRef;
-      section.current?.scrollIntoView({ block: 'nearest' });
+      if (single) showSection(problem.section);
       return;
     }
     setSaving(true);
@@ -318,12 +325,56 @@ export function EditPanel({
     }
   }
 
+  const photoCount = draftRows(photos.photos, photoDraft).filter((row) => row.kind === 'new' || !row.deleted).length + waitingPhotos(photoDraft).length;
   const panelRef = useRef<HTMLElement>(null);
   useWindowFocus(panelRef);
   // .map-root, where the map's own controls sit while nothing is edited.
   const mapRoot = map.getContainer().parentElement;
 
   const namedFieldsDisabledReason = single ? undefined : t('edit.multi_reason');
+  const fields = (
+    <>
+      <label className="draw-field" title={namedFieldsDisabledReason}>
+        <span className="draw-field__label">{t('edit.name')}</span>
+        <input
+          className="draw-field__input"
+          type="text"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          maxLength={MAX_TRACK_NAME_LEN}
+          placeholder={t('edit.name_placeholder')}
+          disabled={!single}
+        />
+      </label>
+      {/* A <div>, not a <label> like the other fields: a label wrapping the picker would
+          forward every click inside its popover (search box included) to the trigger. */}
+      <div className="draw-field">
+        <span className="draw-field__label" id="edit-track-type-label">
+          {t('tracks.type')}
+        </span>
+        <TrackTypePicker
+          value={trackType}
+          onChange={setTrackType}
+          known={knownTypes}
+          labelledBy="edit-track-type-label"
+          maxLength={MAX_TRACK_TYPE_LEN}
+          emptyLabel={t('edit.type_mixed')}
+        />
+      </div>
+      <label className="draw-field" title={namedFieldsDisabledReason}>
+        <span className="draw-field__label">{t('edit.description')}</span>
+        <textarea
+          className="draw-field__input edit-panel__description"
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          maxLength={MAX_TRACK_DESCRIPTION_LEN}
+          placeholder={t('edit.description_placeholder')}
+          rows={3}
+          disabled={!single}
+        />
+      </label>
+    </>
+  );
   return (
     <>
       <aside ref={panelRef} tabIndex={-1} className="draw-panel edit-panel" aria-labelledby="edit-panel-title" data-testid="edit-panel">
@@ -339,90 +390,52 @@ export function EditPanel({
           </button>
         </div>
 
+        {single && routeUnavailable === null && <EditRouteStats session={session} track={single} />}
+
         <div className="draw-panel__body" inert={saving}>
-          <fieldset ref={trackRef} className="draw-group">
-            <legend className="draw-group__title">{t('draw.group.track')}</legend>
-            <label className="draw-field" title={namedFieldsDisabledReason}>
-              <span className="draw-field__label">{t('edit.name')}</span>
-              <input
-                className="draw-field__input"
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                maxLength={MAX_TRACK_NAME_LEN}
-                placeholder={t('edit.name_placeholder')}
-                disabled={!single}
-              />
-            </label>
-            {/* A <div>, not a <label> like the other fields: a label wrapping the picker would
-                forward every click inside its popover (search box included) to the trigger. */}
-            <div className="draw-field">
-              <span className="draw-field__label" id="edit-track-type-label">
-                {t('tracks.type')}
-              </span>
-              <TrackTypePicker
-                value={trackType}
-                onChange={setTrackType}
-                known={knownTypes}
-                labelledBy="edit-track-type-label"
-                maxLength={MAX_TRACK_TYPE_LEN}
-                emptyLabel={t('edit.type_mixed')}
-              />
-            </div>
-            <label className="draw-field" title={namedFieldsDisabledReason}>
-              <span className="draw-field__label">{t('edit.description')}</span>
-              <textarea
-                className="draw-field__input edit-panel__description"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                maxLength={MAX_TRACK_DESCRIPTION_LEN}
-                placeholder={t('edit.description_placeholder')}
-                rows={3}
-                disabled={!single}
-              />
-            </label>
-          </fieldset>
-
-          {single && routeUnavailable === null && <EditRouteStats session={session} track={single} />}
-
-          <fieldset className="draw-group">
-            <legend className="draw-group__title">{t('draw.group.edit')}</legend>
-            <EditRouteTools
-              session={session}
-              tool={tool}
-              onPick={pickTool}
-              unavailable={routeUnavailable}
-              error={routeError}
-              loading={routeAttempt > 0 && !session && routeError === null}
-              busy={saving}
-            />
-          </fieldset>
-          {session && (
-            <label className="draw-panel__switch">
-              <input type="checkbox" checked={showTracks} onChange={(e) => setShowTracks(e.target.checked)} />
-              <span>{t('draw.show_tracks')}</span>
-            </label>
+          {single ? (
+            <>
+              <PanelSection title={t('draw.group.track')} summary={sectionSummary([formatTrackType(trackType), name])} open={section === 'track'} onToggle={() => toggle('track')} testId="edit-section-track">
+                {fields}
+              </PanelSection>
+              <PanelSection title={t('photos.group')} summary={photoCount > 0 ? String(photoCount) : ''} open={section === 'photos'} onToggle={() => toggle('photos')} testId="edit-section-photos">
+                {photosUnavailable === null ? (
+                  <EditPhotos
+                    track={single}
+                    photos={photos.photos}
+                    error={photos.error}
+                    draft={photoDraft}
+                    setDraft={setPhotoDraft}
+                    shown={tool === null}
+                    busy={saving}
+                    onPreparingChange={setPreparing}
+                    onOverlay={photos.onOverlay}
+                  />
+                ) : (
+                  <p className="draw-group__about">{photosUnavailable}</p>
+                )}
+              </PanelSection>
+              <PanelSection title={t('draw.group.line')} open={section === 'route'} onToggle={() => toggle('route')} testId="edit-section-route">
+                <EditRouteTools
+                  session={session}
+                  tool={tool}
+                  onPick={pickTool}
+                  unavailable={routeUnavailable}
+                  error={routeError}
+                  loading={routeAttempt > 0 && !session && routeError === null}
+                  busy={saving}
+                />
+                {session && (
+                  <label className="draw-panel__switch">
+                    <input type="checkbox" checked={showTracks} onChange={(e) => setShowTracks(e.target.checked)} />
+                    <span>{t('draw.show_tracks')}</span>
+                  </label>
+                )}
+              </PanelSection>
+            </>
+          ) : (
+            fields
           )}
-
-          <fieldset ref={photosRef} className="draw-group">
-            <legend className="draw-group__title">{t('photos.group')}</legend>
-            {single && photosUnavailable === null ? (
-              <EditPhotos
-                track={single}
-                photos={photos.photos}
-                error={photos.error}
-                draft={photoDraft}
-                setDraft={setPhotoDraft}
-                shown={tool === null}
-                onUse={putToolDown}
-                busy={saving}
-                onPreparingChange={setPreparing}
-                onOverlay={photos.onOverlay}
-              />
-            ) : (
-              <p className="draw-group__about">{photosUnavailable}</p>
-            )}
-          </fieldset>
         </div>
 
         {single && routeUnavailable === null && <EditRouteSteps session={session} edited={single.edited} onReset={reset} disabled={saving || (resetWanted && routeError === null)} />}
