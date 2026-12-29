@@ -5,7 +5,7 @@ import { applyEditStretched, cumulativeDistances, foldEdit, isEmptyEdit, splitPo
 import { isRangeTool, knobFromTime, knobToTime, isSmooth, nearestKnob, placeKnob, stepKnob, stepMoment, tapKnob, type PointKnob } from '../ui/routeTools.ts';
 import { popUp } from '../ui/popUp.ts';
 import { t } from '../i18n/index.ts';
-import { transient, type LegMode, type PathAsk } from './drawing.ts';
+import { transient, type PathAsk } from './drawing.ts';
 import {
   hasRoute,
   isPointTool,
@@ -22,7 +22,7 @@ import {
   type TouchedPoint,
 } from './editing.ts';
 import { useFinding, type Finding } from './finding.ts';
-import { PATH_KINDS } from './pathKinds.ts';
+import type { Join } from './joins.ts';
 import { useBridgePath } from './useBridgePath.ts';
 
 /** What Save sends for the route: the whole edit, null when the steps undo every one the track had,
@@ -64,10 +64,9 @@ export interface RouteSession {
   /** A click on the map, which brings a knob there. */
   tap: (lon: number, lat: number) => void;
 
-  join: LegMode;
-  setJoin: (join: LegMode) => void;
-  kind: string;
-  setKind: (kind: string) => void;
+  /** How Bridge joins its section's ends. */
+  join: Join;
+  setJoin: (join: Join) => void;
   /** Asks again for a path that couldn't be looked up; null when that wouldn't help. */
   retryPath: (() => void) | null;
   /** The path being looked up between Bridge's knobs, and what to show of the wait. */
@@ -139,8 +138,7 @@ export function useRouteSession(track: Track | null, loaded: Loaded | null, tool
   const [oneKnob, setOneKnob] = useState<PointKnob | null>(null);
   const [touched, touch] = useState<TouchedPoint | null>(null);
   useEffect(() => touch(null), [tool]);
-  const [join, setJoin] = useState<LegMode>('freehand');
-  const [kind, setKind] = useState(PATH_KINDS[0]?.id ?? 'trails');
+  const [join, setJoin] = useState<Join>({ mode: 'freehand' });
   const snapMeters = useRef(() => 0);
 
   const ops = useMemo(() => steps.done.flat(), [steps.done]);
@@ -163,15 +161,15 @@ export function useRouteSession(track: Track | null, loaded: Loaded | null, tool
 
   const [from, to] = pathEnds(visible, lo, hi).map((i) => visible[i]);
   const ask: PathAsk | null =
-    tool === 'bridge' && join === 'paths' && splitAt === null && from && to && hi > lo && !route.starts.some((s) => s > lo && s <= hi)
-      ? { from: placeOf(from), to: placeOf(to), kind }
+    tool === 'bridge' && join.mode === 'paths' && splitAt === null && from && to && hi > lo && !route.starts.some((s) => s > lo && s <= hi)
+      ? { from: placeOf(from), to: placeOf(to), kind: join.kind }
       : null;
   const { path, looking, asked, retry } = useBridgePath(ask, () => snapMeters.current());
   const waiting = path === null ? ask : null;
   const finding = useFinding(1, looking ? 'bridge' : null, looking ? asked : null);
 
   const outcome = useMemo(
-    () => (tool === null || isPointTool(tool) || !hasRoute(route) ? null : sectionOutcome(route, { tool, lo, hi, at, active: activeKnob, splitAt, join, path })),
+    () => (tool === null || isPointTool(tool) || !hasRoute(route) ? null : sectionOutcome(route, { tool, lo, hi, at, active: activeKnob, splitAt, join: join.mode, path })),
     [route, tool, lo, hi, at, activeKnob, splitAt, join, path],
   );
   // What Apply does at a point tool's knob.
@@ -238,8 +236,6 @@ export function useRouteSession(track: Track | null, loaded: Loaded | null, tool
     },
     join,
     setJoin,
-    kind,
-    setKind,
     retryPath: path && 'miss' in path && transient(path.miss) ? retry : null,
     waiting,
     finding,

@@ -8,7 +8,7 @@ import { FIRST_DAY, saveBlocker } from '../draw/saving.ts';
 import { MAX_TRACK_NAME_LEN, MAX_TRACK_TYPE_LEN } from '../limits.ts';
 import { ConfirmDialog } from './ConfirmDialog.tsx';
 import { PathStatus } from './PathStatus.tsx';
-import { DrawSteps, DrawTools, KindChoice } from './DrawTools.tsx';
+import { Choice, DrawSteps, DrawTools } from './DrawTools.tsx';
 import { TrackTypePicker } from './TrackTypePicker.tsx';
 import { useAccountTypes } from './useAccountTypes.ts';
 import { formatDistance } from './format.ts';
@@ -82,8 +82,8 @@ export function DrawPanel({ session, today, isDemo, onPlanSaved }: DrawPanelProp
           <div className="draw-field">
             <span className="draw-field__label" id="draw-save-as-label">{t('draw.save_as')}</span>
             <div className="draw-tools__segmented" role="radiogroup" aria-labelledby="draw-save-as-label">
-              <KindChoice icon={Footprints} label={t('draw.save_as.track')} checked={!plan} onClick={() => setForm((f) => ({ ...f, saveAs: 'track' }))} />
-              <KindChoice icon={Flag} label={t('draw.save_as.plan')} checked={plan} onClick={() => setForm((f) => ({ ...f, saveAs: 'plan' }))} />
+              <Choice icon={Footprints} label={t('draw.save_as.track')} checked={!plan} onClick={() => setForm((f) => ({ ...f, saveAs: 'track' }))} />
+              <Choice icon={Flag} label={t('draw.save_as.plan')} checked={plan} onClick={() => setForm((f) => ({ ...f, saveAs: 'plan' }))} />
             </div>
           </div>
         )}

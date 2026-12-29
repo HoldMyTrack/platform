@@ -1,6 +1,7 @@
 import type { Dispatch } from 'react';
-import { ArrowLeftRight, Bike, MapPinPlus, MapPinX, Move, Redo2, Road, Route, Spline, Trash2, Trees, Undo2, type LucideIcon } from 'lucide-react';
-import { DRAW_TOOLS, isDrawTool, POINT_TOOLS, type DrawTool } from '../draw/drawTools.ts';
+import { ArrowLeftRight, Bike, MapPinPlus, MapPinX, Move, Redo2, Road, Route, Slash, Trash2, Trees, Undo2, type LucideIcon } from 'lucide-react';
+import { isDrawTool, POINT_TOOLS } from '../draw/drawTools.ts';
+import { joinChoices, joinOf, sameJoin, type Join } from '../draw/joins.ts';
 import { PATH_KINDS } from '../draw/pathKinds.ts';
 import type { ToolSession } from '../draw/useDrawTool.ts';
 import type { DrawAction, DrawState } from '../draw/drawing.ts';
@@ -20,12 +21,6 @@ export const POINT_TOOL: Record<'add' | 'move' | 'delete', ToolLook> = {
   delete: { icon: MapPinX, name: 'edit_route.delete_point' },
 };
 
-const TOOL: Record<DrawTool, ToolLook & { about?: MessageKey }> = {
-  paths: { icon: Route, name: 'draw.mode_paths', about: 'draw.about.paths' },
-  freehand: { icon: Spline, name: 'draw.mode_freehand', about: 'draw.about.freehand' },
-  ...POINT_TOOL,
-};
-
 // By the server's id (pathserver.Kinds); a kind this build doesn't know gets the plain one.
 const KIND_ICON: Record<string, LucideIcon> = { trails: Trees, bike: Bike, roads: Road };
 
@@ -36,31 +31,28 @@ interface DrawToolsProps {
 }
 
 /**
- * Draw's tools, in its panel (DrawPanel.tsx): every tool with its name, and right under the picked
- * one's row what it does. They work on the map (drawTools.ts).
+ * Draw's tools, in its panel (DrawPanel.tsx): how the next point is joined, with what the picked
+ * one does under it, and a point's tools. They work on the map (drawTools.ts). With a point's tool
+ * in hand no join is pressed, and picking one goes back to drawing.
  */
 export function DrawTools({ state, dispatch, tools }: DrawToolsProps) {
   const { drawing } = state;
   const { tool } = tools;
-  const n = drawing.points.length;
-  const { about } = TOOL[tool];
-  const row = (list: readonly DrawTool[]) => (
-    <>
-      <ToolList tools={list} looks={TOOL} value={tool} onPick={tools.pick} disabled={(id) => n === 0 && !isDrawTool(id)} />
-      {tool === 'paths' && list.includes(tool) && <PathKinds value={state.nextKind} onChange={(kind) => dispatch({ type: 'kind', kind })} />}
-      {list.includes(tool) && about && <p className="draw-group__about">{t(about)}</p>}
-    </>
-  );
+  const pickJoin = (join: Join) => {
+    if (join.mode === 'paths') dispatch({ type: 'kind', kind: join.kind });
+    tools.pick(join.mode);
+  };
 
   return (
     <>
       <fieldset className="draw-group">
         <legend className="draw-group__title">{t('draw.group.draw')}</legend>
-        {row(DRAW_TOOLS)}
+        <JoinRow label={t('draw.join')} value={isDrawTool(tool) ? joinOf(tool, state.nextKind) : null} onPick={pickJoin} />
+        {isDrawTool(tool) && <p className="draw-group__about">{t(tool === 'paths' ? 'draw.about.paths' : 'draw.about.freehand')}</p>}
       </fieldset>
       <fieldset className="draw-group">
         <legend className="draw-group__title">{t('draw.group.edit')}</legend>
-        {row(POINT_TOOLS)}
+        <ToolList tools={POINT_TOOLS} looks={POINT_TOOL} value={tool} onPick={tools.pick} disabled={drawing.points.length === 0} />
       </fieldset>
     </>
   );
@@ -72,7 +64,7 @@ interface ToolListProps<T extends string> {
   /** The tool in hand, which may be another list's, or none. */
   value: string | null;
   onPick: (tool: T) => void;
-  disabled?: boolean | ((tool: T) => boolean);
+  disabled?: boolean;
   /** Each button's test id, before its tool's name. */
   testId?: string;
 }
@@ -89,7 +81,7 @@ export function ToolList<T extends string>({ tools, looks, value, onPick, disabl
             type="button"
             className="draw-tools__tool"
             aria-pressed={value === id}
-            disabled={typeof disabled === 'function' ? disabled(id) : disabled}
+            disabled={disabled}
             onClick={() => onPick(id)}
             data-testid={testId && `${testId}-${id}`}
           >
@@ -102,20 +94,39 @@ export function ToolList<T extends string>({ tools, looks, value, onPick, disabl
   );
 }
 
-/** The kind of path to follow, whatever the track's type. */
-export function PathKinds({ value, onChange }: { value: string; onChange: (kind: string) => void }) {
+interface JoinRowProps {
+  /** What is being joined, for a screen reader. */
+  label: string;
+  /** Null presses none. */
+  value: Join | null;
+  onPick: (join: Join) => void;
+  disabled?: boolean;
+}
+
+/** How points are joined, whatever the track's type: Draw's next leg, and Bridge's section. */
+export function JoinRow({ label, value, onPick, disabled = false }: JoinRowProps) {
   return (
-    <div className="draw-tools__segmented" role="radiogroup" aria-label={t('draw.kind')}>
-      {PATH_KINDS.map(({ id, label }) => (
-        <KindChoice key={id} icon={KIND_ICON[id] ?? Route} label={label} checked={id === value} onClick={() => onChange(id)} />
-      ))}
+    <div className="draw-tools__segmented" role="radiogroup" aria-label={label}>
+      {joinChoices(PATH_KINDS).map((join) => {
+        const kind = join.mode === 'paths' ? PATH_KINDS.find(({ id }) => id === join.kind) : undefined;
+        return (
+          <Choice
+            key={kind ? `kind-${kind.id}` : 'straight'}
+            icon={kind ? (KIND_ICON[kind.id] ?? Route) : Slash}
+            label={kind ? kind.label : t('draw.join_straight')}
+            checked={sameJoin(value, join)}
+            disabled={disabled}
+            onClick={() => onPick(join)}
+          />
+        );
+      })}
     </div>
   );
 }
 
-export function KindChoice({ icon: Icon, label, checked, onClick }: { icon: LucideIcon; label: string; checked: boolean; onClick: () => void }) {
+export function Choice({ icon: Icon, label, checked, disabled, onClick }: { icon: LucideIcon; label: string; checked: boolean; disabled?: boolean; onClick: () => void }) {
   return (
-    <button type="button" role="radio" aria-checked={checked} onClick={onClick}>
+    <button type="button" role="radio" aria-checked={checked} disabled={disabled} onClick={onClick}>
       <Icon size={16} aria-hidden="true" />
       {label}
     </button>

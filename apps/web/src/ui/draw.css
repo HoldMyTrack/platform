@@ -514,6 +514,11 @@
   cursor: pointer;
 }
 
+.draw-tools__segmented button:disabled {
+  color: var(--fm-ink-faint);
+  cursor: default;
+}
+
 .draw-tools__segmented button[aria-checked='true'] {
   background: var(--fm-toggle-on);
   color: var(--fm-on-toggle-on);

@@ -7,8 +7,8 @@ import { circleAround, haversineM } from '../geo.ts';
 import { legLine, shortWay, type Drawing, type Leg, type LngLat } from '../draw/drawing.ts';
 
 /**
- * The track being drawn (DrawMap.tsx), on one GeoJSON source over everything else: each leg, a
- * Follow paths leg solid, one drawn straight dashed, one waiting for its path left to waitingLegs.ts, its
+ * The track being drawn (DrawMap.tsx), on one GeoJSON source over everything else: each leg, one
+ * along paths solid, one drawn straight dashed, one waiting for its path left to waitingLegs.ts, its
  * points with the first filled, and a ring where a point is added or dragged. While a point is dragged or
  * about to be deleted, the drawing as it is lies in red under the one it would leave, so what shows of it is what goes. Idempotent like routeEdit.ts's layers, since a theme swap's
  * setStyle discards custom layers.

@@ -3,7 +3,7 @@ import type { Track } from '../api.ts';
 import { EDIT_POINT_TOOLS, hasRoute, isPointTool, SECTION_TOOLS, type EditTool } from '../draw/editing.ts';
 import type { RouteSession } from '../draw/useRouteSession.ts';
 import { t, tn } from '../i18n/index.ts';
-import { PathKinds, POINT_TOOL, Step, ToolList, type ToolLook } from './DrawTools.tsx';
+import { JoinRow, POINT_TOOL, Step, ToolList, type ToolLook } from './DrawTools.tsx';
 import { PathStatus } from './PathStatus.tsx';
 import { distanceValue, formatClockTime, formatDistance, unitLabel } from './format.ts';
 import { isRangeTool, isSmooth, knobReadout } from './routeTools.ts';
@@ -61,7 +61,7 @@ export function EditRouteTools({ session, tool, onPick, unavailable, error, load
       {session && tool !== null && !isPointTool(tool) && (
         <>
           <p className="draw-group__about">{t(ABOUT[tool])}</p>
-          {tool === 'bridge' && <BridgeJoin session={session} disabled={busy || split} />}
+          {tool === 'bridge' && <JoinRow label={t('edit_route.join')} value={session.join} onPick={session.setJoin} disabled={busy || split} />}
           <KnobsAndApply session={session} busy={busy} />
         </>
       )}
@@ -102,7 +102,7 @@ function KnobsAndApply({ session, busy }: { session: RouteSession; busy: boolean
       <button type="button" className="draw-panel__primary" disabled={busy || session.reason !== null} aria-describedby={reason ? 'edit-route-reason' : undefined} onClick={session.apply} data-testid="edit-route-apply">
         {t('edit_route.apply')}
       </button>
-      {session.tool === 'bridge' && session.join === 'paths' && reason === null && <PathStatus finding={session.finding} />}
+      {session.tool === 'bridge' && session.join.mode === 'paths' && reason === null && <PathStatus finding={session.finding} />}
       {reason && (
         <p id="edit-route-reason" className="draw-group__about" role="status" data-testid="edit-route-reason">
           {t(reason)}
@@ -116,24 +116,6 @@ function KnobsAndApply({ session, busy }: { session: RouteSession; busy: boolean
           )}
         </p>
       )}
-    </>
-  );
-}
-
-/** Whether Bridge joins its section straight or along paths, and along which kind. */
-function BridgeJoin({ session: { join, setJoin, kind, setKind }, disabled }: { session: RouteSession; disabled: boolean }) {
-  const choice = (value: typeof join, label: string) => (
-    <button type="button" role="radio" aria-checked={join === value} disabled={disabled} onClick={() => setJoin(value)}>
-      {label}
-    </button>
-  );
-  return (
-    <>
-      <div className="draw-tools__segmented" role="radiogroup" aria-label={t('edit_route.join')}>
-        {choice('freehand', t('edit_route.join_straight'))}
-        {choice('paths', t('edit_route.join_paths'))}
-      </div>
-      {join === 'paths' && <PathKinds value={kind} onChange={setKind} />}
     </>
   );
 }
