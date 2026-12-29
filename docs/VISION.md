@@ -106,7 +106,7 @@ The mobile app can also originate a track, for someone with no watch running who
 | **Per-track detail** | The focused route colored by pace |
 | **Trips** | Hand-picked tracks kept as one trip, with joint stats and their own map |
 | **Photos** | The user's photos, each placed on its track's route |
-| **Spots** | Outdoor places from OpenStreetMap, captured by staying in one with the Android app |
+| **Spots** | Outdoor places from OpenStreetMap, captured by staying in one with an app |
 | **Track graph** | A private daily grid, year by year |
 | **Trends** | Distance, moving time and elevation, this period against the last |
 | **Export** | Print-grade map images with a small signature, free |
@@ -121,7 +121,7 @@ The mobile app can also originate a track, for someone with no watch running who
 
 **Trips are hand-picked**, because only the person who went knows which drive was part of the trip and which was the commute. A family trip is usually recorded by one device, so a Trip can be sent as a copy that becomes the recipient's once accepted (ADR-0036). A link that opens a Trip for others is a §5.1 decision. A Trip view draws only its routes, with no fog of its own.
 
-**Spots are OpenStreetMap's cleanly tagged outdoor places, imported in bulk**, such as a playground, a dog park or a viewpoint, with no venues, reviews or ratings: a curated or moderated list would cost staff time, the model's main risk (§6.3). A place is marked only by capturing it with the Android app, never by routes passing through, and the mark is private. Spots don't change the fog.
+**Spots are OpenStreetMap's cleanly tagged outdoor places, imported in bulk**, such as a playground, a dog park or a viewpoint, with no venues, reviews or ratings: a curated or moderated list would cost staff time, the model's main risk (§6.3). A place is marked only by capturing it with an app, never by routes passing through, and the mark is private. Spots don't change the fog.
 
 ### 4.3 Cost Model — running a free service
 

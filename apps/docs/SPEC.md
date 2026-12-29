@@ -4,7 +4,7 @@
 | :-- | :-- |
 | **Status** | Current: the apps as built |
 | **Last updated** | 2026-11-26 |
-| **Related documents** | `docs/SPEC.md` (the server and web behavior the apps share), `apps/android/docs/SPEC.md` and `apps/ios/docs/SPEC.md` (where each app differs), each app's `ARCHITECTURE.md`, `IMPLEMENTATION.md` and `ROADMAP.md` |
+| **Related documents** | `docs/SPEC.md` (the server and web behavior the apps share), `apps/android/docs/SPEC.md` and `apps/ios/docs/SPEC.md` (where each app differs), each app's `ARCHITECTURE.md` and `IMPLEMENTATION.md` |
 
 ## 1. Introduction
 

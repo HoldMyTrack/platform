@@ -21,7 +21,7 @@ To try email verification, set `SKIP_EMAIL_VERIFICATION=false`: with neither `ZE
 The end-to-end suites' sample files (`/static/testing/`) are generated. After changing `demo_data/` or `cmd/make-testing-files`, run this from `services/server` and commit what it writes to `internal/web/static/testing/`:
 
 ```bash
-docker run --rm -v "$PWD":/src -w /src golang:1.27-bookworm go run ./cmd/make-testing-files
+docker run --rm -v "$PWD":/src -w /src golang:bookworm go run ./cmd/make-testing-files
 ```
 
 Use the Go version `go.mod` names: another release compresses the zips and JPEGs differently, failing the Go tests.
@@ -95,8 +95,8 @@ Re-run this after any change to `compose.yaml`, a Dockerfile or the Vite config:
 1. `docker compose up` → `localhost:5173` renders Columbus with streets, labels and sprites, in light and dark.
 2. Edit `apps/web/src/ui/VersionBanner.tsx` on the host → the container's Vite logs `hmr update` within a couple of seconds. If not, try `VITE_WATCH_POLL=1`.
 3. `curl -H "Range: bytes=0-1023" http://localhost:5173/basemap/basemap.pmtiles` → `206`, never `200`.
-4. `make verify` → all 7 checks pass.
-5. `make verify-build` → all 4 checks pass.
+4. `make verify` → every check passes.
+5. `make verify-build` → every check passes.
 6. `docker compose run --rm web pmtiles show public/basemap/basemap.pmtiles` → z0–14.
 7. `npm run dev` in `apps/web` still works and binds loopback-only, since `VITE_DEV_HOST` is unset outside the container.
 
@@ -110,7 +110,7 @@ TEST_DATABASE_URL=postgres://holdmytrack:holdmytrack@localhost:5432/holdmytrack_
 
 Several packages share that database, so the suite runs one package at a time (`-p 1`, in `make test-go` and CI): the worker's tests claim any runnable job, another package's included. A test that reads back stored objects uses `internal/storage/storagetest`'s in-memory S3.
 
-Every request `internal/httpapi`'s tests send through `dbTest.do`, `dbTest.send` or `serveChecked` is checked against the API contract in `services/server/api/` (`IMPLEMENTATION.md` §4.31). A new endpoint fails `TestContractCoversEveryRoute` until its operations are in `api/paths/` and its path in `api/openapi.yaml`'s index, and a full database run fails while no test produces a response it describes; `testdata/contract-unexercised.txt` lists the existing gaps. Mark every object `additionalProperties: false`. `go test -run TestContract ./internal/httpapi` runs without a database. After a contract change, run `npm run gen:api-types` in `apps/web` (CI's `verify:api-types` fails while `src/apiSchema.ts` is stale) the Android tests, whose `WireContractTest` checks `net/Wire.kt`, and `swift test` in `apps/ios/HoldMyTrackCore`, whose `WireContractTests` checks `Wire.swift`.
+Every request `internal/httpapi`'s tests send through `dbTest.do`, `dbTest.send` or `serveChecked` is checked against the API contract in `services/server/api/` (`IMPLEMENTATION.md` §4.31). A new endpoint fails `TestContractCoversEveryRoute` until its operations are in `api/paths/` and its path in `api/openapi.yaml`'s index, and a full database run fails while no test produces a response it describes; `testdata/contract-unexercised.txt` lists the existing gaps. Mark every object `additionalProperties: false`. `go test -run TestContract ./internal/httpapi` runs without a database. After a contract change, run `npm run gen:api-types` in `apps/web` (CI's `verify:api-types` fails while `src/apiSchema.ts` is stale), the Android tests, whose `WireContractTest` checks `net/Wire.kt`, and `swift test` in `apps/ios/HoldMyTrackCore`, whose `WireContractTests` checks `Wire.swift`.
 
 ### Android verification
 
@@ -169,11 +169,11 @@ Removing or renaming takes two releases: stop using it, then drop it. A migratio
 - **The `go-pmtiles` image has no shell and `WorkingDir "/"`.** The binary is `/go-pmtiles`; `docker run` needs `-w /work` or relative outputs stay in the container, and `build-basemap.sh` can't run there. The dev image copies the binary to `/usr/local/bin/pmtiles`.
 - **`vite.config.ts` declares its own `process`.** `tsconfig.json`'s `types` is only `["vite/client"]`, so a bare `process` elsewhere fails `tsc`.
 - **Playwright is pinned exactly.** Its browser build is keyed to its version; a caret range let the package drift from the image's browser.
-- **`ST_SimplifyPreserveTopology` drops the M ordinate in PostGIS 3.6**, returning a plain `LINESTRING` without the epoch seconds. `internal/ingest/simplify.go` simplifies X/Y, then reattaches each surviving vertex's timestamp by matching coordinates in order; read its doc comment before collapsing it to one call.
+- **`ST_SimplifyPreserveTopology` drops the M ordinate**, returning a plain `LINESTRING` without the epoch seconds. `internal/ingest/simplify.go` simplifies X/Y, then reattaches each surviving vertex's timestamp by matching coordinates in order; read its doc comment before collapsing it to one call.
 - **A `styledata`-only listener can miss first load, and adding a source makes `isStyleLoaded()` dip to `false`.** The listener is attached after `'load'`, so `useMapLayers` also calls its overlay attach directly. A new source drops `isStyleLoaded()` while its tiles load, so `tests/smoke.mjs`'s `styleLoaded()` waits for `true` on two checks 150ms apart. Once overlays exist, `isStyleLoaded()` is no one-shot signal.
 - **Inside the `test` service, `localhost` is that container.** `network_mode: "service:api"` puts it on `api`'s network stack so `localhost:8080` works and browser, Vite and `api` stay same-site for the `SameSite=Lax` session cookie; a base of `api:8080` loses the cookie.
 - **Idempotency lives at persist time.** The upload handler's existing-row check is a fast path racing uploads can both pass; the guarantee is `internal/ingest.Process`'s `ON CONFLICT (user_id, source, external_id) DO NOTHING`. Any new job kind writing `tracks` needs the same.
-- **`map.setFilter`/`map.setLayoutProperty` call `_update(true)` even when nothing changes** (maplibre-gl 6.9.0). `useMapLayers` re-applies mode and hidden tracks on every `'styledata'`, since `addLayer` resets them, so an unconditional setter there loops forever (setter → `'styledata'` → setter) and `isStyleLoaded()` never settles. `mapMode.ts`'s `setVisible` and `tracks.ts`'s `setHiddenTracks` diff first; any `map.set*` call on that path needs the same guard.
+- **`map.setFilter`/`map.setLayoutProperty` call `_update(true)` even when nothing changes.** `useMapLayers` re-applies mode and hidden tracks on every `'styledata'`, since `addLayer` resets them, so an unconditional setter there loops forever (setter → `'styledata'` → setter) and `isStyleLoaded()` never settles. `mapMode.ts`'s `setVisible` and `tracks.ts`'s `setHiddenTracks` diff first; any `map.set*` call on that path needs the same guard.
 - **`go:embed` can't reach from `internal/db/` into `migrations/`.** `migrations/embed.go` embeds the SQL beside it and `internal/db` imports that package.
 
 ## Commands

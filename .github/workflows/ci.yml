@@ -1,8 +1,7 @@
 # Runs the checks that already exist (docs/DEVELOPMENT.md's verification checklist) on every
 # push and pull request; on a pull request the `changes` job skips a suite when nothing it reads
 # changed, and main runs every suite, so a filter that misses a dependency fails on merge.
-# CI only: nothing here deploys. Auto-deploy is deliberately gated on backups existing first
-# (docs/ROADMAP.md, "CI on push/PR").
+# CI only: nothing here deploys (docs/DEPLOY.md).
 name: CI
 
 on:

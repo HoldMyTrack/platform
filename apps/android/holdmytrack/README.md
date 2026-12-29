@@ -23,7 +23,7 @@ Gradle itself is not a prerequisite — the committed wrapper (`./gradlew`) pins
 
 ## Pointing the app at an API
 
-`BuildConfig.API_BASE_URL` is baked in at build time. A debug build takes it from the `holdmytrack.apiBaseUrl` Gradle property, which `gradle.properties` defaults to `http://10.0.2.2:8080` — the emulator's alias for the host's loopback, so it reaches a `make up` stack on the host. A release build takes `holdmytrack.releaseApiBaseUrl` instead, `https://holdmytrack.com` (see Release build below). Override the debug one for anything else:
+`BuildConfig.API_BASE_URL` is baked in at build time. A debug build takes it from the `holdmytrack.apiBaseUrl` Gradle property, which `gradle.properties` defaults to the web's dev server, `http://localhost:5173`; it proxies the API, and every debug build sets up the `adb reverse` a device needs to reach it (`docs/DEVELOPMENT.md`). A release build takes `holdmytrack.releaseApiBaseUrl` instead, `https://holdmytrack.com` (see Release build below). Override the debug one for anything else:
 
 ```sh
 # Physical device over USB, against a host stack whose API is published on 8081.

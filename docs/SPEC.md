@@ -13,7 +13,7 @@ What HoldMyTrack does, as a user or an API client can rely on it: limits, privac
 
 ### 1.2 Scope
 
-Every built feature of the server and the web app; the apps' own behavior is in `apps/docs/SPEC.md`, with each app's differences beside it. What won't be built is in §22; what isn't built yet is in `ROADMAP.md`.
+Every built feature of the server and the web app; the apps' own behavior is in `apps/docs/SPEC.md`, with each app's differences beside it. What won't be built is in §23; what isn't built yet is in `ROADMAP.md`.
 
 ### 1.3 Definitions
 
@@ -22,7 +22,7 @@ Every built feature of the server and the web app; the apps' own behavior is in 
 | **Plan** | A route drawn before the journey (FR-18). Not a track. |
 | **Track** | One outing, recorded or drawn (FR-3.8), with a start time and usually a GPS route. Never any heart rate or other health data (ADR-0017). |
 | **Original** | The file uploaded, the record synced or the drawing saved, kept as it arrived so the track can be rebuilt from it. |
-| **Registered user** | An account with an email and password, a linked Google or Facebook identity, or both. |
+| **Registered user** | An account with an email and password, a linked Google, Facebook or Apple identity, or both. |
 | **Demo user** | A visitor in a session on the shared, read-only Demo Customer account (FR-2). |
 | **Fog of War** | A map mode that veils everywhere the account has never recorded a track. |
 | **Per-address limit** | A limit counted per caller IP address ("from one address"), an IPv6 one together with the rest of its /64. |
@@ -52,7 +52,7 @@ On the web, sign-in, password reset and verification are server-rendered pages s
 - The email must be a bare address: a display name or comment (`Name <a@b.c>`) is refused. An email another real account has is refused.
 - The password is 8 characters to 72 bytes (bcrypt's limit), stored as a bcrypt hash, never stored or logged in plain text.
 - The browser's IANA timezone comes with the form; a missing or invalid one starts the account on UTC and never refuses the signup.
-- At most 5 accounts from one address in an hour. Failed signups and Google or Facebook sign-ins don't count.
+- At most 5 accounts from one address in an hour. Failed signups and Google, Facebook or Apple sign-ins don't count.
 - The web sign-up page asks Cloudflare Turnstile whether the visitor is a person, when the deployment turns it on, and refuses the signup without its pass.
 - The apps sign up on that page, opened in a browser tab. The account it makes is signed in only in the app, never in the tab's browser.
 - Signing up always makes a new account, also from a demo session (FR-2.3), starts a 30-day session and sends a verification email (FR-1.8).
@@ -74,7 +74,7 @@ Signing out deletes the session on the server; its cookie or token stops working
 
 ### FR-1.5 Forgot password
 
-- A reset link goes to a real, claimed account, including a Google- or Facebook-only one, which is how such an account gets its first password. It is valid for 1 hour and works once.
+- A reset link goes to a real, claimed account, including one with only a Google, Facebook or Apple sign-in, which is how such an account gets its first password. It is valid for 1 hour and works once.
 - The answer is the same, and as quick, whether or not the email has an account.
 - At most 5 requests an hour from one address.
 
@@ -347,10 +347,12 @@ A one-shot move to the device's location; nothing about it is recorded or sent t
 | :-- | :-- | :-- | :-- | :-- | :-- | :-- |
 | 0–2 | — | Countries | — | — | — | — |
 | 3 | — | Regions | — | — | — | — |
-| 4–6 | Drawn | Regions | — | — | — | Small |
-| 7–8 | Drawn | Exact | — | — | — | Small |
-| 9 | Drawn | Exact | Drawn | — | — | Small |
-| 10–11 | Drawn | Exact | Drawn | — | On request | Drawn |
+| 4–5 | Drawn | Regions | — | — | — | Small |
+| 6–7 | Drawn | Counties | — | — | — | Small |
+| 8 | Drawn | Cities | — | — | — | Small |
+| 9 | Drawn | Cities | Drawn | — | — | Small |
+| 10 | Drawn | Cities | Drawn | — | On request | Drawn |
+| 11 | Drawn | Exact | Drawn | — | On request | Drawn |
 | 12 | Drawn | Exact | Drawn | Dirt tracks | On request | Drawn |
 | 13+ | Drawn | Exact | Drawn | Drawn | Drawn | Drawn |
 
@@ -554,7 +556,7 @@ An account only sees its own data. Every endpoint takes the account from the ses
 ### FR-8.1 Trends
 
 - Weekly (Monday to Sunday) or monthly totals of count, distance, moving time and elevation gain by local date (FR-3.7), for a window defaulting to the trailing 12 months, every bucket returned, empty ones as zeroes.
-- A track with no moving time counts its elapsed time, a drawn one none (FR-3.8). Shown on the Profile page. Best efforts and personal bests are out of scope (§22).
+- A track with no moving time counts its elapsed time, a drawn one none (FR-3.8). Shown on the Profile page. Best efforts and personal bests are out of scope (§23).
 
 ## 11. FR-9 — Public pages: About, Help, Contacts, privacy policy, Android test suite
 
