@@ -1354,6 +1354,8 @@ describe('map flows', () => {
       await status.getByText(orSlow('Finding a path…')).waitFor();
       assert.ok(await panel.getByText('To save, pick a date.').isVisible(), 'what is missing stays said');
       await click(-140, 90);
+      // The slow wait's text may be the first leg's, so it doesn't show that the second is there.
+      await page.locator('.draw-waiting--shown .draw-waiting__leg').nth(1).waitFor({ state: 'attached' });
       await status.getByText(orSlow('Finding paths: 2 left')).waitFor();
       assert.equal((await status.boundingBox()).height, height, 'the tools stay where they are');
       assert.equal(await page.locator('.draw-waiting--shown .draw-waiting__leg').count(), 2);
