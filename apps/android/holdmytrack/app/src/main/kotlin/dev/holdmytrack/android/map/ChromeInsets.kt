@@ -44,12 +44,14 @@ class ChromeInsets(
         /** Buttons under the fields that stay put as well: the drawing editor's and the Edit window's, which share the map
          *  with the rail and cover it as the Tracks sheet does. */
         val bar: View? = null,
+        /** What the sheet needs folded, for one that works under the map's dot ([AimCamera.dotY]). */
+        val foldedDp: Int = 0,
     )
 
     /** The Edit window, the drawing editor and the Private location editor. */
     private val sheets = listOf(
-        Sheet(root.findViewById(R.id.draw_window), root.findViewById(R.id.draw_header), root.findViewById(R.id.draw_scroll), root.findViewById(R.id.draw_bar)),
-        Sheet(root.findViewById(R.id.edit_window), root.findViewById(R.id.edit_header), root.findViewById(R.id.edit_scroll), root.findViewById(R.id.edit_bar)),
+        Sheet(root.findViewById(R.id.draw_window), root.findViewById(R.id.draw_header), root.findViewById(R.id.draw_scroll), root.findViewById(R.id.draw_bar), AimCamera.DRAW_FOLDED_DP),
+        Sheet(root.findViewById(R.id.edit_window), root.findViewById(R.id.edit_header), root.findViewById(R.id.edit_scroll), root.findViewById(R.id.edit_bar), AimCamera.EDIT_FOLDED_DP),
         Sheet(root.findViewById(R.id.private_editor), root.findViewById(R.id.private_editor_header), root.findViewById(R.id.private_editor_scroll)),
     )
     private val topStart: View = root.findViewById(R.id.top_start)
@@ -218,7 +220,7 @@ class ChromeInsets(
         // The drawing editor's fields stop under its dot, except while they're typed in.
         val density = res.displayMetrics.density
         val top = if (open.bar == null || keyboard > 0) chromeBottom
-        else maxOf(chromeBottom, (AimCamera.dotY(screen.toFloat(), density) + AimCamera.DOT_ROOM_DP * density).toInt())
+        else maxOf(chromeBottom, (AimCamera.dotY(screen.toFloat(), density, open.foldedDp) + AimCamera.DOT_ROOM_DP * density).toInt())
         val placement = EditorPlacement.sheet(gesture, keyboard)
         val window = open.window
         setBottomMargin(window, placement.margin)

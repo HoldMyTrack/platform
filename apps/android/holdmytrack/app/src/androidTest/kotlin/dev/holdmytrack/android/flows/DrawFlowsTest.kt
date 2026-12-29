@@ -539,7 +539,7 @@ class DrawFlowsTest {
     /** Taps where the dot is. */
     private fun tapDot() {
         val height = device.findObject(id("draw_window")).visibleBounds.bottom.toFloat()
-        device.click(device.displayWidth / 2, AimCamera.dotY(height, context.resources.displayMetrics.density).toInt())
+        device.click(device.displayWidth / 2, AimCamera.dotY(height, context.resources.displayMetrics.density, AimCamera.DRAW_FOLDED_DP).toInt())
     }
 
     /** Drags the map by [dx], [dy], within the strip the sheet leaves. */

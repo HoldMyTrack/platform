@@ -61,7 +61,7 @@ internal class DrawController(
     private val window = DrawWindow(card, this)
 
     /** The map under the dot. */
-    val aim = AimMap(root, map, isOpen = { window.isOpen }, frame, onAimed = { window.aimedAt(it) }, onMoved = ::moved, onSteered)
+    val aim = AimMap(root, map, AimCamera.DRAW_FOLDED_DP, isOpen = { window.isOpen }, frame, onAimed = { window.aimedAt(it) }, onMoved = ::moved, onSteered)
 
     val isOpen: Boolean get() = window.isOpen
 

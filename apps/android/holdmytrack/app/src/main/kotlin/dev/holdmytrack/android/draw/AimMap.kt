@@ -18,6 +18,8 @@ import org.maplibre.android.maps.MapLibreMap
 class AimMap(
     private val root: View,
     private val map: () -> MapLibreMap?,
+    /** What the editor's folded sheet needs, with room for the dot ([AimCamera.dotY]). */
+    private val foldedDp: Int,
     /** Whether the editor is open. */
     private val isOpen: () -> Boolean,
     /** Frames a box above the sheet, then says it has landed. */
@@ -67,7 +69,7 @@ class AimMap(
     }
 
     /** Where the dot is in the map's view. */
-    fun dot() = PointF(root.width / 2f, AimCamera.dotY(root.height.toFloat(), density))
+    fun dot() = PointF(root.width / 2f, AimCamera.dotY(root.height.toFloat(), density, foldedDp))
 
     /** The place under the dot, or the one it's on its way to. */
     fun aimed(): Place? = goal?.first ?: underDot()
@@ -114,6 +116,10 @@ class AimMap(
         if (at.x in edge..root.width - edge && at.y in edge..bottom - edge) return
         show(place, emptyList(), animate = true)
     }
+
+    /** Whether all of [line] is in sight, down to [bottom] of the view, or on its way there. */
+    fun sees(line: List<Place>, bottom: Int): Boolean =
+        framing || line.all { p -> screenOf(p)?.let { it.x in 0f..root.width.toFloat() && it.y in 0f..bottom.toFloat() } == true }
 
     /** Where [place] is on the screen, the short way round from the dot. */
     fun screenOf(place: Place): PointF? {

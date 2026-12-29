@@ -5,15 +5,14 @@ import dev.holdmytrack.android.draw.Place
 import dev.holdmytrack.android.net.RouteEdit
 import dev.holdmytrack.android.net.RoutePoint
 
-/** What the sheet is for: looking at the route, changing it at one point, or changing the section
- *  between two. */
-enum class RouteMode { VIEW, POINT, SECTION }
+/** What the sheet is for: looking at the route, or changing it with one of its tools. */
+enum class RouteMode { VIEW, EDIT }
 
 /**
  * One Edit route session (`docs/SPEC.md` FR-5.7, FR-5.9): the recorded points, the edit saved on
- * them, the steps taken since and those undone, the mode, each mode's tool and its knobs
- * ([RouteTools]). Section's knobs are held as the times of the points they sit on, null being "at
- * that end", and Point's as a [PointKnob], so an edit elsewhere never moves them. Split is a step,
+ * them, the steps taken since and those undone, the mode, the tool and its knobs ([RouteTools]). A
+ * range tool's knobs are held as the times of the points they sit on, null being "at that end", and
+ * a point tool's as a [PointKnob], so an edit elsewhere never moves them. Split is a step,
  * so Undo takes it back, but it isn't part of the edit: Save sends [splitAt] beside [pending]. One
  * split a session; once it's made the other tools and the knobs wait for Undo, since the edit
  * applies to both parts.
@@ -32,11 +31,17 @@ class RouteEditSession(
 
     var mode = RouteMode.VIEW
         private set
-    private var pointTool = RouteTool.MOVE
-    private var sectionTool = RouteTool.CHOP
 
-    /** The mode's tool; View keeps Point's and uses none. */
-    val tool: RouteTool get() = if (mode == RouteMode.SECTION) sectionTool else pointTool
+    /** View keeps it and uses none. Chop comes first: the map can be moved under it without
+     *  carrying a point off. */
+    var tool = RouteTool.CHOP
+        private set
+
+    /** The tool in hand works on the section between two knobs. */
+    val onSection: Boolean get() = mode == RouteMode.EDIT && tool.isRange
+
+    /** The tool in hand works at one point. */
+    val onPoint: Boolean get() = mode == RouteMode.EDIT && !tool.isRange
 
     private var knobLo: Long? = null
     private var knobHi: Long? = null
@@ -82,7 +87,7 @@ class RouteEditSession(
     val locked: Boolean get() = splitAt != null
 
     /** Whether the map's dot shows: it carries a point, or slides a new one along the route. */
-    val aims: Boolean get() = mode == RouteMode.POINT && !locked && (tool == RouteTool.MOVE || tool == RouteTool.ADD)
+    val aims: Boolean get() = onPoint && !locked && (tool == RouteTool.MOVE || tool == RouteTool.ADD)
 
     /** The point picked is away from its place, waiting for Apply. */
     val carries: Boolean get() = moved != null
@@ -112,15 +117,15 @@ class RouteEditSession(
     }
 
     /** Where the dot belongs for [s]: on the point picked, where it was carried to, or where a new
-     *  one would go. Null outside Point. */
+     *  one would go. Null without a point tool in hand. */
     fun dotAt(s: ToolState): Place? = when {
-        mode != RouteMode.POINT || s.visible.isEmpty() -> null
+        !onPoint || s.visible.isEmpty() -> null
         else -> moved ?: spot(s) ?: place(s.visible[s.at.toInt()])
     }
 
     /** Insert: the place on the route a new point would go, or null when it would go nowhere. */
     fun spot(s: ToolState): Place? {
-        if (mode != RouteMode.POINT || s.tool != RouteTool.ADD || locked) return null
+        if (!onPoint || s.tool != RouteTool.ADD || locked) return null
         val seg = s.at.toInt()
         if (s.at == seg.toDouble() || seg + 1 >= s.visible.size || seg + 1 in s.starts) return null
         val (lon, lat) = RouteTools.along(s.visible[seg], s.visible[seg + 1], s.at - seg)
@@ -139,18 +144,26 @@ class RouteEditSession(
 
     private fun place(p: RoutePoint) = Place(p.lon, p.lat)
 
-    /** Whether to look, or what to change; what wasn't applied is dropped. Point starts at the point
-     *  nearest [near]. */
-    fun switch(next: RouteMode, near: Place? = null) {
-        if (next == mode) return
-        mode = next
-        settle()
-        if (next == RouteMode.POINT && near != null) setAt(nearest(near))
-    }
+    /** Whether to look or to change; what wasn't applied is dropped, and a point tool starts at the
+     *  point nearest [near]. */
+    fun switch(next: RouteMode, near: Place? = null) = take(near) { mode = next }
 
-    fun pick(next: RouteTool) {
-        if (next.isRange) sectionTool = next else pointTool = next
+    /** The tool to work with; what wasn't applied is dropped. The first point tool after a range
+     *  tool starts at the point nearest [near], and one after another stays on the same point. */
+    fun pick(next: RouteTool, near: Place? = null) = take(near) { tool = next }
+
+    /** Whether the map goes back to all of the route once the mode or the tool changed from [was],
+     *  in hand at one point if [wasOnPoint]. A point tool came close to its point. Edit's sheet is
+     *  taller than View's, so a route that was all in sight ([sawAll]) is brought back above it, and
+     *  a part looked at closely stays. */
+    fun reframes(was: RouteMode, wasOnPoint: Boolean, sawAll: Boolean): Boolean =
+        !onPoint && (wasOnPoint || (was == RouteMode.VIEW && mode == RouteMode.EDIT && sawAll))
+
+    private fun take(near: Place?, change: () -> Unit) {
+        val was = onPoint
+        change()
         settle()
+        if (onPoint && !was && near != null) setAt(nearest(near))
     }
 
     /** What wasn't applied is dropped. */
@@ -208,8 +221,8 @@ class RouteEditSession(
         return RouteTools.nearest(s.points, s.starts, tool.isSmooth, at.lon, at.lat)
     }
 
-    /** A tap on the map at [at]: Section's nearer knob goes to the nearest point, and so does the
-     *  point Split and Delete pick. Move picks one within [reach] meters. False when the tap picks
+    /** A tap on the map at [at]: a range tool's nearer knob goes to the nearest point, and so does
+     *  the point Split and Delete pick. Move picks one within [reach] meters. False when the tap picks
      *  nothing and brings its place under the dot instead. */
     fun tap(at: Place, reach: Double): Boolean {
         if (locked || mode == RouteMode.VIEW) return true
@@ -288,7 +301,7 @@ class RouteEditSession(
         val i = s.at.toInt()
         return when {
             mode == RouteMode.VIEW -> drawing.copy(knobs = emptyList())
-            mode == RouteMode.SECTION || locked -> drawing
+            s.tool.isRange || locked -> drawing
             s.tool == RouteTool.MOVE -> if (carries) ToolDrawing(removed = listOf(i..i)) else ToolDrawing(knobs = listOf(ToolDrawing.Knob(i, true)))
             s.tool == RouteTool.ADD -> ToolDrawing(knobs = if (spot(s) == null) listOf(ToolDrawing.Knob(i, true)) else emptyList())
             // The cross stands for the point Delete takes out.
