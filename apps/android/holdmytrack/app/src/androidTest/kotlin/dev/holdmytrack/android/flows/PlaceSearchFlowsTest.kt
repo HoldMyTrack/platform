@@ -1,11 +1,17 @@
 package dev.holdmytrack.android.flows
 
+import android.app.Activity
 import android.app.LocaleManager
 import android.content.Intent
+import android.graphics.Rect
+import android.os.Handler
 import android.os.LocaleList
+import android.os.Looper
 import android.provider.Settings
 import android.view.KeyEvent
 import android.view.View
+import android.view.ViewTreeObserver
+import android.view.accessibility.AccessibilityWindowInfo
 import android.view.inspector.WindowInspector
 import android.widget.EditText
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -364,6 +370,37 @@ class PlaceSearchFlowsTest {
         expect("the keyboard up", waitUntil(SHORT_MS) { keyboardShown() })
     }
 
+    /** A tap can land at any point while the app, just come back, clears what the keyboard left
+     *  (`KeyboardsBack`): the search opened by it has the cursor and the keyboard at each. */
+    @Test
+    fun theSearchOpenedAsTheAppComesBackHasItsKeyboard() {
+        signIn(account)
+        need(id("place_search_button"))
+        val map = main()!!
+        for (messages in 0..CLEARING_MESSAGES) {
+            goHome()
+            instrumentation.runOnMainSync {
+                val window = map.window.decorView
+                window.viewTreeObserver.addOnWindowFocusChangeListener(object : ViewTreeObserver.OnWindowFocusChangeListener {
+                    override fun onWindowFocusChanged(hasFocus: Boolean) {
+                        if (!hasFocus) return
+                        window.viewTreeObserver.removeOnWindowFocusChangeListener(this)
+                        after(messages) { map.findViewById<View>(R.id.place_search_button).performClick() }
+                    }
+                })
+            }
+            launch()
+            expect("the keyboard up, $messages messages after the focus", waitUntil(SHORT_MS) { keyboardShown() })
+            tapUntil({ still(id("place_search_cancel")) }) { !device.hasObject(id("place_search_field")) }
+            expect("the keyboard down", waitUntil { !keyboardShown() })
+        }
+    }
+
+    /** Runs [action] on the main thread once it has got through [messages] rounds of its queue. */
+    private fun after(messages: Int, action: () -> Unit) {
+        if (messages == 0) action() else Handler(Looper.getMainLooper()).post { after(messages - 1, action) }
+    }
+
     private fun inSplitScreen(block: () -> Unit) {
         signIn(account)
         val opener = main()!!
@@ -373,32 +410,53 @@ class PlaceSearchFlowsTest {
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK or Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT),
             )
         }
+        var fills = false
         try {
             expect("split screen", waitUntil { main()?.isInMultiWindowMode == true })
             need(OTHER_APP)
             block()
         } finally {
             device.executeShellCommand("am force-stop $OTHER_PACKAGE")
-            // The next test's taps would land on a screen still growing back.
-            waitUntil { main()?.isInMultiWindowMode != true }
+            // Android makes the screen again as split screen closes: the next test would sign in on one about to go.
+            fills = waitUntil { resumedActivity()?.let(::fillsTheScreen) == true }
             Thread.sleep(SETTLE_MS)
         }
+        expect("the app fills the screen again", fills)
     }
+
+    private fun fillsTheScreen(screen: Activity): Boolean =
+        !screen.isInMultiWindowMode && screen.windowManager.run { currentWindowMetrics.bounds == maximumWindowMetrics.bounds }
 
     private fun openTheSearchInSplitScreen() {
         tapUntil({ still(id("place_search_button")) }) { device.hasObject(id("place_search_field")) }
         expect("the keyboard up", waitUntil { keyboardShown() })
     }
 
-    /** On its search bar, a button there and not a field: with a field to type in, the keyboard
-     *  moves to it and leaves nothing behind. */
+    /** On the blank edge beside its search bar: a field to type in would move the keyboard to it and
+     *  leave nothing behind, and a row of its list opens a screen that outlives it. Above the
+     *  keyboard, whose own tips make it taller for a while and take a tap meant for what they
+     *  cover; one that shows as the tap lands costs another. */
     private fun tapTheOtherApp() {
         val map = main()!!
-        val bounds = still(OTHER_APP).visibleBounds
-        device.click(bounds.centerX(), bounds.top + OTHER_BAR_PX)
-        expect("the other app has the focus", waitUntil { WindowInspector.getGlobalWindowViews().none { it.hasWindowFocus() } })
+        val icon = still(OTHER_APP).visibleBounds
+        expect("the other app has the focus", waitUntil {
+            device.click(OTHER_EDGE_PX, minOf(icon.top + OTHER_BAR_PX, keyboardTop() - KEYBOARD_GAP_PX))
+            waitUntil(SHORT_MS) { WindowInspector.getGlobalWindowViews().none { it.hasWindowFocus() } }
+        })
         Thread.sleep(SETTLE_MS)
         expect("the map still resumed", resumedActivity() === map)
+    }
+
+    /** The on-screen keyboard's top edge, once it has stopped moving. */
+    private fun keyboardTop(): Int {
+        var top = -1
+        expect("the keyboard at rest", waitUntil {
+            val last = top
+            val keyboard = instrumentation.uiAutomation.windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
+            top = keyboard?.let { window -> Rect().also(window::getBoundsInScreen).top } ?: -1
+            top > 0 && top == last
+        })
+        return top
     }
 
     private fun backClosesTheLayers() {
@@ -481,9 +539,15 @@ class PlaceSearchFlowsTest {
 
         const val THEME_ROUNDS = 5
 
+        /** More than the clearing takes. */
+        const val CLEARING_MESSAGES = 5
+
         const val OTHER_PACKAGE = "com.android.settings"
         val OTHER_APP: BySelector = By.pkg(OTHER_PACKAGE)
+        const val OTHER_EDGE_PX = 20
+        /** From the top of the search bar's icon, the first view found, to just under the bar. */
         const val OTHER_BAR_PX = 130
+        const val KEYBOARD_GAP_PX = 15
 
         lateinit var account: TestAccount
 

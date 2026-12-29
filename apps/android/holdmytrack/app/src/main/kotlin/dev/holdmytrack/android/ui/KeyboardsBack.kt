@@ -88,16 +88,19 @@ class KeyboardsBack {
         // Posted, since the input moves to the view in a message of its own.
         main.post {
             val kept = view.isFocused
-            val done = kept && window.hasWindowFocus()
+            val stayed = window.hasWindowFocus()
             // Removing a focused view hands the focus to the window's first field: the callback would
-            // move there instead of going, and a cursor nobody asked for would show.
+            // move there instead of going, and a cursor nobody asked for would show. Blocked for the
+            // removal alone: a tap already on its way may open a form, whose field asks for the focus.
             val focusability = window.descendantFocusability
             window.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
             window.removeView(view)
+            window.descendantFocusability = focusability
             // Posted, since Android lets go in a message of its own too, if nothing has the focus by then.
             main.post {
-                window.descendantFocusability = focusability
-                if (kept) before?.requestFocus()
+                val free = kept && window.findFocus() == null
+                if (free) before?.requestFocus()
+                val done = free && stayed
                 leftover.cleared(done)
                 // The focus went to another view or a dialog, whose own call was refused meanwhile.
                 if (!done) main.post(::clear)
