@@ -30,18 +30,23 @@ class EditSectionsTest {
     @Test
     fun `a low screen and large text crowd it`() {
         for (room in RouteRoom.entries) {
-            assertFalse(room.crowded(914f, 1f))
-            assertTrue(room.crowded(640f, 1f))
-            assertTrue("on its side", room.crowded(411f, 1f))
-            assertTrue(room.sheetDp(1200f, 1.3f) > room.sheetDp(1200f, 1f))
-            assertEquals("small text needs no less", room.sheetDp(914f, 1f), room.sheetDp(914f, 0.85f))
+            assertFalse(room.crowded(space(914f, 1f)))
+            assertTrue(room.crowded(space(640f, 1f)))
+            assertTrue("on its side", room.crowded(space(411f, 1f)))
+            assertTrue(room.sheetDp(space(1200f, 1.3f)) > room.sheetDp(space(1200f, 1f)))
+            assertEquals("small text needs no less", room.sheetDp(space(914f, 1f)), room.sheetDp(space(914f, 0.85f)))
         }
-        assertTrue(RouteRoom.EDIT_WINDOW.crowded(800f, 1.3f))
-        assertFalse("a drawing's Route is lower", RouteRoom.DRAWING.crowded(800f, 1.3f))
-        assertTrue(RouteRoom.EDIT_WINDOW.fits(640f, 1.3f))
-        assertFalse("the hint goes", RouteRoom.EDIT_WINDOW.fits(640f, 2f))
-        assertTrue(RouteRoom.EDIT_WINDOW.fits(914f, 2f))
-        assertEquals("two headers fewer", 96, RouteRoom.EDIT_WINDOW.sheetDp(914f, 1f) - RouteRoom.EDIT_WINDOW.sheetDp(640f, 1f))
-        assertEquals("one header fewer", 48, RouteRoom.DRAWING.sheetDp(914f, 1f) - RouteRoom.DRAWING.sheetDp(640f, 1f))
+        val buttons = space(914f, 1f).copy(bar = 48f)
+        assertEquals("three buttons take their room", 24, RouteRoom.EDIT_WINDOW.sheetDp(buttons) - RouteRoom.EDIT_WINDOW.sheetDp(space(914f, 1f)))
+        assertTrue(RouteRoom.EDIT_WINDOW.crowded(space(800f, 1.3f)))
+        assertFalse("a drawing's Route is lower", RouteRoom.DRAWING.crowded(space(800f, 1.3f)))
+        assertTrue(RouteRoom.EDIT_WINDOW.fits(space(640f, 1.3f)))
+        assertFalse("the hint goes", RouteRoom.EDIT_WINDOW.fits(space(640f, 2f)))
+        assertTrue(RouteRoom.EDIT_WINDOW.fits(space(914f, 2f)))
+        assertEquals("two headers fewer", 96, RouteRoom.EDIT_WINDOW.sheetDp(space(914f, 1f)) - RouteRoom.EDIT_WINDOW.sheetDp(space(640f, 1f)))
+        assertEquals("one header fewer", 48, RouteRoom.DRAWING.sheetDp(space(914f, 1f)) - RouteRoom.DRAWING.sheetDp(space(640f, 1f)))
     }
+
+    /** With the gesture bar. */
+    private fun space(height: Float, fontScale: Float) = SheetSpace(height, fontScale, bar = 24f)
 }

@@ -1,5 +1,8 @@
 package dev.holdmytrack.android.panel
 
+import android.view.View
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import kotlin.math.roundToInt
 
 /** A part of an editor's sheet: at most one is open, under its own header. A drawing has no Photos. */
@@ -16,27 +19,37 @@ object EditSections {
         if (open != null && crowded && (open == EditSection.ROUTE || typing)) setOf(open) else EditSection.entries.toSet()
 }
 
-/** The height an editor's sheet needs with Route open. Heights are in dp. */
+/** The map an editor's sheet lies over: its [height] and that of the navigation [bar] under the sheet,
+ *  taller with three buttons than with gestures, in dp, and the phone's text size. */
+data class SheetSpace(val height: Float, val fontScale: Float, val bar: Float) {
+    companion object {
+        fun of(view: View, height: Float = view.rootView.height / view.resources.displayMetrics.density): SheetSpace {
+            val bar = ViewCompat.getRootWindowInsets(view)?.getInsets(WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0
+            return SheetSpace(height, view.resources.configuration.fontScale, bar / view.resources.displayMetrics.density)
+        }
+    }
+}
+
+/** The height an editor's sheet needs with Route open, in dp. */
 enum class RouteRoom(
-    /** Route open at its tallest under all the headers, and room over it for the map's dot. */
+    /** Route open at its tallest under all the headers, without the navigation bar, and room over it for the map's dot. */
     private val routeDp: Int,
     /** The other headers, which make room for it on a low screen. */
     private val othersDp: Int,
 ) {
-    EDIT_WINDOW(routeDp = 584, othersDp = 96),
-    DRAWING(routeDp = 468, othersDp = 48);
+    EDIT_WINDOW(routeDp = 560, othersDp = 96),
+    DRAWING(routeDp = 444, othersDp = 48);
 
-    /** Whether a map [height] tall has no room for Route under all the headers. */
-    fun crowded(height: Float, fontScale: Float): Boolean = height - scaled(routeDp, fontScale) < DOT_DP
+    /** Whether the map has no room for Route under all the headers. */
+    fun crowded(space: SheetSpace): Boolean = space.height - full(space) < DOT_DP
 
-    /** What the dot has to clear in a map [height] tall ([dev.holdmytrack.android.draw.AimCamera.dotY]). */
-    fun sheetDp(height: Float, fontScale: Float): Int =
-        scaled(routeDp, fontScale) - if (crowded(height, fontScale)) othersDp else 0
+    /** What the dot has to clear ([dev.holdmytrack.android.draw.AimCamera.dotY]). */
+    fun sheetDp(space: SheetSpace): Int = full(space) - if (crowded(space)) othersDp else 0
 
-    /** Whether Route fits a map [height] tall at all: where it doesn't, the hint on the tool makes room for Apply. */
-    fun fits(height: Float, fontScale: Float): Boolean = sheetDp(height, fontScale) < height
+    /** Whether Route fits the map at all: where it doesn't, the hint on the tool makes room for Apply. */
+    fun fits(space: SheetSpace): Boolean = sheetDp(space) < space.height
 
-    private fun scaled(dp: Int, fontScale: Float): Int = (dp * (1 + (fontScale - 1).coerceAtLeast(0f) * TEXT_PART)).roundToInt()
+    private fun full(space: SheetSpace): Int = (routeDp * (1 + (space.fontScale - 1).coerceAtLeast(0f) * TEXT_PART) + space.bar).roundToInt()
 
     private companion object {
         /** Where the dot has enough of the map around it. */

@@ -59,7 +59,6 @@ class EditController(
     var editingTrackId: String? = null
         private set
     private val density = root.resources.displayMetrics.density
-    private val fontScale = root.resources.configuration.fontScale
     private val dot: AimView = root.findViewById(R.id.draw_aim)
     private val windowView: View = root.findViewById(R.id.edit_window)
 
@@ -73,7 +72,7 @@ class EditController(
     )
 
     /** The map under the dot, while a route is edited. */
-    val aim = AimMap(root, map, sheetDp = { RouteRoom.EDIT_WINDOW.sheetDp(it, fontScale) }, isOpen = { editingTrackId != null }, frame, onAimed = { window.routeEditor.aimedAt(it) }, onMoved = ::drawDot, onSteered)
+    val aim = AimMap(root, map, sheetDp = { RouteRoom.EDIT_WINDOW.sheetDp(SheetSpace.of(root, it)) }, isOpen = { editingTrackId != null }, frame, onAimed = { window.routeEditor.aimedAt(it) }, onMoved = ::drawDot, onSteered)
 
     lateinit var privacy: PrivateLocationEditor
         private set

@@ -159,7 +159,7 @@ The web's design (root `docs/IMPLEMENTATION.md` §4.3.3).
 Both editors work through one fixed dot: `draw/AimMap` holds the map under it for each. Both sheets have sections (`panel/SectionHeads`, whose rules are `EditSections`): the dot works only while Route is open. The Edit window's route is a `RouteEditSession` over `RouteTools`, whose rules are the shared cases', in place of the `DrawSession` below: a recording has times and stretches, and its edit is stored by time.
 
 - **A recording has thousands of points**, so the dot's moves never redraw the route: `RouteEditor.aimedAt` redraws it only when a point is first carried off or put back, and `AimView` draws the lines to the dot over the map.
-- **`RouteRoom` holds each sheet's height with Route at its tallest**: a row added to Route, or a header, raises its number, or the dot ends up under the sheet on a low screen.
+- **`RouteRoom` holds each sheet's height with Route at its tallest**: a row added to Route, or a header, raises its number (the navigation bar is added as measured), or the dot ends up under the sheet on a low screen.
 - **The map leaves the edited track out of the account's** (`MapFragment.tracksHidden`), or its line as stored would lie under the one being edited.
 
 `draw/DrawController` puts the editor over the map for a new plan, a saved plan or a new track. `Drawing` and `DrawSession` are the web's drawing (root `docs/IMPLEMENTATION.md` §4.39): values replaced by every change, `DrawSession` holding the mode, the tool, the point picked and what Apply would do. `DrawWindow` renders one session and decides nothing.

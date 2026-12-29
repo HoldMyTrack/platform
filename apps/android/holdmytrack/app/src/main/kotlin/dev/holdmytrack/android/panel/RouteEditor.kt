@@ -118,6 +118,14 @@ class RouteEditor(
             render()
         }
 
+    /** The window says why it can't save: the hint gives that line its room, which would lift the sheet to the dot. */
+    var refused = false
+        set(value) {
+            if (field == value) return
+            field = value
+            render(draws = false)
+        }
+
     /** The section is open; otherwise only the route shows, on the map. */
     var showing = true
         set(value) {
@@ -371,12 +379,14 @@ class RouteEditor(
         whole.isVisible = s.mode == RouteMode.VIEW
         rows.isVisible = s.mode != RouteMode.VIEW
         // Sideways it stands beside the readout and takes no height.
-        about.isVisible = s.mode != RouteMode.VIEW && (sideways || RouteRoom.EDIT_WINDOW.fits(root.rootView.height / res.displayMetrics.density, res.configuration.fontScale))
+        val roomy = sideways || RouteRoom.EDIT_WINDOW.fits(SheetSpace.of(root))
+        about.isVisible = s.mode != RouteMode.VIEW && roomy && !refused
         if (s.mode != RouteMode.VIEW) {
             renderKnobs(s, state, movable)
             renderTools(s, outcome)
         }
-        readout.text = readout(s, state, distances)
+        // Without the hint, the readout gives way to what Apply waits for.
+        readout.text = waits(outcome)?.takeIf { s.mode != RouteMode.VIEW && !roomy } ?: readout(s, state, distances)
         splitNote.text = s.splitAt?.let { res.getString(R.string.edit_route_split_note, clock(it)) }
         splitNote.isVisible = s.locked
         rendering = false
@@ -411,8 +421,8 @@ class RouteEditor(
         // One tool over the two rows: a row's own single selection knows nothing of the other's.
         val picked = TOOLS.getValue(s.tool)
         for (row in listOf(sectionTools, pointTools)) if (row.children.any { it.id == picked }) row.check(picked) else row.clearChecked()
-        val why = (outcome as? ToolOutcome.Reason)?.reason
-        apply.isEnabled = !busy && why == null
+        val waits = waits(outcome)
+        apply.isEnabled = !busy && outcome !is ToolOutcome.Reason
         val does = res.getString(
             when (s.tool) {
                 RouteTool.CHOP -> R.string.edit_route_about_chop
@@ -424,9 +434,11 @@ class RouteEditor(
                 RouteTool.DELETE -> R.string.edit_route_about_delete
             },
         )
-        val waits = why?.let(::reasonText)?.let(res::getString)
         about.text = if (s.locked) waits else listOfNotNull(does, waits).joinToString(" ")
     }
+
+    /** What Apply waits for, or null when it doesn't or that goes without saying. */
+    private fun waits(outcome: ToolOutcome): String? = (outcome as? ToolOutcome.Reason)?.reason?.let(::reasonText)?.let(res::getString)
 
     private fun readout(s: RouteEditSession, state: ToolState, distances: DoubleArray): String {
         val visible = state.visible

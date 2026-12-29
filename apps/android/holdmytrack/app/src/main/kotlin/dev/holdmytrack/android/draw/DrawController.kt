@@ -20,6 +20,7 @@ import dev.holdmytrack.android.net.Plan
 import dev.holdmytrack.android.net.PlanWithDrawingJson
 import dev.holdmytrack.android.net.Session
 import dev.holdmytrack.android.panel.RouteRoom
+import dev.holdmytrack.android.panel.SheetSpace
 import dev.holdmytrack.android.panel.TracksPanel
 import dev.holdmytrack.android.plans.PlansController
 import java.time.Instant
@@ -62,7 +63,7 @@ internal class DrawController(
     private val window = DrawWindow(card, this)
 
     /** The map under the dot. */
-    val aim = AimMap(root, map, sheetDp = { RouteRoom.DRAWING.sheetDp(it, root.resources.configuration.fontScale) }, isOpen = { window.isOpen }, frame, onAimed = { window.aimedAt(it) }, onMoved = ::moved, onSteered)
+    val aim = AimMap(root, map, sheetDp = { RouteRoom.DRAWING.sheetDp(SheetSpace.of(root, it)) }, isOpen = { window.isOpen }, frame, onAimed = { window.aimedAt(it) }, onMoved = ::moved, onSteered)
 
     val isOpen: Boolean get() = window.isOpen
 

@@ -458,6 +458,7 @@ class EditTrackWindow(
     private fun showError(message: String?) {
         error.text = message
         error.visibility = if (message == null) View.GONE else View.VISIBLE
+        routeEditor.refused = message != null
     }
 
     private fun hideKeyboard() {

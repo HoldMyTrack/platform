@@ -11,6 +11,7 @@ import dev.holdmytrack.android.R
 import dev.holdmytrack.android.draw.AimCamera
 import dev.holdmytrack.android.panel.MaxHeightScrollView
 import dev.holdmytrack.android.panel.RouteRoom
+import dev.holdmytrack.android.panel.SheetSpace
 import dev.holdmytrack.android.panel.TracksPanel
 import dev.holdmytrack.android.ui.sides
 import org.maplibre.android.maps.MapLibreMap
@@ -45,6 +46,8 @@ class ChromeInsets(
         val scrolls: List<MaxHeightScrollView>,
         /** What else stays put: the sections' headers and the error. */
         val bars: List<View> = emptyList(),
+        /** What stays put only when it shows with a scroll: several tracks have the reason their routes can't be edited under the fields. */
+        val beside: View? = null,
         /** What the sheet needs in a map so many dp tall, for one that works under the map's dot
          *  ([AimCamera.dotY]): it shares the map with the rail and covers it as the Tracks sheet does. */
         val dotDp: ((Float) -> Int)? = null,
@@ -53,7 +56,10 @@ class ChromeInsets(
         var placedFor = -1
 
         /** The height of what stays put and shows. */
-        fun fixedHeight(): Int = header.height + bars.filter { it.isVisible }.sumOf { it.height }
+        fun fixedHeight(): Int {
+            val under = beside?.takeIf { it.isVisible && scrolls.any { scroll -> scroll.isVisible } }
+            return header.height + (bars + listOfNotNull(under)).filter { it.isVisible }.sumOf { it.height }
+        }
     }
 
     /** The Edit window, the drawing editor and the Private location editor. */
@@ -62,13 +68,14 @@ class ChromeInsets(
             root.findViewById(R.id.draw_window), root.findViewById(R.id.draw_header),
             scrolls = listOf(root.findViewById(R.id.draw_scroll)),
             bars = listOf(R.id.draw_head_track, R.id.draw_head_route, R.id.draw_bar).map { root.findViewById(it) },
-            dotDp = { RouteRoom.DRAWING.sheetDp(it, root.resources.configuration.fontScale) },
+            dotDp = { RouteRoom.DRAWING.sheetDp(SheetSpace.of(root, it)) },
         ),
         Sheet(
             root.findViewById(R.id.edit_window), root.findViewById(R.id.edit_header),
             scrolls = listOf(root.findViewById(R.id.edit_scroll), root.findViewById(R.id.edit_photos_scroll)),
             bars = listOf(R.id.edit_head_track, R.id.edit_head_photos, R.id.edit_head_route, R.id.edit_bar).map { root.findViewById(it) },
-            dotDp = { RouteRoom.EDIT_WINDOW.sheetDp(it, root.resources.configuration.fontScale) },
+            beside = root.findViewById(R.id.edit_route_panel),
+            dotDp = { RouteRoom.EDIT_WINDOW.sheetDp(SheetSpace.of(root, it)) },
         ),
         Sheet(root.findViewById(R.id.private_editor), root.findViewById(R.id.private_editor_header), listOf(root.findViewById(R.id.private_editor_scroll))),
     )

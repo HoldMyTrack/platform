@@ -53,7 +53,7 @@ Where the Android app differs from what both apps do (`apps/docs/SPEC.md`), and 
 
 ### FR-2.7 Tracks panel
 
-- **Edit.** One track opens a sheet with three sections, at most one open: Track (name, type and description), Photos and Route, or the reason its route can't be edited. Where a low screen has no room for Route under all three headers, only its own shows until it's closed, and with text too large for that too, the hint on the tool is left out. Several tracks have the Track fields alone, with that reason.
+- **Edit.** One track opens a sheet with three sections, at most one open: Track (name, type and description), Photos and Route, or the reason its route can't be edited. Where a low screen has no room for Route under all three headers, only its own shows until it's closed, and with text too large for that too, the hint on the tool is left out, and what Apply waits for stands in place of the distance. Several tracks have the Track fields alone, with that reason.
 - The route has two modes. View shows it as it will be saved and changes nothing. Edit has all the tools at once. Chop, Bridge and Break work on the part between two knobs, and the others at one point: Move carries it with the map under a dot that stays at one place on the screen, Insert adds one on the route nearest the dot, Delete takes it out and Split divides the track there.
 - Move, like every tool, changes the route only on Apply, and Save asks for Apply while a point is carried. Redo brings back what Undo took. Back puts a carried point back before it closes the sheet.
 - The account's other tracks lie faded under the route, or not at all with Show my tracks off in Layers (FR-2.15). The map's search, Layers, Places and Find my location stay.

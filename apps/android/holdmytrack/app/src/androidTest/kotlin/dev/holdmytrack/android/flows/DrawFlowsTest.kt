@@ -16,6 +16,7 @@ import dev.holdmytrack.android.MainActivity
 import dev.holdmytrack.android.R
 import dev.holdmytrack.android.draw.AimCamera
 import dev.holdmytrack.android.panel.RouteRoom
+import dev.holdmytrack.android.panel.SheetSpace
 import org.junit.After
 import org.junit.AfterClass
 import org.junit.Assert.assertEquals
@@ -551,7 +552,9 @@ class DrawFlowsTest {
     private fun tapDot() {
         val height = device.findObject(id("draw_window")).visibleBounds.bottom.toFloat()
         val density = context.resources.displayMetrics.density
-        val sheet = RouteRoom.DRAWING.sheetDp(height / density, context.resources.configuration.fontScale)
+        lateinit var space: SheetSpace
+        instrumentation.runOnMainSync { space = SheetSpace.of(main()!!.findViewById(R.id.draw_window), height / density) }
+        val sheet = RouteRoom.DRAWING.sheetDp(space)
         device.click(device.displayWidth / 2, AimCamera.dotY(height, density, sheet).toInt())
     }
 

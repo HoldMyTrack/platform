@@ -56,8 +56,7 @@ internal class SectionHeads(
     }
 
     private fun render() {
-        val map = card.rootView.height / res.displayMetrics.density
-        val shown = EditSections.headers(open, room.crowded(map, res.configuration.fontScale), typing)
+        val shown = EditSections.headers(open, room.crowded(SheetSpace.of(card)), typing)
         for ((which, head) in heads) {
             head.isVisible = showing && which in shown
             head.children.last().rotation = if (which == open) 180f else 0f
