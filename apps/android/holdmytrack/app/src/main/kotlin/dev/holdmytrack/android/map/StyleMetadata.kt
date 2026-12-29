@@ -25,6 +25,12 @@ object StyleMetadata {
     /** The build [style] came from, empty for one that names none. */
     fun build(style: Style): String = (of(style)[STYLE_BUILD] as? JsonPrimitive)?.content.orEmpty()
 
+    /** Whether a style of build [style] is to be loaded again for the layers document of build
+     *  [layers], null while there is none. Only a document [fetched] beside the style says so, a
+     *  kept one may be the older of the two; and only once, [reloaded] saying it was. */
+    fun isStale(style: String, layers: String?, fetched: Boolean, reloaded: Boolean): Boolean =
+        fetched && !reloaded && layers != null && style != layers
+
     /** [styleJson]'s metadata, empty for a style without any or one that doesn't parse. */
     fun parse(styleJson: String): JsonObject =
         runCatching { Json.parseToJsonElement(styleJson).jsonObject["metadata"]?.jsonObject }.getOrNull() ?: JsonObject(emptyMap())

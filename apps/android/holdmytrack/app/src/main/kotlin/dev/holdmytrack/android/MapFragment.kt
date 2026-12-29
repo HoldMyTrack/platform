@@ -205,9 +205,13 @@ class MapFragment : Fragment(R.layout.fragment_map) {
     /** The layers document for the style's flavor ([MapLayersSource]), once there is one. */
     private var layersDoc: MapLayersDoc.Doc? = null
 
-    /** The style was loaded again because the layers document named another build: once, so a
-     *  server answering two builds can't loop. */
+    /** The style was loaded again because the layers document named another build: once each time
+     *  the map comes on screen, so a server answering two builds can't loop. */
     private var styleReloaded = false
+
+    /** Whether [layersDoc] was fetched beside the style now loading or loaded, rather than kept
+     *  from before: only a fetched one says the style is old. */
+    private var layersFetched = false
 
     /** Whether the map view is coming back from a recreation (rotation, theme, language) with
      *  the camera MapLibre saved, which the opening world view mustn't replace. */
@@ -722,21 +726,28 @@ class MapFragment : Fragment(R.layout.fragment_map) {
      * Loads the served style and puts the live track and, once the session allows, the user
      * layers on it. "Try again" re-runs it after a failed load. MapLibre's attribution control
      * must stay enabled: it renders the ODbL credit the basemap requires.
+     *
+     * The URL names the kept layers document's build, so MapLibre's cache answers with the style
+     * that goes with it. [named] false leaves it out, for the cached style when that load fails.
      */
-    private fun loadStyle() {
+    private fun loadStyle(named: Boolean = true) {
         val instance = map ?: return
         val v = views ?: return
         style = null
         overlaysAttached = false
+        layersFetched = false
         // The picked outline was the old style's; the new one starts with none.
         v.fogPlaces.close()
         // The layers document is fetched beside the style, so only the overlays wait for it.
         layersDoc = layersDoc?.takeIf { it.flavor == layers.flavor() } ?: MapLayersSource.last(requireContext(), layers.flavor())
+        layers.styleBuild = layersDoc?.styleBuild?.takeIf { named && it.isNotEmpty() }
         fetchLayers()
         instance.setStyle(Style.Builder().fromUri(layers.styleUrl())) { loaded ->
             style = loaded
             views?.notices?.hide(MapNotice.MAP_FAILED)
             layers.onStyleLoaded(loaded)
+            // The document can come first; onLayers then had no style to compare it with.
+            if (reloadIfStale(loaded)) return@setStyle
             attachLive()
             syncSession()
             recording.render()
@@ -764,21 +775,30 @@ class MapFragment : Fragment(R.layout.fragment_map) {
     }
 
     /**
+     * Loads the style again if [loaded] is from another build than the layers document fetched
+     * beside it ([StyleMetadata.isStale]), and says whether the two differ that way: MapLibre
+     * hands over the style it cached before asking the server, so the first start after a deploy
+     * gets the old one. Asked by whichever of the two arrives last.
+     */
+    private fun reloadIfStale(loaded: Style): Boolean {
+        val v = view ?: return false
+        if (!StyleMetadata.isStale(StyleMetadata.build(loaded), layersDoc?.styleBuild, layersFetched, styleReloaded)) return false
+        styleReloaded = true
+        // Posted: MapLibre forgets the callback of a setStyle made inside another's.
+        v.post { loadStyle() }
+        return true
+    }
+
+    /**
      * A layers document arrived: applied in place of the one on the map, or kept for [syncSession]
-     * to attach. One from another build than the style's means a deploy landed between the two
-     * fetches, and the style is fetched again.
+     * to attach. One from another build than the style's loads the style again ([reloadIfStale]).
      */
     private fun onLayers(doc: MapLayersDoc.Doc) {
         if (map == null || doc.flavor != layers.flavor()) return
         layersDoc = doc
+        layersFetched = true
         val loaded = style ?: return
-        if (doc.styleBuild != StyleMetadata.build(loaded)) {
-            if (!styleReloaded) {
-                styleReloaded = true
-                loadStyle()
-            }
-            return
-        }
+        if (reloadIfStale(loaded) || doc.styleBuild != StyleMetadata.build(loaded)) return
         if (overlaysAttached) {
             MapLayers.replace(loaded, doc)
         } else {
@@ -834,6 +854,8 @@ class MapFragment : Fragment(R.layout.fragment_map) {
         }
 
         val loaded = style ?: return
+        // A reload that failed is tried again as the map comes back.
+        if (reloadIfStale(loaded)) return
         val doc = layersDoc?.takeIf { it.styleBuild == StyleMetadata.build(loaded) } ?: return
         if (!overlaysAttached) {
             MapOverlays.setTracksFiltered(null, filtersApply, session.dates)
@@ -1167,6 +1189,11 @@ class MapFragment : Fragment(R.layout.fragment_map) {
 
     private fun reportFailure(error: String) {
         Log.e(TAG, "map failed to load: $error")
+        if (style == null && layers.styleBuild != null) {
+            // Posted, as in reloadIfStale. The plain URL's copy may be cached where this one isn't.
+            view?.post { loadStyle(named = false) }
+            return
+        }
         views?.notices?.show(
             MapNotice.MAP_FAILED,
             getString(R.string.map_load_failed),
@@ -1180,6 +1207,7 @@ class MapFragment : Fragment(R.layout.fragment_map) {
     // is forwarded, since a missed one leaks the surface or crashes on rotation.
     override fun onStart() {
         super.onStart()
+        styleReloaded = false
         val v = views
         v?.mapView?.onStart()
         v?.basemap?.start()

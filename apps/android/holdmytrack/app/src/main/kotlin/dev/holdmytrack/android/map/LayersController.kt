@@ -78,10 +78,15 @@ class LayersController(
      *  the layers document's. */
     fun flavor(): String = if (isNight()) "dark" else "light"
 
+    /** The layers document's build, named in [styleUrl] so MapLibre's cache can't answer with an
+     *  older style; null leaves it out. The server ignores it. */
+    var styleBuild: String? = null
+
     /** The style URL: [flavor], labels in the app's language (`?lang=`, root `docs/SPEC.md` FR-12.1). */
     fun styleUrl(): String {
         val lang = fragment.resources.configuration.locales[0].language
-        return "${BuildConfig.API_BASE_URL}/v2/map/style/${flavor()}?lang=$lang"
+        val build = styleBuild?.let { "&build=$it" }.orEmpty()
+        return "${BuildConfig.API_BASE_URL}/v2/map/style/${flavor()}?lang=$lang$build"
     }
 
     fun isNight(): Boolean =
