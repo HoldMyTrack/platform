@@ -395,20 +395,84 @@
   }
 }
 
-/* Draw, Edit and Track: the tools (DrawTools.tsx), then the drawing's details. */
-.draw-group {
-  display: flex;
-  flex-direction: column;
-  gap: var(--fm-space-8);
-  min-width: 0;
-  margin: 0;
-  padding: var(--fm-space-8) var(--fm-space-12) var(--fm-space-12);
+/* A panel's sections, one open at a time (PanelSection.tsx). */
+.panel-section {
+  flex: none;
   border: 1px solid var(--fm-border);
   border-radius: var(--fm-radius-md);
 }
 
+.panel-section__heading {
+  margin: 0;
+}
+
+.panel-section__toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--fm-space-8);
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--fm-space-12);
+  border: 0;
+  border-radius: var(--fm-radius-md);
+  background: none;
+  color: var(--fm-ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.panel-section__toggle:hover {
+  background: var(--fm-surface-tint);
+}
+
+.panel-section__title {
+  flex: none;
+}
+
+.panel-section__summary {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fm-ink-secondary);
+  font-size: var(--fm-text-sm);
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.panel-section__summary--problem {
+  color: var(--fm-danger);
+}
+
+.panel-section__chevron {
+  flex: none;
+  margin-left: auto;
+  color: var(--fm-ink-secondary);
+}
+
+.panel-section__toggle[aria-expanded='true'] .panel-section__chevron {
+  transform: rotate(180deg);
+}
+
+.panel-section__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fm-space-12);
+  min-width: 0;
+  padding: var(--fm-space-4) var(--fm-space-12) var(--fm-space-12);
+}
+
+.panel-section__body[hidden] {
+  display: none;
+}
+
+.draw-tools__joins {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fm-space-8);
+}
+
 .draw-group__title {
-  padding: 0 var(--fm-space-6);
   font-family: var(--fm-font-serif);
   font-size: var(--fm-text-lg);
   font-weight: var(--fm-weight-semibold);
