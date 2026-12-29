@@ -518,6 +518,11 @@
     <string name="edit_route_processing">This track is still being processed</string>
     <string name="edit_route_no_original">This track\'s original recording isn\'t stored, so its route can\'t be edited</string>
     <string name="edit_route_bad_times">This route\'s points have no usable times, so it can\'t be edited</string>
+    <string name="edit_section_track">Track</string>
+    <string name="edit_section_plan">Plan</string>
+    <string name="edit_section_route">Route</string>
+    <string name="edit_section_open">Expanded</string>
+    <string name="edit_section_closed">Collapsed</string>
     <string name="edit_route_modes">View or edit</string>
     <string name="photos_count">Photos · %1$d</string>
     <string name="edit_route_chop">Chop</string>
@@ -1130,8 +1135,6 @@
     <string name="draw_track">Draw a track</string>
     <string name="plan_new">New plan</string>
     <string name="draw_title_track">New track</string>
-    <string name="draw_fold">Fold the settings away</string>
-    <string name="draw_unfold">Show the settings</string>
     <string name="draw_mode">View, add points or edit</string>
     <string name="draw_mode_view">View</string>
     <string name="draw_whole_route">Show whole route</string>

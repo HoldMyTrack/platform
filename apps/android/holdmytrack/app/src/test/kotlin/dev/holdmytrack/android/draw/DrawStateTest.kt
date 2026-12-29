@@ -6,7 +6,7 @@ import org.junit.Test
 /** What an editor waiting to come back takes meanwhile. */
 class DrawStateTest {
     private fun state(saving: Boolean) =
-        DrawState(DrawKind.TRACK, null, DrawSession(Drawing()), DrawForm(date = "2026-12-28"), folded = false, under = null, snaps = emptyMap(), saving = saving)
+        DrawState(DrawKind.TRACK, null, DrawSession(Drawing()), DrawForm(date = "2026-12-28"), section = null, under = null, snaps = emptyMap(), saving = saving)
 
     @Test
     fun aDayPickedIsKept() {

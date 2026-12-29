@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The drawing editor (draw/DrawWindow), a sheet along the bottom of the map as the Edit window is,
-     the map live above it with the dot points are placed under (draw/AimView). Its fields fold away
-     (draw/FoldingFields) under the header, dragged or tapped, leaving what draws: a switch between
-     View, Add and Edit with Undo and Redo, and the rows of the one picked. -->
+<!-- The drawing editor (draw/DrawWindow), a sheet along the bottom of the map as the Edit window is
+     (include_edit_window), the map live above it with the dot points are placed under (draw/AimView).
+     Two sections, one open at a time: the fields, and Route with what draws, whose header has the
+     switch between View, Add and Edit. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/draw_window"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -19,27 +20,10 @@
         android:id="@+id/draw_header"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical">
-    <FrameLayout
-        android:id="@+id/draw_grip"
-        android:layout_width="match_parent"
-        android:layout_height="24dp"
-        android:contentDescription="@string/draw_fold">
-        <View
-            android:layout_width="36dp"
-            android:layout_height="4dp"
-            android:layout_gravity="top|center_horizontal"
-            android:layout_marginTop="10dp"
-            android:background="@drawable/bg_sheet_handle" />
-    </FrameLayout>
-
-    <LinearLayout
-        android:id="@+id/draw_header_row"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingStart="@dimen/hmt_space_4"
+        android:paddingTop="@dimen/hmt_space_8"
         android:paddingEnd="@dimen/hmt_space_12"
         android:paddingBottom="@dimen/hmt_space_4">
         <Button
@@ -67,195 +51,210 @@
             android:text="@string/edit_save" />
     </LinearLayout>
 
+    <LinearLayout
+        android:id="@+id/draw_head_track"
+        style="@style/Widget.HoldMyTrack.EditSectionHead"
+        tools:ignore="UseCompoundDrawables">
+
+        <TextView
+            android:id="@+id/draw_head_track_title"
+            style="@style/Widget.HoldMyTrack.EditSectionTitle"
+            tools:text="@string/edit_section_track" />
+
+        <ImageView
+            style="@style/Widget.HoldMyTrack.EditSectionChevron"
+            tools:ignore="ContentDescription" />
     </LinearLayout>
 
-    <FrameLayout
-        android:id="@+id/draw_fields"
+    <dev.holdmytrack.android.panel.MaxHeightScrollView
+        android:id="@+id/draw_scroll"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content">
-        <dev.holdmytrack.android.panel.MaxHeightScrollView
-            android:id="@+id/draw_scroll"
+        android:layout_height="wrap_content"
+        android:clipToPadding="false"
+        android:paddingStart="@dimen/hmt_space_16"
+        android:paddingEnd="@dimen/hmt_space_16"
+        android:paddingBottom="@dimen/hmt_space_8"
+        android:visibility="gone">
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:clipToPadding="false"
-            android:paddingStart="@dimen/hmt_space_16"
-            android:paddingEnd="@dimen/hmt_space_16"
-            android:paddingBottom="@dimen/hmt_space_8">
+            android:orientation="vertical">
+            <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/draw_name_layout"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/hmt_space_4"
+                android:hint="@string/edit_name">
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/draw_name"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:imeOptions="actionDone"
+                    android:inputType="textCapSentences"
+                    android:maxLength="200" />
+            </com.google.android.material.textfield.TextInputLayout>
+
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical">
+                android:layout_marginTop="@dimen/hmt_space_10"
+                android:baselineAligned="false"
+                android:orientation="horizontal">
                 <com.google.android.material.textfield.TextInputLayout
-                    android:id="@+id/draw_name_layout"
-                    android:layout_width="match_parent"
+                    android:id="@+id/draw_type_layout"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/hmt_space_4"
-                    android:hint="@string/edit_name">
+                    android:layout_weight="1"
+                    android:hint="@string/edit_type"
+                    app:endIconContentDescription="@string/edit_type"
+                    app:endIconDrawable="@drawable/ic_chevron_down"
+                    app:endIconMode="custom">
                     <com.google.android.material.textfield.TextInputEditText
-                        android:id="@+id/draw_name"
+                        android:id="@+id/draw_type"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:imeOptions="actionDone"
-                        android:inputType="textCapSentences"
-                        android:maxLength="200" />
+                        android:cursorVisible="false"
+                        android:focusable="false"
+                        android:inputType="none" />
                 </com.google.android.material.textfield.TextInputLayout>
 
-                <LinearLayout
-                    android:layout_width="match_parent"
+                <com.google.android.material.textfield.TextInputLayout
+                    android:id="@+id/draw_date_layout"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/hmt_space_10"
-                    android:baselineAligned="false"
-                    android:orientation="horizontal">
-                    <com.google.android.material.textfield.TextInputLayout
-                        android:id="@+id/draw_type_layout"
-                        android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_marginStart="@dimen/hmt_space_8"
+                    android:hint="@string/draw_date"
+                    app:endIconContentDescription="@string/draw_date"
+                    app:endIconDrawable="@drawable/ic_chevron_down"
+                    app:endIconMode="custom">
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/draw_date"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:hint="@string/edit_type"
-                        app:endIconContentDescription="@string/edit_type"
-                        app:endIconDrawable="@drawable/ic_chevron_down"
-                        app:endIconMode="custom">
-                        <com.google.android.material.textfield.TextInputEditText
-                            android:id="@+id/draw_type"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:cursorVisible="false"
-                            android:focusable="false"
-                            android:inputType="none" />
-                    </com.google.android.material.textfield.TextInputLayout>
-
-                    <com.google.android.material.textfield.TextInputLayout
-                        android:id="@+id/draw_date_layout"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:layout_marginStart="@dimen/hmt_space_8"
-                        android:hint="@string/draw_date"
-                        app:endIconContentDescription="@string/draw_date"
-                        app:endIconDrawable="@drawable/ic_chevron_down"
-                        app:endIconMode="custom">
-                        <com.google.android.material.textfield.TextInputEditText
-                            android:id="@+id/draw_date"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:cursorVisible="false"
-                            android:focusable="false"
-                            android:inputType="none" />
-                    </com.google.android.material.textfield.TextInputLayout>
-                </LinearLayout>
-
-                <TextView
-                    android:id="@+id/draw_about"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/hmt_space_6"
-                    android:textColor="@color/hmt_ink_meta"
-                    android:textSize="@dimen/hmt_text_sm" />
+                        android:cursorVisible="false"
+                        android:focusable="false"
+                        android:inputType="none" />
+                </com.google.android.material.textfield.TextInputLayout>
             </LinearLayout>
-        </dev.holdmytrack.android.panel.MaxHeightScrollView>
-    </FrameLayout>
+
+            <TextView
+                android:id="@+id/draw_about"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/hmt_space_6"
+                android:textColor="@color/hmt_ink_meta"
+                android:textSize="@dimen/hmt_text_sm" />
+        </LinearLayout>
+    </dev.holdmytrack.android.panel.MaxHeightScrollView>
 
     <LinearLayout
-        android:id="@+id/draw_bar"
+        android:id="@+id/draw_head_route"
+        style="@style/Widget.HoldMyTrack.EditSectionHead">
+
+        <TextView
+            android:id="@+id/draw_head_route_title"
+            style="@style/Widget.HoldMyTrack.EditSectionTitle"
+            android:maxLines="1"
+            android:text="@string/edit_section_route" />
+
+        <com.google.android.material.button.MaterialButtonToggleGroup
+            android:id="@+id/draw_mode"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/hmt_space_8"
+            android:contentDescription="@string/draw_mode"
+            app:selectionRequired="true"
+            app:singleSelection="true">
+            <Button
+                android:id="@+id/draw_mode_view"
+                style="@style/Widget.HoldMyTrack.Button.ProfileToggle"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:maxLines="1"
+                android:minHeight="0dp"
+                android:paddingStart="@dimen/hmt_space_6"
+                android:paddingEnd="@dimen/hmt_space_6"
+                android:text="@string/draw_mode_view" />
+
+            <Button
+                android:id="@+id/draw_mode_add"
+                style="@style/Widget.HoldMyTrack.Button.ProfileToggle"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:maxLines="1"
+                android:minHeight="0dp"
+                android:paddingStart="@dimen/hmt_space_6"
+                android:paddingEnd="@dimen/hmt_space_6"
+                android:text="@string/draw_mode_add" />
+
+            <Button
+                android:id="@+id/draw_mode_edit"
+                style="@style/Widget.HoldMyTrack.Button.ProfileToggle"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:maxLines="1"
+                android:minHeight="0dp"
+                android:paddingStart="@dimen/hmt_space_6"
+                android:paddingEnd="@dimen/hmt_space_6"
+                android:text="@string/draw_mode_edit" />
+        </com.google.android.material.button.MaterialButtonToggleGroup>
+
+        <ImageView
+            style="@style/Widget.HoldMyTrack.EditSectionChevron"
+            tools:ignore="ContentDescription" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/draw_route"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
         android:paddingStart="@dimen/hmt_space_16"
-        android:paddingEnd="@dimen/hmt_space_16"
-        android:paddingBottom="@dimen/hmt_space_8">
-        <!-- One under the other, or side by side on a phone on its side, where the height is short (DrawWindow). -->
+        android:paddingEnd="@dimen/hmt_space_16">
+        <!-- What acts on the whole route, the web's .draw-steps. -->
         <LinearLayout
-            android:id="@+id/draw_top"
+            android:id="@+id/draw_steps"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/hmt_space_4"
             android:baselineAligned="false"
-            android:gravity="center_vertical"
-            android:orientation="vertical">
-            <com.google.android.material.button.MaterialButtonToggleGroup
-                android:id="@+id/draw_mode"
-                android:layout_width="match_parent"
+            android:orientation="horizontal">
+            <Button
+                android:id="@+id/draw_undo"
+                style="@style/Widget.HoldMyTrack.Button.DrawStep"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:contentDescription="@string/draw_mode"
-                app:selectionRequired="true"
-                app:singleSelection="true">
-                <Button
-                    android:id="@+id/draw_mode_view"
-                    style="@style/Widget.HoldMyTrack.Button.ProfileToggle"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:maxLines="1"
-                    android:paddingStart="@dimen/hmt_space_6"
-                    android:paddingEnd="@dimen/hmt_space_6"
-                    android:text="@string/draw_mode_view" />
+                android:layout_weight="1"
+                android:text="@string/edit_route_undo"
+                app:icon="@drawable/ic_undo_2" />
 
-                <Button
-                    android:id="@+id/draw_mode_add"
-                    style="@style/Widget.HoldMyTrack.Button.ProfileToggle"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:maxLines="1"
-                    android:paddingStart="@dimen/hmt_space_6"
-                    android:paddingEnd="@dimen/hmt_space_6"
-                    android:text="@string/draw_mode_add" />
-
-                <Button
-                    android:id="@+id/draw_mode_edit"
-                    style="@style/Widget.HoldMyTrack.Button.ProfileToggle"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:maxLines="1"
-                    android:paddingStart="@dimen/hmt_space_6"
-                    android:paddingEnd="@dimen/hmt_space_6"
-                    android:text="@string/draw_mode_edit" />
-            </com.google.android.material.button.MaterialButtonToggleGroup>
-
-            <!-- What acts on the whole route, the web's .draw-steps. -->
-            <LinearLayout
-                android:id="@+id/draw_steps"
-                android:layout_width="match_parent"
+            <Button
+                android:id="@+id/draw_redo"
+                style="@style/Widget.HoldMyTrack.Button.DrawStep"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/hmt_space_4"
-                android:baselineAligned="false"
-                android:orientation="horizontal">
-                <Button
-                    android:id="@+id/draw_undo"
-                    style="@style/Widget.HoldMyTrack.Button.DrawStep"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/edit_route_undo"
-                    app:icon="@drawable/ic_undo_2" />
+                android:layout_weight="1"
+                android:text="@string/draw_redo"
+                app:icon="@drawable/ic_redo_2" />
 
-                <Button
-                    android:id="@+id/draw_redo"
-                    style="@style/Widget.HoldMyTrack.Button.DrawStep"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/draw_redo"
-                    app:icon="@drawable/ic_redo_2" />
+            <Button
+                android:id="@+id/draw_reverse"
+                style="@style/Widget.HoldMyTrack.Button.DrawStep"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/draw_reverse"
+                app:icon="@drawable/ic_arrow_left_right" />
 
-                <Button
-                    android:id="@+id/draw_reverse"
-                    style="@style/Widget.HoldMyTrack.Button.DrawStep"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/draw_reverse"
-                    app:icon="@drawable/ic_arrow_left_right" />
-
-                <Button
-                    android:id="@+id/draw_clear"
-                    style="@style/Widget.HoldMyTrack.Button.DrawStep.Danger"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/draw_clear"
-                    app:icon="@drawable/ic_trash_2" />
-            </LinearLayout>
+            <Button
+                android:id="@+id/draw_clear"
+                style="@style/Widget.HoldMyTrack.Button.DrawStep.Danger"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/draw_clear"
+                app:icon="@drawable/ic_trash_2" />
         </LinearLayout>
 
         <com.google.android.material.button.MaterialButtonToggleGroup
@@ -337,16 +336,6 @@
                         android:text="@string/draw_retry"
                         android:visibility="gone" />
                 </LinearLayout>
-
-        <TextView
-                android:id="@+id/draw_error"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/hmt_space_4"
-                android:accessibilityLiveRegion="polite"
-                android:textColor="@color/hmt_danger"
-                android:textSize="@dimen/hmt_text_md"
-                android:visibility="gone" />
 
         <Button
             android:id="@+id/draw_add"
@@ -454,5 +443,25 @@
                 android:layout_marginTop="@dimen/hmt_space_4"
                 android:text="@string/edit_route_apply" />
         </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/draw_bar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="@dimen/hmt_space_16"
+        android:paddingEnd="@dimen/hmt_space_16"
+        android:paddingBottom="@dimen/hmt_space_8">
+
+        <TextView
+            android:id="@+id/draw_error"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/hmt_space_4"
+            android:accessibilityLiveRegion="polite"
+            android:textColor="@color/hmt_danger"
+            android:textSize="@dimen/hmt_text_md"
+            android:visibility="gone" />
     </LinearLayout>
 </LinearLayout>

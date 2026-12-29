@@ -1,6 +1,7 @@
 package dev.holdmytrack.android.draw
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -32,6 +33,21 @@ class AimCameraTest {
     }
 
     @Test
+    fun aLineIsSeenWithinTheView() {
+        val (xs, ys) = -180.0..180.0 to -200.0..100.0
+        for (bearing in listOf(0.0, 90.0, 215.0)) {
+            // The camera's target for an offset is the place that lies so far the other way from the dot.
+            fun at(dx: Double, dy: Double) = AimCamera.target(place, -dx, -dy, 14.0, bearing)
+            fun sees(vararg line: Place) = AimCamera.within(line.toList(), place, xs, ys, 14.0, bearing)
+            assertTrue(sees(place, at(179.0, 0.0), at(-179.0, 0.0), at(0.0, -199.0), at(0.0, 99.0)))
+            assertFalse("past the side", sees(place, at(181.0, 0.0)))
+            assertFalse("past the top", sees(place, at(0.0, -201.0)))
+            assertFalse("under the sheet", sees(at(0.0, 101.0), place))
+        }
+        assertTrue("over the antimeridian", AimCamera.within(listOf(Place(-179.99, 0.0)), Place(179.99, 0.0), xs, ys, 8.0, 0.0))
+    }
+
+    @Test
     fun aDensePointIsShownNearer() {
         val near = Place(-81.6, 41.40001)
         assertEquals("room enough", 14.0, AimCamera.zoomFor(place, listOf(Place(-81.5, 41.4)), 14.0), 0.0)
@@ -42,7 +58,7 @@ class AimCameraTest {
     }
 
     @Test
-    fun theDotStaysOverTheFoldedSheet() {
+    fun theDotStaysOverTheSheet() {
         assertEquals("on a phone", 0.36f * 2400, AimCamera.dotY(2400f, 2.6f, 412), 0.01f)
         assertEquals("on a low one", 228f, AimCamera.dotY(640f, 1f, 412), 0.01f)
         assertEquals("higher for a taller sheet", 136f, AimCamera.dotY(640f, 1f, 504), 0.01f)

@@ -63,6 +63,7 @@ class PlansFlowsTest {
     fun aPlanIsRenamedThenDeleted() {
         focus(SHORE)
         action("plan_edit").click()
+        still(id("draw_head_track")).click()
         need(id("draw_name")).text = "Shoreway"
         retrying { still(id("draw_save").enabled(true)).click() }
         need(id("plan_name").text("Shoreway"))

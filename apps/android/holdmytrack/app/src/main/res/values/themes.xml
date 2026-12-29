@@ -725,6 +725,36 @@
         <item name="android:insetBottom">0dp</item>
     </style>
 
+    <!-- A section's header in the editors' sheets (include_edit_window, include_draw_window): its title and a chevron, the
+         whole row a button. -->
+    <style name="Widget.HoldMyTrack.EditSectionHead" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:background">@drawable/bg_edit_section_head</item>
+        <item name="android:foreground">?attr/selectableItemBackground</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:paddingStart">@dimen/hmt_space_16</item>
+        <item name="android:paddingEnd">@dimen/hmt_space_16</item>
+    </style>
+    <style name="Widget.HoldMyTrack.EditSectionTitle" parent="Widget.AppCompat.TextView">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:accessibilityHeading">true</item>
+        <item name="android:textAppearance">@style/TextAppearance.HoldMyTrack.TitleSmall</item>
+    </style>
+    <style name="Widget.HoldMyTrack.EditSectionChevron" parent="">
+        <item name="android:layout_width">20dp</item>
+        <item name="android:layout_height">20dp</item>
+        <item name="android:layout_marginStart">@dimen/hmt_space_12</item>
+        <item name="android:src">@drawable/ic_chevron_down</item>
+        <item name="android:tint">@color/hmt_ink_meta</item>
+    </style>
+
     <!-- An action on the whole route in the drawing editor, the web's .draw-steps__step: its icon over
          its name, plain, faint while disabled. -->
     <style name="Widget.HoldMyTrack.Button.DrawStep" parent="Widget.Material3.Button.TextButton">

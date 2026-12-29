@@ -2,6 +2,7 @@ package dev.holdmytrack.android.draw
 
 import androidx.lifecycle.ViewModel
 import dev.holdmytrack.android.net.PlanWithDrawingJson
+import dev.holdmytrack.android.panel.EditSection
 
 /** What the open editor holds, whole: a [Draft] keeps only a new drawing, without its undo. */
 internal data class DrawState(
@@ -9,7 +10,8 @@ internal data class DrawState(
     val saved: PlanWithDrawingJson?,
     val session: DrawSession,
     val form: DrawForm,
-    val folded: Boolean,
+    /** The section open. */
+    val section: EditSection?,
     /** The place under the dot. */
     val under: Place?,
     /** How far off a path its points may be ([LegPaths.snaps]). */

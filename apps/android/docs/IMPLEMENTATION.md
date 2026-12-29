@@ -156,9 +156,10 @@ The web's design (root `docs/IMPLEMENTATION.md` §4.3.3).
 
 ### 3.7 The drawing editor and the Edit window
 
-Both editors work through one fixed dot: `draw/AimMap` holds the map under it for each, and `draw/FoldingFields` folds each one's fields. The Edit window's route is a `RouteEditSession` over `RouteTools`, whose rules are the shared cases', in place of the `DrawSession` below: a recording has times and stretches, and its edit is stored by time.
+Both editors work through one fixed dot: `draw/AimMap` holds the map under it for each. Both sheets have sections (`panel/SectionHeads`, whose rules are `EditSections`): the dot works only while Route is open. The Edit window's route is a `RouteEditSession` over `RouteTools`, whose rules are the shared cases', in place of the `DrawSession` below: a recording has times and stretches, and its edit is stored by time.
 
 - **A recording has thousands of points**, so the dot's moves never redraw the route: `RouteEditor.aimedAt` redraws it only when a point is first carried off or put back, and `AimView` draws the lines to the dot over the map.
+- **`RouteRoom` holds each sheet's height with Route at its tallest**: a row added to Route, or a header, raises its number, or the dot ends up under the sheet on a low screen.
 - **The map leaves the edited track out of the account's** (`MapFragment.tracksHidden`), or its line as stored would lie under the one being edited.
 
 `draw/DrawController` puts the editor over the map for a new plan, a saved plan or a new track. `Drawing` and `DrawSession` are the web's drawing (root `docs/IMPLEMENTATION.md` §4.39): values replaced by every change, `DrawSession` holding the mode, the tool, the point picked and what Apply would do. `DrawWindow` renders one session and decides nothing.
@@ -173,11 +174,10 @@ flowchart LR
     S --> D[DraftStore: a new drawing, on disk]
 ```
 
-- **The dot's place comes from the map's height alone** (`AimCamera.dotY`), never from the sheet's, so folding the fields moves neither the dot nor the map. The unfolded fields may cover it on a low screen, where Add point and Apply fold them first.
+- **The dot's place comes from the map's height alone** (`AimCamera.dotY`), never from the sheet's, so opening a section moves neither the dot nor the map. The fields may cover the dot, which is off while they're open.
 - **Only the user's own moves aim**: a flight the editor makes to a picked point must not carry that point along. A place chosen by a tap, a search or Find my location goes through `aimAt`, which counts as such a move.
 - **What outlives the map's view goes through `DrawKept`**: the open session, and a save's answer, which is delivered to the editor on screen, or it would reach the released one and leave the new one waiting. `DrawController.release` stops the old editor's lookups, or a late path would write its older drawing over the draft. The editor is back only once the map's style is in and the map in front, seconds after a rotation on a slow connection, so whatever can happen before then has to ask `comingBack`, or it works on an editor that isn't there and what `DrawKept` holds is lost.
 - **One path lookup is out at a time for the whole app** (`LegTurn`), because the server works on past a caller that left and turns away an account's next leg after a short wait. An editor rebuilt by a rotation waits for the lookup the old one left, or a slow leg would come back straight.
-- **The tools hide while the name is typed**: on a small phone they and the header fill the room above the keyboard, and the field shrinks to nothing.
 - **A save sent again can be refused as made from an older version because the first one arrived.** `DrawSaving.landed` compares the plan as the server has it with what was sent before the app says it was changed somewhere else.
 - **The account's tracks fade by restyling their own layer** (`MapLayers.State.quietTracks`), where the web draws one of its own (root `docs/IMPLEMENTATION.md` §4.39): here the document's look is put back only by `MapLayers.apply`, so there is no loop to avoid.
 - **A draft keeps how far each point may be from a path**, as the web's does. Without it a leg asked for later uses the server's least distance, and a point placed zoomed out finds no path.

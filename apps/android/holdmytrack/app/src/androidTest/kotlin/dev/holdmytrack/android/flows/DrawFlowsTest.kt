@@ -15,6 +15,7 @@ import com.google.android.material.bottomnavigation.BottomNavigationView
 import dev.holdmytrack.android.MainActivity
 import dev.holdmytrack.android.R
 import dev.holdmytrack.android.draw.AimCamera
+import dev.holdmytrack.android.panel.RouteRoom
 import org.junit.After
 import org.junit.AfterClass
 import org.junit.Assert.assertEquals
@@ -82,7 +83,7 @@ class DrawFlowsTest {
         still(id("draw_mode_add")).click()
         still(id("draw_add").text("Add point"))
         still(id("draw_save")).click()
-        expect("Save unfolds the fields and asks for the name", device.wait(Until.hasObject(id("draw_error")), SHORT_MS))
+        expect("Save asks for the name", device.wait(Until.hasObject(id("draw_error")), SHORT_MS))
         need(id("draw_name")).text = "Drawn here"
         retrying { still(id("draw_save").enabled(true)).click() }
         need(id("plan_name").text("Drawn here"))
@@ -95,7 +96,7 @@ class DrawFlowsTest {
         still(id("library_sync")).click()
         still(id("sync_draw")).click()
         drawThree()
-        need(id("draw_grip")).click()
+        open("draw_head_track", "draw_name")
         val day = need(id("draw_date")).text
         still(id("draw_date")).click()
         need(By.res("dev.holdmytrack.android", "confirm_button"))
@@ -140,7 +141,7 @@ class DrawFlowsTest {
     fun aSavedPlansRouteIsChanged() {
         openPlans()
         still(id("plan_edit").descContains(SHORE)).click()
-        need(id("draw_name"))
+        need(id("draw_window"))
         pick(1, of = 3)
         still(id("draw_step_forward")).click()
         expect("the middle point", device.wait(Until.hasObject(By.textContains("Point 2 of 3")), SHORT_MS))
@@ -166,7 +167,6 @@ class DrawFlowsTest {
         val route = listOf("draw_mode_view", "draw_mode_edit", "draw_undo", "draw_redo", "draw_reverse", "draw_clear")
         fun enabled() = route.filter { still(id(it)).isEnabled }
         assertEquals("nothing drawn", emptyList<String>(), enabled())
-        fold()
         still(id("draw_add").text("Start here")).click()
         expect("one point", device.wait(Until.hasObject(id("draw_clear").enabled(true)), SHORT_MS))
         assertEquals("one point to edit or clear, none to look at", listOf("draw_mode_edit", "draw_undo", "draw_clear"), enabled())
@@ -178,7 +178,7 @@ class DrawFlowsTest {
     fun aRouteIsReversedAndClearedAndBroughtBack() {
         openPlans()
         still(id("plan_edit").descContains(SHORE)).click()
-        need(id("draw_name"))
+        need(id("draw_window"))
         expect("View changes nothing", !device.hasObject(id("draw_steps")))
         pick(1, of = 3)
         still(id("draw_reverse")).click()
@@ -206,7 +206,7 @@ class DrawFlowsTest {
     fun aRouteAlongRoadsTakesPointsAndMovesThem() {
         openPlans()
         still(id("plan_edit").descContains(SHORE)).click()
-        need(id("draw_name"))
+        need(id("draw_window"))
         pick(3, of = 3)
         still(id("draw_mode_add")).click()
         still(id("draw_join_roads")).click()
@@ -219,7 +219,7 @@ class DrawFlowsTest {
         val along = account.planMeters(SHORE)
 
         still(id("plan_edit").descContains(SHORE)).click()
-        need(id("draw_name"))
+        need(id("draw_window"))
         pick(4, of = 4)
         still(id("draw_step_back")).click()
         expect("the leg's start", device.wait(Until.hasObject(By.textContains("Point 3 of 4")), SHORT_MS))
@@ -232,7 +232,7 @@ class DrawFlowsTest {
         assertEquals("a point put on the route leaves its shape", along, account.planMeters(SHORE), 1.0)
 
         still(id("plan_edit").descContains(SHORE)).click()
-        need(id("draw_name"))
+        need(id("draw_window"))
         pick(5, of = 5)
         pan(-150, 150)
         apply()
@@ -277,7 +277,7 @@ class DrawFlowsTest {
     fun aPlaceFoundTakesThePointThere() {
         openPlans()
         still(id("plan_edit").descContains(SHORE)).click()
-        need(id("draw_name"))
+        need(id("draw_window"))
         pick(1, of = 3)
         tapUntil({ still(id("place_search_button")) }) { device.hasObject(id("place_search_field")) }
         need(id("place_search_field")).text = "Italy"
@@ -296,7 +296,9 @@ class DrawFlowsTest {
     fun aRotationKeepsTheChangesToASavedPlan() {
         openPlans()
         still(id("plan_edit").descContains(SHORE)).click()
+        open("draw_head_track", "draw_name")
         need(id("draw_name")).text = "Turned"
+        open("draw_head_route_title", "draw_whole_route")
         pick(1, of = 3)
         still(id("draw_delete")).click()
         apply()
@@ -309,34 +311,47 @@ class DrawFlowsTest {
             apply()
             expect("Apply works with the phone on its side", device.wait(Until.hasObject(By.textContains("of 2")), SHORT_MS))
             still(id("draw_undo")).click()
-            still(id("draw_grip")).click()
-            // No room for both: the fields take the tools' place.
-            expect("the tools step aside", device.wait(Until.gone(id("draw_apply")), SHORT_MS))
+            // No room for both headers: closed, Route gives the other one back.
+            expect("Route stands alone", !device.hasObject(id("draw_head_track")))
+            still(id("draw_head_route_title")).click()
+            open("draw_head_track", "draw_name")
             assertEquals("Turned", still(id("draw_name")).text)
             expect("all of the field is in sight", need(id("draw_name")).visibleBounds.height() > 40 * context.resources.displayMetrics.density)
-            still(id("draw_grip")).click()
-            need(id("draw_apply"))
+            open("draw_head_route_title", "draw_apply")
         } finally {
             device.setOrientationNatural()
         }
     }
 
-    /** The tools leave their room to the fields while the name is typed: on a small phone the two
-     *  don't fit above the keyboard. */
     @Test
     fun theNameStaysInSightWhileItsTyped() {
         openPlans()
         still(id("plan_edit").descContains(SHORE)).click()
-        need(id("draw_name"))
-        still(id("draw_mode_edit")).click()
-        need(id("draw_apply"))
+        open("draw_head_track", "draw_name")
         val whole = still(id("draw_name")).visibleBounds.height()
         still(id("draw_name")).click()
         expect("the keyboard comes up", waitUntil(SHORT_MS) { keyboardShown() })
-        expect("the tools step aside", device.wait(Until.gone(id("draw_apply")), SHORT_MS))
         assertEquals("the whole field shows", whole, still(id("draw_name")).visibleBounds.height())
-        device.pressBack()
-        expect("they come back with the keyboard gone", device.wait(Until.hasObject(id("draw_apply")), SHORT_MS))
+        still(id("draw_head_route_title")).click()
+        expect("the keyboard goes with the fields", waitUntil(SHORT_MS) { !keyboardShown() })
+        need(id("draw_whole_route"))
+    }
+
+    /** The dot works only while Route is open, which keeps its tool and point meanwhile. */
+    @Test
+    fun oneSectionIsOpenAtATime() {
+        openPlans()
+        still(id("plan_edit").descContains(SHORE)).click()
+        pick(2, of = 3)
+        pan(0, 200)
+        expect("the point is carried", device.wait(Until.hasObject(By.textContains("moved")), SHORT_MS))
+        open("draw_head_track", "draw_name")
+        expect("Route is closed", !device.hasObject(id("draw_apply")) && !device.hasObject(id("draw_mode_edit")))
+        pan(200, 0)
+        open("draw_head_route_title", "draw_apply")
+        need(By.textContains("Point 2 of 3"))
+        expect("what wasn't applied is dropped", !still(id("draw_apply")).isEnabled)
+        expect("the fields are closed", !device.hasObject(id("draw_name")))
     }
 
     /** The editor comes back only once the map's style is in, seconds on a slow connection. */
@@ -371,9 +386,8 @@ class DrawFlowsTest {
         still(id("library_sync")).click()
         still(id("sync_draw")).click()
         still(id("draw_join_straight")).click()
-        fold()
         still(id("draw_add").text("Start here")).click()
-        need(id("draw_grip")).click()
+        open("draw_head_track", "draw_name")
         still(id("draw_date")).click()
         still(By.res(PACKAGE, "month_navigation_previous")).click()
         Thread.sleep(500)
@@ -410,7 +424,7 @@ class DrawFlowsTest {
         openPlans()
         still(id("plans_new")).click()
         drawThree()
-        need(id("draw_grip")).click()
+        open("draw_head_track", "draw_name")
         need(id("draw_name")).text = "Left at once"
         instrumentation.runOnMainSync {
             val screen = main()!!
@@ -441,7 +455,6 @@ class DrawFlowsTest {
         openPlans()
         still(id("plans_new")).click()
         still(id("draw_join_straight")).click()
-        fold()
         pan(250, 150)
         Thread.sleep(2_000)
         val before = onMap { it.cameraPosition.target!! }
@@ -471,7 +484,7 @@ class DrawFlowsTest {
     private fun changeAPlan() {
         openPlans()
         still(id("plan_edit").descContains(SHORE)).click()
-        need(id("draw_name"))
+        need(id("draw_window"))
         pick(1, of = 3)
         still(id("draw_delete")).click()
         apply()
@@ -506,7 +519,6 @@ class DrawFlowsTest {
     /** Three points joined straight, the map moved between them. */
     private fun drawThree() {
         still(id("draw_join_straight")).click()
-        fold()
         still(id("draw_add").text("Start here")).click()
         pan(250, 150)
         still(id("draw_add").text("Add point")).click()
@@ -515,10 +527,10 @@ class DrawFlowsTest {
         pan(150, 100)
     }
 
-    private fun fold() {
-        need(id("draw_grip")).click()
-        expect("the fields fold away", device.wait(Until.gone(id("draw_name")), SHORT_MS))
-        Thread.sleep(500)
+    /** Opens a section by its [head], which [shows] something. */
+    private fun open(head: String, shows: String) {
+        still(id(head)).click()
+        expect("$head opens", device.wait(Until.hasObject(id(shows)), SHORT_MS))
     }
 
     private fun apply() = still(id("draw_apply").enabled(true)).click()
@@ -526,7 +538,6 @@ class DrawFlowsTest {
     /** Picks point [n] of [of] on Edit route by the slider, which is no node of its own to find: it's
      *  between ‹ and ›, its track 16dp in from them. */
     private fun pick(n: Int, of: Int) {
-        if (device.hasObject(id("draw_name"))) fold()
         still(id("draw_mode_edit")).click()
         val from = still(id("draw_step_back")).visibleBounds
         val to = still(id("draw_step_forward")).visibleBounds
@@ -539,7 +550,9 @@ class DrawFlowsTest {
     /** Taps where the dot is. */
     private fun tapDot() {
         val height = device.findObject(id("draw_window")).visibleBounds.bottom.toFloat()
-        device.click(device.displayWidth / 2, AimCamera.dotY(height, context.resources.displayMetrics.density, AimCamera.DRAW_FOLDED_DP).toInt())
+        val density = context.resources.displayMetrics.density
+        val sheet = RouteRoom.DRAWING.sheetDp(height / density, context.resources.configuration.fontScale)
+        device.click(device.displayWidth / 2, AimCamera.dotY(height, density, sheet).toInt())
     }
 
     /** Drags the map by [dx], [dy], within the strip the sheet leaves. */

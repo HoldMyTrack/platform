@@ -14,18 +14,12 @@ import kotlin.math.tan
  *  the map view since the sheet covers its bottom. For a map with no tilt. */
 object AimCamera {
     /** Where down a map [height] tall the dot stays, whatever the sheet does: a little over the
-     *  middle, for the fields to unfold under it, and above the folded sheet on a low screen,
-     *  which needs [foldedDp]. */
-    fun dotY(height: Float, density: Float, foldedDp: Int): Float =
-        minOf(height * DOT_PART, height - foldedDp * density).coerceAtLeast(DOT_ROOM_DP * density)
+     *  middle, and above the sheet with Route open on a low screen, which needs [sheetDp]
+     *  ([dev.holdmytrack.android.panel.RouteRoom]). */
+    fun dotY(height: Float, density: Float, sheetDp: Int): Float =
+        minOf(height * DOT_PART, height - sheetDp * density).coerceAtLeast(DOT_ROOM_DP * density)
 
     private const val DOT_PART = 0.36f
-
-    /** The drawing editor's folded sheet at its tallest and room over it for the dot. */
-    const val DRAW_FOLDED_DP = 412
-
-    /** The same of the Edit window, whose tools take two rows. */
-    const val EDIT_FOLDED_DP = 504
 
     /** The map kept clear on each side of the dot. */
     const val DOT_ROOM_DP = 32
@@ -41,6 +35,20 @@ object AimCamera {
         val x = (place.lon + 180) / 360 * world - (dx * cos(turn) - dy * sin(turn))
         val y = mercator(place.lat) * world - (dx * sin(turn) + dy * cos(turn))
         return Place(x / world * 360 - 180, latitude((y / world).coerceIn(0.0, 1.0)))
+    }
+
+    /** Whether all of [line] lies within [xs] and [ys], in dp right of and below [under], the place
+     *  under the dot, at [zoom] and [bearing] degrees. Worked out here, since asking the map for each
+     *  of a recording's thousands of points holds the screen up. */
+    fun within(line: List<Place>, under: Place, xs: ClosedRange<Double>, ys: ClosedRange<Double>, zoom: Double, bearing: Double): Boolean {
+        val world = TILE_DP * 2.0.pow(zoom)
+        val (turnCos, turnSin) = Math.toRadians(bearing).let { cos(it) to sin(it) }
+        val middle = mercator(under.lat)
+        return line.all {
+            val x = Drawing.shortWay(it.lon - under.lon) / 360 * world
+            val y = (mercator(it.lat) - middle) * world
+            x * turnCos + y * turnSin in xs && y * turnCos - x * turnSin in ys
+        }
     }
 
     /** The zoom to show [place] at: [zoom], or nearer when a neighbour would sit within
