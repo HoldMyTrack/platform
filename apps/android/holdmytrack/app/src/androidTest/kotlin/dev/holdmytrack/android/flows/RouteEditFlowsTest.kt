@@ -132,15 +132,25 @@ class RouteEditFlowsTest {
         expect("the move is saved", waitUntil { account.routeEdit(track)?.containsKey("move") == true })
     }
 
-    /** The map's own controls stay to find the way by, and folding the fields moves neither the map nor the dot. */
+    /** One section open at a time, the map's own controls staying: Route left for the name and
+     *  opened again has the tool and the point it was left with, and closed leaves the headers. */
     @Test
-    fun theSheetFoldsOverAStillMap() = withTrack { _, _ ->
+    fun oneSectionIsOpenAtATime() = withTrack { _, _ ->
         openRoute("move")
         need(id("map_rail"))
         val readout = need(id("edit_route_readout")).text
-        still(id("edit_grip")).click()
-        expect("the fields unfold", device.wait(Until.hasObject(id("edit_name")), SHORT_MS))
+        still(id("edit_head_track")).click()
+        expect("Track opens", device.wait(Until.hasObject(id("edit_name")), SHORT_MS))
+        expect("and Route closes", !device.hasObject(id("edit_route_apply")))
+        still(id("edit_head_photos")).click()
+        expect("Photos opens", device.wait(Until.hasObject(id("photos_add")), SHORT_MS))
+        expect("and Track closes", !device.hasObject(id("edit_name")))
+        still(id("edit_head_route")).click()
+        expect("Route opens on Edit", device.wait(Until.hasObject(id("edit_route_apply")), SHORT_MS))
+        Thread.sleep(CAMERA_MS)
         expect("the same point is picked, not carried", need(id("edit_route_readout")).text == readout && !need(id("edit_route_apply")).isEnabled)
+        still(id("edit_head_route")).click()
+        expect("closed, only the headers are left", device.wait(Until.gone(id("edit_route_apply")), SHORT_MS) && device.hasObject(id("edit_head_track")))
         still(id("edit_cancel")).click()
         expect("nothing to ask about", device.wait(Until.gone(id("edit_window")), TIMEOUT_MS))
         expect("the sheet is back", device.wait(Until.hasObject(id("panel_handle")), TIMEOUT_MS))
@@ -158,14 +168,14 @@ class RouteEditFlowsTest {
         }
     }
 
-    /** The only track focused, Edit opened on it, its fields folded away and [tool] picked. */
+    /** The only track focused, Edit opened on it, its Route open and [tool] picked. */
     private fun openRoute(tool: String) {
         expandSheet()
         if (!device.hasObject(id("track_actions"))) tapUntil({ need(id("track_text")) }) { device.hasObject(id("track_actions")) }
         // Edit waits for the track to be processed again after a save.
         expect("Edit on", waitUntil { device.findObject(id("panel_edit"))?.isEnabled == true })
-        tapUntil({ still(id("panel_edit")) }) { device.hasObject(id("edit_route_mode")) }
-        tapUntil({ still(id("edit_grip")) }) { !device.hasObject(id("edit_name")) }
+        tapUntil({ still(id("panel_edit")) }) { device.hasObject(id("edit_head_route")) }
+        tapUntil({ still(id("edit_head_route")) }) { device.hasObject(id("edit_route_mode")) }
         // The camera onto the route.
         Thread.sleep(CAMERA_MS)
         tapUntil({ still(id("edit_mode_edit")) }) { device.hasObject(id("edit_route_apply")) }

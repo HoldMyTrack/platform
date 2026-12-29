@@ -19,6 +19,8 @@ import dev.holdmytrack.android.net.HoldMyTrackApi
 import dev.holdmytrack.android.net.Plan
 import dev.holdmytrack.android.net.PlanWithDrawingJson
 import dev.holdmytrack.android.net.Session
+import dev.holdmytrack.android.panel.RouteRoom
+import dev.holdmytrack.android.panel.SheetSpace
 import dev.holdmytrack.android.panel.TracksPanel
 import dev.holdmytrack.android.plans.PlansController
 import java.time.Instant
@@ -61,7 +63,7 @@ internal class DrawController(
     private val window = DrawWindow(card, this)
 
     /** The map under the dot. */
-    val aim = AimMap(root, map, AimCamera.DRAW_FOLDED_DP, isOpen = { window.isOpen }, frame, onAimed = { window.aimedAt(it) }, onMoved = ::moved, onSteered)
+    val aim = AimMap(root, map, sheetDp = { RouteRoom.DRAWING.sheetDp(SheetSpace.of(root, it)) }, isOpen = { window.isOpen }, frame, onAimed = { window.aimedAt(it) }, onMoved = ::moved, onSteered)
 
     val isOpen: Boolean get() = window.isOpen
 
@@ -162,8 +164,6 @@ internal class DrawController(
 
     private fun frameAll(drawing: Drawing) = aim.frameAll(drawing.line())
 
-    override fun showsDot() = aim.dot().y < card.top
-
     override fun frame(drawing: Drawing) = frameAll(drawing)
 
     override fun aimed(): Place? = aim.aimed()
@@ -203,7 +203,7 @@ internal class DrawController(
 
     /** The style is (again) in. */
     fun onStyleReady() {
-        if (isOpen) return draw(window.session)
+        if (isOpen) return draw(window.shown)
         styled = true
         if (comingBack) return comeBack()
         // MapLibre carries its settings into the next view: off, if an editor was open that isn't coming back.
@@ -229,8 +229,8 @@ internal class DrawController(
     }
 
     private fun drawDot() {
-        val session = window.session
-        if (map() == null || !isOpen || !session.aims) return dot.show(null, emptyList(), null)
+        val session = window.shown
+        if (map() == null || !isOpen || !window.aims) return dot.show(null, emptyList(), null)
         dot.show(aim.dot(), session.aimsFrom.mapNotNull(aim::screenOf), session.spot?.let { aim.screenOf(it.at) })
     }
 

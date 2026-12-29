@@ -10,6 +10,8 @@ import androidx.core.view.isVisible
 import dev.holdmytrack.android.R
 import dev.holdmytrack.android.draw.AimCamera
 import dev.holdmytrack.android.panel.MaxHeightScrollView
+import dev.holdmytrack.android.panel.RouteRoom
+import dev.holdmytrack.android.panel.SheetSpace
 import dev.holdmytrack.android.panel.TracksPanel
 import dev.holdmytrack.android.ui.sides
 import org.maplibre.android.maps.MapLibreMap
@@ -36,23 +38,46 @@ class ChromeInsets(
     private val panel: TracksPanel,
     private val map: () -> MapLibreMap?,
 ) {
-    /** A sheet along the bottom of the map: its header stays put, its fields scroll under it. */
+    /** A sheet along the bottom of the map: its header stays put, its fields scroll under it, one
+     *  of [scrolls] at a time. */
     private class Sheet(
         val window: View,
         val header: View,
-        val scroll: MaxHeightScrollView,
-        /** Buttons under the fields that stay put as well: the drawing editor's and the Edit window's, which share the map
-         *  with the rail and cover it as the Tracks sheet does. */
-        val bar: View? = null,
-        /** What the sheet needs folded, for one that works under the map's dot ([AimCamera.dotY]). */
-        val foldedDp: Int = 0,
-    )
+        val scrolls: List<MaxHeightScrollView>,
+        /** What else stays put: the sections' headers and the error. */
+        val bars: List<View> = emptyList(),
+        /** What stays put only when it shows with a scroll: several tracks have the reason their routes can't be edited under the fields. */
+        val beside: View? = null,
+        /** What the sheet needs in a map so many dp tall, for one that works under the map's dot
+         *  ([AimCamera.dotY]): it shares the map with the rail and covers it as the Tracks sheet does. */
+        val dotDp: ((Float) -> Int)? = null,
+    ) {
+        /** The height the scrolls' cap was last worked out for. */
+        var placedFor = -1
+
+        /** The height of what stays put and shows. */
+        fun fixedHeight(): Int {
+            val under = beside?.takeIf { it.isVisible && scrolls.any { scroll -> scroll.isVisible } }
+            return header.height + (bars + listOfNotNull(under)).filter { it.isVisible }.sumOf { it.height }
+        }
+    }
 
     /** The Edit window, the drawing editor and the Private location editor. */
     private val sheets = listOf(
-        Sheet(root.findViewById(R.id.draw_window), root.findViewById(R.id.draw_header), root.findViewById(R.id.draw_scroll), root.findViewById(R.id.draw_bar), AimCamera.DRAW_FOLDED_DP),
-        Sheet(root.findViewById(R.id.edit_window), root.findViewById(R.id.edit_header), root.findViewById(R.id.edit_scroll), root.findViewById(R.id.edit_bar), AimCamera.EDIT_FOLDED_DP),
-        Sheet(root.findViewById(R.id.private_editor), root.findViewById(R.id.private_editor_header), root.findViewById(R.id.private_editor_scroll)),
+        Sheet(
+            root.findViewById(R.id.draw_window), root.findViewById(R.id.draw_header),
+            scrolls = listOf(root.findViewById(R.id.draw_scroll)),
+            bars = listOf(R.id.draw_head_track, R.id.draw_head_route, R.id.draw_bar).map { root.findViewById(it) },
+            dotDp = { RouteRoom.DRAWING.sheetDp(SheetSpace.of(root, it)) },
+        ),
+        Sheet(
+            root.findViewById(R.id.edit_window), root.findViewById(R.id.edit_header),
+            scrolls = listOf(root.findViewById(R.id.edit_scroll), root.findViewById(R.id.edit_photos_scroll)),
+            bars = listOf(R.id.edit_head_track, R.id.edit_head_photos, R.id.edit_head_route, R.id.edit_bar).map { root.findViewById(it) },
+            beside = root.findViewById(R.id.edit_route_panel),
+            dotDp = { RouteRoom.EDIT_WINDOW.sheetDp(SheetSpace.of(root, it)) },
+        ),
+        Sheet(root.findViewById(R.id.private_editor), root.findViewById(R.id.private_editor_header), listOf(root.findViewById(R.id.private_editor_scroll))),
     )
     private val topStart: View = root.findViewById(R.id.top_start)
     private val editors: List<View> = sheets.map { it.window }
@@ -100,17 +125,13 @@ class ChromeInsets(
             placeEditors()
             platformInsets
         }
-        // The attribution sits above an editor, whose height is only known once it's laid out.
-        for (editor in editors) {
-            editor.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> applyAttributionMargin() }
-        }
-        // A sheet's cap takes off its header, whose height is 0 until it first lays out and
-        // grows with a subtitle that wraps.
+        // The attribution sits above an editor, whose height is only known once it's laid out. A
+        // scroll's cap takes off what stays put, whose height changes as a subtitle wraps and as
+        // sections' headers hide and come back.
         for (sheet in sheets) {
-            for (fixed in listOfNotNull(sheet.header, sheet.bar)) {
-                fixed.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
-                    if (bottom - top != oldBottom - oldTop) placeEditorsAfterLayout()
-                }
+            sheet.window.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                applyAttributionMargin()
+                if (sheet.window.isVisible && sheet.fixedHeight() != sheet.placedFor) placeEditorsAfterLayout()
             }
         }
         // The compass sits below the top row, whose height is only known once it's laid out. The
@@ -207,7 +228,7 @@ class ChromeInsets(
         val open = sheets.firstOrNull { it.window.isVisible }
         // The top row holds only its notices and banners while editing: drawn over the sheet,
         // so a sheet held at its scroll floor reaching under the row doesn't hide them.
-        topChrome.translationZ = if (open != null && open.bar == null) open.window.elevation + root.resources.displayMetrics.density else 0f
+        topChrome.translationZ = if (open != null && open.dotDp == null) open.window.elevation + root.resources.displayMetrics.density else 0f
         notice.translationZ = topChrome.translationZ
         if (open == null) return
         val res = root.resources
@@ -216,29 +237,32 @@ class ChromeInsets(
         val screen = root.height.takeIf { it > 0 } ?: res.displayMetrics.heightPixels
         // The bottom of the top row and every notice and banner under it, in the map's own
         // coordinates.
-        val chromeBottom = maxOf(bottomIn(if (open.bar == null) topChrome else topStart), systemBarInsetTop) + space
-        // The drawing editor's fields stop under its dot, except while they're typed in.
+        val chromeBottom = maxOf(bottomIn(if (open.dotDp == null) topChrome else topStart), systemBarInsetTop) + space
+        // The fields of an editor with a dot stop under it, except while they're typed in.
         val density = res.displayMetrics.density
-        val top = if (open.bar == null || keyboard > 0) chromeBottom
-        else maxOf(chromeBottom, (AimCamera.dotY(screen.toFloat(), density, open.foldedDp) + AimCamera.DOT_ROOM_DP * density).toInt())
+        val dotDp = open.dotDp
+        val top = if (dotDp == null || keyboard > 0) chromeBottom
+        else maxOf(chromeBottom, (AimCamera.dotY(screen.toFloat(), density, dotDp(screen / density)) + AimCamera.DOT_ROOM_DP * density).toInt())
         val placement = EditorPlacement.sheet(gesture, keyboard)
         val window = open.window
         setBottomMargin(window, placement.margin)
         if (window.paddingBottom != placement.padding) {
             window.setPadding(window.paddingLeft, window.paddingTop, window.paddingRight, placement.padding)
         }
-        val chrome = open.header.height + (open.bar?.height ?: 0) + placement.padding
+        open.placedFor = open.fixedHeight()
+        val chrome = open.placedFor + placement.padding
         val min = (EditorPlacement.MIN_SCROLL_DP * res.displayMetrics.density).toInt()
-        open.scroll.maxHeight = EditorPlacement.scrollCap(
+        val cap = EditorPlacement.scrollCap(
             res.displayMetrics.heightPixels,
             room = screen - placement.margin - top,
             // The scroll's own padding sits inside its capped height.
             chrome = chrome,
-            // Its buttons are under the fields, so fields kept taller than the screen has room for push them off it.
-            min = if (open.bar == null) min else min.coerceAtMost(screen - placement.margin - systemBarInsetTop - chrome).coerceAtLeast(0),
-            // The drawing editor's stop under its dot is its limit, and they fold away for more of the map.
-            fraction = if (open.bar == null) EditorPlacement.MAX_HEIGHT_FRACTION else 1f,
+            // Its headers are around the fields, so fields kept taller than the screen has room for push them off it.
+            min = if (dotDp == null) min else min.coerceAtMost(screen - placement.margin - systemBarInsetTop - chrome).coerceAtLeast(0),
+            // The dot is their limit instead.
+            fraction = if (dotDp == null) EditorPlacement.MAX_HEIGHT_FRACTION else 1f,
         )
+        for (scroll in open.scrolls) scroll.maxHeight = cap
     }
 
     /** Layout listeners run inside a layout pass, where a margin change would wait a frame. */

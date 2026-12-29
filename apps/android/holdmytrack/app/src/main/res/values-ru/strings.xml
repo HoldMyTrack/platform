@@ -548,6 +548,11 @@
     <string name="edit_route_processing">Этот трек ещё обрабатывается</string>
     <string name="edit_route_no_original">Исходная запись этого трека не сохранена, поэтому маршрут нельзя редактировать</string>
     <string name="edit_route_bad_times">У точек этого маршрута нет пригодного времени, поэтому его нельзя редактировать</string>
+    <string name="edit_section_track">Трек</string>
+    <string name="edit_section_plan">План</string>
+    <string name="edit_section_route">Маршрут</string>
+    <string name="edit_section_open">Развёрнуто</string>
+    <string name="edit_section_closed">Свёрнуто</string>
     <string name="edit_route_modes">Посмотреть или изменить</string>
     <string name="photos_count">Фото · %1$d</string>
     <string name="edit_route_chop">Обрезать</string>
@@ -1282,8 +1287,6 @@
     <string name="draw_track">Нарисовать</string>
     <string name="plan_new">Новый план</string>
     <string name="draw_title_track">Новый трек</string>
-    <string name="draw_fold">Свернуть настройки</string>
-    <string name="draw_unfold">Показать настройки</string>
     <string name="draw_mode">Посмотреть, добавить точки или изменить</string>
     <string name="draw_mode_view">Просмотр</string>
     <string name="draw_whole_route">Показать весь маршрут</string>

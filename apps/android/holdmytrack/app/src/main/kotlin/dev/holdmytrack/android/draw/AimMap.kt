@@ -12,14 +12,14 @@ import org.maplibre.android.maps.MapLibreMap
 
 /**
  * The map under an editor's fixed dot, for a drawing and for a saved track's route. The dot keeps its
- * place on the screen and the map its own as the sheet folds over them ([AimCamera.dotY]); a pinch
+ * place on the screen and the map its own as the sheet changes over them ([AimCamera.dotY]); a pinch
  * zooms about the dot. Only the person's own moves aim, never a flight made here to a picked point.
  */
 class AimMap(
     private val root: View,
     private val map: () -> MapLibreMap?,
-    /** What the editor's folded sheet needs, with room for the dot ([AimCamera.dotY]). */
-    private val foldedDp: Int,
+    /** What the editor's sheet needs in a map so many dp tall, with room for the dot ([AimCamera.dotY]). */
+    private val sheetDp: (Float) -> Int,
     /** Whether the editor is open. */
     private val isOpen: () -> Boolean,
     /** Frames a box above the sheet, then says it has landed. */
@@ -69,7 +69,7 @@ class AimMap(
     }
 
     /** Where the dot is in the map's view. */
-    fun dot() = PointF(root.width / 2f, AimCamera.dotY(root.height.toFloat(), density, foldedDp))
+    fun dot() = PointF(root.width / 2f, AimCamera.dotY(root.height.toFloat(), density, sheetDp(root.height / density)))
 
     /** The place under the dot, or the one it's on its way to. */
     fun aimed(): Place? = goal?.first ?: underDot()
@@ -118,8 +118,14 @@ class AimMap(
     }
 
     /** Whether all of [line] is in sight, down to [bottom] of the view, or on its way there. */
-    fun sees(line: List<Place>, bottom: Int): Boolean =
-        framing || line.all { p -> screenOf(p)?.let { it.x in 0f..root.width.toFloat() && it.y in 0f..bottom.toFloat() } == true }
+    fun sees(line: List<Place>, bottom: Int): Boolean {
+        if (framing) return true
+        val camera = map()?.cameraPosition ?: return false
+        val under = underDot() ?: return false
+        val at = dot()
+        fun dp(px: Float) = (px / density).toDouble()
+        return AimCamera.within(line, under, dp(-at.x)..dp(root.width - at.x), dp(-at.y)..dp(bottom - at.y), camera.zoom, camera.bearing)
+    }
 
     /** Where [place] is on the screen, the short way round from the dot. */
     fun screenOf(place: Place): PointF? {

@@ -312,7 +312,7 @@ class UiShotsTest {
             shot("plan-open-in")
             need(id("open_plan_cancel")).click(); settle()
             need(id("plan_edit")).click()
-            need(id("draw_name")); putKeyboardAway(); settle()
+            need(id("draw_head_track")).click(); need(id("draw_name")); settle()
             shot("plan-edit")
             editor("")
             device.pressBack(); settle()
@@ -321,12 +321,12 @@ class UiShotsTest {
             tab("nav_you")
             need(id("you_plans")).click(); settle(4_000)
             need(id("plans_new")).click()
-            need(id("draw_name")); settle()
+            need(id("draw_add")); settle()
             shot("draw-new")
             device.pressBack(); settle()
             device.executeShellCommand("settings put system font_scale 1.3"); settle(4_000)
             need(id("plan_edit")).click()
-            need(id("draw_name")); putKeyboardAway(); settle()
+            need(id("draw_head_track")).click(); need(id("draw_name")); settle()
             shot("plan-edit-large")
             editor("-large")
             device.pressBack(); settle()
@@ -336,9 +336,9 @@ class UiShotsTest {
         }
     }
 
-    /** The editor's modes on a saved plan, its fields folded. */
+    /** The modes of Route on a saved plan. */
     private fun editor(suffix: String) {
-        need(id("draw_grip")).click(); settle()
+        need(id("draw_head_route")).click(); settle()
         shot("draw-view$suffix")
         need(id("draw_mode_add")).click(); settle()
         shot("draw-add$suffix")

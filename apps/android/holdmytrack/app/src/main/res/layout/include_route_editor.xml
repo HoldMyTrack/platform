@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Edit window's buttons that work on the route (panel/RouteEditor), laid out as the drawing
-     editor's (include_draw_window): a switch between View and Edit with Undo, Redo and
-     Reset, and the rows of the one picked. While the points are read, or when the route can't be
-     edited, the note stands in their place. -->
+<!-- The Edit window's Route section (panel/RouteEditor): Undo, Redo and Reset, and the rows of the
+     tool picked; the switch between View and Edit is in the section's header (include_edit_window).
+     While the points are read, or when the route can't be edited, the note stands in their place. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
@@ -28,79 +27,39 @@
         android:orientation="vertical"
         android:visibility="gone">
 
-        <!-- One under the other, or side by side on a phone on its side, where the height is short. -->
         <LinearLayout
-            android:id="@+id/edit_route_top"
+            android:id="@+id/edit_route_steps"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/hmt_space_4"
             android:baselineAligned="false"
-            android:gravity="center_vertical"
-            android:orientation="vertical">
-
-            <com.google.android.material.button.MaterialButtonToggleGroup
-                android:id="@+id/edit_route_mode"
-                android:layout_width="match_parent"
+            android:orientation="horizontal">
+            <Button
+                android:id="@+id/edit_route_undo"
+                style="@style/Widget.HoldMyTrack.Button.DrawStep"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:contentDescription="@string/edit_route_modes"
-                app:selectionRequired="true"
-                app:singleSelection="true">
-                <Button
-                    android:id="@+id/edit_mode_view"
-                    style="@style/Widget.HoldMyTrack.Button.ProfileToggle"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:maxLines="1"
-                    android:paddingStart="@dimen/hmt_space_6"
-                    android:paddingEnd="@dimen/hmt_space_6"
-                    android:text="@string/draw_mode_view" />
+                android:layout_weight="1"
+                android:text="@string/edit_route_undo"
+                app:icon="@drawable/ic_undo_2" />
 
-                <Button
-                    android:id="@+id/edit_mode_edit"
-                    style="@style/Widget.HoldMyTrack.Button.ProfileToggle"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:maxLines="1"
-                    android:paddingStart="@dimen/hmt_space_6"
-                    android:paddingEnd="@dimen/hmt_space_6"
-                    android:text="@string/draw_mode_edit" />
-            </com.google.android.material.button.MaterialButtonToggleGroup>
-
-            <LinearLayout
-                android:id="@+id/edit_route_steps"
-                android:layout_width="match_parent"
+            <Button
+                android:id="@+id/edit_route_redo"
+                style="@style/Widget.HoldMyTrack.Button.DrawStep"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/hmt_space_4"
-                android:baselineAligned="false"
-                android:orientation="horizontal">
-                <Button
-                    android:id="@+id/edit_route_undo"
-                    style="@style/Widget.HoldMyTrack.Button.DrawStep"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/edit_route_undo"
-                    app:icon="@drawable/ic_undo_2" />
+                android:layout_weight="1"
+                android:text="@string/draw_redo"
+                app:icon="@drawable/ic_redo_2" />
 
-                <Button
-                    android:id="@+id/edit_route_redo"
-                    style="@style/Widget.HoldMyTrack.Button.DrawStep"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/draw_redo"
-                    app:icon="@drawable/ic_redo_2" />
-
-                <Button
-                    android:id="@+id/edit_route_reset"
-                    style="@style/Widget.HoldMyTrack.Button.DrawStep"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/edit_route_reset"
-                    app:icon="@drawable/ic_rotate_ccw" />
-            </LinearLayout>
+            <Button
+                android:id="@+id/edit_route_reset"
+                style="@style/Widget.HoldMyTrack.Button.DrawStep"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/edit_route_reset"
+                app:icon="@drawable/ic_rotate_ccw" />
         </LinearLayout>
 
         <!-- On its side the phone has what the tool does beside the readout. -->

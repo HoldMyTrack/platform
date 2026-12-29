@@ -1,7 +1,6 @@
 package dev.holdmytrack.android.panel
 
 import android.content.res.Configuration
-import android.util.TypedValue
 import android.view.HapticFeedbackConstants
 import android.view.View
 import android.widget.Button
@@ -25,8 +24,6 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import kotlin.math.ceil
-import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
@@ -39,6 +36,8 @@ import kotlin.math.roundToLong
  */
 class RouteEditor(
     private val root: View,
+    /** The Route section's header, which has the switch between View and Edit. */
+    private val head: LinearLayout,
     private val host: Host,
     /** The session changed, its mode included, or finished loading. */
     private val onChange: () -> Unit,
@@ -68,9 +67,6 @@ class RouteEditor(
 
         fun metersPerDp(): Double
 
-        /** Whether nothing covers the dot; the fields fold when they do, for the next tap to be seen. */
-        fun seesDot(): Boolean
-
         /** The person placed something: what was to move the dot by itself no longer does. */
         fun onPlaced()
     }
@@ -80,10 +76,9 @@ class RouteEditor(
     private fun <T : View> find(id: Int): T = root.findViewById(id)
 
     private val note: TextView = find(R.id.edit_route_note)
-    private val body: View = find(R.id.edit_route_body)
-    private val top: LinearLayout = find(R.id.edit_route_top)
-    private val modes: MaterialButtonToggleGroup = find(R.id.edit_route_mode)
-    private val steps: View = find(R.id.edit_route_steps)
+    private val body: LinearLayout = find(R.id.edit_route_body)
+    private val modes: MaterialButtonToggleGroup = head.findViewById(R.id.edit_route_mode)
+    private val steps: LinearLayout = find(R.id.edit_route_steps)
     private val undo: Button = find(R.id.edit_route_undo)
     private val redo: Button = find(R.id.edit_route_redo)
     private val reset: Button = find(R.id.edit_route_reset)
@@ -123,13 +118,24 @@ class RouteEditor(
             render()
         }
 
-    /** The tools leave their room to the fields: the keyboard is up, or the phone is on its side. */
-    var hidden = false
+    /** The window says why it can't save: the hint gives that line its room, which would lift the sheet to the dot. */
+    var refused = false
         set(value) {
             if (field == value) return
             field = value
-            root.isVisible = !value
+            render(draws = false)
         }
+
+    /** The section is open; otherwise only the route shows, on the map. */
+    var showing = true
+        set(value) {
+            field = value
+            root.isVisible = value
+            renderModes()
+        }
+
+    /** The mode the section was left in, for when it's opened again. */
+    private var resumes = RouteMode.VIEW
 
     /** Open on a track whose route can be edited, its points perhaps still being read. */
     val isOpen: Boolean get() = trackId != null
@@ -138,6 +144,7 @@ class RouteEditor(
     val works: Boolean get() = session?.let { it.mode != RouteMode.VIEW } == true
 
     init {
+        RouteHead(head, modes, steps, sideways)
         if (sideways) laySideways()
         fitWords(listOf(sectionTools, pointTools))
         modes.addOnButtonCheckedListener { _, id, checked -> if (checked && !rendering) switch(MODES.entries.first { it.value == id }.key) }
@@ -162,7 +169,6 @@ class RouteEditor(
         forward.stepOnHold { held -> step(1, held) }
         apply.setOnClickListener {
             val s = session ?: return@setOnClickListener
-            if (s.aims && !host.seesDot()) return@setOnClickListener
             it.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
             host.onPlaced()
             change { s.apply() }
@@ -173,20 +179,11 @@ class RouteEditor(
         whole.setOnClickListener { frame() }
     }
 
-    /** Large text may not fit the words of one of [groups] on its row: those of all get smaller together, rather than being cut. */
+    /** The words of [groups] fit their rows, all in one size. */
     private fun fitWords(groups: List<MaterialButtonToggleGroup>) {
-        val rows = groups.associateWith { it.children.filterIsInstance<Button>().toList() }
-        val buttons = rows.values.flatten()
-        val full = buttons.first().textSize
-        fun fit() {
-            val share = rows.minOf { (group, words) ->
-                val room = group.width - words.sumOf { it.paddingLeft + it.paddingRight }
-                room.toFloat() / words.sumOf { ceil(it.paint.measureText(it.text.toString()) * full / it.textSize).toInt() }
-            }
-            if (share > 0) for (button in buttons) button.setTextSize(TypedValue.COMPLEX_UNIT_PX, floor(full * share.coerceAtMost(1f)))
-        }
+        val words = FittedWords(groups.map { it.children.filterIsInstance<Button>().toList() })
         for (group in groups) group.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
-            if (right - left != oldRight - oldLeft) group.post { fit() }
+            if (right - left != oldRight - oldLeft) group.post { words.fit(groups.map { it.width }) }
         }
     }
 
@@ -198,8 +195,7 @@ class RouteEditor(
             }
         }
         val act: LinearLayout = find(R.id.edit_route_act)
-        for (row in listOf(top, act, tools)) row.orientation = LinearLayout.HORIZONTAL
-        for (part in listOf(modes, steps)) share(part, 1f)
+        for (row in listOf(act, tools)) row.orientation = LinearLayout.HORIZONTAL
         act.removeView(about)
         find<LinearLayout>(R.id.edit_route_line).addView(about)
         share(about, 1f)
@@ -212,6 +208,7 @@ class RouteEditor(
     /** Reads [track]'s points; the session then lasts until [close]. */
     fun open(track: Track) {
         trackId = track.id
+        resumes = RouteMode.VIEW
         zone = PanelFormat.zone(track.timezone)
         session = null
         val gen = ++generation
@@ -239,6 +236,24 @@ class RouteEditor(
         note.setTextColor(context.getColor(if (failed) R.color.hmt_danger else R.color.hmt_ink_meta))
         note.isVisible = text != null
         body.isVisible = false
+        renderModes()
+    }
+
+    /** What may be in the section's header, which shows with the section closed too. */
+    private fun renderModes() {
+        modes.isVisible = showing && body.isVisible
+        steps.isVisible = modes.isVisible && works
+    }
+
+    /** The section closed: the map is on View until [resume], and what wasn't applied is dropped. */
+    fun rest() {
+        resumes = session?.mode ?: RouteMode.VIEW
+        change(shows = false) { it.switch(RouteMode.VIEW) }
+    }
+
+    /** The section opened again, with the mode, the tool and the point it was left with. */
+    fun resume() {
+        if (resumes != RouteMode.VIEW) take { it.switch(resumes) }
     }
 
     /** The window closed: the session and the overlay go. */
@@ -350,6 +365,7 @@ class RouteEditor(
         val state = s.state()
         val visible = state.visible
         body.isVisible = visible.size >= 2
+        renderModes()
         if (visible.size < 2) return host.draw(null)
         rendering = true
         val distances = measured?.takeIf { it.first === visible }?.second
@@ -357,18 +373,20 @@ class RouteEditor(
         val outcome = RouteTools.outcome(state)
         val movable = !busy && !s.locked
         modes.check(MODES.getValue(s.mode))
-        steps.isVisible = s.mode != RouteMode.VIEW
         undo.isEnabled = !busy && s.changed
         redo.isEnabled = !busy && s.canRedo
         reset.isEnabled = !busy && s.canReset
         whole.isVisible = s.mode == RouteMode.VIEW
         rows.isVisible = s.mode != RouteMode.VIEW
-        about.isVisible = s.mode != RouteMode.VIEW
+        // Sideways it stands beside the readout and takes no height.
+        val roomy = sideways || RouteRoom.EDIT_WINDOW.fits(SheetSpace.of(root))
+        about.isVisible = s.mode != RouteMode.VIEW && roomy && !refused
         if (s.mode != RouteMode.VIEW) {
             renderKnobs(s, state, movable)
             renderTools(s, outcome)
         }
-        readout.text = readout(s, state, distances)
+        // Without the hint, the readout gives way to what Apply waits for.
+        readout.text = waits(outcome)?.takeIf { s.mode != RouteMode.VIEW && !roomy } ?: readout(s, state, distances)
         splitNote.text = s.splitAt?.let { res.getString(R.string.edit_route_split_note, clock(it)) }
         splitNote.isVisible = s.locked
         rendering = false
@@ -403,8 +421,8 @@ class RouteEditor(
         // One tool over the two rows: a row's own single selection knows nothing of the other's.
         val picked = TOOLS.getValue(s.tool)
         for (row in listOf(sectionTools, pointTools)) if (row.children.any { it.id == picked }) row.check(picked) else row.clearChecked()
-        val why = (outcome as? ToolOutcome.Reason)?.reason
-        apply.isEnabled = !busy && why == null
+        val waits = waits(outcome)
+        apply.isEnabled = !busy && outcome !is ToolOutcome.Reason
         val does = res.getString(
             when (s.tool) {
                 RouteTool.CHOP -> R.string.edit_route_about_chop
@@ -416,9 +434,11 @@ class RouteEditor(
                 RouteTool.DELETE -> R.string.edit_route_about_delete
             },
         )
-        val waits = why?.let(::reasonText)?.let(res::getString)
         about.text = if (s.locked) waits else listOfNotNull(does, waits).joinToString(" ")
     }
+
+    /** What Apply waits for, or null when it doesn't or that goes without saying. */
+    private fun waits(outcome: ToolOutcome): String? = (outcome as? ToolOutcome.Reason)?.reason?.let(::reasonText)?.let(res::getString)
 
     private fun readout(s: RouteEditSession, state: ToolState, distances: DoubleArray): String {
         val visible = state.visible

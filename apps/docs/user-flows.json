@@ -93,8 +93,8 @@
         "android": ["RouteEditFlowsTest.insertAPointOnTheRoute"], "ios": ["RouteEditTests.testAddAPointOnTheMap"]},
        {"id": "route-point", "title": "A route's point is moved and deleted on the map", "states": ["route-editor"],
         "android": ["RouteEditFlowsTest.deleteAndMoveAPointOnTheMap"], "ios": ["RouteEditTests.testDeleteAndMoveAPointOnTheMap"]},
-       {"id": "route-sheet-folds", "title": "The Edit window's fields fold over a still map, the point picked staying", "states": ["route-editor"],
-        "android": ["RouteEditFlowsTest.theSheetFoldsOverAStillMap"], "ios": null}
+       {"id": "edit-sections", "title": "The Edit window opens one section at a time, Route keeping its tool and point", "states": ["route-editor"],
+        "android": ["RouteEditFlowsTest.oneSectionIsOpenAtATime"], "ios": null}
      ]},
     {"id": "trips", "title": "Trips", "spec": "FR-2.7",
      "flows": [
@@ -126,7 +126,7 @@
        {"id": "draw-carry-on", "title": "A drawing left unfinished is carried on with", "states": ["plans"],
         "android": ["DrawFlowsTest.aDrawingLeftUnfinishedIsCarriedOnWith", "DrawFlowsTest.aDrawingGivenUpIsGone", "DrawFlowsTest.aDrawingSavedAsTheAppIsLeftIsNotOfferedAgain"], "ios": null},
        {"id": "change-route", "title": "A saved plan's route is changed, and a rotation keeps the changes", "states": ["plan-edit"],
-        "android": ["DrawFlowsTest.aSavedPlansRouteIsChanged", "DrawFlowsTest.aPlaceFoundTakesThePointThere", "DrawFlowsTest.aRouteIsReversedAndClearedAndBroughtBack", "DrawFlowsTest.aRouteAlongRoadsTakesPointsAndMovesThem", "DrawFlowsTest.aRotationKeepsTheChangesToASavedPlan", "DrawFlowsTest.theNameStaysInSightWhileItsTyped", "DrawFlowsTest.nothingOpensOverAnEditorComingBack", "DrawFlowsTest.anEditorComesBackWithTheMap"], "ios": null},
+        "android": ["DrawFlowsTest.aSavedPlansRouteIsChanged", "DrawFlowsTest.aPlaceFoundTakesThePointThere", "DrawFlowsTest.aRouteIsReversedAndClearedAndBroughtBack", "DrawFlowsTest.aRouteAlongRoadsTakesPointsAndMovesThem", "DrawFlowsTest.aRotationKeepsTheChangesToASavedPlan", "DrawFlowsTest.theNameStaysInSightWhileItsTyped", "DrawFlowsTest.oneSectionIsOpenAtATime", "DrawFlowsTest.nothingOpensOverAnEditorComingBack", "DrawFlowsTest.anEditorComesBackWithTheMap"], "ios": null},
        {"id": "share-gpx", "title": "A plan is shared as a GPX file", "states": ["plan-focused", "plan-open-in"],
         "android": ["PlansFlowsTest.aPlanIsSharedAsGpx"], "ios": ["PlansTests.testAPlanIsSharedAsGPX"]},
        {"id": "directions", "title": "A plan opens as directions in a maps app", "states": ["plan-open-in"],

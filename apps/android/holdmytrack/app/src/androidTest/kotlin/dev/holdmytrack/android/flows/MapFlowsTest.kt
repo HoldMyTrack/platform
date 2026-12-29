@@ -128,7 +128,8 @@ class MapFlowsTest {
         // Dates is a sheet along the bottom, capped at 60% of the screen, the map in view above it.
         expect("Dates within its cap", still(id("map_sheet_toolbar")).visibleBounds.top >= device.displayHeight * 2 / 5)
         need(id("dates_after")).click()
-        need(id("mtrl_picker_header_toggle")).click()
+        // The picker slides in: a tap before it has settled is lost.
+        still(id("mtrl_picker_header_toggle")).click()
         expect("the keyboard up", waitUntil { keyboardShown() })
         // A shortened map is so as soon as the keyboard is: watched for a few seconds.
         val heights = (1..KEYBOARD_SAMPLES).map { Thread.sleep(250); mapHeight() }

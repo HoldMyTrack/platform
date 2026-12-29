@@ -3,12 +3,11 @@ package dev.holdmytrack.android.draw
 import android.content.res.Configuration
 import android.view.HapticFeedbackConstants
 import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import com.google.android.material.button.MaterialButtonToggleGroup
@@ -28,8 +27,12 @@ import dev.holdmytrack.android.notifications.Notifications
 import dev.holdmytrack.android.net.PlanWithDrawingJson
 import dev.holdmytrack.android.net.Session
 import dev.holdmytrack.android.net.toPlan
+import dev.holdmytrack.android.panel.EditSection
 import dev.holdmytrack.android.panel.MaxHeightScrollView
 import dev.holdmytrack.android.panel.PanelFormat
+import dev.holdmytrack.android.panel.RouteHead
+import dev.holdmytrack.android.panel.RouteRoom
+import dev.holdmytrack.android.panel.SectionHeads
 import dev.holdmytrack.android.panel.TrackTypes
 import dev.holdmytrack.android.recording.TrackTypePicker
 import dev.holdmytrack.android.recording.TypeCount
@@ -37,7 +40,9 @@ import dev.holdmytrack.android.recording.TypeCount
 /**
  * The drawing editor's sheet: a plan or a drawn track, new, or a saved plan (root `docs/SPEC.md`
  * FR-3.9, FR-18.2). It holds the [DrawSession] and the form and sends them; [Host] has the map under
- * it. Folded ([FoldingFields]) it keeps only what places points. A new drawing is kept as a [Draft] at every change, so Cancel asks nothing.
+ * it. Its two sections, one open at a time as in the Edit window ([SectionHeads]), are the fields and
+ * Route, which has the map's dot only while it's open. A new drawing is kept as a [Draft] at every
+ * change, so Cancel asks nothing.
  */
 internal class DrawWindow(private val card: View, private val host: Host) {
 
@@ -49,13 +54,10 @@ internal class DrawWindow(private val card: View, private val host: Host) {
         /** Brings [place] under the dot, near enough to tell it from its [neighbours]. */
         fun show(place: Place, neighbours: List<Place>, animate: Boolean)
 
-        /** Whether the sheet leaves the dot in sight. */
-        fun showsDot(): Boolean
-
         /** Brings all of [drawing] in sight above the sheet. */
         fun frame(drawing: Drawing)
 
-        /** The session changed: the route and the dot are drawn again. */
+        /** What the map shows changed: the route and the dot are drawn again. */
         fun draw(session: DrawSession)
         fun metersPerDp(): Double
         fun pickDate(current: String)
@@ -81,7 +83,7 @@ internal class DrawWindow(private val card: View, private val host: Host) {
     private val save: Button = find(R.id.draw_save)
     private val undo: Button = find(R.id.draw_undo)
     private val redo: Button = find(R.id.draw_redo)
-    private val steps: View = find(R.id.draw_steps)
+    private val steps: LinearLayout = find(R.id.draw_steps)
     private val reverse: Button = find(R.id.draw_reverse)
     private val clear: Button = find(R.id.draw_clear)
     private val readout: TextView = find(R.id.draw_readout)
@@ -91,7 +93,9 @@ internal class DrawWindow(private val card: View, private val host: Host) {
     private val add: Button = find(R.id.draw_add)
     private val modes: MaterialButtonToggleGroup = find(R.id.draw_mode)
     private val editing: Button = find(R.id.draw_mode_edit)
-    private val top: LinearLayout = find(R.id.draw_top)
+    private val routeHead: LinearLayout = find(R.id.draw_head_route)
+    private val fieldsTitle: TextView = find(R.id.draw_head_track_title)
+    private val route: ViewGroup = find(R.id.draw_route)
     private val joinGroup: MaterialButtonToggleGroup = find(R.id.draw_join)
     private val viewing: Button = find(R.id.draw_mode_view)
     private val whole: Button = find(R.id.draw_whole_route)
@@ -111,10 +115,19 @@ internal class DrawWindow(private val card: View, private val host: Host) {
     private val about: TextView = find(R.id.draw_about)
     private val error: TextView = find(R.id.draw_error)
     private val scroll: MaxHeightScrollView = find(R.id.draw_scroll)
-    private val fold = FoldingFields(find(R.id.draw_header), find(R.id.draw_grip), find(R.id.draw_fields), scroll, onChange = ::folded)
+    private val sections = SectionHeads(
+        card, mapOf(EditSection.TRACK to find(R.id.draw_head_track), EditSection.ROUTE to routeHead),
+        RouteRoom.DRAWING, takesTaps = { !saving }, onChange = ::sectionChanged,
+    )
 
-    /** On its side a phone has no height for the fields and the tools at once: it shows one or the other. */
-    private val sideways = res.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+    /** Route is open: only then do the map's taps and moves work on the drawing. */
+    private val works: Boolean get() = sections.open == EditSection.ROUTE
+
+    /** Whether the map's dot shows. */
+    val aims: Boolean get() = works && session.aims
+
+    /** The session as the map draws it: with Route closed the route is shown as on View. */
+    val shown: DrawSession get() = if (works) session else session.viewing()
 
     private var kind = DrawKind.PLAN
 
@@ -136,22 +149,10 @@ internal class DrawWindow(private val card: View, private val host: Host) {
 
     val isOpen: Boolean get() = card.isVisible
 
-    private var keyboard = false
-
-    /** The name is being typed. */
-    private var typing = false
-
-    /** The tools leave their room to the fields on a phone on its side, and above the keyboard while
-     *  the name is typed: a small phone has no height for both. */
-    private val showsTools: Boolean get() = !typing && (!sideways || fold.folded)
-
     init {
         // Its state is the session's: fields filled in by the platform while it's closed would pass for typing.
         card.isSaveFromParentEnabled = false
-        if (sideways) {
-            top.orientation = LinearLayout.HORIZONTAL
-            for (part in listOf(modes, steps)) part.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        }
+        RouteHead(routeHead, modes, steps, sideways = res.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE)
         cancel.setOnClickListener { cancel() }
         save.setOnClickListener { save(over = false) }
         undo.setOnClickListener { show(session.undo()) }
@@ -174,7 +175,7 @@ internal class DrawWindow(private val card: View, private val host: Host) {
             if (checked && !rendering) show(session.with(TOOLS.entries.first { it.value == id }.key))
         }
         apply.setOnClickListener {
-            if (!session.canApply || !seesDot()) return@setOnClickListener
+            if (!session.canApply) return@setOnClickListener
             (session.spot?.at ?: session.aim)?.let(paths::placed)
             tick(it)
             host.onPlaced()
@@ -184,7 +185,6 @@ internal class DrawWindow(private val card: View, private val host: Host) {
             host.frame(session.drawing)
         }
         add.setOnClickListener {
-            if (!seesDot()) return@setOnClickListener
             val at = host.aimed() ?: return@setOnClickListener
             val added = session.add(at, onPoint())
             host.onPlaced()
@@ -212,12 +212,6 @@ internal class DrawWindow(private val card: View, private val host: Host) {
         stepBack.stepOnHold { held -> show(session.focus(session.focused - 1), animate = !held) }
         stepForward.stepOnHold { held -> show(session.focus(session.focused + 1), animate = !held) }
         nameField.doAfterTextChanged { edited { copy(name = it?.toString().orEmpty()) } }
-        nameField.setOnFocusChangeListener { _, _ -> typed() }
-        ViewCompat.setOnApplyWindowInsetsListener(card) { _, insets ->
-            keyboard = insets.isVisible(WindowInsetsCompat.Type.ime())
-            typed()
-            insets
-        }
         nameField.setOnEditorActionListener { _, action, _ ->
             if (action == EditorInfo.IME_ACTION_DONE) hideKeyboard()
             action == EditorInfo.IME_ACTION_DONE
@@ -228,12 +222,11 @@ internal class DrawWindow(private val card: View, private val host: Host) {
         dateLayout.setEndIconOnClickListener { pickDate() }
     }
 
-    /** Nothing is placed unseen: with the fields over the dot, they fold instead. Folded already, on a
-     *  low screen, there's no more to give. */
-    private fun seesDot(): Boolean {
-        if (!session.aims || fold.folded || host.showsDot()) return true
-        fold.set(true)
-        return false
+    /** What wasn't applied is dropped as Route closes. The mode, the tool and the point picked stay for when it opens again. */
+    private fun sectionChanged(was: EditSection?, now: EditSection?) {
+        if (was == EditSection.TRACK) hideKeyboard()
+        change(if (was == EditSection.ROUTE && session.carries) session.focus(session.focused) else session)
+        if (now == EditSection.ROUTE) showPicked()
     }
 
     private fun tick(view: View) = view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
@@ -260,17 +253,17 @@ internal class DrawWindow(private val card: View, private val host: Host) {
 
     /** What [restore] opens again; null while closed. */
     fun state(under: Place?): DrawState? =
-        if (isOpen) DrawState(kind, saved, session, form, fold.folded, under, paths.snaps, saving) else null
+        if (isOpen) DrawState(kind, saved, session, form, sections.open, under, paths.snaps, saving) else null
 
     fun restore(state: DrawState) {
         kind = state.kind
         saved = state.saved
-        begin(state.session, state.form, state.folded, state.snaps)
+        begin(state.session, state.form, state.section, state.snaps)
         if (state.saving) busy(true)
-        if (state.session.mode == DrawMode.EDIT) showPicked() else state.under?.let { host.show(it, emptyList(), animate = true) }
+        if (works && state.session.mode == DrawMode.EDIT) showPicked() else state.under?.let { host.show(it, emptyList(), animate = true) }
     }
 
-    private fun begin(session: DrawSession, form: DrawForm, folded: Boolean = sideways, snaps: Map<Place, Double> = emptyMap()) {
+    private fun begin(session: DrawSession, form: DrawForm, section: EditSection? = EditSection.ROUTE, snaps: Map<Place, Double> = emptyMap()) {
         paths.clear(snaps)
         this.form = form
         saving = false
@@ -278,6 +271,7 @@ internal class DrawWindow(private val card: View, private val host: Host) {
         known = emptyList()
         showError(null)
         title.setText(if (kind == DrawKind.TRACK) R.string.draw_title_track else if (saved == null) R.string.plan_new else R.string.plan_edit)
+        fieldsTitle.setText(if (kind == DrawKind.PLAN) R.string.edit_section_plan else R.string.edit_section_track)
         about.setText(if (kind == DrawKind.PLAN) R.string.draw_about_plan else R.string.draw_about_track)
         dateLayout.isVisible = kind == DrawKind.TRACK
         rendering = true
@@ -285,7 +279,7 @@ internal class DrawWindow(private val card: View, private val host: Host) {
         rendering = false
         card.isVisible = true
         scroll.scrollTo(0, 0)
-        fold.set(folded, animate = false)
+        sections.start(section)
         change(session)
         HoldMyTrackApi.accountTypeCounts { result ->
             result.onSuccess { counts ->
@@ -309,7 +303,7 @@ internal class DrawWindow(private val card: View, private val host: Host) {
         }
         render()
         // An answer moved the point onto its path: the dot stays on it.
-        if (session.mode == DrawMode.EDIT && session.dotAt != before.dotAt && next.dotAt == before.dotAt) showPicked()
+        if (works && session.mode == DrawMode.EDIT && session.dotAt != before.dotAt && next.dotAt == before.dotAt) showPicked()
     }
 
     private fun edited(change: DrawForm.() -> DrawForm) {
@@ -341,24 +335,11 @@ internal class DrawWindow(private val card: View, private val host: Host) {
     /** A tap on the map: a point within [reach] meters of it is picked, otherwise the place comes
      *  under the dot with what the tool carries. */
     fun tapped(at: Place, reach: Double) {
-        if (!isOpen || saving) return
+        if (!isOpen || saving || !works) return
         session.tapped(at, reach)?.let { return show(it) }
         if (!session.aims) return
         aimedAt(at)
         host.show(at, emptyList(), animate = true)
-    }
-
-    /** The keyboard came or went, or the name took or lost it. */
-    private fun typed() {
-        val now = keyboard && nameField.hasFocus()
-        if (now == typing) return
-        typing = now
-        if (isOpen) render()
-    }
-
-    private fun folded() {
-        if (fold.folded) hideKeyboard()
-        if (sideways) render()
     }
 
     private fun onPoint() = host.metersPerDp() * ON_POINT_DP
@@ -366,7 +347,7 @@ internal class DrawWindow(private val card: View, private val host: Host) {
     /** The dot is taken to [at], by hand at every step of the camera: drawn anew only when what's
      *  picked changes, the rest following the dot. */
     fun aimedAt(at: Place) {
-        if (!isOpen || saving) return
+        if (!isOpen || saving || !works) return
         val before = session
         val next = before.aimedAt(at, onPoint())
         if (next.focused != before.focused || next.current != before.current || next.carries != before.carries) return change(next)
@@ -465,9 +446,10 @@ internal class DrawWindow(private val card: View, private val host: Host) {
     private fun render() {
         rendering = true
         val points = session.points
-        val adds = showsTools && session.mode == DrawMode.ADD
-        top.isVisible = showsTools
-        readout.isVisible = showsTools
+        val adds = session.mode == DrawMode.ADD
+        scroll.isVisible = sections.open == EditSection.TRACK
+        route.isVisible = works
+        modes.isVisible = works
         cancel.isEnabled = !saving
         save.isEnabled = !saving
         save.setText(if (saving) R.string.edit_saving else R.string.edit_save)
@@ -476,17 +458,17 @@ internal class DrawWindow(private val card: View, private val host: Host) {
         reverse.isEnabled = session.canReverse && !saving
         clear.isEnabled = session.canClear && !saving
         // They change the route, which View only shows.
-        steps.isVisible = session.mode != DrawMode.VIEW
+        steps.isVisible = works && session.mode != DrawMode.VIEW
         modes.check(MODES.getValue(session.mode))
         viewing.isEnabled = session.canView
-        whole.isVisible = showsTools && session.mode == DrawMode.VIEW
+        whole.isVisible = session.mode == DrawMode.VIEW
         editing.isEnabled = session.canEdit
         joinGroup.isVisible = adds
         joinGroup.check(JOINS.getValue(session.joining.kind))
         add.isVisible = adds
         add.setText(if (points.isEmpty()) R.string.draw_start_here else R.string.draw_add_point)
         add.isEnabled = !saving
-        editRows.isVisible = showsTools && session.mode == DrawMode.EDIT
+        editRows.isVisible = session.mode == DrawMode.EDIT
         tools.check(TOOLS.getValue(session.tool))
         insert.isEnabled = session.canInsert
         // A new point sits between two, and so does the knob.
@@ -505,14 +487,14 @@ internal class DrawWindow(private val card: View, private val host: Host) {
         typeField.setText(TrackTypes.label(form.trackType))
         dateField.setText(if (form.date.isEmpty()) "" else DatesSheet.short(form.date, today()))
         rendering = false
-        host.draw(session)
+        host.draw(shown)
     }
 
     /** A path being looked for, or why some parts are straight. */
     private fun renderNote() {
         val miss = session.drawing.miss
         val finding = session.drawing.asks.isNotEmpty()
-        noteRow.isVisible = (finding || miss != null) && showsTools
+        noteRow.isVisible = finding || miss != null
         retry.isVisible = !finding && miss?.transient == true
         retry.isEnabled = !saving
         note.text = when {
@@ -540,10 +522,8 @@ internal class DrawWindow(private val card: View, private val host: Host) {
         if (session.carries) return showError(res.getString(R.string.draw_needs_apply))
         val block = DrawSaving.block(kind, session.drawing, form, today())
         if (block != null) {
-            if (block.inFields) {
-                fold.set(false)
-                scroll.scrollTo(0, 0)
-            }
+            sections.show(if (block.inFields) EditSection.TRACK else EditSection.ROUTE)
+            if (block.inFields) scroll.scrollTo(0, 0)
             return showError(res.getString(message(block)))
         }
         val was = saved

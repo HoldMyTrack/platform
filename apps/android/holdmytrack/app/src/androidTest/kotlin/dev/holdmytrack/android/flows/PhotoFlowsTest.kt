@@ -84,6 +84,12 @@ class PhotoFlowsTest {
             tapUntil({ still(id("photo_row_edit")) }) { device.hasObject(id("photo_row_caption")) }
             scrollFields(id("photo_row_caption"))
             retrying { need(id("photo_row_caption")).text = CAPTION }
+            // Another section opens without the keyboard, and the caption waits.
+            retrying { still(id("photo_row_caption")).click() }
+            expect("the keyboard up", waitUntil(SHORT_MS) { keyboardShown() })
+            still(id("edit_head_route")).click()
+            expect("the keyboard goes with the photos", waitUntil(SHORT_MS) { !keyboardShown() })
+            tapUntil({ still(id("edit_head_photos")) }) { device.hasObject(id("photos_add")) }
             retrying { still(id("edit_save")).click() }
             expect("Save closes the window", device.wait(Until.gone(id("edit_window")), TIMEOUT_MS))
             val track = account.ids.single()
@@ -137,15 +143,14 @@ class PhotoFlowsTest {
             tapUntil({ need(id("track_text")) }) { device.hasObject(id("track_actions")) }
         }
         tapUntil({ still(id("panel_edit")) }) { device.hasObject(id("edit_window")) }
-        // Under the other fields, which scroll.
-        scrollFields(id("photos_add"))
+        tapUntil({ still(id("edit_head_photos")) }) { device.hasObject(id("photos_add")) }
     }
 
     /** Scrolls the Edit window's fields until [selector] is in sight. */
     private fun scrollFields(selector: BySelector) {
         repeat(SCROLLS) {
             if (device.hasObject(selector)) return
-            val fields = still(id("edit_scroll")).visibleBounds
+            val fields = still(id("edit_photos_scroll")).visibleBounds
             device.swipe(fields.centerX(), fields.bottom - fields.height() / 8, fields.centerX(), fields.top + fields.height() / 8, SCROLL_STEPS)
             device.waitForIdle()
         }
