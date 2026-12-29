@@ -78,8 +78,8 @@ class LayersController(
      *  the layers document's. */
     fun flavor(): String = if (isNight()) "dark" else "light"
 
-    /** The build a style from MapLibre's cache turned out too old for, null while none did. In
-     *  [styleUrl] it makes a URL the cache has no copy of; the server ignores it. */
+    /** The layers document's build, named in [styleUrl] so MapLibre's cache can't answer with an
+     *  older style; null leaves it out. The server ignores it. */
     var styleBuild: String? = null
 
     /** The style URL: [flavor], labels in the app's language (`?lang=`, root `docs/SPEC.md` FR-12.1). */
